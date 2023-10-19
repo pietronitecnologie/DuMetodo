@@ -1,0 +1,38 @@
+<div class="modal-content p-2">
+
+    <table>
+        <tr>
+            <td class="small">Assigned Resources:</td> 
+            <td>
+                <table>
+                    {% for r in task.resources.all %}
+                    <tr><td>
+                        <form method="get" action="/PLAN/task">
+                            <input type="hidden" name="taskId" value="{{task.id}}"/>
+                            <input type="hidden" name="action" value="removeResource"/>
+                            <input type="hidden" name="id" value="{{r.id}}"/>
+                            <div class="btn-group small" role="group">
+                                <button type="button" class="btn btn-light btn-sm">{{r.name}} {{r.lastname}}</button>
+                                <button type="submit" class="btn btn-danger btn-sm" data-bs-dismiss="modal">Remove</button>
+                            </div>
+                        </form>
+                    </td></tr>
+                    {% endfor %}
+                </table>
+            </td>
+        </tr>
+    </table>
+    <hr />
+    <form method="get" action="/PLAN/task">
+        <input type="hidden" name="taskId" value="{{task.id}}"/>
+        <input type="hidden" name="action" value="addResource"/>
+        <div class="form-floating mt-2">
+        <select class="form-select form-select-sm" id="addResource-id" name="id">
+            {% for r in resources %}<option value="{{r.id}}" data-tokens="ketchup mustard">{{r.name}} {{r.lastname}}</option>{% endfor %}
+        </select>
+        <label for="addResourcesSelect">Add Resource</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm mt-2" data-bs-dismiss="modal">Add</button>
+    </form>
+
+</div>

@@ -1,0 +1,84 @@
+<div class="modal-content p-2">
+
+    <div class="row">
+        <div class="col">
+            <h5>{{woQry.name}}</h5>
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Exit</button>
+        </div>
+    </div>
+  <div class="small">
+    <hr />
+        {{woQry.description|linebreaksbr}}
+    <hr />
+  </div>
+
+  <div class="small">
+      <p class="small m-0"> Assets</p>
+      <ul class="list-group list-group-vertical mb-3">
+          {% for r in  woQry.asset.all%}<li class="list-group-item small p-1"><b>{{r.location.area}}</b>: {{r}}</li>{% endfor %}
+      </ul>
+  </div>
+  <div class="row">
+      <div class="col small">
+          <p class="small m-0">Tools</p>
+          <ul class="list-group list-group-vertical mb-3">
+              {% for r in  woQry.tools.all%}<li class="list-group-item small p-1">{{r}}</li>{% endfor %}
+          </ul>
+      </div>
+      <div class="col small">
+          <p class="small m-0">Parts</p>
+          <ul class="list-group list-group-vertical mb-3">
+              {% for r in  woQry.parts.all%}<li class="list-group-item small p-1">{{r}}</li>{% endfor %}
+          </ul>
+      </div>
+  </div>
+
+  <table class="table table-hover small">
+      <thead class="small"><th>Task</th><th>Instruction</th><th>Actions</th></thead>
+  {% for wis in  woQry.wi.all%}
+  {% for wi in wis.tasks.all %}
+  <tr class="small"><td>{{wis.name}}</td><td>{{wi.name}}</td><td>{{wi.description}}</td></tr>  
+  {% endfor %}
+  {% endfor %}
+  </table>
+
+  <p class="small m-0">Resources</p>
+  <ul class="list-group list-group-horizontal mb-3 small">
+      {% for r in  woQry.resources.all%}<li class="list-group-item small p-1">{{r.name}} {{r.lastname}}</li>{% endfor %}
+  </ul>
+
+  <div class="row">
+      <div class="col-3">
+          <div class="form-floating mb-3">
+              <input type="text" class="form-control" id="name" value="{{woQry.get_status_display}}" disabled>
+              <label for="floatingInput">Status</label>
+          </div>
+      </div>
+      <div class="col-3">
+          <form method="get" action="/PLAN/task">
+              {% if woQry.status == "PL" %}
+              <input type="hidden" name="taskId" value="{{woQry.id}}"/>
+              <input type="hidden" name="action" value="changeStatus"/>
+              <input type="hidden" name="status" value="OP"/>
+              <button type="submit" class="btn btn-success" data-bs-dismiss="modal">Open</button>
+              {% elif woQry.status == "OP" %}
+              <input type="hidden" name="taskId" value="{{woQry.id}}"/>
+              <input type="hidden" name="action" value="changeStatus"/>
+              <input type="hidden" name="status" value="CL"/>
+              <button type="submit" class="btn btn-danger" data-bs-dismiss="modal">Close</button>
+              {% else %}
+              <button type="button" class="btn btn-danger">Close</button>
+              {% endif %}
+          </form>
+      </div>
+  </div>
+  <div class="form-floating mb-3">
+      <input type="text" class="form-control" id="name" value="{{woQry.get_type_display}}" disabled>
+      <label for="floatingInput">Type</label>
+  </div>
+
+
+
+</div>

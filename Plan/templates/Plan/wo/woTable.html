@@ -1,0 +1,77 @@
+
+{% if show == "all" %}
+    <table class="table table-striped small">
+        <thead>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Assets</th>
+            <th>Work Istructions</th>
+            <th>Resources</th>
+            <th>Parts</th>   
+            <th>Tools</th>  
+            <th>Type</th>
+            <th>Status</th>
+        </thead>
+        {% for q in  woQry %}
+            <tr class="small" hx-get="/PLAN/modal?modal=wo&id={{q.id}}"  hx-target="#dialog">
+                <td>{{q.name}}</td>
+                <td>{{q.description}}</td>
+            
+                <td><table class="ptSubTable">
+                    {% for m in q.asset.all %}
+                    <tr><td>{{m.name}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.wi.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.resources.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.parts.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>   
+                
+                <td><table class="ptSubTable">
+                    {% for m in q.tools.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>  
+        
+                <td>{{q.type}}</td>
+                <td>{{q.status}}</td> 
+            </tr>
+        {% endfor %}
+        
+    </table>
+{% endif %}
+
+{% if show == "list" %}
+    <table class="table table-hover">
+        <thead>
+            <th>Name</th>
+            <th>Resources</th>
+    </thead>
+        {% for q in  woQry %}
+            <tr hx-get="/PLAN/modal?modal=wo&id={{q.id}}" hx-target="#dialog">
+                <td>{{q.name}}</td>
+                <td><table>
+                    {% for m in q.resources.all %}
+                    <tr><td class="small">{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+            </tr>
+        {% endfor %}
+        
+    </table>
+{% endif %}

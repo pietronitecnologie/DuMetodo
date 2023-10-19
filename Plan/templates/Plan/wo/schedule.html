@@ -1,0 +1,65 @@
+{% extends "Plan/base.html" %}
+
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+
+{% block content %}
+
+    <table class="table table-striped small">
+        <thead>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Assets</th>
+            <th>Work Istructions</th>
+            <th>Resources</th>
+            <th>Parts</th>   
+            <th>Tools</th>  
+            <th>Type</th>
+            <th>Status</th>
+            <th>Scheduler</th>
+        </thead>
+        {% for q in  woQry %}
+            <tr class="small">
+                <td>{{q.name}}</td>
+                <td>{{q.description}}</td>
+            
+                <td><table class="ptSubTable">
+                    {% for m in q.asset.all %}
+                    <tr><td>{{m.name}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.wi.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.resources.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>
+        
+                <td><table class="ptSubTable">
+                    {% for m in q.parts.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>   
+                
+                <td><table class="ptSubTable">
+                    {% for m in q.tools.all %}
+                    <tr><td>{{m}}</td></tr>
+                    {% endfor %}
+                </table></td>  
+                <td>{{q.type}}</td>
+                <td>{{q.status}}</td>
+                <td>{{q.scheduler}}</td>  
+            </tr>
+        {% endfor %}
+        
+    </table>
+
+
+{% endblock %}
+

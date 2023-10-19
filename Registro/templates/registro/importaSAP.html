@@ -1,0 +1,21 @@
+{% extends "registro/base.html" %}
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+{% block content %}
+  <form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="row m-2">
+        <div class="col-md-6 col-xs-12">
+          <div class="x_panel">
+            <div class="x_content">
+              <div class="col-md-8 col-sm-12 col-xs-12 form-group">      
+              </div>
+                    <input type="file" name="myfile" class="form-control">
+                             <button type="submit" class="btn btn-success my-2" >Upload Data</button> 
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  </form>   
+{% endblock %}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+<title>METODO</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load bootstrap5 %}
+{% bootstrap_css %}
+{% bootstrap_javascript %}
+<link rel="stylesheet" href="{% static 'metodo.css' %}">
+<script src="{% static 'htmx.min.js' %}"></script>
+<script src="{% static 'jquery.min.js' %}"></script>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-sm navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="javascript:void(0)">{% block title %}METODO{% endblock %}</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mynavbar">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mynavbar">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Geko</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="/REPORTS/suddivisione">Suddivisione</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/statistiche">Statistiche</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/produzione">Produzione</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Tools</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=montaggio">Etichette Montaggio</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=sciolti">Etichette Sciolti</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=contolavoro">Etichette Conto Lavoro</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=schindler">Etichette Schindler</a></li>
+            <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=altro">Etichette Altro</a></li>
+          </ul>
+        </li>
+        {% if user.is_authenticated%}
+        <li class="nav-item">
+          <a class="nav-link" href="/logout/REPORTS">Logout</a>     
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+
+<!-- Page content -->
+<div class="container-fluid">
+    {% block content %}{% endblock %}
+  
+<!-- End Page Content -->
+</div>
+
+
+</body>
+</html>
