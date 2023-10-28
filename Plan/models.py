@@ -19,8 +19,6 @@ LIST_TSK_TYPES =[
 
 
 LIST_WO_TYPES =[
-    ("CM", "Production Order"),
-    ("BA", "Production Batch"),
     ("MA", "Maintenance"),
     ("QA", "Qualita")
 ]
@@ -36,6 +34,7 @@ LIST_STATUS =[
     ("CL", "Closed"),
     ("PL", "Planned"),
 ]
+
 
 class Resource(models.Model):
     name = models.CharField(_("Name"), max_length=50)
@@ -276,4 +275,3 @@ class Comments(models.Model):
     def get_absolute_url(self):
         return reverse("Comments_detail", kwargs={"pk": self.pk})
 
-    

@@ -17,17 +17,21 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.auth import views as auth_views 
+from Permission import views as permission_views
 
 urlpatterns = [
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
     path('logout/REGISTRO', auth_views.LogoutView.as_view(template_name='registration/logoutREGISTRO.html'), name='logout'),
     path('logout/REPORTS', auth_views.LogoutView.as_view(template_name='registration/logoutREPORTS.html'), name='logout'),
     path('logout/PLAN', auth_views.LogoutView.as_view(template_name='registration/logoutPLAN.html'), name='logout'),
+    path('logout/TIMBRATURA', auth_views.LogoutView.as_view(template_name='registration/logoutTIMBRATURA.html'), name='logout'),
 
     path('accounts/', include('django.contrib.auth.urls')),
     path('PLAN/', include("Plan.urls")),
     path('REPORTS/', include("Reports.urls")),
     path('REGISTRO/', include("Registro.urls")),
     path('PERMISSION/', include("Permission.urls")),
+    path('TIMBRATURA/', include("Timbratura.urls")),
+    path('', permission_views.home , name="home"),
     path('admin/', admin.site.urls),
 ]

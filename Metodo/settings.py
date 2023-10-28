@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "Reports",
     "Registro",
     "Permission",
+    "Timbratura",
     "bootstrap5",
     "django_tables2"
 ]
@@ -98,6 +99,10 @@ DATABASES = {
     'db_Registro': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'Registro.sqlite3',
+    },
+    'db_Timbratura': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'Timbratura.sqlite3',
     }
 }
 
@@ -111,6 +116,7 @@ DATABASE_APPS_MAPPING = {
     'Plan': 'db_Plan',
     'Reports': 'db_Reports',
     'Registro': 'db_Registro',
+    'Timbratura': 'db_Timbratura',
 }
 
 
@@ -150,7 +156,6 @@ USE_TZ = True
 STATIC_ROOT = '/home/ubuntu/Metodo/Metodo/static'
 STATIC_URL = '/static/'
 STATICFILES_DIRS = (
-    os.path.join(BASE_DIR, 'Metodo/static'),
 )
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

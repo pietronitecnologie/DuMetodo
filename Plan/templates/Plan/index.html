@@ -71,40 +71,6 @@
     {% endif %}
     {% endfor %}
     </div>
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm" id="locationp" ondrop="drop(event)" ondragover="allowDrop(event)">
-      <span class="badge bg-success w-100 mb-1 shadow-sm">Produzione</span>
-    {% for w in wo %}
-    {% if w.type == "CM" or w.type == "BA" %}
-    {% if not w.status == "CL" %}
-      <div class="ptTask ptProd shadow-sm" id="task{{w.id}}" draggable="true" ondragstart="drag(event)">
-        <h6 class="mb-1 p-1  bg-success rounded small text-light">{{w.name}}</h6>
-        <div class="mh-100px text-start m-0 ps-1 overflow-hidden"
-          hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=wo" 
-          hx-target="#dialog"
-          hx-trigger="click" >{{w.description|linebreaksbr}}</div>
-        <div class="text-start m-0 ps-1">
-          {% if not w.resources.all %}
-          <span 
-          hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-          hx-target="#dialog-lg"
-          hx-trigger="click" 
-          class="badge rounded-pill bg-success m-1">ADD
-          </span>
-          {% endif %}
-          {% for r in w.resources.all %}
-            <span 
-              hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-              hx-target="#dialog"
-              hx-trigger="click" 
-              class="badge rounded-pill bg-light text-dark m-1">{{r.sigle}}
-            </span>
-            {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-    {% endif %}
-    {% endfor %}
-    </div>
   </div>
 </div>
 

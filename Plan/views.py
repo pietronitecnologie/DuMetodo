@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect
-from .models import WorkOrder, Resource, WorkOrderSchedule, Asset, Location
+from .models import WorkOrder, Resource, WorkOrderSchedule, Asset, Location, Comments
 import xlsxwriter
 from django.http import HttpResponse
 import datetime
@@ -68,8 +68,10 @@ def modal(request):
         id = request.GET.get("id")
         print(id)
         qry = WorkOrder.objects.get(id = id)
+        cmts = Comments.objects.filter(wo_ref = qry)
         context = {
             "woQry":qry,
+            "cmts": cmts,
         }
         return render(request, "Plan/wo/woModal.html", context)
     
@@ -157,3 +159,4 @@ def assetMain(request):
     }
 
     return render(request, "Plan/asset/assetMain.html", context)
+

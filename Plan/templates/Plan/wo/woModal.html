@@ -79,6 +79,13 @@
       <label for="floatingInput">Type</label>
   </div>
 
+    <table class="table table-hover small">
+    <thead class="small"><th>Info</th><th>Comments</th></thead>
+    {% for c in cmts%}
+    <tr class="small"><td>{{c.author}} - {{c.date_comment}}</td><td>{{c.text}}</td></tr>  
+    {% endfor %}
+    </table>
 
+    <textarea  class="form-control" id="comment" > </textarea>
 
 </div>

@@ -10,5 +10,6 @@ urlpatterns = [
     path('wo/schedule', views.woSchedule, name="woSchedule"),
     path('task', views.tasksOperations, name="taskOperation"),
     path('develop', views.develop, name = "develop"),
-    path('asset', views.assetMain, name="asset")
+    path('asset', views.assetMain, name="asset"),
+    
 ]
