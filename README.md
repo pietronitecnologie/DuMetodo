@@ -8,3 +8,7 @@ Quality and Production planning
 
 ## REPORTS
 Portal where all data are shown and exported in different portals.
+
+
+## TIMBRATURA
+Softwre to count time spent from an employee on a specific locaion.
