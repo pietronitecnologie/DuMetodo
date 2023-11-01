@@ -1,0 +1,21 @@
+{% extends "timbratura/base.html" %}
+
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+{% block content %}
+
+  <h1>Timbratura per {{ user }}</h1>
+  <form id="add-form" method="post" hx-post="{% url 'timbratura-create' %} "  hx-trigger="submit" hx-target="#results-box">
+    {% csrf_token %}
+    <div class="mb-3">
+       <label for="id_location" class="form-label">Location</label>
+       {{ form.location }}
+       <label for="id_resource" class="form-label">Utente</label>
+       {{ form.resource }}
+    </div>
+    <input class="btn btn-primary" type="submit" value="Timbra" form="add-form">
+ </form>
+</div>
+
+<div id="results-box"></div>
+{% endblock %}

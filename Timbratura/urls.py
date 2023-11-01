@@ -1,7 +1,7 @@
 from django.urls import path
-
-from . import views
+from .views import *
 
 urlpatterns = [
-    path('', views.timbratura, name="timbratura")
+    path('', TimbraturaView, name='timbratura'),
+    path('timbratura/create/', create_timbratura, name='timbratura-create'),
 ]

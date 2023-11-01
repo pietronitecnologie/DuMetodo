@@ -10,7 +10,6 @@
 {% bootstrap_javascript %}
 <link rel="stylesheet" href="{% static 'metodo.css' %}">
 <script src="{% static 'htmx.min.js' %}"></script>
-<script src="{% static 'html5-qrcode.min.js' %}"></script>
 
 </head>
 <body>
@@ -24,9 +23,6 @@
     </button>
     <div class="collapse navbar-collapse" id="mynavbar">
       <ul class="navbar-nav me-auto">
-        <li class="nav-item">
-          <a class="nav-link" href="">SCANNER</a>
-        </li>
         {% if user.is_authenticated%}
         <li class="nav-item">
           <a class="nav-link" href="/logout/TIMBRATURA">Logout</a>     

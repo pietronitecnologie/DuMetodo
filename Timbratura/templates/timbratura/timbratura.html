@@ -7,9 +7,6 @@
 
 <div class="container-fluid">
   
-  <div class="m-2" style="width: 500px" id="reader"></div>
-
-  <div class="m-2" id="results"></div>
 
 </div>
 
@@ -33,25 +30,5 @@
   })
 </script>
 
-
-<script>
-       
-  function onScanSuccess(decodedText, decodedResult) {
-      // Handle on success condition with the decoded text or result.
-      console.log(`Scan result: ${decodedText}`, decodedResult);
-      document.getElementById("results").innerHTML = decodedText + " - " + decodedResult 
-      html5QrcodeScanner.clear();
-      // ^ this will stop the scanner (video feed) and clear the scan area.
-  }
-
-  function onScanError(errorMessage) {
-    // handle on error condition, with error message
-  }
-
-  var html5QrcodeScanner = new Html5QrcodeScanner(
-      "reader", { fps: 10, qrbox: 250, FacingMode: { exact: "environment"}});
-  html5QrcodeScanner.render(onScanSuccess, onScanError);
-
-</script>
 {% endblock %}
 

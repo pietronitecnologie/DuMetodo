@@ -1,6 +1,7 @@
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from django.contrib.auth.models import User
 
 # Create your models here.
 LIST_POSITIONS =[
@@ -41,11 +42,13 @@ class Resource(models.Model):
     lastname = models.CharField(_("Last Name"), max_length=50)
     position = models.CharField(_("Position"), max_length=50, choices=LIST_POSITIONS)
     code = models.CharField(_("Code"), max_length=50, unique=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, verbose_name=_("User"), null=True)
+
 
     class Meta:
         verbose_name = _("Resource")
         verbose_name_plural = _("Resources")
-        app_label = 'Plan'
+        app_label = "Plan"
 
     def __str__(self):
         return self.name or ''
@@ -160,7 +163,7 @@ class Location(models.Model):
     site = models.ForeignKey(Site, verbose_name=_("Site"), on_delete=models.DO_NOTHING)
     area = models.CharField(_("Area"), max_length=50)
     path = models.ForeignKey(locPath, related_name="Path", verbose_name=_("Path"), on_delete=models.DO_NOTHING)
-    parentPath = models.ForeignKey(locPath, related_name="Parent_Path", verbose_name=_("Parent Path"), on_delete=models.DO_NOTHING)
+    parentPath = models.ForeignKey(locPath, related_name="Parent_Path", verbose_name=_("Parent Path"), on_delete=models.DO_NOTHING, null=True)
     class Meta:
         verbose_name = _("Location")
         verbose_name_plural = _("Locations")

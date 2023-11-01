@@ -88,35 +88,28 @@ DATABASES = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
     },
-    'db_Plan': {
+    'Metodo': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'Plan.sqlite3',
-    },
-    'db_Reports': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'Reports.sqlite3',
+        'NAME': BASE_DIR / 'Metodo.sqlite3',
     },
     'db_Registro': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'Registro.sqlite3',
     },
-    'db_Timbratura': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'Timbratura.sqlite3',
-    }
+
 }
 
 DATABASE_APPS_MAPPING = {
-    'contenttypes': 'default',
-    'auth': 'default',
-    'admin': 'default',
-    'sessions': 'default',
-    'messages': 'default',
-    'staticfiles': 'default',
-    'Plan': 'db_Plan',
-    'Reports': 'db_Reports',
+    'contenttypes': 'Metodo',
+    'auth': 'Metodo',
+    'admin': 'Metodo',
+    'sessions': 'Metodo',
+    'messages': 'Metodo',
+    'staticfiles': 'Metodo',
+    'Plan': 'Metodo',
+    'Reports': 'Metodo',
     'Registro': 'db_Registro',
-    'Timbratura': 'db_Timbratura',
+    'Timbratura': 'Metodo',
 }
 
 
@@ -156,6 +149,7 @@ USE_TZ = True
 STATIC_ROOT = '/home/ubuntu/Metodo/Metodo/static'
 STATIC_URL = '/static/'
 STATICFILES_DIRS = (
+    BASE_DIR / "Metodo/static",
 )
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
