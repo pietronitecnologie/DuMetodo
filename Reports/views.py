@@ -236,3 +236,55 @@ def Actions(request):
         "app": "REPORTS",
     }
     return render(request, "Reports/index.html", context)
+
+
+def commessa(request):
+    context = {
+        "site": "Metodo",
+         "app": "REPORTS",
+    }
+
+    if request.GET.get("dateIn") and request.GET.get("dateOut"):
+        
+        qry = statisticheDiProduzione(request.GET.get("dateIn"),request.GET.get("dateOut"))
+
+        dict = {}
+        for elem in qry:
+            if elem[0] not in dict:
+                dict[elem[0]] = []
+            dict[elem[0]].append(elem[1:])
+
+        context = {
+            "site": "Metodo",
+            "app": "REPORTS",
+            "qry": qry,
+            "dict": dict,
+            "dateIn": request.GET.get("dateIn"),
+            "dateOut": request.GET.get("dateOut")
+        }
+
+        if request.GET.get("export"):
+
+            # create the HttpResponse object ...
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = "attachment; filename=Produzione.xlsx"
+            
+            wb = xlsxwriter.Workbook(response, {'in_memory': True})
+            ws = wb.add_worksheet()
+
+            header = ["Ordine","Articolo", "Variante", "Quantita", "Status", "Prezzo", "Consegna", "Prezzo Totale"]
+            for col, h in enumerate(header):
+                ws.write(0,col,h)
+
+            for row, datarow in enumerate(qry):
+                for col, data in enumerate(datarow):
+                    if type(data) == datetime.date or type(data) == datetime.time:
+                        format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+                        ws.write(row+1,col,data,format2)
+                    else:
+                        ws.write(row+1,col,data)
+            
+            wb.close()
+            return response
+
+    return render(request, "Reports/statistiche/produzione.html", context)
