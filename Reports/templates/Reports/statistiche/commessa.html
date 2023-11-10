@@ -23,45 +23,34 @@
     <div class="col">Stato</div>
     <div class="col">Prezzo</div>
     <div class="col">Data Consegna</div>
-    <div class="col">Prezzo Totale</div>
   </div>
   
-  {% for key, value in dict.items %}
-  <div class="row">
-    <div class="col bg-light small p-2">{{key}} 
-      <button class="btn btn-outline-primary ms-2 p-1" type="button" data-bs-toggle="collapse" data-bs-target="#data-{{key}}" aria-expanded="false" aria-controls="data-{{key}}">
-        Show Data
-      </button>
-    </div>
-  </div>
-  <div class="row collapse small pd-1" id="data-{{key}}">
-    {% for rows in value %}
+    {% for rows in qry %}
       <div class="row small pd-1">
-        <div class="col" >{{key}}</div>
           {% for i in rows%}
           <div class = "col">{{i}}</div>
           {% endfor %}
       </div>
     {% endfor %}
-  </div>
-  {% endfor %}
-</div>
 
 {% else %}
 
 <div class="row m-2">
   <div class="col-md-4">
 <h3>Ricerca per Articolo</h3>
-<form action="/REPORTS/produzione" method="get" class="form">
+<form action="/REPORTS/commessa" method="get" class="form">
 
-  <label for="testo">Testo</label>
+  <label for="testo">Testo da Ricercare</label>
   <input type="text" class="form-control" id="testo" name="testo">
-  <label >Articolo</label>
+  <br />
+  <label >Ultimi 10 Risultati</label>
   <input type="checkbox" class="form-check-input" id="lastTen" name="lastTen">
-
+  <br />
   <label >Articolo</label>
   <input type="checkbox" class="form-check-input" id="articolo" name="articolo"  checked>
   
+  <br />
+  <input type="submit" value="Cerca">
 </form>
 </div>
 </div>

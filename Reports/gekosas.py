@@ -156,3 +156,20 @@ def statisticheDiProduzione(dateIn,dateOut):
     dataBase.close()
     return myresult
     pass
+
+def getCommesse(testo):
+    dataBase = mysql.connector.connect(
+        host ="gekosas.it",
+        user ="gekosas_RoccoMySql",
+        passwd ="NelMezzoDelCammin"
+    )
+ 
+    cursorObject = dataBase.cursor()
+    qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Cod_art='"+testo+"' order by cons_date desc limit 10;"
+    cursorObject.execute(qry)
+    
+    myresult = cursorObject.fetchall()
+    
+    dataBase.close()
+    return myresult
+    pass
