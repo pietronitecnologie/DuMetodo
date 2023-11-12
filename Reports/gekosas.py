@@ -157,7 +157,14 @@ def statisticheDiProduzione(dateIn,dateOut):
     return myresult
     pass
 
-def getCommesse(testo):
+def getCustomQuery(testo, criterio, len):
+
+    if criterio == "articolo":
+        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Cod_art='"+testo+"' order by cons_date desc limit "+len+";"
+    if criterio == "commessa":
+        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Ord_num='"+testo+"' order by cons_date desc limit "+len+";"
+
+    print(qry)
     dataBase = mysql.connector.connect(
         host ="gekosas.it",
         user ="gekosas_RoccoMySql",
@@ -165,7 +172,7 @@ def getCommesse(testo):
     )
  
     cursorObject = dataBase.cursor()
-    qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Cod_art='"+testo+"' order by cons_date desc limit 10;"
+
     cursorObject.execute(qry)
     
     myresult = cursorObject.fetchall()

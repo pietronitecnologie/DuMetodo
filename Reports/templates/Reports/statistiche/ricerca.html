@@ -37,19 +37,26 @@
 
 <div class="row m-2">
   <div class="col-md-4">
-<h3>Ricerca per Articolo</h3>
-<form action="/REPORTS/commessa" method="get" class="form">
+<h3>Ricerca Personalizzata</h3>
+<form action="/REPORTS/ricerca" method="get" class="form">
 
-  <label for="testo">Testo da Ricercare</label>
-  <input type="text" class="form-control" id="testo" name="testo">
-  <br />
-  <label >Ultimi 10 Risultati</label>
-  <input type="checkbox" class="form-check-input" id="lastTen" name="lastTen">
-  <br />
-  <label >Articolo</label>
-  <input type="checkbox" class="form-check-input" id="articolo" name="articolo"  checked>
+  <div class="form-floating mb-3">
+    <input type='text' name="testo" id='testo' class="form-control">
+    <label for="testo" class="form-label">Testo da Ricercare</label>
+  </div>
+
+  <div class="form-floating mb-3">
+    <input type='text' id='n_risultati' value="100" class="form-control" name="len">
+    <label for="n_risultati" class="form-label">Numero di Risultati</label>
+  </div>
   
-  <br />
+  <div class="form-check">
+    <input class="form-check-input" type="radio" id="r_articolo" name="campo" value="articolo">
+    <label for="r_articolo">Articolo</label><br>
+    <input class="form-check-input" type="radio" id="r_commessa" name="campo" value="commessa">
+    <label for="r_commessa">Commessa</label><br>
+  </div>
+  
   <input type="submit" value="Cerca">
 </form>
 </div>

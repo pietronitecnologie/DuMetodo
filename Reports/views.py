@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect
-from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, consegneSciolti, consegneSchindler, suddivisioneTotale, statisticheTotale, syncOrdini, statisticheDiProduzione, getCommesse
+from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, consegneSciolti, consegneSchindler, suddivisioneTotale, statisticheTotale, syncOrdini, statisticheDiProduzione, getCustomQuery
 import xlsxwriter
 from django.http import HttpResponse
 from datetime import datetime
@@ -238,7 +238,7 @@ def Actions(request):
     return render(request, "Reports/index.html", context)
 
 
-def commessa(request):
+def ricerca(request):
     context = {
         "site": "Metodo",
          "app": "REPORTS",
@@ -246,7 +246,7 @@ def commessa(request):
 
     if request.GET.get("testo"):
         
-        qry = getCommesse(request.GET.get("testo"))
+        qry = getCustomQuery(request.GET.get("testo"), request.GET.get("campo"), request.GET.get("len"))
 
         dict = {}
         for elem in qry:
@@ -262,4 +262,4 @@ def commessa(request):
             "testo": request.GET.get("testo"),
         }
 
-    return render(request, "Reports/statistiche/commessa.html", context)
+    return render(request, "Reports/statistiche/ricerca.html", context)
