@@ -160,9 +160,9 @@ def statisticheDiProduzione(dateIn,dateOut):
 def getCustomQuery(testo, criterio, len):
 
     if criterio == "articolo":
-        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Cod_art='"+testo+"' order by cons_date desc limit "+len+";"
+        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Cod_art like '"+testo+"' order by cons_date desc limit "+len+";"
     if criterio == "commessa":
-        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Ord_num='"+testo+"' order by cons_date desc limit "+len+";"
+        qry = "select Ord_num,Cod_art, Variante, Quant, Status, Prezzo_fin, Cons_date from gekosas_1102815production.inc_ord where Ord_num like '"+testo+"' order by cons_date desc limit "+len+";"
 
     print(qry)
     dataBase = mysql.connector.connect(
