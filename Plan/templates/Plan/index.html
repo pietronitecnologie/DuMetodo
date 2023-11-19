@@ -7,17 +7,24 @@
 
 <div class="container-fluid">
   <div class="row">
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm" id="locationm" ondrop="drop(event)" ondragover="allowDrop(event)">
-      <span class="badge bg-primary w-100 mb-1 shadow-sm">Qualità</span>
+    <div class="col m-2 p-1 ptBoardColumn shadow-sm">
+      <span class="badge bg-secondary w-100 mb-1 shadow-sm">Work Orders</span>
       {% for w in wo %}
-      {% if w.type == "QA" and not w.status == "CL" %}
-        <div class="ptTask ptQual shadow-sm" id="task{{w.id}}" draggable="true" ondragstart="drag(event)">
-          <h6 class="mb-1 p-1 bg-primary rounded small text-light"><b>{{w.name}}</b></h6>
-          <div class="mh-100px text-start m-0 ps-1 overflow-hidden"
+      {% if  not w.status == "CL" %}
+        <div class="shadow-sm row" id="task{{w.id}}">
+          {% if w.type == "QA"%}
+            <div class="mb-1 p-1 bg-primary text-light float-start" style="width: 10px; height: 40px;">
+            </div>
+          {% else %}
+            <div class="mb-1 p-1 bg-manutenzione text-light float-start" style="width: 10px; height: 40px;">
+          </div>
+          {% endif %}
+          <div class="mb-1 p-1 small col"
           hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=wo" 
           hx-target="#dialog"
-          hx-trigger="click" >{{w.description|linebreaksbr}}</div>
-          <div class="text-start m-0 ps-1">
+          hx-trigger="click"
+          ><b>{{w.name}}</b></div>
+          <div class="text-start m-0 ps-1 col-3">
             {% if not w.resources.all %}
             <span 
             hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
@@ -39,37 +46,11 @@
         {% endif %}
       {% endfor %}
     </div>
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm" id="locationq" ondrop="drop(event)" ondragover="allowDrop(event)">
-      <span class="badge bg-manutenzione w-100 mb-1 shadow-sm">Manutenzione</span>
-      {% for w in wo %}
-      {% if w.type == "MA" and not w.status == "CL" %}
-        <div class="ptTask ptMaint shadow-sm" id="task{{w.id}}" draggable="true" ondragstart="drag(event)">
-          <h6 class="mb-1 p-1 bg-manutenzione rounded small text-light"><b>{{w.name}}</b></h6>
-          <div class="mh-100px text-start m-0 ps-1 overflow-hidden"
-          hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=wo" 
-          hx-target="#dialog"
-          hx-trigger="click" >{{w.description|linebreaksbr}}</div>
-          <div class="text-start m-0 ps-1">
-            {% if not w.resources.all %}
-            <span 
-            hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-            hx-target="#dialog"
-            hx-trigger="click" 
-            class="badge rounded-pill bg-success m-1">ADD
-            </span>
-            {% endif %}
-            {% for r in w.resources.all %}
-            <span 
-              hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-              hx-target="#dialog"
-              hx-trigger="click" 
-              class="badge rounded-pill bg-light text-dark m-1">{{r.sigle}}
-            </span>
-            {% endfor %}
-          </div>
-        </div>
-    {% endif %}
-    {% endfor %}
+    <div class="col m-2 p-1 ptBoardColumn shadow-sm"> 
+      Month Rate {{ compl}} <br />
+      Ordini Chiusi {{ wocl.count}} <br />
+      Ordini Programmati {{ wopl.count}} <br />
+      Ordini in Corso {{ woop.count}} <br />
     </div>
   </div>
 </div>
@@ -77,23 +58,6 @@
 <div id="modal" class="modal fade">
   <div id="dialog" class="modal-dialog modal-lg" hx-target="this"></div>
 </div>
-
-
-<script>
-    function allowDrop(ev) {
-      ev.preventDefault();
-    }
-    
-    function drag(ev) {
-      ev.dataTransfer.setData("text", ev.target.id);
-    }
-    
-    function drop(ev) {
-      ev.preventDefault();
-      var data = ev.dataTransfer.getData("text");
-      ev.target.appendChild(document.getElementById(data));
-    }
-</script>
 
 <script>
   const modal = new bootstrap.Modal(document.getElementById("modal"))

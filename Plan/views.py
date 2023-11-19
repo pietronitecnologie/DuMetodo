@@ -13,10 +13,21 @@ def isGeko(user):
 @login_required
 def index(request):
     wo = WorkOrder.objects.all()
+    wocl = WorkOrder.objects.filter(status = "CL")
+    wopl = WorkOrder.objects.filter(status = "PL")
+    woop = WorkOrder.objects.filter(status = "OP")
+
+    #TODO: Rifare il conto del complaiance solo dell'ultimo mese.
+    compl = wocl.count() / wo.count()
+    
     context = {
         "site": "Metodo",
         "app": "PLAN",
         "wo": wo,
+        "wocl": wocl,
+        "woop": woop,
+        "wopl": wopl,
+        "compl": compl
     }
 
     return render(request, "Plan/index.html", context)
