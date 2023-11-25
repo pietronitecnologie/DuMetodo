@@ -7,7 +7,7 @@
 
 <div class="container-fluid">
   <div class="row">
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm">
+    <div class="col-3 m-2 p-1 ptBoardColumn shadow-sm">
       <span class="badge bg-secondary w-100 mb-1 shadow-sm">Work Orders</span>
       {% for w in wo %}
       {% if  not w.status == "CL" %}
@@ -46,11 +46,25 @@
         {% endif %}
       {% endfor %}
     </div>
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm"> 
-      Month Rate {{ compl}} <br />
-      Ordini Chiusi {{ wocl.count}} <br />
-      Ordini Programmati {{ wopl.count}} <br />
-      Ordini in Corso {{ woop.count}} <br />
+    <div class="col m-2 p-1 ptBoardColumn shadow-sm">
+      <div class="m-2 p-1" style="max-height: 50px"> 
+        <button type="button" class="btn btn-primary">
+          Month Rate  <span class="badge text-bg-secondary">{{ compl}}</span>
+        </button>
+        <button type="button" class="btn btn-primary">
+          Ordini Chiusi   <span class="badge text-bg-secondary">{{ wocl.count}} </span>
+        </button>
+        <button type="button" class="btn btn-primary">
+          Ordini Programmati   <span class="badge text-bg-secondary">{{ wopl.count}} </span>
+        </button>
+        <button type="button" class="btn btn-primary">
+          Ordini in Corso <span class="badge text-bg-secondary">{{ woop.count}}</span>
+        </button>
+      </div>
+
+      <div class="m-2 p-1 mt-3"> 
+        <div hx-get="/TIMBRATURA?path=GK01-IN&mode=clean" hx-trigger="load delay:1s"></div>
+      </div>
     </div>
   </div>
 </div>

@@ -25,6 +25,9 @@ def TimbraturaView(request):
                 "site": "Metodo",        
                 "app": "TIMBRATURA",}
     
+    if request.GET.get("mode") == "clean":
+        return render(request, 'timbratura/timbratura_form_clean.html', context)    
+
     return render(request, 'timbratura/timbratura_form.html', context)
 
 @user_passes_test(isGeko)
