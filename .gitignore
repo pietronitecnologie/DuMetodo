@@ -5,3 +5,5 @@ Timbratura/migrations/
 *.sqlite3
 *.pyc
 */__pycache__/
+*.ppk
+*.pem
