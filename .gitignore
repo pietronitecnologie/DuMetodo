@@ -4,3 +4,4 @@ Repors/migrations/
 Timbratura/migrations/
 *.sqlite3
 *.pyc
+*/__pycache__/
