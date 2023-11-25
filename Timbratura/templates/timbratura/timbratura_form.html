@@ -5,14 +5,17 @@
 {% block content %}
 <div class="container-fluid">
   <h1>Timbratura per {{ location }}</h1>
-  <form id="add-form" method="post" hx-post="{% url 'timbratura-create' %} "  hx-trigger="submit" hx-target="#results-box">
+  <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#indicator">
     {% csrf_token %}
     <div class="form-floating mb-3">
-         <input type='text' id='id_resource' placeholder="Nome Utente" class="form-control">
-         <label for="id_resource" class="form-label">Utente</label>
+         <input type='text' name='resource' placeholder="Nome Utente" class="form-control">
+         <label for="resource" class="form-label">Utente</label>
+         <input type='hidden' name='location' value="{{location}}" class="form-control">
     </div>
-    <input class="btn btn-primary" type="submit" value="Timbra" form="add-form">
+    <input class="btn btn-primary" type="submit" value="Timbra">
  </form>
 </div>
 
+
+<div id="response"> </div>
 {% endblock %}
