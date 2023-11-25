@@ -1,0 +1,6 @@
+Plan/migrations/
+Registro/migrations/
+Repors/migrations/
+Timbratura/migrations/
+*.sqlite3
+*.pyc
