@@ -21,7 +21,7 @@ def TimbraturaView(request):
         location = 'GK01-IN'
 
     context = { 'user': request.user, 
-                'location':location,     
+                'location':location,
                 "site": "Metodo",        
                 "app": "TIMBRATURA",}
     

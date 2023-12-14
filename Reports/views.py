@@ -3,7 +3,9 @@ from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, cons
 import xlsxwriter
 from django.http import HttpResponse
 from datetime import datetime
-
+from Plan.models import Resource
+from Timbratura.models import Timbratura
+from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 
 def isGeko(user):
@@ -263,3 +265,55 @@ def ricerca(request):
         }
 
     return render(request, "Reports/statistiche/ricerca.html", context)
+
+from django.db.models.functions import Trunc
+from django.db.models import Min
+
+def timbrature(request):
+    context = {
+        "site": "Metodo",
+        "app": "REPORTS",
+    }
+
+    if request.GET.get("type")=="tabulati":
+        rs = Resource.objects.all()
+        context = {
+            "site": "Metodo",
+            "app": "REPORTS",
+            "resources": rs,
+        }
+
+    if request.GET.get("action")=="stamps":
+        
+        sd = request.GET.get("startDate", None)
+        ed = request.GET.get("endDate", None)
+
+        group = request.GET.get("group",None)
+        r = []
+        tb = []
+        if group == "stamps":
+            r = Resource.objects.get(id = request.GET.get("resource", None))
+            tb = Timbratura.objects.filter(date__range=[sd,ed], resource=r)
+        elif group == "inout":
+            r = Resource.objects.get(id = request.GET.get("resource", None))
+            tb = Timbratura.objects.filter(date__range=[sd,ed], resource=r)
+            tb = tb.annotate(day=Trunc('date','day')).values("day") \
+                .annotate(last_dt=Max('date'))\
+                .annotate(least_dt=Min('date'))\
+                .values('least_dt', 'last_dt')
+            #TODO: INSERIRE LA DIFFERENZA TRA MIN E MAX.
+        elif group == "areas":
+            pass
+            #TODO: INSERIRE IL GROUP BY AREAS
+        context = {
+            "resource": r,
+            "startDate": sd,
+            "endDate": ed,
+            "timbrate": tb,
+            "group":group,
+        }
+        return render(request, "Reports/timbratura/uixTimbratura.html", context)
+            
+
+
+    return render(request, "Reports/timbratura/uiTimbratura.html", context)

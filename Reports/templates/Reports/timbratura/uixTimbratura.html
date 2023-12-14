@@ -1,0 +1,43 @@
+{% if group == 'inout'%}
+
+<table class="table">
+    <thead>
+        <th>Name</th>
+        <th>Code</th>
+        <th>Ingresso</th>
+        <th>Uscita</th>
+        
+    </thead>
+    {% for t in timbrate%}  
+    <tr>
+        <td>{{resource.name}} {{resource.lastname}}</td>
+        <td>{{resource.code}}</td>
+        <td>{{t.least_dt|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.last_dt|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.hours}}</td>
+
+    </tr>
+    {% endfor %}
+</table>
+
+{% elif group == 'stamps' %}
+<table class="table">
+    <thead>
+        <th>Name</th>
+        <th>Code</th>
+        <th>Site</th>
+        <th>Area</th>
+        <th>Date</th>
+    </thead>
+    {% for t in timbrate%}  
+    <tr>
+        <td>{{t.resource.name}} {{t.resource.lastname}}</td>
+        <td>{{t.resource.code}}</td>
+        <td>{{t.location.site}}</td>
+        <td>{{t.location.area}}</td>
+        <td>{{t.date|date:"Y-m-d H:i:s"}}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% endif %}

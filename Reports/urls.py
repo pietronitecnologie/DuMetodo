@@ -7,5 +7,6 @@ urlpatterns = [
     path('tools/consegne', views.toolsConsegne, name="toolsConsegne"),
     path('statistiche', views.statistiche,name="statistiche"),
     path('produzione', views.produzione,name="produzione"),
-    path('ricerca', views.ricerca,name="ricerca")
+    path('ricerca', views.ricerca,name="ricerca"),
+    path('timbrature', views.timbrature, name="timbrature")
 ]
