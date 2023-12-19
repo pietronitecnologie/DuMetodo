@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from .models import Timbratura
 from Plan.models import Location, Resource
 from django.contrib.auth.models import User
+from datetime import datetime
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -44,7 +45,7 @@ def create_timbratura(request):
         except Resource.DoesNotExist:
             return JsonResponse({'message': 'Invalid Resource.'})
         
-        it = Timbratura(location=l, resource = r)
+        it = Timbratura(location=l, resource = r, date = datetime.now())
         it.save()
 
         return JsonResponse({'message': 'Timbratura created successfully!'})

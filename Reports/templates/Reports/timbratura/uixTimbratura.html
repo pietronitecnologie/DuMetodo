@@ -6,16 +6,15 @@
         <th>Code</th>
         <th>Ingresso</th>
         <th>Uscita</th>
-        
+        <th>Ore</th>
     </thead>
     {% for t in timbrate%}  
     <tr>
-        <td>{{resource.name}} {{resource.lastname}}</td>
-        <td>{{resource.code}}</td>
-        <td>{{t.least_dt|date:"Y-m-d H:i:s"}}</td>
-        <td>{{t.last_dt|date:"Y-m-d H:i:s"}}</td>
-        <td>{{t.hours}}</td>
-
+        <td>{{t.resource__name}} {{t.resource__lastname}}</td>
+        <td>{{t.resource__code}}</td>
+        <td>{{t.first_timbratura|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.last_timbratura|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.time_difference}}</td>
     </tr>
     {% endfor %}
 </table>
@@ -40,4 +39,25 @@
     {% endfor %}
 </table>
 
+{% elif group == 'areas' %}
+<table class="table">
+    <thead>
+        <th>Name</th>
+        <th>Location</th>
+        <th>In</th>
+        <th>Out</th>
+        <th>Date</th>
+    </thead>
+    {% for t in timbrate%}  
+    <tr>
+        <td>{{t.resource__name}} {{t.resource__lastname}}</td>
+        <td>{{t.location__area}}</td>
+        <td>{{t.date|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.next_date|date:"Y-m-d H:i:s"}}</td>
+        <td>{{t.time_spent}}</td>
+    </tr>
+    {% endfor %}
+</table>
+
 {% endif %}
+

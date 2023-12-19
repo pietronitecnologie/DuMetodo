@@ -6,7 +6,8 @@ from Plan.models import Resource, Location
 class Timbratura(models.Model):
     resource = models.ForeignKey(Resource, verbose_name=_("Resources"), on_delete=models.DO_NOTHING)
     location = models.ForeignKey(Location, verbose_name=_("Location"), on_delete=models.DO_NOTHING)
-    date = models.DateTimeField(_("Date"), auto_now=False, auto_now_add=True)
+    date_created = models.DateTimeField(_("Date Created"), auto_now=False, auto_now_add=True)
+    date = models.DateTimeField(_("Date"), auto_now=False, auto_now_add=False, null=True)
 
     class Meta:
         verbose_name = _("timbratura")

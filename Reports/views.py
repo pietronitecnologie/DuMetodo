@@ -7,6 +7,11 @@ from Plan.models import Resource
 from Timbratura.models import Timbratura
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.db.models.functions import Trunc
+from django.db.models import Min
+from django.db.models import Subquery, OuterRef, ExpressionWrapper, F, fields
+from django.db.models import DateTimeField
+
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -239,7 +244,8 @@ def Actions(request):
     }
     return render(request, "Reports/index.html", context)
 
-
+@user_passes_test(isGeko)
+@login_required
 def ricerca(request):
     context = {
         "site": "Metodo",
@@ -266,9 +272,9 @@ def ricerca(request):
 
     return render(request, "Reports/statistiche/ricerca.html", context)
 
-from django.db.models.functions import Trunc
-from django.db.models import Min
 
+@user_passes_test(isGeko)
+@login_required
 def timbrature(request):
     context = {
         "site": "Metodo",
@@ -282,9 +288,8 @@ def timbrature(request):
             "app": "REPORTS",
             "resources": rs,
         }
-
-    if request.GET.get("action")=="stamps":
-        
+ 
+    if request.GET.get("action")=="stamps":  
         sd = request.GET.get("startDate", None)
         ed = request.GET.get("endDate", None)
 
@@ -292,19 +297,89 @@ def timbrature(request):
         r = []
         tb = []
         if group == "stamps":
-            r = Resource.objects.get(id = request.GET.get("resource", None))
-            tb = Timbratura.objects.filter(date__range=[sd,ed], resource=r)
+            rsc = request.GET.get("resource", None)
+            if rsc == "---":
+                tb = Timbratura.objects.filter(date__range=[sd,ed])
+            else:
+                r = Resource.objects.get(id = rsc)
+                tb = Timbratura.objects.filter(date__range=[sd,ed], resource=r)
         elif group == "inout":
-            r = Resource.objects.get(id = request.GET.get("resource", None))
-            tb = Timbratura.objects.filter(date__range=[sd,ed], resource=r)
-            tb = tb.annotate(day=Trunc('date','day')).values("day") \
-                .annotate(last_dt=Max('date'))\
-                .annotate(least_dt=Min('date'))\
-                .values('least_dt', 'last_dt')
-            #TODO: INSERIRE LA DIFFERENZA TRA MIN E MAX.
+            #TODO: TOGLIERE LE TIMBRATE DI MENSA DAL CONTEGGIO ORE E INSERIRLE IN TABELLA.
+            rsc = request.GET.get("resource", None)
+            if rsc == "---":
+                tb = (
+                    Timbratura.objects
+                    .filter(date__range=[sd,ed])
+                    .values('date__date', 'resource__name', 'resource__lastname', 'resource__code')
+                    .annotate(
+                        first_timbratura=Min('date'),
+                        last_timbratura=Max('date'),
+                        time_difference=ExpressionWrapper(F('last_timbratura') - F('first_timbratura'), output_field=fields.DurationField())
+                    )
+                    .order_by('date__date')
+                )
+            else:
+                r = Resource.objects.get(id=rsc)
+                tb = (
+                    Timbratura.objects
+                    .filter(date__range=[sd,ed])
+                    .filter(resource=r)
+                    .values('date__date', 'resource__name', 'resource__lastname', 'resource__code')
+                    .annotate(
+                        first_timbratura=Min('date'),
+                        last_timbratura=Max('date'),
+                        time_difference=ExpressionWrapper(F('last_timbratura') - F('first_timbratura'), output_field=fields.DurationField())
+                    )
+                    .order_by('date__date')
+                )
+
+            
         elif group == "areas":
-            pass
-            #TODO: INSERIRE IL GROUP BY AREAS
+            rsc = request.GET.get("resource", None)
+            if rsc == "---":
+                subquery = (
+                    Timbratura.objects
+                    .filter(date__gt=OuterRef('date'))
+                    .filter(date__date = OuterRef('date__date'))
+                    .order_by('date')
+                    .values('date')[:1]
+                )
+
+                tb = (
+                    Timbratura.objects
+                    .annotate(
+                        next_date=Subquery(subquery),
+                        time_spent=ExpressionWrapper(F('next_date') - F('date'), output_field=fields.DurationField())
+                    )
+                    .exclude(next_date=None)
+                    .values('location__area', 'next_date', 'date', 'time_spent','resource__name', 'resource__lastname', 'resource__code')
+                    .order_by('location__area', 'date')
+                )
+            else:
+                r = Resource.objects.get(id = rsc)
+            
+                subquery = (
+                    Timbratura.objects
+                    .filter(resource=r)
+                    .filter(date__gt=OuterRef('date'))
+                    .filter(date__date = OuterRef('date__date'))
+                    .order_by('date')
+                    .values('date')[:1]
+                )
+
+                tb = (
+                    Timbratura.objects
+                    .filter(resource=r)
+                    .annotate(
+                        next_date=Subquery(subquery),
+                        time_spent=ExpressionWrapper(F('next_date') - F('date'), output_field=fields.DurationField())
+                    )
+                    .exclude(next_date=None)
+                    .values('location__area', 'next_date', 'date', 'time_spent','resource__name', 'resource__lastname', 'resource__code')
+                    .order_by('location__area', 'date')
+                )
+
+            
         context = {
             "resource": r,
             "startDate": sd,
