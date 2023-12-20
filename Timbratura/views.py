@@ -5,6 +5,7 @@ from .models import Timbratura
 from Plan.models import Location, Resource
 from django.contrib.auth.models import User
 from datetime import datetime
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
