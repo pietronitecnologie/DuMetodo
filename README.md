@@ -2,7 +2,7 @@
 A set of software intended to help the production and the quality managment of small companies.
 
 ## PLAN
-Quality and Production planning
+Quality and Maintenance
  - Records times for every production area.
  - Schedule workorders
 
