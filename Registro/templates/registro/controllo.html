@@ -1,0 +1,38 @@
+{% extends "registro/base.html" %}
+{% load render_table from django_tables2 %}
+{% load bootstrap5 %}
+
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+
+{% block content %}
+<div class="row m-2">
+    <div class="col-md-4">
+  <h3>Date di Ricerca</h3>
+  <form action="/REGISTRO/controlloOre" method="get" class="form">
+  
+    <label for="dateIn">Data Inizio</label>
+    <input type="date" class="form-control" id="dateIn" name="dateIn">
+    
+  
+    <label >Data Fine</label>
+    <input type="date" class="form-control" id="dateOut" name="dateOut">
+    
+  
+    <input type="submit" value="Cerca">
+  </form>
+  </div>
+  
+{% if grouped %}
+<div class="m-2 border border-dark rounded p-2">
+    {% render_table grouped  %}
+    <button class="btn btn-primary my-1" onclick="location.href='{{exportlinkAgg}}'" type="button">Export</button>
+</div>
+{% endif %}
+
+<script>
+    $('#toggle-btn').click(function(){
+        $('.hider').toggle();
+    });
+</script>
+{% endblock %}

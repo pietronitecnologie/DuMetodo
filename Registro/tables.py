@@ -105,3 +105,12 @@ class SAPTableGroup(ExportMixin, tables.Table):
     persone = tables.Column(verbose_name="Righe")
     class Meta:
         attrs = {"class": "table table-striped small table-sm"}
+
+class SAPControlloGroup(ExportMixin, tables.Table):
+    operatore__ditta__nome= tables.Column(verbose_name="Ditta") 
+    operatore__nome= tables.Column(verbose_name="Nome") 
+    operatore__Cognome= tables.Column(verbose_name="Cognome") 
+    data_inizio= tables.DateTimeColumn(format ='d.m.Y')
+    ore= tables.Column(verbose_name="Ore")
+    class Meta:
+        attrs = {"class": "table table-striped small table-sm"}

@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect
 from .models import registrazioniTemp, registrazioni, ordini, operatori
-from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup
+from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup
 from datetime import datetime
 from django_tables2.config import RequestConfig
 from django_tables2.export.export import TableExport
@@ -9,7 +9,7 @@ from django.http import JsonResponse
 from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
-from django.db.models import  Sum, Count
+from django.db.models import  Sum, Count, F, Func, Value, CharField
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -283,6 +283,20 @@ def SAPImport(request):
         for dbframe in dbframe.itertuples():
             try:
                 obj = ordini.objects.get(confirmation_ref=dbframe.Confirmation)
+                obj.numero=dbframe.Order
+                obj.activity=dbframe._4
+                obj.text=dbframe._7
+                obj.location=dbframe._8
+                obj.description=dbframe._19
+                obj.workcenter=dbframe._3
+                obj.system=dbframe._10
+                obj.notification=dbframe.Notification
+                obj.priority=dbframe.Priority
+                obj.referencedate=dbframe._6
+                obj.vendor=''
+                obj.work=dbframe.Counter
+                obj.actWork=dbframe._9
+                obj.save()
             except ordini.DoesNotExist:
                 obj  = ordini.objects.create(numero=dbframe.Order,
                                         activity=dbframe._4, 
@@ -311,3 +325,44 @@ def SAPImport(request):
 @user_passes_test(isLanxessAdmin)
 def delete_everything(self):
     ordini.objects.all().delete()
+
+@login_required
+@user_passes_test(isLanxessAdmin)
+def controlloOre(request):
+
+    if request.GET.get('dateIn'):
+        dateIn = request.GET.get('dateIn')
+        dateOut = request.GET.get('dateOut')
+
+        qs = ( registrazioni.objects.filter(data_inizio__range = (dateIn,dateOut)).
+            values("operatore__ditta__nome", "operatore__nome", "operatore__Cognome", "data_inizio").
+            annotate(ore=Sum('ore_ordinarie')+Sum('ore_straordinarie'))
+            )
+        group = SAPControlloGroup(data=qs)
+        link = request.get_full_path()
+        if "?" in link:
+            link += "&_export=xls"
+        else:
+            link += "?_export=xls"
+        
+        context = {
+            "site": "Lanxess",
+            "app": "Ore",
+            "exportlink": link,
+            "exportlinkAgg": link+"&agg=1",
+            "grouped": group
+        }
+
+        export_format = request.GET.get("_export", None)
+        if export_format:
+            if TableExport.is_valid_format(export_format):
+                exporter = TableExport(export_format, group)
+                return exporter.response(f"table.{export_format}")
+        else:
+            return render(request, "registro/controllo.html", context)
+    else:
+        context = {
+            "site": "Lanxess",
+            "app": "Ore",
+        }
+        return render(request, "registro/controllo.html", context)
