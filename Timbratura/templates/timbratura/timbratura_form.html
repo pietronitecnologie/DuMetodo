@@ -3,19 +3,37 @@
 {% block title %}{{site}}@{{app}}{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <h1>Timbratura per {{ location }}</h1>
-  <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#indicator">
-    {% csrf_token %}
-    <div class="form-floating mb-3">
-         <input type='text' name='resource' placeholder="Nome Utente" class="form-control">
-         <label for="resource" class="form-label">Utente</label>
-         <input type='hidden' name='location' value="{{location}}" class="form-control">
+<div id="tmb-container" class="">
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-IN&mode=clean">Ingresso</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-MSN&mode=clean">Mensa</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-OUT&mode=clean">Uscita</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-PLS&mode=clean">Pulsanti</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-PLT&mode=clean">Pulsantiere</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-CTN&mode=clean">Catene</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-CVI&mode=clean">Cavi</button>
+  <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-QDR&mode=clean">Quadri</button>
+  
+  <div class="row mt-2">
+    <div class="col">
+    <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#indicator">
+      {% csrf_token %}
+      <div class="form-floating mb-3">
+        <div class="form-floating">
+           <input type='text' name='resource' class="form-control">
+           <label for="resource" class="form-label">Risorsa</label>
+        </div>
+        <div class="form-floating mt-2">
+          <input type='text' name='location' value="{{location}}" class="form-control" readonly>
+          <label for="location" class="form-label">Area</label>
+        </div>
+      </div>
+      <input class="btn btn-primary" type="submit" value="Timbra">
+   </form>
     </div>
-    <input class="btn btn-primary" type="submit" value="Timbra">
- </form>
-</div>
-
-
-<div id="response"> </div>
+  </div>
+  
+  
+  <div id="response"> </div>
+  
+  </div>
 {% endblock %}

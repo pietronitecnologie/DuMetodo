@@ -11,8 +11,8 @@
       <span class="badge bg-secondary w-100 mb-1 shadow-sm">Work Orders</span>
       {% for w in wo %}
       {% if  not w.status == "CL" %}
-      <div class="shadow-sm w-auto d-inline-block mb-1">
-        <div class="" id="task{{w.id}}">
+      <div class="shadow-sm d-inline-block w-auto mb-1">
+        <div class="w-100" id="task{{w.id}}">
           {% if w.type == "QA"%}
             <div class="bg-primary text-light float-start" style="width: 10px; height: 50px;">
             </div>
