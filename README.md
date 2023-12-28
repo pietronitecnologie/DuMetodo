@@ -3,12 +3,13 @@ A set of software intended to help the production and the quality managment of s
 
 ## PLAN
 Quality and Maintenance
- - Records times for every production area.
- - Schedule workorders
+ - Workorder managment e storage
+ - CMMS like software and asset manamgent.
+ - Dashboard for Timbratura and KPI.
 
 ## REPORTS
 Portal where all data are shown and exported in different portals.
 
 
 ## TIMBRATURA
-Softwre to count time spent from an employee on a specific locaion.
+Software to count time spent from an employee on a specific location.
