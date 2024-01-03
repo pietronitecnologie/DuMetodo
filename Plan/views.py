@@ -17,7 +17,6 @@ def index(request):
     wopl = WorkOrder.objects.filter(status = "PL")
     woop = WorkOrder.objects.filter(status = "OP")
 
-    #TODO: Rifare il conto del complaiance solo dell'ultimo mese.
     compl = wocl.count() / wo.count()
     
     context = {
@@ -29,6 +28,10 @@ def index(request):
         "wopl": wopl,
         "compl": compl
     }
+
+    if request.GET.get("mode") == "clean":
+        return render(request, 'Plan/dashboard/uixDashboard.html', context)    
+
 
     return render(request, "Plan/index.html", context)
 

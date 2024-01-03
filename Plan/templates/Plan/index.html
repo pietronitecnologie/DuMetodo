@@ -7,50 +7,14 @@
 
 <div class="container-fluid">
   <div class="row">
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm">
-      <span class="badge bg-secondary w-100 mb-1 shadow-sm">Work Orders</span>
-      {% for w in wo %}
-      {% if  not w.status == "CL" %}
-      <div class="shadow-sm d-inline-block w-auto mb-1">
-        <div class="w-100" id="task{{w.id}}">
-          {% if w.type == "QA"%}
-            <div class="bg-primary text-light float-start" style="width: 10px; height: 50px;">
-            </div>
-          {% else %}
-            <div class="bg-manutenzione text-light float-start" style="width: 10px; height: 50px;">
-          </div>
-          {% endif %}
-          <div class="mb-1 ps-2 small"
-          hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=wo" 
-          hx-target="#dialog"
-          hx-trigger="click"
-          ><b>{{w.name}}</b></div>
-          <div class="text-start m-0 ps-1">
-            {% if not w.resources.all %}
-            <span 
-            hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-            hx-target="#dialog"
-            hx-trigger="click" 
-            class="badge rounded-pill bg-success m-1">ADD
-            </span>
-            {% endif %}
-            {% for r in w.resources.all %}
-            <span 
-              hx-get="/PLAN/modal?modal=tk&taskId={{w.id}}&what=resources" 
-              hx-target="#dialog"
-              hx-trigger="click" 
-              class="badge rounded-pill bg-light text-dark m-1">{{r.sigle}}
-            </span>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
-      {% endif %}
-      {% endfor %}
+    <div class="col-8 m-2 p-1 ptBoardColumn shadow-sm">
+      <span hx-get="/PLAN?mode=clean" hx-trigger="load, every 5s " hx-swap="outerHTML">loading...</span>
     </div>
-    <div class="col m-2 p-1 ptBoardColumn shadow-sm">
-        <div hx-get="/TIMBRATURA?path=GK01-IN&mode=clean" hx-trigger="load delay:1s"></div>
+
+    <div class="col m-2 p-1 shadow-sm small">
+      <span hx-get="/TIMBRATURA?mode=clean" hx-trigger="load delay:1s" hx-swap="outerHTML">loading...</span>
     </div>
+
   </div>
 </div>
 

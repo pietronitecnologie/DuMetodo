@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import *
-
+from import_export.admin import ImportExportModelAdmin
 
 @admin.register(WorkOrder)
 class WorkorderAdmin(admin.ModelAdmin):
@@ -15,7 +15,7 @@ class WorkorderScheduleAdmin(admin.ModelAdmin):
 
 
 @admin.register(Asset)
-class AssetAdmin(admin.ModelAdmin):
+class AssetAdmin(ImportExportModelAdmin):
     list_display = ["name", "code", "description", "location" ]
 
 @admin.register(Item)

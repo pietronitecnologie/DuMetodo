@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 
 from pathlib import Path
 import os
+from import_export.formats.base_formats import XLSX
+IMPORT_EXPORT_FORMATS = [XLSX]
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -44,7 +46,8 @@ INSTALLED_APPS = [
     "Permission",
     "Timbratura",
     "bootstrap5",
-    "django_tables2"
+    "django_tables2",
+    "import_export",
 ]
 
 MIDDLEWARE = [
@@ -113,20 +116,19 @@ DATABASE_APPS_MAPPING = {
 }
 
 
-
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
-    #{
-    #    'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    #},
-    #{
-    #    'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    #},
-    #{
-    #    'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    #},
+  #  {
+  #      'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+  #  },
+  #  {
+  #      'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+  #  },
+  #  {
+  #      'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+  #  },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
@@ -147,10 +149,10 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
-STATIC_ROOT = '/home/ubuntu/Metodo/Metodo/static'
+STATIC_ROOT = '/home/pt/Projects/Metodo/Metodo/'
 STATIC_URL = '/static/'
 STATICFILES_DIRS = (
-    BASE_DIR / "Metodo/static",
+    "/home/pt/Projects/Metodo/Metodo/static/",
 )
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
@@ -161,6 +163,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/login/'
 
-MEDIA_ROOT = '/home/ubuntu/Metodo/Metodo/media'
+MEDIA_ROOT = '/home/pt/Projects/Metodo/Metodo/media'
 
 MEDIA_ROOT_URL = '/media/'

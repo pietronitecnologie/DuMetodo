@@ -20,7 +20,7 @@ def TimbraturaView(request):
         location = Location.objects.get(path__code = request.GET.get('path')).area
         print(location)
     except:
-        location = 'GK01-IN'
+        location = Location.objects.get(path__code = "GK01-IN").area
 
     context = { 'user': request.user, 
                 'location':location,

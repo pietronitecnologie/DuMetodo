@@ -1,5 +1,6 @@
 from django.contrib import admin
 from .models import *
+from import_export.admin import ImportExportModelAdmin
 
 # Register your models here.
 
@@ -23,11 +24,11 @@ class QualificheAdmin(admin.ModelAdmin):
     list_display = ('qualifica', 'codiceSAP')
     list_per_page = 25
 
-class OperatoriAdmin(admin.ModelAdmin):
-    list_display = ('nome', 'Cognome', 'ditta', 'qualifica', 'codiceSAP')
-    search_fields = ('nome', 'Cognome', 'ditta__nome', 'qualifica', 'codiceSAP')
+class OperatoriAdmin(ImportExportModelAdmin):
+    list_display = ('nome', 'Cognome', 'ditta', 'qualifica', 'codice')
+    search_fields = ('nome', 'Cognome', 'ditta__nome', 'qualifica', 'codice')
     list_per_page = 25
-
+    list_filter = ['nome','Cognome','ditta','codice','qualifica']
 
 #admin:LXAdmin@2023
 admin.site.register(ditte, DitteAdmin)
