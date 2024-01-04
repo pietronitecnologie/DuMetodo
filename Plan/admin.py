@@ -3,7 +3,7 @@ from .models import *
 from import_export.admin import ImportExportModelAdmin
 
 @admin.register(WorkOrder)
-class WorkorderAdmin(admin.ModelAdmin):
+class WorkorderAdmin(ImportExportModelAdmin):
     list_display = ["name", "status", "type", "date_open", "date_close"]
     date_hierarchy = "date_open"
     list_filter = ["status","date_open"]
@@ -23,7 +23,7 @@ class ItemAdmin(admin.ModelAdmin):
     list_display = ["name", "coding", "description", "location", "type" ]
 
 @admin.register(Resource)
-class ResourceAdmin(admin.ModelAdmin):
+class ResourceAdmin(ImportExportModelAdmin):
     list_display = ["name", "lastname", "position", "code"]
 
 @admin.register(Coding)
@@ -31,7 +31,7 @@ class CodingAdmin(admin.ModelAdmin):
     list_display = ["internalCode", "manufacturerCode", "supplierCode", "customerCode"]
 
 @admin.register(Location)
-class LocationAdmin(admin.ModelAdmin):
+class LocationAdmin(ImportExportModelAdmin):
     list_display = ["area", "site", "path", "parentPath"]
 
 @admin.register(Scheduler)
@@ -43,7 +43,7 @@ class SiteAdmin(admin.ModelAdmin):
     list_display = ["name", "code", "description", "address"]
 
 @admin.register(Task)
-class TaskAdmin(admin.ModelAdmin):
+class TaskAdmin(ImportExportModelAdmin):
     list_display = ["name", "description", "type"]
 
 # Register your models here.

@@ -6,6 +6,7 @@ from Plan.models import Location, Resource
 from django.contrib.auth.models import User
 from datetime import datetime
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef
+from django.db.models import Q
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -18,15 +19,25 @@ def TimbraturaView(request):
     location = ''
     try:
         location = Location.objects.get(path__code = request.GET.get('path')).area
-        print(location)
+        instLoc = Location.objects.get(path__code = request.GET.get('path'))
+        
     except:
         location = Location.objects.get(path__code = "GK01-IN").area
+        instLoc = Location.objects.get(path__code = "GK01-IN")
+        
+
+    if instLoc.path.code == "GK01-IN":
+        tt = Timbratura.objects.filter(duration__isnull=True ).filter(~Q(location__path__code = "GK01-OUT" ))
+    else:
+        tt = Timbratura.objects.filter(location = instLoc).filter(duration__isnull=True )
 
     context = { 'user': request.user, 
                 'location':location,
                 "site": "Metodo",        
-                "app": "TIMBRATURA",}
-    
+                "app": "TIMBRATURA",
+                "tt":tt}
+
+
     if request.GET.get("mode") == "clean":
         return render(request, 'timbratura/timbratura_form_clean.html', context)    
 
