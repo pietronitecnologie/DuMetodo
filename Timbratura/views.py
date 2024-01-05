@@ -31,11 +31,13 @@ def TimbraturaView(request):
     else:
         tt = Timbratura.objects.filter(location = instLoc).filter(duration__isnull=True )
 
+    resources = Resource.objects.all()
     context = { 'user': request.user, 
                 'location':location,
                 "site": "Metodo",        
                 "app": "TIMBRATURA",
-                "tt":tt}
+                "tt":tt,
+                "resources":resources}
 
 
     if request.GET.get("mode") == "clean":
@@ -53,14 +55,22 @@ def create_timbratura(request):
             return JsonResponse({'message': 'Invalid Location.'})
 
         try:
-            r = Resource.objects.get(code = request.POST.get('resource'))
+            r = Resource.objects.get(id = request.POST.get('resource'))
         except Resource.DoesNotExist:
             return JsonResponse({'message': 'Invalid Resource.'})
         
         it = Timbratura(location=l, resource = r, date = datetime.now())
         it.save()
 
-        return JsonResponse({'message': 'Timbratura created successfully!'})
+        tt = Timbratura.objects.filter(location = l).filter(duration__isnull=True )
+        context = { 'user': request.user, 
+                "site": "Metodo",        
+                "app": "TIMBRATURA",
+                "tt":tt,
+                'view':"reply",
+                'status':'sucess'}
+        
+        return render(request, 'timbratura/timbratura_form_clean.html', context)
 
     return JsonResponse({'message': 'Invalid request.'})
     

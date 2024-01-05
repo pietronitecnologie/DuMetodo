@@ -19,7 +19,7 @@ class AssetAdmin(ImportExportModelAdmin):
     list_display = ["name", "code", "description", "location" ]
 
 @admin.register(Item)
-class ItemAdmin(admin.ModelAdmin):
+class ItemAdmin(ImportExportModelAdmin):
     list_display = ["name", "coding", "description", "location", "type" ]
 
 @admin.register(Resource)
@@ -27,7 +27,7 @@ class ResourceAdmin(ImportExportModelAdmin):
     list_display = ["name", "lastname", "position", "code"]
 
 @admin.register(Coding)
-class CodingAdmin(admin.ModelAdmin):
+class CodingAdmin(ImportExportModelAdmin):
     list_display = ["internalCode", "manufacturerCode", "supplierCode", "customerCode"]
 
 @admin.register(Location)
@@ -35,11 +35,11 @@ class LocationAdmin(ImportExportModelAdmin):
     list_display = ["area", "site", "path", "parentPath"]
 
 @admin.register(Scheduler)
-class SchedulerAdmin(admin.ModelAdmin):
+class SchedulerAdmin(ImportExportModelAdmin):
     list_display = ["name", "frequency", "cyclic", "event", "dateStart", "dateEnd"]
 
 @admin.register(Site)
-class SiteAdmin(admin.ModelAdmin):
+class SiteAdmin(ImportExportModelAdmin):
     list_display = ["name", "code", "description", "address"]
 
 @admin.register(Task)

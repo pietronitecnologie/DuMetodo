@@ -1,4 +1,14 @@
-<div id="tmb-container" class="container">
+{% if view == "reply" %}
+
+<h5>Risorse Presenti:</h5>
+<ul class="list-group">
+  {% for t in tt %}
+  <li class="list-group-item">{{t.resource.name}} {{t.resource.lastname}}</li>
+  {%endfor%}
+</ul>
+
+{% else %}
+<div id="tmb-container" class="container-fluid">
   <div class="">
 <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-IN&mode=clean">Ingresso</button>
 <button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-MSN&mode=clean">Mensa</button>
@@ -16,8 +26,10 @@
     {% csrf_token %}
     <div class="mb-3 row">
       <div class="form-floating col">
-         <input type='text' name='resource' class="form-control">
-         <label for="resource" class="form-label">Risorsa</label>
+         <select class="form-select form-select-sm form-control" name="resource">
+          {% for r in resources %}<option value="{{r.id}}" data-tokens="ketchup mustard">{{r.name}} {{r.lastname}}</option>{% endfor %}
+      </select>
+         <label for="resource" class="form-label pt-2">Risorsa</label>
       </div>
       <div class="form-floating col">
         <input type='text' name='location' value="{{location}}" class="form-control" readonly>
@@ -40,3 +52,5 @@
 </div>
 
 </div>
+
+{% endif %}
