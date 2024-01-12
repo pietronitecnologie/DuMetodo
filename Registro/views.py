@@ -26,6 +26,7 @@ def index(request):
     
 
     dataInizio = datetime.now()
+    dataInizio = dataInizio.replace(hour=8, minute=00, second=00)
     init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':datetime.now()}
     
     if request.method == "POST":
