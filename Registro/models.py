@@ -1,7 +1,7 @@
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-
+from Plan.models import Resource
 # Create your models here.
 
 TIPO_QUALIFICHE = [
@@ -46,6 +46,7 @@ class ditte(models.Model):
     vendor = models.CharField(_("Vendor"), max_length=255)
     qualifica = models.ManyToManyField(qualifiche, verbose_name=_("Qualifiche"))
     actType = models.CharField(_("ME/MI"), max_length=255, default="ME0001", choices=LIST_ACTTYPE)
+    user = models.CharField(verbose_name=_("User"), null=True, max_length=255)
 
     class Meta:
         verbose_name = _("ditta")

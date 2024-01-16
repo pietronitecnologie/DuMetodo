@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect
-from .models import registrazioniTemp, registrazioni, ordini, operatori
+from .models import ditte, registrazioniTemp, registrazioni, ordini, operatori
 from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup
 from datetime import datetime
 from django_tables2.config import RequestConfig
@@ -179,6 +179,15 @@ def consultazione(request):
     if request.user.groups.filter(name='LXSDitta').exists():
         auth = 2
 
+    if request.user.groups.filter(name='Lanxess Admin').exists():
+        auth = 3
+
+    try: 
+        codiceDitta = ditte.objects.get(user = request.user.username).codice
+    except:
+        codiceDitta = -1
+    
+    
     if request.method == 'GET': 
         try:     
             codice = request.GET['ditta']
@@ -213,7 +222,8 @@ def consultazione(request):
         "app": "Ore",
         "table": table,
         "exportlink": link,
-        "auth": auth
+        "auth": auth,
+        "codiceDitta": codiceDitta,
     }
 
     export_format = request.GET.get("_export", None)

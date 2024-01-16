@@ -10,7 +10,11 @@
     {% if auth >= 2%}
     <div class="col">
         <form action="/REGISTRO/Consultazione" method="get" class="PTForm" >
+            {% if auth == 2%}
+            <input type="text" name="ditta" placeholder="Codice Ditta" value="{{codiceDitta}}" readonly/><br />
+            {% else %}
             <input type="text" name="ditta" placeholder="Codice Ditta" /><br />
+            {% endif %}
             <input type="checkbox" name="monthDitta" tooltip="lol" > Ultimo mese </input>
             {% bootstrap_button 'Carica' %}
         </form>
