@@ -57,7 +57,7 @@ class Resource(models.Model):
         return reverse("Resource_detail", kwargs={"pk": self.pk})
 
     def sigle(self):
-        return self.name[:3]+self.lastname[0]
+        return self.lastname+self.name[0]
 
 class Coding(models.Model):
     manufacturerCode = models.CharField(_("Manufacturer Code"), max_length=50, blank=True)
