@@ -5,22 +5,22 @@ from import_export.admin import ImportExportModelAdmin
 # Register your models here.
 
 
-class OrdiniAdmin(admin.ModelAdmin):
+class OrdiniAdmin(ImportExportModelAdmin):
     list_display = ('numero', 'confirmation_ref', 'referencedate', 'notification', 'location')
     search_fields = ('numero', 'confirmation_ref', 'referencedate', 'notification', 'location')
     list_per_page = 25
 
 
-class RegistrazioniAdmin(admin.ModelAdmin):
+class RegistrazioniAdmin(ImportExportModelAdmin):
     list_display = ('confirmation_ref', 'workorder_ref', 'operatore', 'data_registrazione')
     search_fields = ('operatore__nome', 'confirmation_ref', 'workorder_ref__numero',)
     list_per_page = 25
 
-class DitteAdmin(admin.ModelAdmin):
+class DitteAdmin(ImportExportModelAdmin):
     list_display = ('nome', 'codiceSAP', 'vendor',)
     list_per_page = 25
 
-class QualificheAdmin(admin.ModelAdmin):
+class QualificheAdmin(ImportExportModelAdmin):
     list_display = ('qualifica', 'codiceSAP')
     list_per_page = 25
 

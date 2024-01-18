@@ -4,6 +4,8 @@ from django.http import JsonResponse
 from .models import Timbratura
 from Plan.models import Location, Resource
 from django.contrib.auth.models import User
+import pytz
+
 from datetime import datetime
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef
 from django.db.models import Q
@@ -59,7 +61,8 @@ def create_timbratura(request):
         except Resource.DoesNotExist:
             return JsonResponse({'message': 'Invalid Resource.'})
         
-        it = Timbratura(location=l, resource = r, date = datetime.now())
+        tzRome = pytz.timezone("Europe/Rome")
+        it = Timbratura(location=l, resource = r, date = datetime.now(tzRome))
         it.save()
 
         tt = Timbratura.objects.filter(location = l).filter(duration__isnull=True )

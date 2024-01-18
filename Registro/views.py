@@ -1,3 +1,4 @@
+from time import strftime, strptime
 from django.shortcuts import render, redirect
 from .models import ditte, registrazioniTemp, registrazioni, ordini, operatori
 from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup
@@ -23,11 +24,12 @@ def isLanxessAdmin(user):
 @user_passes_test(isInserimento)
 @login_required
 def index(request):
-    
 
-    dataInizio = datetime.now()
-    dataInizio = dataInizio.replace(hour=8, minute=00, second=00)
-    init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':datetime.now()}
+    now = datetime.now()
+    dataInizio = now.replace(hour=8, minute=00, second=00)
+    dataFine_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    dataFine = datetime.strptime(dataFine_str,"%d/%m/%Y %H:%M")
+    init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':dataFine}
     
     if request.method == "POST":
 
@@ -106,6 +108,7 @@ def index(request):
 
         init['confirmation_ref'] = conf_ref
         init['data_inizio'] = request.POST.get('data_inizio', None)
+        init['data_fine'] = request.POST.get('data_fine', None)
         init['lavoro_concluso'] = request.POST.get('lavoro_concluso',None)
 
     form = registrazioniTempForm(initial=init)
