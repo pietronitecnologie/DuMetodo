@@ -349,8 +349,8 @@ def controlloOre(request):
         dateOut = request.GET.get('dateOut')
 
         qs = ( registrazioni.objects.filter(data_inizio__range = (dateIn,dateOut)).
-            values("operatore__ditta__nome", "operatore__nome", "operatore__Cognome", "data_inizio").
-            annotate(ore=Sum('ore_ordinarie')+Sum('ore_straordinarie'))
+            values("operatore__ditta__nome", "operatore__codice", "operatore__nome", "operatore__Cognome", "data_inizio").
+            annotate(ore=Sum('ore_ordinarie'),ore_straordinarie=Sum('ore_straordinarie'), ore_festive=Sum("ore_festive"))
             )
         group = SAPControlloGroup(data=qs)
         link = request.get_full_path()

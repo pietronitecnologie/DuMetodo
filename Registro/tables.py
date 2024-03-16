@@ -110,7 +110,10 @@ class SAPControlloGroup(ExportMixin, tables.Table):
     operatore__ditta__nome= tables.Column(verbose_name="Ditta") 
     operatore__nome= tables.Column(verbose_name="Nome") 
     operatore__Cognome= tables.Column(verbose_name="Cognome") 
+    operatore__codice=tables.Column(verbose_name="Codice") 
     data_inizio= tables.DateTimeColumn(format ='d.m.Y')
     ore= tables.Column(verbose_name="Ore")
+    ore_straordinarie= tables.Column(verbose_name="Ore Straordinarie")
+    ore_festive= tables.Column(verbose_name="Ore Festive")
     class Meta:
         attrs = {"class": "table table-striped small table-sm"}
