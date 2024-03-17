@@ -1,5 +1,9 @@
 from django.contrib import admin
+from django.contrib.auth.models import User, Group
 from .models import *
+
+from import_export import resources
+from import_export.admin import ExportMixin
 from import_export.admin import ImportExportModelAdmin
 
 @admin.register(WorkOrder)
@@ -10,7 +14,7 @@ class WorkorderAdmin(ImportExportModelAdmin):
     ordering = ["status","date_open"]
 
 @admin.register(WorkOrderSchedule)
-class WorkorderScheduleAdmin(admin.ModelAdmin):
+class WorkorderScheduleAdmin(ImportExportModelAdmin):
     list_display = ["name", "description", "type", "scheduler" ]
 
 
@@ -46,6 +50,16 @@ class SiteAdmin(ImportExportModelAdmin):
 class TaskAdmin(ImportExportModelAdmin):
     list_display = ["name", "description", "type"]
 
-# Register your models here.
-admin.site.register(WorkIstruction)
-admin.site.register(locPath)
+@admin.register(WorkIstruction)
+class WorkIstructionAdmin(ImportExportModelAdmin):
+    list_display = ["name"]
+
+@admin.register(locPath)
+class locPathAdmin(ImportExportModelAdmin):
+    list_display = ["code"]
+
+class UserResource(resources.ModelResource):
+    class Meta:
+        model = User
+        fields = ('id','username','first_name', 'last_name', 'email')
+

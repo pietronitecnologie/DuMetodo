@@ -42,11 +42,9 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     "Plan",
     "Reports",
-    "Registro",
     "Permission",
     "Timbratura",
     "bootstrap5",
-    "django_tables2",
     "import_export",
 ]
 
@@ -84,36 +82,16 @@ WSGI_APPLICATION = 'Metodo.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-DATABASE_ROUTERS = ['Metodo.dbRouter.DatabaseAppsRouter']
-
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
-    },
-    'Metodo': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'Metodo.sqlite3',
-    },
-    'db_Registro': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'Registro.sqlite3',
-    },
+        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'NAME': 'metodo',
+        'USER': 'pt',
+        'PASSWORD': 'Ptc@2411!',
+        'HOST': 'localhost',
+        'PORT': '',
+    }}
 
-}
-
-DATABASE_APPS_MAPPING = {
-    'contenttypes': 'Metodo',
-    'auth': 'Metodo',
-    'admin': 'Metodo',
-    'sessions': 'Metodo',
-    'messages': 'Metodo',
-    'staticfiles': 'Metodo',
-    'Plan': 'Metodo',
-    'Reports': 'Metodo',
-    'Registro': 'db_Registro',
-    'Timbratura': 'Metodo',
-}
 
 
 # Password validation
