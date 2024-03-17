@@ -8,3 +8,4 @@ MetodoEnv/
 */__pycache__/
 *.ppk
 *.pem
+.vscode/
