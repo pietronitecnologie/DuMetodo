@@ -1,8 +1,7 @@
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from Plan.models import Resource
-# Create your models here.
+from django.contrib.auth.models import User
 
 TIPO_QUALIFICHE = [
         ('OS', "Opeario Specializzato"),
@@ -46,7 +45,7 @@ class ditte(models.Model):
     vendor = models.CharField(_("Vendor"), max_length=255)
     qualifica = models.ManyToManyField(qualifiche, verbose_name=_("Qualifiche"))
     actType = models.CharField(_("ME/MI"), max_length=255, default="ME0001", choices=LIST_ACTTYPE)
-    user = models.CharField(verbose_name=_("User"), null=True, max_length=255)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, verbose_name=_("User"), null=True)
 
     class Meta:
         verbose_name = _("ditta")
@@ -181,9 +180,9 @@ class registrazioni(models.Model):
                     "Activity": self.workorder_ref.work+"0",
                     "ActWork": self.ore_ordinarie+self.ore_festive+self.ore_straordinarie, 
                     "Stat": self.data_inizio.date().strftime("%d.%m.%Y"), 
-                    "StartTime": self.data_inizio.time().strftime("%H.%M.%S"), 
+                    "StartTime": self.data_inizio.time().strftime("%H:%M:%S"), 
                     "End": self.data_fine.date().strftime("%d.%m.%Y"), 
-                    "EndTime": self.data_fine.time().strftime("%H.%M.%S"),
+                    "EndTime": self.data_fine.time().strftime("%H:%M:%S"),
                     "Pers": "",
                     "Plnt": "",
                     "PostingDate": self.data_registrazione.date().strftime("%d.%m.%Y"), 
@@ -204,9 +203,9 @@ class registrazioni(models.Model):
                     "Activity": "",
                     "ActWork": self.ore_ordinarie+self.ore_festive+self.ore_straordinarie, 
                     "Stat": self.data_inizio.date().strftime("%d.%m.%Y"), 
-                    "StartTime": self.data_inizio.time().strftime("%H.%M.%S"), 
+                    "StartTime": self.data_inizio.time().strftime("%H:%M:%S"), 
                     "End": self.data_fine.date().strftime("%d.%m.%Y"), 
-                    "EndTime": self.data_fine.time().strftime("%H.%M.%S"),
+                    "EndTime": self.data_fine.time().strftime("%H:%M:%S"),
                     "Pers. No.": "",
                     "Plnt": "",
                     "PostingDate": self.data_registrazione.date().strftime("%d.%m.%Y"), 

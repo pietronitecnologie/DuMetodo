@@ -22,26 +22,26 @@
       <div class="collapse navbar-collapse" id="mynavbar">
         <ul class="navbar-nav me-auto">
           <li class="nav-item dropdown">
-            <a class="nav-link" href="/REGISTRO">Registrazione Ore</a>
+            <a class="nav-link" href="/">Registrazione Ore</a>
           </li>
           <li class="nav-item dropdown">
-            <a class="nav-link" href="/REGISTRO/Consultazione">Consultazione</a>  
+            <a class="nav-link" href="/Consultazione">Consultazione</a>  
           </li>
           <li class="nav-item dropdown">
-            <a class="nav-link" href="/REGISTRO/SAP">SAP</a>     
+            <a class="nav-link" href="/SAP">SAP</a>     
           </li>
           <li class="nav-item dropdown">
-            <a class="nav-link" href="/REGISTRO/importaSAP">Importa Ordini</a>    
+            <a class="nav-link" href="/importaSAP">Importa Ordini</a>    
           </li>
           <li class="nav-item dropdown">
-            <a class="nav-link" href="/REGISTRO/controlloOre">Controllo Ore</a>    
+            <a class="nav-link" href="/controlloOre">Controllo Ore</a>    
           </li>
           <li class="nav-item dropdown">
             <a class="nav-link" href="/admin">Amministrazione</a>    
           </li>
           {% if user.is_authenticated%}
           <li class="nav-item">
-            <a class="nav-link" href="/logout/REGISTRO">Logout</a>     
+            <a class="nav-link" href="/accounts/logout">Logout</a>     
           </li>
           {% endif %}
         </ul>

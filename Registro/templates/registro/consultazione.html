@@ -9,7 +9,7 @@
 <div class="m-2 border border-dark rounded p-2 row">
     {% if auth >= 2%}
     <div class="col">
-        <form action="/REGISTRO/Consultazione" method="get" class="PTForm" >
+        <form action="/Consultazione" method="get" class="PTForm" >
             {% if auth == 2%}
             <input type="text" name="ditta" placeholder="Codice Ditta" value="{{codiceDitta}}" readonly/><br />
             {% else %}
@@ -22,7 +22,7 @@
     {% endif %}
     {% if auth >= 1%}
     <div class="col">
-        <form action="/REGISTRO/Consultazione" method="get" class="PTForm" >
+        <form action="/Consultazione" method="get" class="PTForm" >
             <input type="text" name="operatore" placeholder="Codice Operatore" /> <br />
             <input type="checkbox" name="monthOper"> Ultimo mese </input>
             {% bootstrap_button 'Carica' %}

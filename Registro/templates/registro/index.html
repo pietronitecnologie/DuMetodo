@@ -56,8 +56,8 @@
 
     <div class="border border-dark rounded p-2 m-2" id="TabellaRegistrazioni">
     {% render_table table  %}
-    <button class="btn btn-primary my-1" onclick="location.href='/REGISTRO/RemoveLast'" type="button">Rimuovi Ultimo Inserimento</button></td></tr>
-    <button class="btn btn-primary my-1" onclick="location.href='/REGISTRO/SaveAll'" type="button">Salva Tutto</button></td></tr>
+    <button class="btn btn-primary my-1" onclick="location.href='/RemoveLast'" type="button">Rimuovi Ultimo Inserimento</button></td></tr>
+    <button class="btn btn-primary my-1" onclick="location.href='/SaveAll'" type="button">Salva Tutto</button></td></tr>
 
     </div>
 
@@ -90,7 +90,7 @@
         $("#id_workorder_ref").change(function(){
             var values=$("#id_workorder_ref")[0].value;
             $.ajax({
-                url: '/REGISTRO/order',
+                url: '/order',
                 data: {
                   'order': values
                 },
