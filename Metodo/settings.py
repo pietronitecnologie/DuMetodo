@@ -28,7 +28,7 @@ SECRET_KEY = 'django-insecure-h&-=)ob(@4=4y9zx#5%d0-u6al55wud)2^y%2v^!qfsa6tlh6v
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['52.58.244.145','metodo.pietronitecnologie.com','127.0.0.1','metodo.gekotecnologie.com']
+ALLOWED_HOSTS = ['127.0.0.1','metodo.gekotecnologie.com']
 
 
 # Application definition
@@ -127,10 +127,10 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
-STATIC_ROOT = '/home/pt/Projects/Metodo/Metodo/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'Metodo/')
 STATIC_URL = '/static/'
 STATICFILES_DIRS = (
-    "/home/pt/Projects/Metodo/Metodo/static/",
+    os.path.join(BASE_DIR, 'Metodo/static/'),
 )
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
@@ -141,6 +141,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/login/'
 
-MEDIA_ROOT = '/home/pt/Projects/Metodo/Metodo/media'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'Metodo/media/')
 
 MEDIA_ROOT_URL = '/media/'
