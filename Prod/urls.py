@@ -4,6 +4,6 @@ from .views import *
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
     path('TracciaBatteria', vwTracciaBatteria, name="TracciaBatteria"),
-    path('ListaBatterie', vwTracciaBatteria, name="ListaBatterie"),
+    path('ListaBatterie', vwListBatterie, name="ListaBatterie"),
     path('genCode', genCodiceBatteria, name="GeneraCodice"),
 ]

@@ -6,6 +6,8 @@ import uuid
 
 import datetime
 
+ARTICOLO_BATTERIE = "DMGBT-12V"
+
 def vwProductionHome(request):
     context = {
         'site': 'METODO',
@@ -27,6 +29,7 @@ def vwTracciaBatteria(request):
         data_cst = data.get('data')
         data_inserimento = datetime.datetime.now()
         chiave = data.get('radioChiave')
+        location = data.get('location')
 
         #retrieve order
         try:
@@ -34,8 +37,8 @@ def vwTracciaBatteria(request):
         except: 
             rOrdine = False
         #retrieve linea and location
-        linea = Linea.objects.get(articolo='DMGBT-12V')
-        location = Location.objects.get(path__code = "GK01-MAG-P1")
+        linea = Linea.objects.get(articolo=ARTICOLO_BATTERIE)
+        location = Location.objects.get(path__code = location)
         
         
         #retrieve or create codice
@@ -73,17 +76,29 @@ def vwTracciaBatteria(request):
 
     if request.method == "GET":
         codice = request.GET.get('codice', None)
-
+        locations = Location.objects.all()
         context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle':'Production Home',
             'action':'createBatteria',
             'now': datetime.datetime.now(),
-            'codice': codice
+            'codice': codice,
+            'locations': locations
         }
 
     return render(request, template_name='tplTraceBatterie.html', context=context)
+
+def vwListBatterie(request):
+    traces = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Production Home',
+        'action':'listBatterie',
+        'traces': traces
+    }
+    return render(request, template_name='tplListaBatterie.html', context=context)
 
 
 #Function scheduled every 8 hours

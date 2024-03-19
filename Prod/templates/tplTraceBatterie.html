@@ -15,7 +15,7 @@
         <div class="mb-3">
             <label for="codice" class="form-label">Codice Batteria</label>
             <input type="text" class="form-control" id="codice" name="codice" {% if codice %} value="{{codice}}" readonly {% endif %} required>
-            <button type="button" class="btn btn-primary mt-2" hx-get="/PRODUZIONE/genCode?radix=DMGBT" hx-trigger="click" hx-target="#codice">Genera Codice</button>
+            <button type="button" class="btn btn-primary mt-2" hx-get="/PRODUZIONE/genCode?radix=DMGBT" hx-trigger="click" hx-target="#codice" hx-swap="outerHTML">Genera Codice</button>
         </div>
        
         
@@ -36,6 +36,13 @@
             <label for="data" class="form-label">Data</label>
             <input type="datetime-local" class="form-control" id="data" name='data' required>
         </div>
+
+        <select class="form-select" aria-label="" name="location" required>
+            <option selected>Reparto</option>
+            {% for l in locations %}
+                <option value="{{l.path.code}}">{{l.area}}</option>
+            {% endfor %}
+          </select>
 
         <div class="form-check">
             <input class="form-check-input" type="radio" name="radioChiave" id="chiaveIngresso" value="IN" required>

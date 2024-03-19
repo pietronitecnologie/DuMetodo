@@ -1,0 +1,80 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+   
+<table class="table">
+    <thead>
+      <tr>
+        <th scope="col">
+          Item
+        </th>
+        <th scope="col">
+          Ordine
+        </th>
+        <th scope="col">
+          Inserimento
+        </th>
+        <th scope="col">
+          Data
+        </th>
+        <th scope="col">
+          Chiave
+        </th>
+        <th scope="col">
+          Valore
+        </th>
+        <th scope="col">
+          Reparto
+        </th>
+        <th scope="col">
+          Asset
+        </th>
+        <th scope="col">
+          Comandi
+        </th>
+      </tr>
+    </thead>
+{% for t in traces %}
+    <tbody>
+    <tr>
+        <td class="col">
+          {{t.stored_item}}
+        </td>
+        <td class="col">
+          {{t.rif_ordine}}
+        </td>
+        <td class="col">
+          {{t.data_inserimento}}
+        </td>
+        <td class="col">
+          {{t.data}}
+        </td>
+        <td class="col">
+          {{t.chiave}}
+        </td>
+        <td class="col">
+          {{t.valore}}
+        </td>
+        <td class="col">
+          {{t.location}}
+        </td>
+        <td class="col">
+          {{t.asset}}
+        </td>
+        <td class="col">
+          <a href="/PRODUZIONE/TracciaBatteria?codice={{t.stored_item.codice.internalCode}}">Crea Traccia<a>
+        </td>
+      </tr>
+    </tbody>
+    {% endfor %}
+  </table>
+
+
+{% endblock  %}
+
+{% block footer %}{% endblock  %}
