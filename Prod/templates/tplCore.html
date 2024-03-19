@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>{% block title %}{% endblock  %}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
+{% load bootstrap5 %}
+{% bootstrap_css %}
+{% bootstrap_javascript %}
+<link rel="stylesheet" href="{% static 'metodo.css' %}">
+<script src="{% static 'htmx.min.js' %}"></script>
+<script src="{% static 'html5-qrcode.min.js' %}"></script>
+
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-sm navbar-dark bg-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="javascript:void(0)">{{site}}@{{app}}</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mynavbar">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mynavbar">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Tracciatura</a>
+                    <ul class="dropdown-menu">
+                        <li><h6 class="dropdown-header">Batterie</h6></li>
+                        <li><a class="dropdown-item" href="{% url 'TracciaBatteria' %}">Crea</a></li>
+                        <li><a class="dropdown-item" href="{% url 'ListaBatterie' %}">Lista</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Cavi</h6></li>
+                        <li><a class="dropdown-item" href="#">Lista</a></li>
+                    </ul>                    
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="">Ordini</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+
+    <div class="container-fluid">
+        {% block header %}{% endblock  %}
+    </div>
+
+    <div class="container-fluid">
+        {% block contents %}{% endblock  %}
+    </div>
+
+</body>
+</html>

@@ -14,6 +14,7 @@ urlpatterns = [
     path('REPORTS/', include("Reports.urls")),
     path('PERMISSION/', include("Permission.urls")),
     path('TIMBRATURA/', include("Timbratura.urls")),
+    path('PRODUZIONE/', include("Prod.urls")),
     path('', permission_views.home , name="home"),
     path('admin/', admin.site.urls),
 ]

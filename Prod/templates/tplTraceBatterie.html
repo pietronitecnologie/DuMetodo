@@ -1,0 +1,66 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+    {% if action == 'createBatteria' %}
+    <div class="container-sm p-2">
+        <div class="row">
+            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
+    <form method="post" action="">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label for="codice" class="form-label">Codice Batteria</label>
+            <input type="text" class="form-control" id="codice" name="codice" {% if codice %} value="{{codice}}" readonly {% endif %} required>
+            <button type="button" class="btn btn-primary mt-2" hx-get="/PRODUZIONE/genCode?radix=DMGBT" hx-trigger="click" hx-target="#codice">Genera Codice</button>
+        </div>
+       
+        
+        <div class="mb-3">
+            <label for="ordine" class="form-label">Ordine Batteria</label>
+            <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine'>
+            <div id="ordineHelp" class="form-text">Inserisci l'ordine di riferimento per la batteria</div>
+        </div>
+
+        <fieldset disabled>
+        <div class="mb-3">
+            <label for="data_inserimento" class="form-label">Data inserimento</label>
+            <input type="text" class="form-control" id="data_inserimento" value="{{now}}">
+        </div>    
+        </fieldset>
+
+        <div class="mb-3">
+            <label for="data" class="form-label">Data</label>
+            <input type="datetime-local" class="form-control" id="data" name='data' required>
+        </div>
+
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="radioChiave" id="chiaveIngresso" value="IN" required>
+            <label class="form-check-label" for="chiaveIngresso">
+              Primo Ingresso
+            </label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="radioChiave" id="chiaveRicarica" value='RC'>
+            <label class="form-check-label" for="chiaveRicarica">
+              Ricarica
+            </label>
+          </div>  
+        
+        <button type="submit" class="btn btn-primary">Submit</button>
+    </form>
+</div>
+<div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">Live reuslts</div>
+</div>
+</div>
+    {% endif %}
+
+    {% if action == 'saveBatteria'%}
+        {{result}} {{error}}
+    {% endif %}
+{% endblock  %}
+
+{% block footer %}{% endblock  %}

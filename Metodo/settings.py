@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "Reports",
     "Permission",
     "Timbratura",
+    "Prod",
     "bootstrap5",
     "import_export",
 ]
