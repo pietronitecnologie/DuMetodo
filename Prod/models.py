@@ -12,6 +12,11 @@ LIST_STATUS = (
     ("BLC", "Bloccato"),
 )
 
+LIST_WO_STATUS = (
+    ("OPN", "Aperto"),
+    ("CLS", "Chiuso"),
+)
+
 LIST_URGENZA = (
     ("NRM", "Normale"),
     ("ALT", "Alta"),
@@ -39,6 +44,20 @@ class Linea(models.Model):
 
     def get_absolute_url(self):
         return reverse("Linea_detail", kwargs={"pk": self.pk})
+
+class Configuration(models.Model):
+    chiave =models.CharField(_("Chiave"), max_length=50)
+    valore = models.CharField(_("Valore"), max_length=50)
+    class Meta:
+        verbose_name = _("Configuration")
+        verbose_name_plural = _("Configurations")
+
+    def __str__(self):
+        return self.chiave
+
+    def get_absolute_url(self):
+        return reverse("Configuration_detail", kwargs={"pk": self.pk})
+
 
 class Stored_Item(models.Model):
     codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.CASCADE, null=True)
@@ -107,3 +126,18 @@ class Tracciabilita(models.Model):
 
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
+    
+class WorkOrderTraccia(models.Model):
+    traccia = models.ForeignKey("Prod.Tracciabilita", verbose_name=_("Traccia"), on_delete=models.CASCADE)
+    stato = models.CharField(_("Stato"), max_length=50, choices=LIST_WO_STATUS, default="OPN", null=True)
+    risorsa = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa"), on_delete=models.CASCADE, null=True)
+    class Meta:
+        verbose_name = _("WorkOrderTraccia")
+        verbose_name_plural = _("WorkOrderTraccias")
+
+    def __str__(self):
+        return self.traccia.stored_item.codice.internalCode
+
+    def get_absolute_url(self):
+        return reverse("WorkOrderTraccia_detail", kwargs={"pk": self.pk})
+    

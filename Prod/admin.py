@@ -33,3 +33,10 @@ class LineaAdmin(ImportExportModelAdmin):
 class OrdineAdmin(ImportExportModelAdmin):
     list_display = ["rif_ordine", "data_inserimento", "data_consegna", "anno"]
 
+@admin.register(Configuration)
+class ConfigurationAdmin(ImportExportModelAdmin):
+    list_display = ["chiave", "valore"]
+
+@admin.register(WorkOrderTraccia)
+class WOTracciaAdmin(ImportExportModelAdmin):
+    list_display = ["traccia", "stato"]

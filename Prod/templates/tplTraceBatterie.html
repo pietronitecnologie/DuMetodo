@@ -5,14 +5,12 @@
 {% block title %} {{pageTitle}} {% endblock %}
 
 {% block contents %}
-
-    {% if action == 'createBatteria' %}
     <div class="container-sm p-2">
         <div class="row">
-            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
+            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded noPrint">
     <form method="post" action="">
         {% csrf_token %}
-        <div class="mb-3">
+        <div class="mb-3 noPrint">
             <label for="codice" class="form-label">Codice Batteria</label>
             <input type="text" class="form-control" id="codice" name="codice" {% if codice %} value="{{codice}}" readonly {% endif %} required>
             <button type="button" class="btn btn-primary mt-2" hx-get="/PRODUZIONE/genCode?radix=DMGBT" hx-trigger="click" hx-target="#codice" hx-swap="outerHTML">Genera Codice</button>
@@ -34,15 +32,18 @@
 
         <div class="mb-3">
             <label for="data" class="form-label">Data</label>
-            <input type="datetime-local" class="form-control" id="data" name='data' required>
+            <input type="date" class="form-control" id="data" name='data' required>
         </div>
 
-        <select class="form-select" aria-label="" name="location" required>
-            <option selected>Reparto</option>
-            {% for l in locations %}
+        <div class="mb-3 form-floating">
+            <input type="text" class="form-control" id="location" name="location" list="reparti" required>
+            <label for="location" class="form-label ms-2">Reparto</label>
+            <datalist id="reparti">
+                {% for l in locations %}
                 <option value="{{l.path.code}}">{{l.area}}</option>
-            {% endfor %}
-          </select>
+                {% endfor %}
+            </datalist>  
+        </div>
 
         <div class="form-check">
             <input class="form-check-input" type="radio" name="radioChiave" id="chiaveIngresso" value="IN" required>
@@ -60,14 +61,91 @@
         <button type="submit" class="btn btn-primary">Submit</button>
     </form>
 </div>
-<div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">Live reuslts</div>
-</div>
-</div>
-    {% endif %}
 
-    {% if action == 'saveBatteria'%}
-        {{result}} {{error}}
-    {% endif %}
+<div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
+    <span class='small'>{{result}} {{error }}</span>
+    <hr class="border border-danger border-2 opacity-50">
+    <table class="table">
+        <thead>
+        <tr>
+            <th scope="col">
+            Item
+            </th>
+            <th scope="col">
+            Ordine
+            </th>
+            <th scope="col">
+            Inserimento
+            </th>
+            <th scope="col">
+            Data
+            </th>
+            <th scope="col">
+            Chiave
+            </th>
+            <th scope="col">
+            Valore
+            </th>
+            <th scope="col">
+            Reparto
+            </th>
+            <th scope="col">
+            Asset
+            </th>
+            <th scope="col">
+            Comandi
+            </th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td class="col">
+            {{traccia.stored_item}}
+            </td>
+            <td class="col">
+            {{traccia.rif_ordine}}
+            </td>
+            <td class="col">
+            {{traccia.data_inserimento}}
+            </td>
+            <td class="col">
+            {{traccia.data}}
+            </td>
+            <td class="col">
+            {{traccia.chiave}}
+            </td>
+            <td class="col">
+            {{traccia.valore}}
+            </td>
+            <td class="col">
+            {{traccia.location}}
+            </td>
+            <td class="col">
+            {{traccia.asset}}
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <div class="row">
+        <div class="col">
+            <button type="button" class="btn btn-primary btn-sm" onclick='JsBarcode(".barcode").init();'>Genera Barcode</button>
+            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.stored_item}}#{{traccia.chiave}}#{{traccia.data}}" >Print</a>
+        </div>
+    </div>
+    <div class="row">
+        <svg class="barcode"
+            jsbarcode-format="code128"
+            jsbarcode-value="{{traccia.stored_item}}#{{traccia.chiave}}#{{traccia.data}}"
+            jsbarcode-textmargin="0"
+            jsbarcode-fontoptions="bold">
+        </svg>
+    </div>
+        
+    </div>
+</div>
+</div>
+</div>
+
 {% endblock  %}
 
 {% block footer %}{% endblock  %}

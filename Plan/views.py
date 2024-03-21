@@ -5,7 +5,7 @@ from django.http import HttpResponse
 import datetime
 from .wo import createPM
 from django.contrib.auth.decorators import login_required, user_passes_test
-
+from Prod.models import WorkOrderTraccia
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
@@ -16,9 +16,13 @@ def index(request):
     wocl = WorkOrder.objects.filter(status = "CL")
     wopl = WorkOrder.objects.filter(status = "PL")
     woop = WorkOrder.objects.filter(status = "OP")
-
+    
     compl = wocl.count() / wo.count()
     
+    wot = WorkOrderTraccia.objects.filter(stato = "OPN")
+    if len(wot) == 0:
+        wot = False
+        
     context = {
         "site": "Metodo",
         "app": "PLAN",
@@ -26,7 +30,8 @@ def index(request):
         "wocl": wocl,
         "woop": woop,
         "wopl": wopl,
-        "compl": compl
+        "compl": compl,
+        "wot": wot
     }
 
     if request.GET.get("mode") == "clean":

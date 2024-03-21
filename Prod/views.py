@@ -1,12 +1,20 @@
-from django.shortcuts import render
+from django.conf import settings
+from django.http import HttpResponse
+from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Tracciabilita, Stored_Item, Ordine, Linea
+from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia
 from Plan.models import Location, Asset, Coding
 import uuid 
-
+import xlsxwriter
 import datetime
+from django.db.models import Max
+from Plan.views import index
 
-ARTICOLO_BATTERIE = "DMGBT-12V"
+try:
+    ARTICOLO_BATTERIE = Configuration.objects.get(chiave='ARTICOLO_BATTERIE').valore
+except:
+    ARTICOLO_BATTERIE = ''
+
 
 def vwProductionHome(request):
     context = {
@@ -17,12 +25,11 @@ def vwProductionHome(request):
 
     return render(request, template_name='tplProductionHome.html', context=context)
 
-
 def vwTracciaBatteria(request):
     if request.method == "POST":
         state = True
         error = ''
-
+        tr = ''
         data = request.POST
         codice = data.get("codice")
         ordine = data.get('ordine')
@@ -37,7 +44,12 @@ def vwTracciaBatteria(request):
         except: 
             rOrdine = False
         #retrieve linea and location
-        linea = Linea.objects.get(articolo=ARTICOLO_BATTERIE)
+        try:
+            linea = Linea.objects.get(articolo=ARTICOLO_BATTERIE)
+        except:
+            linea = Linea(articolo=ARTICOLO_BATTERIE, descrizione="Batteria 12V", qta=0, prezzo_ea=0)
+            linea.save()
+
         location = Location.objects.get(path__code = location)
         
         
@@ -63,6 +75,7 @@ def vwTracciaBatteria(request):
             else:
                 tr = Tracciabilita(stored_item = item, data = data_cst, chiave = chiave, valore = "", location=location) 
             tr.save()
+            
 
         context = {
             'site': 'METODO',
@@ -70,7 +83,8 @@ def vwTracciaBatteria(request):
             'pageTitle':'Production Home',
             'action':'saveBatteria',
             'error': error,
-            'result': 'Success' if state else 'Error' 
+            'result': 'Success' if state else 'Error',
+            'traccia': tr
         }
         
 
@@ -90,20 +104,109 @@ def vwTracciaBatteria(request):
     return render(request, template_name='tplTraceBatterie.html', context=context)
 
 def vwListBatterie(request):
+
     traces = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
+    
+    item = request.POST.get('item', None)
+    if item:
+        traces = traces.filter(stored_item__codice__internalCode = item)
+    
+    ordine = request.POST.get('ordine', None)
+    if ordine:
+        traces = traces.filter(rif_ordine__rif_ordine = ordine)
+
+    dataFrom = request.POST.get('dataFrom', None)
+    dataTo = request.POST.get('dataTo', None)
+    if dataFrom and dataTo:
+        traces = traces.filter(data__range = [dataFrom,dataTo])
+
+    dataIFrom = request.POST.get('dataInserimentoFrom', None)
+    dataITo = request.POST.get('dataInserimentoTo', None)
+    if dataIFrom and dataITo:
+        traces = traces.filter(data__range = [dataIFrom,dataITo])
+
+    if request.GET.get("export"):
+
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=ListaBatterie.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"N")
+        ws.write(0,1,"Codice")
+        ws.write(0,2,"Ordine")
+        ws.write(0,3,"Data Inserimento")
+        ws.write(0,4,"Data Ricarica")
+        ws.write(0,5,"Azione")
+        ws.write(0,6,"Area")
+
+        for instance in traces:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,row)
+            ws.write(row,1,instance.stored_item.codice.internalCode)
+            if instance.rif_ordine:
+                ws.write(row,2,instance.rif_ordine.rif_ordine)
+            else:
+                ws.write(row,2,'')
+            ws.write(row,3,instance.data_inserimento,format2)
+            ws.write(row,4,instance.data,format2)
+            ws.write(row,5,instance.chiave)
+            ws.write(row,6,instance.location.area)
+            row = row +1
+
+        
+        wb.close()
+        return response
+
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Production Home',
         'action':'listBatterie',
-        'traces': traces
+        'traces': traces,
+        'item':item,
+        'ordine': ordine,
+        'dataFrom': dataFrom,
+        'dataTo': dataTo,
+        'dataIFrom': dataIFrom,
+        'dataITo': dataITo
     }
     return render(request, template_name='tplListaBatterie.html', context=context)
 
+def vwPrint(request):
+    barcode = request.GET.get("barcode")
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Production Home',
+        'action':'barcode',
+        'barcode': barcode
+    }
+    return render(request, template_name='tplPrint.html', context=context)
 
 #Function scheduled every 8 hours
 def scItems():
-    pass
+    tracce = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
+    for t in tracce:
+        if t.data.date() <= (datetime.date.today() - datetime.timedelta(115,0,0)):
+            exists = WorkOrderTraccia.objects.filter(traccia__stored_item__codice__internalCode = t.stored_item.codice.internalCode).filter(stato="OPN")
+            if len(exists) == 0:
+                wo = WorkOrderTraccia(traccia = t)
+                wo.save()
+
+def wotHandle(request):
+    action = request.GET.get("action")             
+    if action == 'close':
+        id = request.GET.get('id')
+        wo = WorkOrderTraccia.objects.get(id = id)
+        wo.stato = "CLS"
+        wo.save()
+    return redirect(index) 
+    
 
 def genCodiceBatteria(request):
     radix = request.GET.get('radix', None)

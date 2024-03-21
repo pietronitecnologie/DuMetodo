@@ -9,3 +9,4 @@ MetodoEnv/
 *.ppk
 *.pem
 .vscode/
+.env

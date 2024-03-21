@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>{% block title %}{% endblock  %}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
+{% load bootstrap5 %}
+{% bootstrap_css %}
+{% bootstrap_javascript %}
+<link rel="stylesheet" href="{% static 'metodo.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
+<script src="{% static 'htmx.min.js' %}"></script>
+<script src="{% static 'JsBarcode.all.min.js' %}"></script>
+
+</head>
+<body>
+
+{% if action == 'barcode'  %}
+<div class="row" >
+        <svg class="barcode"
+            jsbarcode-format="code128"
+            jsbarcode-value="{{barcode}}"
+            jsbarcode-textmargin="0"
+            jsbarcode-fontoptions="bold">
+        </svg>
+</div>
+
+<script language="javascript">
+    window.onload = function(){ 
+        JsBarcode(".barcode").init();
+    }
+</script>
+
+{% endif %}
+
+
+
+</body>
+
+</html>
+

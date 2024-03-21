@@ -6,4 +6,6 @@ urlpatterns = [
     path('TracciaBatteria', vwTracciaBatteria, name="TracciaBatteria"),
     path('ListaBatterie', vwListBatterie, name="ListaBatterie"),
     path('genCode', genCodiceBatteria, name="GeneraCodice"),
+    path('print', vwPrint, name="Print"),
+    path('wotHandle', wotHandle, name="GestioneWOT"),
 ]
