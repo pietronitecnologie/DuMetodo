@@ -1,5 +1,5 @@
 from apscheduler.schedulers.background import BackgroundScheduler
-from .views import scItems
+from .traccia import scItems
 
 def scheduleShift():
     scheduler = BackgroundScheduler()

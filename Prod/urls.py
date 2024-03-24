@@ -1,5 +1,7 @@
 from django.urls import path, include
 from .views import *
+from .traccia import *
+from .orders import *
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -8,4 +10,6 @@ urlpatterns = [
     path('genCode', genCodiceBatteria, name="GeneraCodice"),
     path('print', vwPrint, name="Print"),
     path('wotHandle', wotHandle, name="GestioneWOT"),
+    path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
+    path('vwOrdine', vwOrdine, name="ModalOrdine"),
 ]
