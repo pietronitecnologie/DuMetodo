@@ -115,17 +115,11 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
-<<<<<<< HEAD
-STATIC_ROOT = '/root/Metodo/Metodo/static/'
-STATICFILES_DIRS = [
-    BASE_DIR / 'Metodo/static'
-]
-=======
+
 STATIC_ROOT = os.environ.get('STATIC_ROOT')
 #STATICFILES_DIRS = [
 #    BASE_DIR / 'Metodo/static'
 #]
->>>>>>> c036736 (update settings)
 STATIC_URL = '/static/'
 
 # Default primary key field type
