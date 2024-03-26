@@ -17,14 +17,21 @@ def vwListaOrdini(request):
     urgenze = LIST_URGENZA
     reparti = Location.objects.all()
 
-    #filter the search
-    stato = request.POST.get('state',None)
-    if stato:
-        ordini = Ordine.objects.filter(stato = stato)
+
+    if request.POST:
+        #filter the search
+        stato = request.POST.get('state',None)
+        urgenza = request.POST.get('priority',None)
+        
+        ordini = Ordine.objects
+        if stato:
+            ordini = ordini.filter(stato = stato)
+        
+        if urgenza: 
+            ordini = ordini.filter(urgenza = urgenza)
     
-    urgenza = request.POST.get('priority',None)
-    if urgenza:
-        ordini = ordini.filter(urgenza = urgenza)
+    else:
+        ordini = []
 
 
      

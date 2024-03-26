@@ -192,7 +192,8 @@ def vwPrint(request):
 def scItems():
     tracce = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
     for t in tracce:
-        if t.data.date() <= (datetime.date.today() - datetime.timedelta(115,0,0)):
+        te = Tracciabilita.objects.filter(stored_item__codice__internalCode = t.stored_item.codice.internalCode).order_by('-data')
+        if te[0].data.date() <= (datetime.date.today() - datetime.timedelta(115,0,0)):
             exists = WorkOrderTraccia.objects.filter(traccia__stored_item__codice__internalCode = t.stored_item.codice.internalCode).filter(stato="OPN")
             if len(exists) == 0:
                 wo = WorkOrderTraccia(traccia = t)
