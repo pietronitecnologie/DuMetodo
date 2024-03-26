@@ -2,6 +2,7 @@ Plan/migrations/
 Registro/migrations/
 Repors/migrations/
 Timbratura/migrations/
+Prod/migrations/
 MetodoEnv/
 *.sqlite3
 *.pyc

@@ -9,6 +9,8 @@
 <div class="container">
     <button class="btn btn-primary btn-sm mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#filters">Filters</button>
  <div class="container p-2 collapse" id="filters">
+    <form method="POST">
+        {% csrf_token %}
     <div class="row">
         <div class="col mb-3 form-floating">
             <input type="date" class="form-control" id="dtSFrom" name="dtSFrom">
@@ -45,27 +47,32 @@
             <input type="text" class="form-control" id="location" name="location" list="locations">
             <label for="location" class="form-label ms-2">Reparto</label>
             <datalist id="locations">
-              <option value="Area 1">
-              <option value="Area 2">
+                {% for r in reparti %}
+                    <option value="{{r.area}}">{{r.path}}</option>
+                {% endfor %}
             </datalist>  
         </div>
         <div class="col mb-3 form-floating">
             <input type="text" class="form-control" id="state" name="state" list="statuses">
             <label for="state" class="form-label ms-2">Stato</label>
             <datalist id="statuses">
-              <option value="Stato 1">
-              <option value="Stato 2">
+                {% for k,v in stati %}
+                    <option value="{{k}}">{{v}}</option>
+                {% endfor %}
             </datalist>  
         </div>
         <div class="col mb-3 form-floating">
             <input type="text" class="form-control" id="priority" name="priority" list="priorities">
             <label for="priority" class="form-label ms-2">Urgenza</label>
             <datalist id="priorities">
-              <option value="Urgenza 1">
-              <option value="Urgenza 2">
+                {% for k,v in urgenze %}
+                    <option value="{{k}}">{{v}}</option>
+                {% endfor %}
             </datalist>  
         </div>
     </div>
+    <button type="submit" class="btn btn-primary">Filtra</button>
+    </form>
 </div>
     <div class="container mt-3">
         <table class="table text-center" id="ordersList">
@@ -83,21 +90,23 @@
                 </tr>
             </thead>
             <tbody>
+                {% for o in ordini %}
                 <tr class="small">
-                    <td>XXXXX</td>
-                    <td>Lavorazione</td>
-                    <td>12-12-2023</td>
-                    <td>12-12-2023</td>
-                    <td>12-12-2023</td>
+                    <td>{{o.rif_ordine}}</td>
+                    <td>{{o.stato}}</td>
+                    <td>{{o.data_scadenza}}</td>
+                    <td>{{o.data_consegna}}</td>
+                    <td>{{o.data_inserimento}}</td>
                     <td><a class="link">3</a></td>
-                    <td>Urgente</td>
-                    <td>Pulsanti</td>
+                    <td>{{o.get_urgenza_display}}</td>
+                    <td>{{o.location.area}}</td>
                     <td>21</td>
                     <td class="text-start"><button type="button" class="btn btn-primary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
                         hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine" hx-target="#uxModal">Apri</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-success btn-sm m-1">Completa</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-danger btn-sm m-1">Blocca</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-success btn-sm m-1" data-bs-toggle="modal" data-bs-target="#completeModal">Completa</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-danger btn-sm m-1" data-bs-toggle="modal" data-bs-target="#blockModal">Blocca</button></td>
                 </tr>
+                {% endfor %}
             </tbody>
         </table>
     </div>
@@ -114,6 +123,55 @@
     </div>
   </div>
   
+<!-- Modal Completa -->
+<div class="modal fade" id="completeModal" tabindex="-1" aria-labelledby="completeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h1 class="modal-title fs-5" id="completeModalLabel">Conferma di Chiusura</h1>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          Se sicuro di voler chiudere la commessa: XXXXXXXXXX ?
+          <div class="form-floating small">
+              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea"></textarea>
+              <label for="floatingTextarea">Note</label>
+              <button type="button" class="btn btn-outline-primary btn-sm mt-1 ">Salva Nota</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="button" class="btn btn-success">Chiudi Commessa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+    
+    
+   <!-- Modal Blocca -->
+  <div class="modal fade" id="blockModal" tabindex="-1" aria-labelledby="blockModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h1 class="modal-title fs-5" id="blockModalLabel">Conferma di Bloccaggio</h1>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          Se sicuro di voler bloccare la commessa: XXXXXXXXXX ?
+          <div class="form-floating small">
+              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea"></textarea>
+              <label for="floatingTextarea">Note</label>
+              <button type="button" class="btn btn-outline-primary btn-sm mt-1 ">Salva Nota</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="button" class="btn btn-danger">Blocca Commessa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   {% endblock  %}
 
   {% block footer %}{% endblock  %}

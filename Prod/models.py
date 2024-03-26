@@ -94,7 +94,7 @@ class File(models.Model):
     
 class Ordine(models.Model):
     linee = models.ManyToManyField("Prod.Linea", verbose_name=_("Linee"))
-    data_consegna = models.DateField(_("Data Consegna"), auto_now=False, auto_now_add=False)
+    data_consegna = models.DateField(_("Data Consegna"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=True, auto_now_add=False)
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
