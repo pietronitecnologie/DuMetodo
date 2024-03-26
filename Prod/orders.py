@@ -25,6 +25,10 @@ def vwListaOrdini(request):
         reparto = request.POST.get('location',None)
         rif = request.POST.get('order', None)
         articolo = request.POST.get('article', None)
+        dtsFrom = request.POST.get('dtSFrom', None)
+        dtsTo = request.POST.get('dtSTo', None)
+        dtcFrom = request.POST.get('dtCFrom', None)
+        dtcTo = request.POST.get('dtCTo', None)
 
         ordini = Ordine.objects
         if stato:
@@ -42,6 +46,12 @@ def vwListaOrdini(request):
         if articolo: 
             ordini = ordini.filter(linee__articolo = articolo)
     
+        if dtsFrom and dtsTo:
+            ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
+
+        if dtcFrom and dtcTo:
+            ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
+
     else:
         ordini = []
 
@@ -63,11 +73,48 @@ def vwListaOrdini(request):
 @user_passes_test(isGeko)
 @login_required
 def vwOrdine(request):
+    
+    nota = request.POST.get("nota", None)
+    if nota:
+        n = Note(user=request.user, testo=nota)
+        n.save()
+        rif = request.POST.get("ordine", None)
+        ordine = ordine = Ordine.objects.get(rif_ordine= rif)
+        ordine.note.add(n)
+
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Modal Ordine',
+            'ordine': ordine,
+            'action': 'note',
+        }
+
+        return render(request, template_name='Ordini/uxReply.html', context=context)
+
+    rif = request.GET.get('order', None)
+    if rif:
+        ordine = Ordine.objects.get(rif_ordine= rif)
+        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine = rif)
+    else:
+        ordine = {}
+        tracce = []
 
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Modal Ordine',
+        'ordine': ordine,
+        'tracce': tracce,
     }
 
     return render(request, template_name='Ordini/mdlOrdine.html', context=context)
+
+def setOrdine(request):
+    rif = request.GET.get("ordine", None)
+    action = request.GET.get("a", None)
+    ordine = Ordine.objects.get(rif_ordine= rif)
+    
+    if action == 'stato':
+        ordine.stato = request.GET.get('s')
+        ordine.save()

@@ -12,4 +12,5 @@ urlpatterns = [
     path('wotHandle', wotHandle, name="GestioneWOT"),
     path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
     path('vwOrdine', vwOrdine, name="ModalOrdine"),
+    path('setOrdine', setOrdine,  name="SettaOrdine"),
 ]

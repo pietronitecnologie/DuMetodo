@@ -1,5 +1,5 @@
 <div class="modal-header">
-    <h1 class="modal-title fs-5" id="exampleModalLabel">Ordine N</h1>
+    <h1 class="modal-title fs-5" id="ModalOrderLabel">Ordine N</h1>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
   </div>
   <div class="modal-body">
@@ -10,24 +10,33 @@
             <div class="row">
                 <div class="col">
                     <table class"table small">
-                        <tr><td>Ordine</td></tr>
-                        <tr><td>Data Scadenza</td></tr>
-                        <tr><td>Data Inserimento</td></tr>
-                        <tr><td>Stato</td></tr>
-                        <tr><td>Urgenza</td></tr>
+                        <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
+                        <tr class="small"><td><b>Data Scadenza: </b></td><td>{{ordine.data_scadenza|date:"d-m-Y"}}</td></tr>
+                        <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
+                        <tr class="small"><td><b>Stato: </b></td><td>{{ordine.get_stato_display}}</td></tr>
+                        <tr class="small"><td><b>Urgenza: </b></td><td>{{ordine.get_urgenza_display}}</td></tr>
                     </table>
                 </div>
                 <div class="col">
-                    <table class"table">
-                        <tr><td><div class="container border w-100 p-2 small">
-                            Lista delle note
-                        </div></td></tr>
-                        <tr><td>
-                            <div class="form-floating small">
-                              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea"></textarea>
-                              <label for="floatingTextarea">Note</label>
-                              <button type="button" class="btn btn-outline-primary btn-sm mt-1 ">Salva Nota</button>
+                    <table class"table" id="note">
+                        {% for nota in ordine.note.all %}
+                        <tr><td class='small small'>
+                            <div class="container border w-100 small">
+                                <b class="small">{{nota.user.username}} - {{nota.data}}</b><br>{{nota.testo}}
                             </div>
+                        </td></tr>
+                        {% endfor %}
+                        <tr><td>
+                            <form method="POST">
+                                {% csrf_token %}
+                            <div class="form-floating small">
+                                <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
+                              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea" name="nota"  style="height: 100px"></textarea>
+                              <label for="floatingTextarea">Note</label>
+                              <button type="button" class="btn btn-outline-primary btn-sm mt-1"  hx-post="/PRODUZIONE/vwOrdine" hx-target="#note">
+                                Salva Nota</button>
+                            </div>
+                            </form>
                         </td></tr>
                     </table>
                 </div>
@@ -36,35 +45,24 @@
         <div class="container mt-3">
             <h6 class="small mb-0">Lista Articoli</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table table-striped text-center small">
+            <table class="table table-striped text-start small">
                 <thead>
                     <tr>
                         <th>Articolo</th>
                         <th>Descrizione</th>
                         <th>Quantità</th>
+                        <th>Prezzo</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td>XXXXX</td>
-                        <td>Lavorazione</td>
-                        <td>12-12-2023</td>
+                    {% for linea in ordine.linee.all%}
+                    <tr class="">
+                        <td>{{linea.articolo}}</td>
+                        <td>{{linea.descrizione}}</td>
+                        <td>{{linea.qta}}</td>
+                        <td>{{linea.prezzo_ea}}</td>
                     </tr>
-                                    <tr>
-                        <td>XXXXX</td>
-                        <td>Lavorazione</td>
-                        <td>12-12-2023</td>
-                    </tr>
-                                    <tr>
-                        <td>XXXXX</td>
-                        <td>Lavorazione</td>
-                        <td>12-12-2023</td>
-                    </tr>
-                                    <tr>
-                        <td>XXXXX</td>
-                        <td>Lavorazione</td>
-                        <td>12-12-2023</td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>
@@ -74,26 +72,18 @@
             <hr class="border border-success border-1 opacity-75 mt-1">
             <table class="table text-center small table-success table-striped">
                 <tbody>
-                    <tr>
-                        <td>1</td>
-                        <td>Traccia</td>
-                        <td>Data</td>
-                        <td>Chiave</td>
-                        <td>Valore</td>
-                        <td>Reparto</td>
-                        <td>Asset</td>
-                        <td>Item</td>
+                    {% for t in tracce %}
+                    <tr class="small">
+                        <td>{{t.stored_item}}</td>
+                        <td>{{t.rif_ordine}}</td>
+                        <td>{{t.data_inserimento}} </td>
+                        <td>{{t.data}}</td>
+                        <td>{{t.chiave}}</td>
+                        <td>{{t.valore}}</td>
+                        <td>{{t.location}}</td>
+                        <td>{{t.asset}}</td>
                     </tr>
-                    <tr>
-                        <td>2</td>
-                        <td>Traccia</td>
-                        <td>Data</td>
-                        <td>Chiave</td>
-                        <td>Valore</td>
-                        <td>Reparto</td>
-                        <td>Asset</td>
-                        <td>Item</td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>

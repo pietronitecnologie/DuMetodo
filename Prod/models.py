@@ -72,12 +72,12 @@ class Stored_Item(models.Model):
         return reverse("Stored_Item_detail", kwargs={"pk": self.pk})
 
 class Note(models.Model):
-    user = models.ForeignKey(User, verbose_name=_(""), on_delete=models.CASCADE)
+    user = models.ForeignKey(User, verbose_name=_("Utente"), on_delete=models.CASCADE)
     data = models.DateTimeField(_("Data"), auto_now=True, auto_now_add=False)
     testo = models.TextField(_("Testo"))
     
     def __str__(self):
-        return self.testo or ''
+        return self.user.username + " - " + self.testo[:15] or ''
 
     def get_absolute_url(self):
         return reverse("Note_detail", kwargs={"pk": self.pk})

@@ -93,18 +93,38 @@
                 {% for o in ordini %}
                 <tr class="small">
                     <td>{{o.rif_ordine}}</td>
-                    <td>{{o.stato}}</td>
+                    <td>
+                      {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
+                      {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
+                      {% if o.stato == "BLC" %}  <b class="text-danger">{{o.get_stato_display}}</b> {% endif %}
+                      {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
+                      {% if o.stato == "RIT" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
+                    </td>
                     <td>{{o.data_scadenza}}</td>
                     <td>{{o.data_consegna}}</td>
                     <td>{{o.data_inserimento}}</td>
-                    <td><a class="link">3</a></td>
+                    <td>{{o.note.count}}</td>
                     <td>{{o.get_urgenza_display}}</td>
                     <td>{{o.location.area}}</td>
                     <td>21</td>
-                    <td class="text-start"><button type="button" class="btn btn-primary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
-                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine" hx-target="#uxModal">Apri</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-success btn-sm m-1" data-bs-toggle="modal" data-bs-target="#completeModal">Completa</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-danger btn-sm m-1" data-bs-toggle="modal" data-bs-target="#blockModal">Blocca</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
+                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}" hx-target="#uxModal">Apri</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-primary btn-sm m-1" 
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=LAV"
+                        hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
+                        >Lavora</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-success btn-sm m-1" 
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=CON"
+                        hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
+                        >Consegna</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-warning btn-sm m-1" 
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=RIT"
+                        hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
+                        >Ritardo</button></td>
+                    <td class="text-start"><button type="button" class="btn btn-danger btn-sm m-1"
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=BLC"
+                        hx-confirm="Vuoi davvero bloccare l'ordine {{o.rif_ordine}}"
+                        >Blocca</button></td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -114,60 +134,11 @@
 </body>
 </html>
 
-<!-- Modal -->
+<!-- Modal Ordine -->
 <div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
       <div class="modal-content" id="uxModal">
         
-      </div>
-    </div>
-  </div>
-  
-<!-- Modal Completa -->
-<div class="modal fade" id="completeModal" tabindex="-1" aria-labelledby="completeModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h1 class="modal-title fs-5" id="completeModalLabel">Conferma di Chiusura</h1>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          Se sicuro di voler chiudere la commessa: XXXXXXXXXX ?
-          <div class="form-floating small">
-              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea"></textarea>
-              <label for="floatingTextarea">Note</label>
-              <button type="button" class="btn btn-outline-primary btn-sm mt-1 ">Salva Nota</button>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-          <button type="button" class="btn btn-success">Chiudi Commessa</button>
-        </div>
-      </div>
-    </div>
-  </div>
-    
-    
-   <!-- Modal Blocca -->
-  <div class="modal fade" id="blockModal" tabindex="-1" aria-labelledby="blockModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h1 class="modal-title fs-5" id="blockModalLabel">Conferma di Bloccaggio</h1>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          Se sicuro di voler bloccare la commessa: XXXXXXXXXX ?
-          <div class="form-floating small">
-              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea"></textarea>
-              <label for="floatingTextarea">Note</label>
-              <button type="button" class="btn btn-outline-primary btn-sm mt-1 ">Salva Nota</button>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
-          <button type="button" class="btn btn-danger">Blocca Commessa</button>
-        </div>
       </div>
     </div>
   </div>
