@@ -100,7 +100,7 @@ def vwTracciaBatteria(request):
             'locations': locations
         }
 
-    return render(request, template_name='Tracciabilita\\Batterie\\tplCrea.html', context=context)
+    return render(request, template_name='Tracciabilita/Batterie/tplCrea.html', context=context)
 
 def vwListBatterie(request):
 
@@ -173,13 +173,12 @@ def vwListBatterie(request):
         'dataIFrom': dataIFrom,
         'dataITo': dataITo
     }
-    return render(request, template_name='Tracciabilita\\Batterie\\tplLista.html', context=context)
+    return render(request, template_name='Tracciabilita/Batterie/tplLista.html', context=context)
 
 @user_passes_test(isGeko)
 @login_required
 def vwPrint(request):
     barcode = request.GET.get("barcode")
-
     context = {
         'site': 'METODO',
         'app': 'Production',
@@ -215,4 +214,4 @@ def genCodiceBatteria(request):
             'action':'genCodiceBatteria',
             'codice': radix+extension
             }
-    return render(request, template_name='Tracciabilita\\Batterie\\uxReply.html', context=context)
+    return render(request, template_name='Tracciabilita/Batterie/uxReply.html', context=context)

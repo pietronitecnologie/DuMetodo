@@ -10,3 +10,4 @@ MetodoEnv/
 *.pem
 .vscode/
 .env
+Metodo/settings.py

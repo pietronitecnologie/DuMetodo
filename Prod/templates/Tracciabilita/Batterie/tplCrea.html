@@ -129,13 +129,13 @@
     <div class="row">
         <div class="col">
             <button type="button" class="btn btn-primary btn-sm" onclick='JsBarcode(".barcode").init();'>Genera Barcode</button>
-            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.stored_item}}#{{traccia.chiave}}#{{traccia.data}}" >Print</a>
+            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.stored_item}},{{traccia.chiave}},{{traccia.data}}" >Print</a>
         </div>
     </div>
     <div class="row">
         <svg class="barcode"
             jsbarcode-format="code128"
-            jsbarcode-value="{{traccia.stored_item}}#{{traccia.chiave}}#{{traccia.data}}"
+            jsbarcode-value="{{traccia.stored_item}},{{traccia.chiave}},{{traccia.data}}"
             jsbarcode-textmargin="0"
             jsbarcode-fontoptions="bold">
         </svg>
