@@ -22,13 +22,25 @@ def vwListaOrdini(request):
         #filter the search
         stato = request.POST.get('state',None)
         urgenza = request.POST.get('priority',None)
-        
+        reparto = request.POST.get('location',None)
+        rif = request.POST.get('order', None)
+        articolo = request.POST.get('article', None)
+
         ordini = Ordine.objects
         if stato:
             ordini = ordini.filter(stato = stato)
         
         if urgenza: 
             ordini = ordini.filter(urgenza = urgenza)
+
+        if reparto: 
+            ordini = ordini.filter(location__area = reparto)
+
+        if rif: 
+            ordini = ordini.filter(rif_ordine = rif)
+
+        if articolo: 
+            ordini = ordini.filter(linee__articolo = articolo)
     
     else:
         ordini = []
