@@ -1,6 +1,8 @@
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.db.models import Sum
+
 from .models import *
 
 def isGeko(user):
@@ -52,6 +54,8 @@ def vwListaOrdini(request):
         if dtcFrom and dtcTo:
             ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
 
+        ordini = ordini.annotate(totale = Sum('linee__qta'))
+        
     else:
         ordini = []
 
@@ -68,7 +72,6 @@ def vwListaOrdini(request):
     }
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
-
 
 @user_passes_test(isGeko)
 @login_required
@@ -89,7 +92,6 @@ def vwOrdine(request):
             'ordine': ordine,
             'action': 'note',
         }
-
         return render(request, template_name='Ordini/uxReply.html', context=context)
 
     rif = request.GET.get('order', None)
@@ -108,8 +110,15 @@ def vwOrdine(request):
         'tracce': tracce,
     }
 
-    return render(request, template_name='Ordini/mdlOrdine.html', context=context)
+    print = request.GET.get("print", None)
+    if print:
+        context['action'] = 'ordine'
+        return render(request, template_name='tplPrint.html', context=context)
+    else:
+        return render(request, template_name='Ordini/mdlOrdine.html', context=context)
 
+@user_passes_test(isGeko)
+@login_required
 def setOrdine(request):
     rif = request.GET.get("ordine", None)
     action = request.GET.get("a", None)
@@ -118,3 +127,8 @@ def setOrdine(request):
     if action == 'stato':
         ordine.stato = request.GET.get('s')
         ordine.save()
+
+@user_passes_test(isGeko)
+@login_required
+def createOrder(request):
+    pass

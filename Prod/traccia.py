@@ -178,14 +178,16 @@ def vwListBatterie(request):
 @user_passes_test(isGeko)
 @login_required
 def vwPrint(request):
-    barcode = request.GET.get("barcode")
-    context = {
-        'site': 'METODO',
-        'app': 'Production',
-        'pageTitle':'Production Home',
-        'action':'barcode',
-        'barcode': barcode
-    }
+    barcode = request.GET.get("barcode", None)
+    if barcode:
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Production Home',
+            'action':'barcode',
+            'barcode': barcode
+        }
+
     return render(request, template_name='tplPrint.html', context=context)
 
 #Function scheduled every 8 hours

@@ -1,5 +1,5 @@
 <div class="modal-header">
-    <h1 class="modal-title fs-5" id="ModalOrderLabel">Ordine N</h1>
+    <h1 class="modal-title fs-5" id="ModalOrderLabel">Ordine {{ordine.rif_ordine}}</h1>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
   </div>
   <div class="modal-body">
@@ -22,7 +22,7 @@
                         {% for nota in ordine.note.all %}
                         <tr><td class='small small'>
                             <div class="container border w-100 small">
-                                <b class="small">{{nota.user.username}} - {{nota.data}}</b><br>{{nota.testo}}
+                                <b class="small">{{nota.user.username}} - {{nota.data|date:"d-m-Y h:i"}}</b><br>{{nota.testo}}
                             </div>
                         </td></tr>
                         {% endfor %}
@@ -49,8 +49,10 @@
                 <thead>
                     <tr>
                         <th>Articolo</th>
-                        <th>Descrizione</th>
+                        <th>Variante</th>
                         <th>Quantità</th>
+                        <th>Magazzino</th>
+                        <th>Cliente</th>
                         <th>Prezzo</th>
                     </tr>
                 </thead>
@@ -58,8 +60,10 @@
                     {% for linea in ordine.linee.all%}
                     <tr class="">
                         <td>{{linea.articolo}}</td>
-                        <td>{{linea.descrizione}}</td>
+                        <td>{{linea.extra.variante}}</td>
                         <td>{{linea.qta}}</td>
+                        <td>{{linea.magazzino}}</td>
+                        <td>{{linea.cliente}}</td>
                         <td>{{linea.prezzo_ea}}</td>
                     </tr>
                     {% endfor %}
@@ -76,8 +80,8 @@
                     <tr class="small">
                         <td>{{t.stored_item}}</td>
                         <td>{{t.rif_ordine}}</td>
-                        <td>{{t.data_inserimento}} </td>
-                        <td>{{t.data}}</td>
+                        <td>{{t.data_inserimento|date:"d-m-Y h:i:s"}} </td>
+                        <td>{{t.data|date:"d-m-Y h:i:s"}}</td>
                         <td>{{t.chiave}}</td>
                         <td>{{t.valore}}</td>
                         <td>{{t.location}}</td>
@@ -93,4 +97,6 @@
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?print=1&order={{ordine.rif_ordine}}" target="blank">Stampa</a>
   </div>
+</div>

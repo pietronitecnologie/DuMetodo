@@ -27,7 +27,7 @@ class FileAdmin(ImportExportModelAdmin):
     
 @admin.register(Linea)
 class LineaAdmin(ImportExportModelAdmin):
-    list_display = ["articolo", "qta", "descrizione", "prezzo_ea"]
+    list_display = ["articolo", "qta", "prezzo_ea"]
 
 @admin.register(Ordine)
 class OrdineAdmin(ImportExportModelAdmin):

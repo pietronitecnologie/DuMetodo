@@ -33,11 +33,67 @@ LIST_TIPO = (
     ("PUL", "Pulizia"),
 )
 # Create your models here.
+''' 
++---------------+--------------+------+-----+---------+----------------+
+| Field         | Type         | Null | Key | Default | Extra          |
++---------------+--------------+------+-----+---------+----------------+
+| id            | double       | NO   | PRI | NULL    | auto_increment |
+| Per_rif       | varchar(10)  | YES  | MUL | NULL    |                |
+| Ser_num       | varchar(15)  | YES  |     | NULL    |                |
+| Ord_num       | varchar(15)  | NO   | MUL | NULL    |                |
+| Appendice     | varchar(15)  | YES  |     | NULL    |                |
+| Row_num       | int(11)      | NO   |     | NULL    |                |
+| Reg_date      | date         | NO   |     | NULL    |                |
+| Cons_date     | date         | YES  | MUL | NULL    |                |
+| Cod_art       | varchar(50)  | NO   |     | NULL    |                |
+| Variante      | varchar(15)  | YES  |     | NULL    |                |
+| Quant         | double       | NO   |     | NULL    |                |
+| Prezzo        | varchar(10)  | YES  |     | NULL    |                |
+| Sc_1          | varchar(10)  | YES  |     | NULL    |                |
+| Sc_2          | varchar(10)  | YES  |     | NULL    |                |
+| Sc_3          | varchar(10)  | YES  |     | NULL    |                |
+| Sc_4          | varchar(10)  | YES  |     | NULL    |                |
+| Sc_5          | varchar(10)  | YES  |     | NULL    |                |
+| Sc_uni        | varchar(10)  | YES  |     | NULL    |                |
+| Prezzo_fin    | varchar(10)  | YES  |     | NULL    |                |
+| Arr_date      | varchar(12)  | NO   |     | NULL    |                |
+| Status        | varchar(15)  | NO   |     | NULL    |                |
+| cons_geko     | varchar(10)  | YES  |     | NULL    |                |
+| note          | varchar(500) | YES  |     | NULL    |                |
+| autnote       | varchar(40)  | YES  |     | NULL    |                |
+| notedmg       | varchar(300) | YES  |     | NULL    |                |
+| autdmg        | varchar(40)  | YES  |     | NULL    |                |
+| rif_magazzino | varchar(5)   | YES  |     | NULL    |                |
+| rif_serie     | varchar(10)  | YES  |     | NULL    |                |
+| cliente       | varchar(10)  | YES  |     | NULL    |                |
+| manca         | int(11)      | NO   |     | 0       |                |
+| scorta        | int(11)      | NO   |     | 0       |                |
+| cl            | int(11)      | NO   |     | 0       |                |
++---------------+--------------+------+-----+---------+----------------+
+'''
+class ExtraFields(models.Model):
+    variante = models.CharField(_("Variante"), max_length=10, null=True, blank=True)
+    sconto_2 = models.CharField(_("Sconto 1"), max_length=10, null=True, blank=True)
+    sconto_2 = models.CharField(_("Sconto 2"), max_length=10, null=True, blank=True)
+    sconto_3 = models.CharField(_("Sconto 3"), max_length=10, null=True, blank=True)
+    sconto_4 = models.CharField(_("Sconto 4"), max_length=10, null=True, blank=True)
+    sconto_5 = models.CharField(_("Sconto 5"), max_length=10, null=True, blank=True)
+    sconto_uni = models.CharField(_("Sconto Unico"), max_length=10, null=True, blank=True)
+    magazzino = models.CharField(_("Magazzino"), max_length=20, null=True, blank=True)
+    cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
+    serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
+
+    def __str__(self):
+        return self.variante or ''
+
+    def get_absolute_url(self):
+        return reverse("ExtraFields_detail", kwargs={"pk": self.pk})
+
 class Linea(models.Model):
     articolo = models.CharField(_("Articolo"), max_length=50)
     qta = models.FloatField(_("Quantita"))
-    descrizione = models.TextField(_("Descrizione"))
     prezzo_ea = models.FloatField(_("Prezzo Unitario"))
+    extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True)
 
     def __str__(self):
         return self.articolo or ''
@@ -110,7 +166,7 @@ class Ordine(models.Model):
 
     def get_absolute_url(self):
         return reverse("Ordine_detail", kwargs={"pk": self.pk})
-
+    
 class Tracciabilita(models.Model):
     stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.CASCADE, null=True, blank=True)
     rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.CASCADE, null=True, blank=True)
