@@ -12,7 +12,6 @@
 <link rel="stylesheet" href="{% static 'metodo.css' %}">
 <link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
 <link rel="stylesheet" href="{%static 'bootstrap-table.min.css'%}">
-<script src="{% static 'htmx.min.js' %}"></script>
 <script src="{% static 'JsBarcode.all.min.js' %}"></script>
 <script src="{% static 'jquery-3.7.1.min.js' %}"></script>
 
@@ -61,5 +60,9 @@
     </div>
 
     <script src="{% static 'bootstrap-table.min.js' %}"></script>
+    <script src="{% static 'htmx.min.js' %}"></script>
+    
+    {% block script %}{% endblock  %}
+
 </body>
 </html>
