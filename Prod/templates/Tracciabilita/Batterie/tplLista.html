@@ -42,71 +42,75 @@
   </form>
 </div>
 
-<table class="table">
+<table class="table"
+      data-toggle="table" 
+      data-sortable="true" 
+      data-search="true"
+      data-searchable="true">
     <thead>
       <tr>
-        <th scope="col">
+        <th data-field="oggetto" data-sortable="true">
           Item
         </th>
-        <th scope="col">
+        <th data-field="ordine" data-sortable="true">
           Ordine
         </th>
-        <th scope="col">
+        <th data-field="dataI" data-sortable="true">
           Inserimento
         </th>
-        <th scope="col">
+        <th data-field="data" data-sortable="true">
           Data
         </th>
-        <th scope="col">
+        <th data-field="chiave" data-sortable="true">
           Chiave
         </th>
-        <th scope="col">
+        <th data-field="valore" data-sortable="true">
           Valore
         </th>
-        <th scope="col">
+        <th data-field="reparto" data-sortable="true">
           Reparto
         </th>
-        <th scope="col">
+        <th data-field="asset" data-sortable="true">
           Asset
         </th>
-        <th scope="col">
+        <th>
           Comandi
         </th>
       </tr>
     </thead>
-{% for t in traces %}
     <tbody>
+      {% for t in traces %}
     <tr>
-        <td class="col">
+        <td>
           {{t.stored_item}}
         </td>
-        <td class="col">
+        <td>
           {{t.rif_ordine}}
         </td>
-        <td class="col">
+        <td>
           {{t.data_inserimento}}
         </td>
-        <td class="col">
+        <td>
           {{t.data}}
         </td>
-        <td class="col">
+        <td>
           {{t.chiave}}
         </td>
-        <td class="col">
+        <td>
           {{t.valore}}
         </td>
-        <td class="col">
+        <td>
           {{t.location}}
         </td>
-        <td class="col">
+        <td>
           {{t.asset}}
         </td>
-        <td class="col">
-          <a href="/PRODUZIONE/TracciaBatteria?codice={{t.stored_item.codice.internalCode}}">Crea Traccia<a>
+        <td class="text-center">
+          <a class="btn btn-sm btn-primary" href="/PRODUZIONE/TracciaBatteria?codice={{t.stored_item.codice.internalCode}}">Crea<a>
         </td>
       </tr>
+      {% endfor %}
     </tbody>
-    {% endfor %}
   </table>
   <a class='btn btn-primary' href="/PRODUZIONE/ListaBatterie?export=1&item={{item}}&order={{order}}&dataFrom={{dataFrom}}&dataTo={{dataTo}}&dataInserimentoFrom={{dataInserimentoFrom}}&dataInserimentoTo={{dataInserimentoTo}}">Esporta</a>
 </div>

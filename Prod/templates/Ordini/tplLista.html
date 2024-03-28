@@ -75,18 +75,24 @@
     </form>
 </div>
     <div class="container mt-3">
-        <table class="table text-center" id="ordersList">
+        <table class="text-center" id="ordersList" 
+        data-toggle="table" 
+        data-sortable="true" 
+        data-search="true"
+        data-searchable="true">
             <thead>
                 <tr class="small">
-                    <th>Ordine</th>
-                    <th>Stato</th>
-                    <th>Data Scadenza</th>
-                    <th>Data Consegna</th>
-                    <th>Data Inserimento</th>
-                    <th>Note</th>
-                    <th>Urgenza</th>
-                    <th>Reparto</th>
-                    <th >Articoli</th>
+                    <th data-field="ordine" data-sortable="true">Ordine</th>
+                    <th data-field="stato" data-sortable="true">Stato</th>
+                    <th data-field="dataS" data-sortable="true">Data Scadenza</th>
+                    <th data-field="dataC" data-sortable="true">Data Consegna</th>
+                    <th data-field="dataI" data-sortable="true">Data Inserimento</th>
+                    <th data-field="note" data-sortable="true">Note</th>
+                    <th data-field="urgenza" data-sortable="true">Urgenza</th>
+                    <th data-field="reparto" data-sortable="true">Reparto</th>
+                    <th data-field="articoli" data-sortable="true">Articoli</th>
+                    <th></th>
+ 
                 </tr>
             </thead>
             <tbody>
@@ -108,20 +114,20 @@
                     <td>{{o.location.area}}</td>
                     <td>{{o.totale}}</td>
                     <td class="text-start"><button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
-                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}" hx-target="#uxModal">Apri</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-primary btn-sm m-1" 
+                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}" hx-target="#uxModal">Apri</button>
+                    <button type="button" class="btn btn-primary btn-sm m-1" 
                         hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=LAV"
                         hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
-                        >Lavora</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-success btn-sm m-1" 
+                        >Lavora</button>
+                    <button type="button" class="btn btn-success btn-sm m-1" 
                         hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=CON"
                         hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
-                        >Consegna</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-warning btn-sm m-1" 
+                        >Consegna</button>
+                    <button type="button" class="btn btn-warning btn-sm m-1" 
                         hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=RIT"
                         hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
-                        >Ritardo</button></td>
-                    <td class="text-start"><button type="button" class="btn btn-danger btn-sm m-1"
+                        >Ritardo</button>
+                    <button type="button" class="btn btn-danger btn-sm m-1"
                         hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=BLC"
                         hx-confirm="Vuoi davvero bloccare l'ordine {{o.rif_ordine}}"
                         >Blocca</button></td>

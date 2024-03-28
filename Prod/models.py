@@ -33,44 +33,7 @@ LIST_TIPO = (
     ("PUL", "Pulizia"),
 )
 # Create your models here.
-''' 
-+---------------+--------------+------+-----+---------+----------------+
-| Field         | Type         | Null | Key | Default | Extra          |
-+---------------+--------------+------+-----+---------+----------------+
-| id            | double       | NO   | PRI | NULL    | auto_increment |
-| Per_rif       | varchar(10)  | YES  | MUL | NULL    |                |
-| Ser_num       | varchar(15)  | YES  |     | NULL    |                |
-| Ord_num       | varchar(15)  | NO   | MUL | NULL    |                |
-| Appendice     | varchar(15)  | YES  |     | NULL    |                |
-| Row_num       | int(11)      | NO   |     | NULL    |                |
-| Reg_date      | date         | NO   |     | NULL    |                |
-| Cons_date     | date         | YES  | MUL | NULL    |                |
-| Cod_art       | varchar(50)  | NO   |     | NULL    |                |
-| Variante      | varchar(15)  | YES  |     | NULL    |                |
-| Quant         | double       | NO   |     | NULL    |                |
-| Prezzo        | varchar(10)  | YES  |     | NULL    |                |
-| Sc_1          | varchar(10)  | YES  |     | NULL    |                |
-| Sc_2          | varchar(10)  | YES  |     | NULL    |                |
-| Sc_3          | varchar(10)  | YES  |     | NULL    |                |
-| Sc_4          | varchar(10)  | YES  |     | NULL    |                |
-| Sc_5          | varchar(10)  | YES  |     | NULL    |                |
-| Sc_uni        | varchar(10)  | YES  |     | NULL    |                |
-| Prezzo_fin    | varchar(10)  | YES  |     | NULL    |                |
-| Arr_date      | varchar(12)  | NO   |     | NULL    |                |
-| Status        | varchar(15)  | NO   |     | NULL    |                |
-| cons_geko     | varchar(10)  | YES  |     | NULL    |                |
-| note          | varchar(500) | YES  |     | NULL    |                |
-| autnote       | varchar(40)  | YES  |     | NULL    |                |
-| notedmg       | varchar(300) | YES  |     | NULL    |                |
-| autdmg        | varchar(40)  | YES  |     | NULL    |                |
-| rif_magazzino | varchar(5)   | YES  |     | NULL    |                |
-| rif_serie     | varchar(10)  | YES  |     | NULL    |                |
-| cliente       | varchar(10)  | YES  |     | NULL    |                |
-| manca         | int(11)      | NO   |     | 0       |                |
-| scorta        | int(11)      | NO   |     | 0       |                |
-| cl            | int(11)      | NO   |     | 0       |                |
-+---------------+--------------+------+-----+---------+----------------+
-'''
+
 class ExtraFields(models.Model):
     variante = models.CharField(_("Variante"), max_length=10, null=True, blank=True)
     sconto_2 = models.CharField(_("Sconto 1"), max_length=10, null=True, blank=True)
@@ -116,8 +79,8 @@ class Configuration(models.Model):
 
 
 class Stored_Item(models.Model):
-    codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.CASCADE, null=True)
-    linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.CASCADE)
+    codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.CASCADE, null=True, blank=True)
+    linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.CASCADE,  null=True, blank=True)
     data_in = models.DateTimeField(_("Data Ingresso"), auto_now=False, auto_now_add=False)
     data_out = models.DateTimeField(_("Data Uscita"), auto_now=False, auto_now_add=False, null=True, blank=True)
     

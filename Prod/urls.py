@@ -13,4 +13,6 @@ urlpatterns = [
     path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
     path('vwOrdine', vwOrdine, name="ModalOrdine"),
     path('setOrdine', setOrdine,  name="SettaOrdine"),
+    path('creaTraccia', vwCreaTraccia, name="CreaTraccia"),
+    path('listaTracce', vwListaTracce, name="ListaTracce"),
 ]
