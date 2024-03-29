@@ -13,7 +13,11 @@ def isGeko(user):
 @login_required
 def index(request):
     wo = WorkOrder.objects.all()
-
+    wocl = WorkOrder.objects.filter(status = "CL")
+    wopl = WorkOrder.objects.filter(status = "PL")
+    woop = WorkOrder.objects.filter(status = "OP")
+    
+    compl = wocl.count() / wo.count()
     
     wot = WorkOrderTraccia.objects.filter(stato = "OPN")
     if len(wot) == 0:
@@ -23,6 +27,10 @@ def index(request):
         "site": "Metodo",
         "app": "PLAN",
         "wo": wo,
+        "wocl": wocl,
+        "woop": woop,
+        "wopl": wopl,
+        "compl": compl,
         "wot": wot
     }
 
