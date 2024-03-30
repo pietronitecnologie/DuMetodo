@@ -38,48 +38,93 @@
 +---------------+--------------+------+-----+---------+----------------+
 '''
 import datetime
-from .models import Configuration
+from .models import Configuration, Ordine, ExtraFields, Linea
 import mysql.connector
 
 def migrateFromGeko():
+    stop = False
+
     fDate, created = Configuration.objects.get_or_create(chiave = "DATA_MIGRAZIONE_FROM")
     if created:
-        fDate.valore = (datetime.datetime.today() - datetime.timedelta(days=2)).strftime("%m/%d/%Y, %H:%M:%S")
+        fDate.valore = (datetime.datetime.today() - datetime.timedelta(days=365)).strftime("%m/%d/%Y, %H:%M:%S")
         fDate.save()
         fromDate = fDate.valore 
     else:
-        fromDate = (datetime.datetime.strptime(fDate.valore, "%m/%d/%Y, %H:%M:%S") - datetime.timedelta(days=2)).strftime("%m/%d/%Y, %H:%M:%S")
-
+        if datetime.datetime.strptime(fDate.valore, "%m/%d/%Y, %H:%M:%S") <= datetime.datetime.today():
+            fromDate = (datetime.datetime.strptime(fDate.valore, "%m/%d/%Y, %H:%M:%S") + datetime.timedelta(days=2)).strftime("%m/%d/%Y, %H:%M:%S")
+        else:
+            stop = True
 
     tDate, created = Configuration.objects.get_or_create(chiave = "DATA_MIGRAZIONE_TO")
     if created:
-        tDate.valore = datetime.datetime.today().strftime("%m/%d/%Y, %H:%M:%S")
+        tDate.valore = (datetime.datetime.today() - datetime.timedelta(days=360)).strftime("%m/%d/%Y, %H:%M:%S")
         tDate.save()
         toDate = tDate.valore
     else:
-        toDate = (datetime.datetime.strptime(tDate.valore, "%m/%d/%Y, %H:%M:%S") - datetime.timedelta(days=2)).strftime("%m/%d/%Y, %H:%M:%S")
+        if datetime.datetime.strptime(tDate.valore, "%m/%d/%Y, %H:%M:%S") <= datetime.datetime.today():
+            toDate = (datetime.datetime.strptime(tDate.valore, "%m/%d/%Y, %H:%M:%S") + datetime.timedelta(days=2)).strftime("%m/%d/%Y, %H:%M:%S")
+        else:
+            stop = True
 
-    #dataBase = mysql.connector.connect(
-    #    host ="gekosas.it",
-    #    user ="gekosas_RoccoMySql",
-    #    passwd ="NelMezzoDelCammin"
-    #)
- 
-    #cursorObject = dataBase.cursor()
-  
-    #qry = "select * from gekosas_1102815production.inc_ord where Reg_date between '"+fromDate+"' and '"+toDate+"';"
-    #cursorObject.execute(qry)
+
+    if not stop:
+        dataBase = mysql.connector.connect(
+            host ="gekosas.it",
+            user ="gekosas_RoccoMySql",
+            passwd ="NelMezzoDelCammin"
+        )
     
-    #myresult = cursorObject.fetchall()
+        cursorObject = dataBase.cursor()
     
-    #dataBase.close()
+        qry = "select * from gekosas_1102815production.inc_ord where Reg_date between '"+fromDate+"' and '"+toDate+"';"
+        cursorObject.execute(qry)
+        
+        rows = cursorObject.fetchall()
 
-    fDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_FROM")
-    fDate.valore = fromDate
-    fDate.save()
+        print(rows)
+        #id           = rows[0]
+        #Per_rif      = rows[0]
+        #Ser_num      = rows[0]
+        #Ord_num      = rows[0]
+        #Appendice    = rows[0]
+        #Row_num      = rows[0]
+        #Reg_date     = rows[0]
+        #Cons_date    = rows[0]
+        #Cod_art      = rows[0]
+        #Variante     = rows[0]
+        #Quant        = rows[0]
+        #Prezzo       = rows[0]
+        #Sc_1         = rows[0]
+        #Sc_2         = rows[0]
+        #Sc_3         = rows[0]
+        #Sc_4         = rows[0]
+        #Sc_5         = rows[0]
+        #Sc_uni       = rows[0]
+        #Prezzo_fin   = rows[0]
+        #Arr_date     = rows[0]
+        #Status       = rows[0]
+        #cons_geko    = rows[0]
+        #note         = rows[0]
+        #autnote      = rows[0]
+        #notedmg      = rows[0]
+        #autdmg       = rows[0]
+        #rif_magazzino= rows[0]
+        #rif_serie    = rows[0]
+        #cliente      = rows[0]
+        #manca        = rows[0]
+        #scorta       = rows[0]
+        #cl           = rows[0]
 
-    tDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_TO")
-    tDate.valore = toDate
-    tDate.save()
+        dataBase.close()
+
+
+
+        #fDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_FROM")
+        #fDate.valore = fromDate
+        #fDate.save()
+
+        #tDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_TO")
+        #tDate.valore = toDate
+        #tDate.save()
     
     return 

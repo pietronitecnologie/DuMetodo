@@ -36,7 +36,7 @@ LIST_TIPO = (
 
 class ExtraFields(models.Model):
     variante = models.CharField(_("Variante"), max_length=10, null=True, blank=True)
-    sconto_2 = models.CharField(_("Sconto 1"), max_length=10, null=True, blank=True)
+    sconto_1 = models.CharField(_("Sconto 1"), max_length=10, null=True, blank=True)
     sconto_2 = models.CharField(_("Sconto 2"), max_length=10, null=True, blank=True)
     sconto_3 = models.CharField(_("Sconto 3"), max_length=10, null=True, blank=True)
     sconto_4 = models.CharField(_("Sconto 4"), max_length=10, null=True, blank=True)
@@ -57,6 +57,7 @@ class Linea(models.Model):
     qta = models.FloatField(_("Quantita"))
     prezzo_ea = models.FloatField(_("Prezzo Unitario"))
     extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True, blank=True)
+    n_riga = models.CharField(_("Numero Riga"), max_length=3, null=True, blank=True)
 
     def __str__(self):
         return self.articolo or ''
@@ -122,7 +123,7 @@ class Ordine(models.Model):
     location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE, null=True)
     note = models.ManyToManyField("Prod.Note", verbose_name=_("Note"), blank=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50, unique=True)
-    anno = models.CharField(_("Anno"), max_length=4)
+    anno = models.CharField(_("Anno"), max_length=4, null=True, blank=True)
 
     def __str__(self):
         return self.rif_ordine or ''
