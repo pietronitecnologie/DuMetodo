@@ -56,7 +56,7 @@ class Linea(models.Model):
     articolo = models.CharField(_("Articolo"), max_length=50)
     qta = models.FloatField(_("Quantita"))
     prezzo_ea = models.FloatField(_("Prezzo Unitario"))
-    extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True)
+    extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True, blank=True)
 
     def __str__(self):
         return self.articolo or ''
@@ -145,7 +145,21 @@ class Tracciabilita(models.Model):
 
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
+
+
+class ControlloQlta(models.Model):
+    ordine = models.CharField(_("ordine"), max_length=50)
+    data_inserimento = models.DateTimeField(_("Date"), auto_now=True, auto_now_add=False)
+    campione = models.CharField(_("Campione"), max_length=50)
+    ko = models.CharField(_("Ko"), max_length=50)
     
+    
+    def __str__(self):
+        return self.stored_item.codice.internalCode or self.rif_ordine.rif_ordine or self.chiave
+
+    def get_absolute_url(self):
+        return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
+
 class WorkOrderTraccia(models.Model):
     traccia = models.ForeignKey("Prod.Tracciabilita", verbose_name=_("Traccia"), on_delete=models.CASCADE)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_WO_STATUS, default="OPN", null=True)

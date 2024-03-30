@@ -1,0 +1,79 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+<div class="container">
+<button class="btn btn-primary btn-sm mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#filters">Filters</button>
+<div class="container p-2 collapse" id="filters">
+  <form method=POST>
+    {% csrf_token %}
+   <div class="row">
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataInserimentoFrom" name="dataInserimentoFrom" {% if dataInserimentoFrom %} value="{{dataInserimentoFrom}}"{%endif%}>
+        <label for="dataInserimentoFrom" class="form-label ms-2">Data Inserimento da</label>
+      </div>
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataInserimentoTo" name="dataInserimentoTo" {% if dataInserimentoTo %} value="{{dataInserimentoTo}}"{%endif%}>
+        <label for="dataInserimentoTo" class="form-label ms-2">Data Inserimento a</label>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col mb-3 form-floating">
+        <input type="text" class="form-control" id="ordine" name="ordine" {% if ordine %} value="{{ordine}}"{%endif%}>
+        <label for="ordine" class="form-label ms-2">Ordine</label>
+      </div>
+
+    </div>
+    <button class="btn btn-primary btn-sm mt-1" type="submit">Filtra</button>
+  </form>
+</div>
+
+<table class="table"
+      data-toggle="table" 
+      data-pagination="true"
+      data-sortable="true" 
+      data-search="true"
+      data-searchable="true">
+    <thead>
+      <tr>
+        <th data-field="ordine" data-sortable="true">
+          Ordine
+        </th>
+        <th data-field="dataI" data-sortable="true">
+          Inserimento
+        </th>
+        <th data-field="chiave" data-sortable="true">
+          Campione
+        </th>
+        <th data-field="valore" data-sortable="true">
+          Ko
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in controlli %}
+    <tr>
+        <td>
+          {{c.ordine}}
+        </td>
+        <td>
+          {{c.data_inserimento}}
+        </td>
+        <td>
+          {{c.campione}}
+        </td>
+        <td>
+          {{c.ko}}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock  %}
+
+{% block footer %}{% endblock  %}

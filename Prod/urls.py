@@ -2,6 +2,7 @@ from django.urls import path, include
 from .views import *
 from .traccia import *
 from .orders import *
+from.migrateDb import *
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -15,4 +16,6 @@ urlpatterns = [
     path('setOrdine', setOrdine,  name="SettaOrdine"),
     path('creaTraccia', vwCreaTraccia, name="CreaTraccia"),
     path('listaTracce', vwListaTracce, name="ListaTracce"),
+    path('tracciaQualita', vwControlloQlta, name="TracciaQualita"),
+    path('listaQualita', vwListaQlta, name="ListaQualita"),
 ]

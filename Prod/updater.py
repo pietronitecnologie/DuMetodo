@@ -1,8 +1,16 @@
 from apscheduler.schedulers.background import BackgroundScheduler
 from .traccia import scItems
+from .migrateDb import migrateFromGeko
+import datetime
+
 
 def scheduleShift():
-    scheduler = BackgroundScheduler()
-    scheduler.add_job(scItems, 'interval', seconds=5)
-    scheduler.start()
+    schedulerTC = BackgroundScheduler()
+    schedulerTC.add_job(scItems, 'interval', minutes=5)
+    schedulerTC.start()
+
+def migration():
+    schedulerMG = BackgroundScheduler()
+    schedulerMG.add_job(migrateFromGeko, 'interval', minutes=5)
+    schedulerMG.start()
     

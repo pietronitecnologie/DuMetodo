@@ -12,8 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
-SECRET_KEY = os.environ.get('SECRET_KEY')
-DEBUG = os.environ.get('DEBUG') == 'True'
+SECRET_KEY = os.getenv('SECRET_KEY')
+DEBUG = os.getenv('DEBUG') == 'True'
 
 ALLOWED_HOSTS = ['127.0.0.1','metodo.gekotecnologie.com','159.69.195.101', 'localhost']
 
@@ -75,7 +75,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
         'NAME': 'metodo',
         'USER': 'pt',
-        'PASSWORD': os.environ.get('DB_KEY'),
+        'PASSWORD': 'Ptc@2411!',
         'HOST': 'localhost',
         'PORT': '',
     }}
@@ -116,7 +116,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_ROOT = os.environ.get('STATIC_ROOT')
+STATIC_ROOT = os.getenv('STATIC_ROOT')
 STATICFILES_DIRS = [
     BASE_DIR / 'Metodo/static'
 ]

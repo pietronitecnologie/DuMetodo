@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia
+from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta
 from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
@@ -10,6 +10,7 @@ import datetime
 from django.db.models import Max
 from Plan.views import index
 from django.contrib.auth.decorators import login_required, user_passes_test
+import datetime
 
 try:
     ARTICOLO_BATTERIE = Configuration.objects.get(chiave='ARTICOLO_BATTERIE').valore
@@ -21,6 +22,78 @@ def isGeko(user):
 
 def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwListaQlta(request):
+
+    if request.POST:
+        #filter the search
+        ordine = request.POST.get('ordine', None)
+        dtFrom = request.POST.get('dataInserimentoFrom', None)
+        dtTo = request.POST.get('dataInserimentoTo', None)
+
+        controlli = ControlloQlta.objects
+
+        if ordine: 
+            controlli = controlli.filter(ordine = ordine)
+
+        if dtFrom and dtTo:
+            controlli = controlli.filter(data_inserimento__range = [dtFrom, dtTo])
+        
+    else:
+        controlli = []
+
+
+     
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Lista Ordini',
+        'controlli': controlli,
+    }
+
+    return render(request, template_name='Tracciabilita/Qualita/tplLista.html', context=context)
+
+@user_passes_test(isGeko)
+@login_required
+def vwControlloQlta(request):
+    if request.method == "POST":
+        state = True
+        error = ''
+        tr = ''
+        data = request.POST
+        ordine = data.get('ordine')
+        campione = data.get('qtaControllo')
+        ko = data.get('qtaKo')
+
+
+        if state:
+            tr = ControlloQlta(ordine=ordine, campione = campione, ko = ko)
+            tr.save()
+            
+
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Production Home',
+            'action':'saveBatteria',
+            'error': error,
+            'result': 'Success' if state else 'Error',
+            'traccia': tr
+        }
+        
+
+    if request.method == "GET":
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Production Home',
+            'now': datetime.datetime.now(),
+        }
+
+    return render(request, template_name='Tracciabilita/Qualita/tplCrea.html', context=context)    
 
 
 @user_passes_test(isGeko)

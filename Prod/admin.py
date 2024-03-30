@@ -40,3 +40,12 @@ class ConfigurationAdmin(ImportExportModelAdmin):
 @admin.register(WorkOrderTraccia)
 class WOTracciaAdmin(ImportExportModelAdmin):
     list_display = ["traccia", "stato"]
+
+
+@admin.register(ExtraFields)
+class ExtraFieldsAdmin(ImportExportModelAdmin):
+    list_display = ["variante", "magazzino", "cliente", "serie"]
+
+@admin.register(ControlloQlta)
+class ControlloQltaAdmin(ImportExportModelAdmin):
+    list_display = ['ordine', 'data_inserimento', 'campione','ko']
