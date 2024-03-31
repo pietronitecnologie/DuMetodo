@@ -130,5 +130,17 @@ def setOrdine(request):
 
 @user_passes_test(isGeko)
 @login_required
-def createOrder(request):
-    pass
+def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga):
+    ex = ExtraFields(variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+    ex.save()
+    l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
+    l.save()
+    
+    ord, created = Ordine.objects.get_or_create(rif_ordine=ordine)
+    ord.data_consegna = data_consegna
+    ord.data_scadenza = data_scadenza
+    ord.anno = anno
+    ord.linee.add(l)
+    ord.save()
+
+    

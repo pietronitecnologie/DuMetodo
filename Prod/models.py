@@ -45,6 +45,7 @@ class ExtraFields(models.Model):
     magazzino = models.CharField(_("Magazzino"), max_length=20, null=True, blank=True)
     cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
     serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
+    n_riga = models.CharField(_("Numero Riga"), max_length=3, null=True, blank=True)
 
     def __str__(self):
         return self.variante or ''
@@ -57,10 +58,10 @@ class Linea(models.Model):
     qta = models.FloatField(_("Quantita"))
     prezzo_ea = models.FloatField(_("Prezzo Unitario"))
     extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True, blank=True)
-    n_riga = models.CharField(_("Numero Riga"), max_length=3, null=True, blank=True)
+    
 
     def __str__(self):
-        return self.articolo or ''
+        return self.articolo + ": " +str(self.qta) or ''
 
     def get_absolute_url(self):
         return reverse("Linea_detail", kwargs={"pk": self.pk})
@@ -120,7 +121,7 @@ class Ordine(models.Model):
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
     urgenza = models.CharField(_("Urgenza"), max_length=50, choices=LIST_URGENZA, default="NRM")
     tipo = models.CharField(_("Stato"), max_length=50, choices=LIST_TIPO, default="ASM")
-    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE, null=True)
+    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE, null=True, blank=True)
     note = models.ManyToManyField("Prod.Note", verbose_name=_("Note"), blank=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50, unique=True)
     anno = models.CharField(_("Anno"), max_length=4, null=True, blank=True)

@@ -1,4 +1,4 @@
-
+from django.shortcuts import render, redirect
 ''' 
 +---------------+--------------+------+-----+---------+----------------+
 | Field         | Type         | Null | Key | Default | Extra          |
@@ -127,4 +127,17 @@ def migrateFromGeko():
         #tDate.valore = toDate
         #tDate.save()
     
-    return 
+    return rows
+
+
+def migrateRequest(request):
+    rows = migrateFromGeko()
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Lista Ordini',
+        'action': 'migration',
+        'debug': rows,
+    }
+
+    return render(request, template_name='tplDebug.html', context=context)
