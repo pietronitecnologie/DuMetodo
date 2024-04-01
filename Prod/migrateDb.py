@@ -52,7 +52,7 @@ def migrateFromGeko():
         fromDate = fDate.valore 
     else:
         if datetime.datetime.strptime(fDate.valore, "%Y/%m/%d") <= datetime.datetime.today():
-            fromDate = (datetime.datetime.strptime(fDate.valore, "%Y/%m/%d") + datetime.timedelta(days=2)).strftime("%Y/%m/%d")
+            fromDate = (datetime.datetime.strptime(fDate.valore, "%Y/%m/%d") + datetime.timedelta(days=1)).strftime("%Y/%m/%d")
         else:
             stop = True
 
@@ -63,7 +63,7 @@ def migrateFromGeko():
         toDate = tDate.valore
     else:
         if datetime.datetime.strptime(tDate.valore, "%Y/%m/%d") <= datetime.datetime.today():
-            toDate = (datetime.datetime.strptime(tDate.valore, "%Y/%m/%d") + datetime.timedelta(days=2)).strftime("%Y/%m/%d")
+            toDate = (datetime.datetime.strptime(tDate.valore, "%Y/%m/%d") + datetime.timedelta(days=1)).strftime("%Y/%m/%d")
         else:
             stop = True
 

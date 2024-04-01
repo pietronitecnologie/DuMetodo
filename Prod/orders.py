@@ -171,9 +171,18 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     except:
         l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
         l.save()
-    ord, created = Ordine.objects.get_or_create(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
-    ord.linee.add(l)
-    ord.save()
+    try:
+        ord = Ordine.objects.get(rif_ordine=ordine)
+        ord.data_consegna = data_consegna
+        ord.data_scadenza = data_scadenza
+        ord.anno = anno
+        ord.stato = stato
+        ord.linee.add(l)
+        ord.save()
+    except:
+        ord, created = Ordine.objects.get_or_create(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
+        ord.linee.add(l)
+        ord.save()
     return
 
 def parseOrderFromFiles(files):
