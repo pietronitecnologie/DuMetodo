@@ -19,4 +19,5 @@ urlpatterns = [
     path('tracciaQualita', vwControlloQlta, name="TracciaQualita"),
     path('listaQualita', vwListaQlta, name="ListaQualita"),
     path('migrateFromGeko', migrateRequest, name="migrateFromGeko"),
+    path('loadOrders', vwloadOrders, name="CaricaOrdini"),
 ]

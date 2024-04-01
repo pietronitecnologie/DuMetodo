@@ -2,6 +2,9 @@ from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum
+import zipfile
+import os
+import datetime
 
 from .models import *
 
@@ -117,6 +120,30 @@ def vwOrdine(request):
     else:
         return render(request, template_name='Ordini/mdlOrdine.html', context=context)
 
+def vwloadOrders(request):
+    ordine = []
+    
+    
+    files = request.FILES.getlist('files', None)
+    print(files)
+    if files:
+        data = parseOrderFromFiles(files)
+        for d in data:
+            #02042024
+            data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+            
+            insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                        qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
+        
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Carica Ordini',
+        'ordine': ordine,
+    }
+    return render(request, template_name='Ordini/tplLoadOrder.html', context=context)
+
 @user_passes_test(isGeko)
 @login_required
 def setOrdine(request):
@@ -128,14 +155,38 @@ def setOrdine(request):
         ordine.stato = request.GET.get('s')
         ordine.save()
 
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Set Ordini',
+        'ordine': ordine,
+    }
+    return render(request, template_name='Ordini/uxReply.html', context=context)
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato):
     ex, created= ExtraFields.objects.get_or_create(variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
-    l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
-    l.save()
+    
+    try:
+        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
+    except:
+        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
+        l.save()
     ord, created = Ordine.objects.get_or_create(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
     ord.linee.add(l)
     ord.save()
     return
 
-    
+def parseOrderFromFiles(files):
+    data = []
+    for file in files:
+        lines = file.readlines()
+        if lines:
+            headers = lines[0].decode('utf-8').strip().split('@')
+            for line in lines[1:]:
+                data_dict = {}
+                values = line.decode('utf-8').strip().split('@')
+                for i in range(len(headers)):
+                    data_dict[headers[i]] = values[i]
+                data.append(data_dict)
+
+    return data
