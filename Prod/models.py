@@ -1,3 +1,4 @@
+from enum import unique
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.models import User
@@ -8,7 +9,6 @@ LIST_STATUS = (
     ("INS", "Inserito"),
     ("LAV", "Lavorazione"),
     ("CON", "Consegnato"),
-    ("RIT", "Ritardo"),
     ("BLC", "Bloccato"),
 )
 
@@ -56,7 +56,7 @@ class ExtraFields(models.Model):
 class Linea(models.Model):
     articolo = models.CharField(_("Articolo"), max_length=50)
     qta = models.FloatField(_("Quantita"))
-    prezzo_ea = models.FloatField(_("Prezzo Unitario"))
+    prezzo_ea = models.CharField(_("Prezzo"), max_length=10, null=True, blank=True)
     extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True, blank=True)
     
 
@@ -124,7 +124,7 @@ class Ordine(models.Model):
     location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE, null=True, blank=True)
     note = models.ManyToManyField("Prod.Note", verbose_name=_("Note"), blank=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50, unique=True)
-    anno = models.CharField(_("Anno"), max_length=4, null=True, blank=True)
+    anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
 
     def __str__(self):
         return self.rif_ordine or ''

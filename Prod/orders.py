@@ -43,10 +43,10 @@ def vwListaOrdini(request):
             ordini = ordini.filter(location__area = reparto)
 
         if rif: 
-            ordini = ordini.filter(rif_ordine = rif)
+            ordini = ordini.filter(rif_ordine__contains = rif)
 
         if articolo: 
-            ordini = ordini.filter(linee__articolo = articolo)
+            ordini = ordini.filter(linee__articolo__contains = articolo)
     
         if dtsFrom and dtsTo:
             ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
@@ -128,19 +128,14 @@ def setOrdine(request):
         ordine.stato = request.GET.get('s')
         ordine.save()
 
-@user_passes_test(isGeko)
-@login_required
-def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga):
-    ex = ExtraFields(variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
-    ex.save()
+
+def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato):
+    ex, created= ExtraFields.objects.get_or_create(variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
     l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
     l.save()
-    
-    ord, created = Ordine.objects.get_or_create(rif_ordine=ordine)
-    ord.data_consegna = data_consegna
-    ord.data_scadenza = data_scadenza
-    ord.anno = anno
+    ord, created = Ordine.objects.get_or_create(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
     ord.linee.add(l)
     ord.save()
+    return
 
     
