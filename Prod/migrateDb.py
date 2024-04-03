@@ -37,113 +37,89 @@
 +---------------+--------------+------+-----+---------+----------------+
 '''
 import datetime
-from .models import Configuration, Ordine, ExtraFields, Linea
+from .models import Configuration
 import mysql.connector
 from django.shortcuts import render, redirect
 from .orders import insertLinea
 
 def migrateFromGeko():
-    stop = False
-
-    fDate, created = Configuration.objects.get_or_create(chiave = "DATA_MIGRAZIONE_FROM")
-    if created:
-        fDate.valore = (datetime.datetime.today() - datetime.timedelta(days=365)).strftime("%Y/%m/%d")
-        fDate.save()
-        fromDate = fDate.valore 
-    else:
-        if datetime.datetime.strptime(fDate.valore, "%Y/%m/%d") <= datetime.datetime.today():
-            fromDate = (datetime.datetime.strptime(fDate.valore, "%Y/%m/%d") + datetime.timedelta(days=1)).strftime("%Y/%m/%d")
-        else:
-            stop = True
-
-    tDate, created = Configuration.objects.get_or_create(chiave = "DATA_MIGRAZIONE_TO")
-    if created:
-        tDate.valore = (datetime.datetime.today() - datetime.timedelta(days=360)).strftime("%Y/%m/%d")
-        tDate.save()
-        toDate = tDate.valore
-    else:
-        if datetime.datetime.strptime(tDate.valore, "%Y/%m/%d") <= datetime.datetime.today():
-            toDate = (datetime.datetime.strptime(tDate.valore, "%Y/%m/%d") + datetime.timedelta(days=1)).strftime("%Y/%m/%d")
-        else:
-            stop = True
-
-
-    if not stop:
-        dataBase = mysql.connector.connect(
+    dataBase = mysql.connector.connect(
             host ="gekosas.it",
             user ="gekosas_RoccoMySql",
             passwd ="NelMezzoDelCammin"
         )
-    
-        cursorObject = dataBase.cursor()
-    
-        qry = "select * from gekosas_1102815production.inc_ord where Reg_date between '"+fromDate+"' and '"+toDate+"';"
-        #qry = "select * from gekosas_1102815production.inc_ord where Reg_date between '2024/1/2' and '2024/1/5';"
+    cursorObject = dataBase.cursor()
+
+    idMig, created = Configuration.objects.get_or_create(chiave = "ID_MIGRAZIONE")
+    if created:
+        qry = "SELECT * FROM gekosas_1102815production.inc_ord ORDER BY id DESC LIMIT 1;" 
         cursorObject.execute(qry)
-        
-        rows = cursorObject.fetchall()
 
-        dataBase.close()
+        idMig.valore = cursorObject.fetchall()[0][0]
+        idMig.save()
 
-        for row in rows:
-            id           = row[0]
-            Per_rif      = row[1]
-            Ser_num      = row[2]
-            Ord_num      = row[3]
-            Appendice    = row[4]
-            Row_num      = row[5]
-            Reg_date     = row[6]
-            Cons_date    = row[7]
-            Cod_art      = row[8]
-            Variante     = row[9]
-            Quant        = row[10]
-            Prezzo       = row[11]
-            Sc_1         = row[12]
-            Sc_2         = row[13]
-            Sc_3         = row[14]
-            Sc_4         = row[15]
-            Sc_5         = row[16]
-            Sc_uni       = row[17]
-            Prezzo_fin   = row[18]
-            Arr_date     = row[19]
-            Status       = row[20]
-            cons_geko    = row[21]
-            note         = row[22]
-            autnote      = row[23]
-            notedmg      = row[24]
-            autdmg       = row[25]
-            rif_magazzino= row[26]
-            rif_serie    = row[27]
-            cliente      = row[28]
-            manca        = row[29]
-            scorta       = row[20]
-            cl           = row[31]
-
-
-            if Status == 'Consegnato':
-                stato = 'CON'        
-            elif Status == 'Lavorazione':
-                stato = 'Lav'
-            elif Status == 'Bloccato':
-                stato = 'BLC'
-            else:
-                stato = 'INS'
-
-            if cons_geko:
-                data_consegna = datetime.datetime.strptime(cons_geko, "%d/%m/%Y")
-            else:
-                cons_geko = ''
-                
-            insertLinea(ordine=Ord_num, data_consegna=data_consegna, data_scadenza=Cons_date, anno=Per_rif, articolo=Cod_art, qta=Quant, prezzo_ea=Prezzo_fin, variante=Variante, sconto=Sc_uni, magazzino=rif_magazzino, cliente=cliente, serie=rif_serie, n_riga=Row_num,stato=stato)
-
-        fDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_FROM")
-        fDate.valore = fromDate
-        fDate.save()
-
-        tDate = Configuration.objects.get(chiave = "DATA_MIGRAZIONE_TO")
-        tDate.valore = toDate
-        tDate.save()
+    qry = "select * from gekosas_1102815production.inc_ord where id <="+str(idMig.valore) +" ORDER BY id DESC limit 50;"
+    cursorObject.execute(qry)
     
+    rows = cursorObject.fetchall()
+
+    dataBase.close()
+
+    for row in rows:
+        id           = row[0]
+        Per_rif      = row[1]
+        Ser_num      = row[2]
+        Ord_num      = row[3]
+        Appendice    = row[4]
+        Row_num      = row[5]
+        Reg_date     = row[6]
+        Cons_date    = row[7]
+        Cod_art      = row[8]
+        Variante     = row[9]
+        Quant        = row[10]
+        Prezzo       = row[11]
+        Sc_1         = row[12]
+        Sc_2         = row[13]
+        Sc_3         = row[14]
+        Sc_4         = row[15]
+        Sc_5         = row[16]
+        Sc_uni       = row[17]
+        Prezzo_fin   = row[18]
+        Arr_date     = row[19]
+        Status       = row[20]
+        cons_geko    = row[21]
+        note         = row[22]
+        autnote      = row[23]
+        notedmg      = row[24]
+        autdmg       = row[25]
+        rif_magazzino= row[26]
+        rif_serie    = row[27]
+        cliente      = row[28]
+        manca        = row[29]
+        scorta       = row[20]
+        cl           = row[31]
+
+
+        if Status == 'Consegnato':
+            stato = 'CON'        
+        elif Status == 'Lavorazione':
+            stato = 'Lav'
+        elif Status == 'Bloccato':
+            stato = 'BLC'
+        else:
+            stato = 'INS'
+
+        if cons_geko:
+            data_consegna = datetime.datetime.strptime(cons_geko, "%d/%m/%Y")
+        else:
+            data_consegna = None
+            
+        insertLinea(ordine=Ord_num, data_consegna=data_consegna, data_scadenza=Cons_date, anno=Per_rif, articolo=Cod_art, qta=Quant, prezzo_ea=Prezzo_fin, variante=Variante, sconto=Sc_uni, magazzino=rif_magazzino, cliente=cliente, serie=rif_serie, n_riga=Row_num,stato=stato)
+    
+    idMig = Configuration.objects.get(chiave = "ID_MIGRAZIONE")
+    idMig.valore = str(float(idMig.valore) - 50.0)
+    idMig.save()
+
     return rows
 
 

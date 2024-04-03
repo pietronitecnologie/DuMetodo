@@ -27,11 +27,13 @@ class FileAdmin(ImportExportModelAdmin):
     
 @admin.register(Linea)
 class LineaAdmin(ImportExportModelAdmin):
-    list_display = ["articolo", "qta", "prezzo_ea"]
+    list_display = ["articolo", "variante", "qta", "prezzo_ea"]
+    search_fields =  ["articolo", "variante"]
 
 @admin.register(Ordine)
 class OrdineAdmin(ImportExportModelAdmin):
     list_display = ["rif_ordine", "data_inserimento", "data_consegna", "anno"]
+    autocomplete_fields = ('linee',)
 
 @admin.register(Configuration)
 class ConfigurationAdmin(ImportExportModelAdmin):
@@ -40,11 +42,6 @@ class ConfigurationAdmin(ImportExportModelAdmin):
 @admin.register(WorkOrderTraccia)
 class WOTracciaAdmin(ImportExportModelAdmin):
     list_display = ["traccia", "stato"]
-
-
-@admin.register(ExtraFields)
-class ExtraFieldsAdmin(ImportExportModelAdmin):
-    list_display = ["variante", "magazzino", "cliente", "serie"]
 
 @admin.register(ControlloQlta)
 class ControlloQltaAdmin(ImportExportModelAdmin):

@@ -8,6 +8,7 @@ urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
     path('TracciaBatteria', vwTracciaBatteria, name="TracciaBatteria"),
     path('ListaBatterie', vwListBatterie, name="ListaBatterie"),
+    path('ListaCavi', vwListCavi, name="ListaCavi"),
     path('genCode', genCodiceBatteria, name="GeneraCodice"),
     path('print', vwPrint, name="Print"),
     path('wotHandle', wotHandle, name="GestioneWOT"),
@@ -20,4 +21,5 @@ urlpatterns = [
     path('listaQualita', vwListaQlta, name="ListaQualita"),
     path('migrateFromGeko', migrateRequest, name="migrateFromGeko"),
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
+    path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
 ]

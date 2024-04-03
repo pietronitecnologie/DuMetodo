@@ -10,7 +10,7 @@ def scheduleShift():
     schedulerTC.start()
 
 def migration():
-    schedulerMG = BackgroundScheduler()
-    schedulerMG.add_job(migrateFromGeko, 'interval', minutes=5)
-    schedulerMG.start()
-    
+    #schedulerMG = BackgroundScheduler()
+    #schedulerMG.add_job(migrateFromGeko, 'interval', minutes=2)
+    #schedulerMG.start()
+    pass

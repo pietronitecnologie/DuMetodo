@@ -120,6 +120,8 @@ def vwOrdine(request):
     else:
         return render(request, template_name='Ordini/mdlOrdine.html', context=context)
 
+@user_passes_test(isGeko)
+@login_required
 def vwloadOrders(request):
     ordine = []
     
@@ -164,15 +166,13 @@ def setOrdine(request):
     return render(request, template_name='Ordini/uxReply.html', context=context)
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato):
-    ex, created= ExtraFields.objects.get_or_create(variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
-    
     try:
-        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
+        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
     except:
-        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, extra=ex)
+        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
         l.save()
     try:
-        ord = Ordine.objects.get(rif_ordine=ordine)
+        ord = Ordine.objects.get(rif_ordine=ordine, anno=anno)
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
         ord.anno = anno

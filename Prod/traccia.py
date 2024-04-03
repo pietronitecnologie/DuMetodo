@@ -13,9 +13,14 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 import datetime
 
 try:
-    ARTICOLO_BATTERIE = Configuration.objects.get(chiave='ARTICOLO_BATTERIE').valore
+    ARTICOLO_BATTERIE = Configuration.objects.get(chiave='ARTICOLO_TRACCIA_BATTERIE').valore
 except:
     ARTICOLO_BATTERIE = ''
+
+try:
+    ARTICOLO_CAVI = Configuration.objects.get(chiave='ARTICOLO_TRACCIA_CAVI').valore
+except:
+    ARTICOLO_CAVI = ''
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -156,6 +161,7 @@ def vwCreaTraccia(request):
 
     if request.method == "GET":
         codice = request.GET.get('codice', None)
+        ordine = request.GET.get('ordine', None)
         locations = Location.objects.all()
         context = {
             'site': 'METODO',
@@ -163,7 +169,8 @@ def vwCreaTraccia(request):
             'pageTitle':'Production Home',
             'now': datetime.datetime.now(),
             'codice': codice,
-            'locations': locations
+            'locations': locations,
+            'ordine': ordine,
         }
 
     return render(request, template_name='Tracciabilita/Generale/tplCrea.html', context=context)    
@@ -256,11 +263,11 @@ def vwListaTracce(request):
     
     item = request.POST.get('item', None)
     if item:
-        traces = traces.filter(stored_item__codice__internalCode = item)
+        traces = traces.filter(stored_item__codice__internalCode__contains = item)
     
     ordine = request.POST.get('ordine', None)
     if ordine:
-        traces = traces.filter(rif_ordine__rif_ordine = ordine)
+        traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
     dataFrom = request.POST.get('dataFrom', None)
     dataTo = request.POST.get('dataTo', None)
@@ -333,11 +340,11 @@ def vwListBatterie(request):
     
     item = request.POST.get('item', None)
     if item:
-        traces = traces.filter(stored_item__codice__internalCode = item)
+        traces = traces.filter(stored_item__codice__internalCode__contains = item)
     
     ordine = request.POST.get('ordine', None)
     if ordine:
-        traces = traces.filter(rif_ordine__rif_ordine = ordine)
+        traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
     dataFrom = request.POST.get('dataFrom', None)
     dataTo = request.POST.get('dataTo', None)
@@ -402,6 +409,81 @@ def vwListBatterie(request):
 
 @user_passes_test(isGeko)
 @login_required
+def vwListCavi(request):
+
+    traces = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_CAVI)
+    
+    item = request.POST.get('item', None)
+    if item:
+        traces = traces.filter(stored_item__codice__internalCode__contains = item)
+    
+    ordine = request.POST.get('ordine', None)
+    if ordine:
+        traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
+
+    dataFrom = request.POST.get('dataFrom', None)
+    dataTo = request.POST.get('dataTo', None)
+    if dataFrom and dataTo:
+        traces = traces.filter(data__range = [dataFrom,dataTo])
+
+    dataIFrom = request.POST.get('dataInserimentoFrom', None)
+    dataITo = request.POST.get('dataInserimentoTo', None)
+    if dataIFrom and dataITo:
+        traces = traces.filter(data__range = [dataIFrom,dataITo])
+
+    if request.GET.get("export"):
+
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=ListaCavi.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"N")
+        ws.write(0,1,"Codice")
+        ws.write(0,2,"Ordine")
+        ws.write(0,3,"Data Inserimento")
+        ws.write(0,4,"Data Ricarica")
+        ws.write(0,5,"Azione")
+        ws.write(0,6,"Area")
+
+        for instance in traces:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,row)
+            ws.write(row,1,instance.stored_item.codice.internalCode)
+            if instance.rif_ordine:
+                ws.write(row,2,instance.rif_ordine.rif_ordine)
+            else:
+                ws.write(row,2,'')
+            ws.write(row,3,instance.data_inserimento,format2)
+            ws.write(row,4,instance.data,format2)
+            ws.write(row,5,instance.chiave)
+            ws.write(row,6,instance.location.area)
+            row = row +1
+
+        
+        wb.close()
+        return response
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Production Home',
+        'action':'listBatterie',
+        'traces': traces,
+        'item':item,
+        'ordine': ordine,
+        'dataFrom': dataFrom,
+        'dataTo': dataTo,
+        'dataIFrom': dataIFrom,
+        'dataITo': dataITo
+    }
+    return render(request, template_name='Tracciabilita/Cavi/tplLista.html', context=context)
+
+@user_passes_test(isGeko)
+@login_required
 def vwPrint(request):
     barcode = request.GET.get("barcode", None)
     if barcode:
@@ -443,3 +525,40 @@ def genCodiceBatteria(request):
             'codice': radix+extension
             }
     return render(request, template_name='Tracciabilita/Batterie/uxReply.html', context=context)
+
+def insertTracciaCavi(request):
+    ordine = request.GET.get('ordine', None)
+    lottoCavo = request.GET.get('lottoCavo', None)
+    misura = request.GET.get('misura', None)
+    data = request.GET.get('data', None)
+    asset = request.GET.get('asset', None)
+    location = request.GET.get('location', None)
+
+    #GET ASSET
+    a = Asset.objects.get(code = asset)
+
+    #GET LOCATION
+    l = Location.objects.get(path__code = location)
+
+    #GET ORDINE
+    o, created = Ordine.objects.get_or_create(rif_ordine = ordine)
+    
+    #GET ITEM
+    articolo = Configuration.objects.get(chiave = "ARTICOLO_TRACCIA_CAVI")
+    codeCavi = Configuration.objects.get(chiave = "ITEM_CODE_CAVI") 
+    extension = uuid.uuid4().hex[:6].upper()
+
+    code, created = Coding.objects.get_or_create(internalCode = codeCavi.valore+extension)
+    linea, created = Linea.objects.get_or_create(articolo = articolo.valore, qta = 1, prezzo_ea = 0)
+    s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea)
+
+
+    #CREATE TRACCIA
+    t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = lottoCavo, valore = misura, location = l, asset=a)
+    t.save()
+
+    context = {
+            'action':'insertTracciaCavi',
+            'traccia': t
+            }
+    return render(request, template_name='Tracciabilita/Cavi/uxReply.html', context=context)

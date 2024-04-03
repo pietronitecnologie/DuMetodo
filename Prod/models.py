@@ -34,7 +34,11 @@ LIST_TIPO = (
 )
 # Create your models here.
 
-class ExtraFields(models.Model):
+
+class Linea(models.Model):
+    articolo = models.CharField(_("Articolo"), max_length=50)
+    qta = models.FloatField(_("Quantita"))
+    prezzo_ea = models.CharField(_("Prezzo"), max_length=10, null=True, blank=True)
     variante = models.CharField(_("Variante"), max_length=20, null=True, blank=True)
     sconto_1 = models.CharField(_("Sconto 1"), max_length=20, null=True, blank=True)
     sconto_2 = models.CharField(_("Sconto 2"), max_length=20, null=True, blank=True)
@@ -46,19 +50,6 @@ class ExtraFields(models.Model):
     cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
     serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
     n_riga = models.CharField(_("Numero Riga"), max_length=15, null=True, blank=True)
-
-    def __str__(self):
-        return self.variante or ''
-
-    def get_absolute_url(self):
-        return reverse("ExtraFields_detail", kwargs={"pk": self.pk})
-
-class Linea(models.Model):
-    articolo = models.CharField(_("Articolo"), max_length=50)
-    qta = models.FloatField(_("Quantita"))
-    prezzo_ea = models.CharField(_("Prezzo"), max_length=10, null=True, blank=True)
-    extra = models.ForeignKey(ExtraFields, verbose_name=_("Extra"), on_delete=models.CASCADE, null=True, blank=True)
-    
 
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
@@ -83,7 +74,7 @@ class Configuration(models.Model):
 class Stored_Item(models.Model):
     codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.CASCADE, null=True, blank=True)
     linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.CASCADE,  null=True, blank=True)
-    data_in = models.DateTimeField(_("Data Ingresso"), auto_now=False, auto_now_add=False)
+    data_in = models.DateTimeField(_("Data Ingresso"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_out = models.DateTimeField(_("Data Uscita"), auto_now=False, auto_now_add=False, null=True, blank=True)
     
     def __str__(self):
@@ -117,7 +108,7 @@ class Ordine(models.Model):
     linee = models.ManyToManyField("Prod.Linea", verbose_name=_("Linee"))
     data_consegna = models.DateField(_("Data Consegna"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=True, auto_now_add=False)
-    data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False)
+    data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
     urgenza = models.CharField(_("Urgenza"), max_length=50, choices=LIST_URGENZA, default="NRM")
     tipo = models.CharField(_("Stato"), max_length=50, choices=LIST_TIPO, default="ASM")

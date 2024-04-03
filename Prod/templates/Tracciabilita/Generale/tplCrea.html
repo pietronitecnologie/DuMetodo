@@ -18,7 +18,7 @@
         
         <div class="mb-3">
             <label for="ordine" class="form-label">Ordine di Riferimento</label>
-            <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine'>
+            <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine' {% if ordine %}  value="{{ordine}}" {% endif %}>
             <div id="ordineHelp" class="form-text">Inserisci l'ordine di riferimento per la batteria</div>
         </div>
 

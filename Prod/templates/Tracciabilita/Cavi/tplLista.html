@@ -1,0 +1,115 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+<div class="container">
+<button class="btn btn-primary btn-sm mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#filters">Filters</button>
+<div class="container p-2 collapse" id="filters">
+  <form method=POST>
+    {% csrf_token %}
+   <div class="row">
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataFrom" name="dataFrom" {% if dataForm %} value="{{dataFrom}}" {%endif%}>
+        <label for="dataFrom" class="form-label ms-2">Data da</label>
+      </div>
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataTo" name="dataTo" {% if dataTo %} value="{{dataTo}}"{%endif%}>
+        <label for="dataTo" class="form-label ms-2">Data a</label>
+      </div>
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataInserimentoFrom" name="dataInserimentoFrom" {% if dataInserimentoFrom %} value="{{dataInserimentoFrom}}"{%endif%}>
+        <label for="dataInserimentoFrom" class="form-label ms-2">Data Inserimento da</label>
+      </div>
+      <div class="col mb-3 form-floating">
+        <input type="date" class="form-control" id="dataInserimentoTo" name="dataInserimentoTo" {% if dataInserimentoTo %} value="{{dataInserimentoTo}}"{%endif%}>
+        <label for="dataInserimentoTo" class="form-label ms-2">Data Inserimento a</label>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col mb-3 form-floating">
+        <input type="text" class="form-control" id="ordine" name="ordine" {% if ordine %} value="{{ordine}}"{%endif%}>
+        <label for="ordine" class="form-label ms-2">Ordine</label>
+      </div>
+      <div class="col mb-3 form-floating">
+        <input type="text" class="form-control" id="item" name="item" {% if item %} value="{{item}}"{%endif%}>
+        <label for="item" class="form-label ms-2">Item</label>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm mt-1" type="submit">Filtra</button>
+  </form>
+</div>
+
+<table class="table"
+      data-toggle="table"
+      data-pagination="true" 
+      data-sortable="true" 
+      data-search="true"
+      data-searchable="true">
+    <thead>
+      <tr>
+        <th data-field="oggetto" data-sortable="true">
+          Item
+        </th>
+        <th data-field="ordine" data-sortable="true">
+          Ordine
+        </th>
+        <th data-field="dataI" data-sortable="true">
+          Inserimento
+        </th>
+        <th data-field="data" data-sortable="true">
+          Data
+        </th>
+        <th data-field="chiave" data-sortable="true">
+          Chiave
+        </th>
+        <th data-field="valore" data-sortable="true">
+          Valore
+        </th>
+        <th data-field="reparto" data-sortable="true">
+          Reparto
+        </th>
+        <th data-field="asset" data-sortable="true">
+          Asset
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in traces %}
+    <tr>
+        <td>
+          {{t.stored_item}}
+        </td>
+        <td>
+          {{t.rif_ordine}}
+        </td>
+        <td>
+          {{t.data_inserimento}}
+        </td>
+        <td>
+          {{t.data}}
+        </td>
+        <td>
+          {{t.chiave}}
+        </td>
+        <td>
+          {{t.valore}}
+        </td>
+        <td>
+          {{t.location}}
+        </td>
+        <td>
+          {{t.asset}}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <a class='btn btn-primary' href="/PRODUZIONE/ListaCavi?export=1&item={{item}}&order={{order}}&dataFrom={{dataFrom}}&dataTo={{dataTo}}&dataInserimentoFrom={{dataInserimentoFrom}}&dataInserimentoTo={{dataInserimentoTo}}">Esporta</a>
+</div>
+
+{% endblock  %}
+
+{% block footer %}{% endblock  %}
