@@ -75,7 +75,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
         'NAME': 'metodo',
         'USER': 'pt',
-        'PASSWORD': 'Ptc@2411!',
+        'PASSWORD': os.getenv("DB_KEY"),
         'HOST': 'localhost',
         'PORT': '',
     }}

@@ -1,12 +1,16 @@
-from django.http import HttpResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum
 import zipfile
 import os
 import datetime
+from email import message_from_bytes
+import imapclient
+import logging
 
 from .models import *
+
+logger = logging.getLogger(__name__)
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -199,3 +203,101 @@ def parseOrderFromFiles(files):
                 data.append(data_dict)
 
     return data
+
+def fetchOrderByMail():
+    # Create 'attachments' directory if it doesn't exist
+    attachments_dir = 'Metodo/media/mailAttachments'
+    extract_dir = 'Metodo/media/attachmentExtract'
+    if not os.path.exists(attachments_dir):
+        os.makedirs(attachments_dir)
+
+    # Connect to IMAP server
+    user = Configuration.objects.get(chiave="EMAIL_USER")
+    password = Configuration.objects.get(chiave="EMAIL_PASSWORD")
+    server = Configuration.objects.get(chiave="EMAIL_SERVER")
+ 
+    client = imapclient.IMAPClient(server.valore, use_uid=True)
+    client.login(user.valore, password.valore)
+    client.select_folder('INBOX')
+
+    # Retrieve the list of message IDs already processed
+    processed_message_ids = set(ProcessedEmail.objects.values_list('message_id', flat=True))
+
+    # Search for emails with attachments
+    messages = client.search(['NOT DELETED', 'HAS ATTACHMENT'])
+    
+
+    for msgid, data in client.fetch(messages, ['RFC822', 'INTERNALDATE']).items():
+        email_message = message_from_bytes(data[b'RFC822'])
+        internal_date = data[b'INTERNALDATE']
+        
+        # Check if the email is new (not previously processed)
+        if msgid not in processed_message_ids:
+            subject = email_message.get('subject', '')
+
+            for part in email_message.walk():
+                if part.get_content_maintype() == 'multipart':
+                    continue
+                if part.get('Content-Disposition') is None:
+                    continue
+                filename = part.get_filename()
+                if filename and filename.lower().endswith('.zip'):
+                    attachment_path = os.path.join(attachments_dir, filename)
+                    try:
+                        with open(attachment_path, 'wb') as f:
+                            f.write(part.get_payload(decode=True))
+                        # Check if the attachment is a zip file
+                        if filename.lower().endswith('.zip'):
+                            # Extract the contents into a directory named 'extracts'
+                            with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
+                                zip_ref.extractall(extract_dir)
+
+                        # Remove all PDF files from the 'extracts' directory
+                        for file in os.listdir(extract_dir):
+                            if file.lower().endswith('.pdf'):
+                                os.remove(os.path.join(extract_dir, file))
+
+                        logger.info(f"Downloaded attachment '{filename}' for email '{subject}'")
+                        # Save the processed message ID to the database
+                        ProcessedEmail.objects.create(message_id=msgid,subject= subject)
+
+                    except Exception as e:
+                        logger.error(f"Error saving attachment '{filename}': {e}")
+
+    # Logout and close connection
+    client.logout()
+
+def importhOrderByMail():
+    ##rows = migrateFromGeko()
+    extract_dir = 'Metodo/media/attachmentExtract/'
+    data = []
+    for file_name in os.listdir(extract_dir):
+        if file_name.lower().endswith('.txt'):
+            file_path = os.path.join(extract_dir, file_name)
+            try:
+                #Parse txt file
+                with open(file_path, 'rb') as file:
+                    lines = file.readlines()
+                    if lines:
+                        #Parse Header
+                        headers = lines[0].decode('utf-8').strip().split('@')
+                        #Parse order lines
+                        for line in lines[1:]:
+                            d = {}
+                            values = line.decode('utf-8').strip().split('@')
+                            for i in range(len(headers)):
+                                d[headers[i]] = values[i]
+                            
+                            #insert line in database
+                            data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+
+                            insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                                        qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
+                #Remove file
+                os.remove(file_path)
+
+            except Exception as e:
+                logger.error(f"Error parsing text file '{file_name}': {e}")
+
+    return

@@ -39,8 +39,13 @@
 import datetime
 from .models import Configuration
 import mysql.connector
-from django.shortcuts import render, redirect
-from .orders import insertLinea
+from django.shortcuts import render
+from .orders import insertLinea, parseOrderFromFiles
+import os
+import datetime
+import logging
+logger = logging.getLogger(__name__)
+
 
 def migrateFromGeko():
     dataBase = mysql.connector.connect(
@@ -124,13 +129,46 @@ def migrateFromGeko():
 
 
 def migrateRequest(request):
-    rows = migrateFromGeko()
+    ##rows = migrateFromGeko()
+    extract_dir = 'Metodo/media/attachmentExtract/'
+    data = []
+    for file_name in os.listdir(extract_dir):
+        if file_name.lower().endswith('.txt'):
+            file_path = os.path.join(extract_dir, file_name)
+            try:
+                #Parse txt file
+                with open(file_path, 'rb') as file:
+                    lines = file.readlines()
+                    if lines:
+                        #Parse Header
+                        headers = lines[0].decode('utf-8').strip().split('@')
+                        #Parse order lines
+                        for line in lines[1:]:
+                            d = {}
+                            values = line.decode('utf-8').strip().split('@')
+                            for i in range(len(headers)):
+                                d[headers[i]] = values[i]
+                            
+                            #insert line in database
+                            data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+
+                            insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                                        qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
+                #Remove file
+                os.remove(file_path)
+
+            except Exception as e:
+                logger.error(f"Error parsing text file '{file_name}': {e}")
+
+  
+
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Lista Ordini',
         'action': 'migration',
-        'debug': rows,
+        'debug': data,
     }
 
     return render(request, template_name='tplDebug.html', context=context)

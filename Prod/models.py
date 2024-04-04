@@ -175,4 +175,4 @@ class ProcessedEmail(models.Model):
     subject  =  models.CharField(_("Oggetto"), max_length=250, null=True)
 
     def __str__(self):
-        return self.message_id
+        return self.subject

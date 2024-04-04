@@ -8,4 +8,6 @@ class ProdConfig(AppConfig):
     def ready(self):
         from . import updater
         updater.scheduleShift()
-        updater.migration()
+        updater.readEmail()
+        updater.importOrder()
+        
