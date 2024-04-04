@@ -3,6 +3,7 @@ Registro/migrations/
 Repors/migrations/
 Timbratura/migrations/
 Prod/migrations/
+Prod/media/
 MetodoEnv/
 *.sqlite3
 *.pyc

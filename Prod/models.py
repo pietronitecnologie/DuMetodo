@@ -1,5 +1,6 @@
 from enum import unique
 from django.db import models
+from django.forms import CharField
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.models import User
 from Plan.models import Location, Asset
@@ -166,4 +167,11 @@ class WorkOrderTraccia(models.Model):
 
     def get_absolute_url(self):
         return reverse("WorkOrderTraccia_detail", kwargs={"pk": self.pk})
-    
+
+
+class ProcessedEmail(models.Model):
+    message_id = models.IntegerField(_("MessageId"), unique=True)
+    subject  =  models.CharField(_("Oggetto"), max_length=250, null=True)
+
+    def __str__(self):
+        return self.message_id
