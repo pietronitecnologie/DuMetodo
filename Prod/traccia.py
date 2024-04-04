@@ -534,6 +534,8 @@ def insertTracciaCavi(request):
     asset = request.GET.get('asset', None)
     location = request.GET.get('location', None)
 
+    data = datetime.datetime.strptime(data,"%Y/%m/%d,%H:%M:%S")
+    anno = str(data.year)
     #GET ASSET
     a = Asset.objects.get(code = asset)
 
@@ -541,8 +543,8 @@ def insertTracciaCavi(request):
     l = Location.objects.get(path__code = location)
 
     #GET ORDINE
-    o, created = Ordine.objects.get_or_create(rif_ordine = ordine)
-    
+    o, created = Ordine.objects.get_or_create(rif_ordine = ordine, anno = anno)
+
     #GET ITEM
     articolo = Configuration.objects.get(chiave = "ARTICOLO_TRACCIA_CAVI")
     codeCavi = Configuration.objects.get(chiave = "ITEM_CODE_CAVI") 
@@ -550,9 +552,9 @@ def insertTracciaCavi(request):
 
     code, created = Coding.objects.get_or_create(internalCode = codeCavi.valore+extension)
     linea, created = Linea.objects.get_or_create(articolo = articolo.valore, qta = 1, prezzo_ea = 0)
-    s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea)
+    s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea, data_in = data)
 
-
+    
     #CREATE TRACCIA
     t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = lottoCavo, valore = misura, location = l, asset=a)
     t.save()
