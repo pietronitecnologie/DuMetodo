@@ -257,10 +257,10 @@ def fetchOrderByMail():
                             if file.lower().endswith('.pdf'):
                                 os.remove(os.path.join(extract_dir, file))
 
-                        # Remove all PDF files from the 'extracts' directory
-                        for file in os.listdir(attachment_path):
+                        # Remove all ZIP files from the 'extracts' directory
+                        for file in os.listdir(attachments_dir):
                             if file.lower().endswith('.zip'):
-                                os.remove(os.path.join(attachment_path, file))
+                                os.remove(attachment_path)
 
                         logger.info(f"Downloaded attachment '{filename}' for email '{subject}'")
                         # Save the processed message ID to the database
