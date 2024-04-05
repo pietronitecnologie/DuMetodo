@@ -11,7 +11,7 @@ from django.db.models import Max
 from Plan.views import index
 from django.contrib.auth.decorators import login_required, user_passes_test
 import datetime
-import logger
+import logging
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
@@ -503,7 +503,9 @@ def vwPrint(request):
 
 #Function scheduled every 8 hours
 def scCreateWorkOrders():
-    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO GENRAZIONE WORKORDER DA TRACCIATURA")
+
+    loggerScheduler.info(f"AVVIO GENRAZIONE WORKORDER DA TRACCIATURA")
+    
     tracce = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
     for t in tracce:
         te = Tracciabilita.objects.filter(stored_item__codice__internalCode = t.stored_item.codice.internalCode).order_by('-data')

@@ -206,7 +206,7 @@ def parseOrderFromFiles(files):
     return data
 
 def scFetchOrderByMail():
-    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO LETTURA MAIL")
+    loggerScheduler.info(f"AVVIO LETTURA MAIL")
 
     # Create 'attachments' directory if it doesn't exist
     attachments_dir = 'Metodo/media/mailAttachments'
@@ -265,18 +265,18 @@ def scFetchOrderByMail():
                             if file.lower().endswith('.zip'):
                                 os.remove(attachment_path)
 
-                        loggerScheduler.info(f"{datetime.datetime.now()} - ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
+                        loggerScheduler.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
                         # Save the processed message ID to the database
                         ProcessedEmail.objects.create(message_id=msgid,subject= subject)
 
                     except Exception as e:
-                        loggerScheduler.error(f"{datetime.datetime.now()} - ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                        loggerScheduler.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
 
     # Logout and close connection
     client.logout()
 
 def scImporthOrderByMail():
-    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO IMPORTAZIONE ORDINI")
+    loggerScheduler.info(f"AVVIO IMPORTAZIONE ORDINI")
 
     extract_dir = 'Metodo/media/attachmentExtract/'
     data = []
@@ -305,15 +305,15 @@ def scImporthOrderByMail():
                                         magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
                 #Remove file
                 os.remove(file_path)
-                loggerScheduler.info(f"{datetime.datetime.now()} - RIMOZIONE FILE: {file_path}")
+                loggerScheduler.info(f"RIMOZIONE FILE: {file_path}")
 
             except Exception as e:
-                loggerScheduler.error(f"{datetime.datetime.now()} - ERRORE PARSING FILE '{file_name}': {e}")
+                loggerScheduler.error(f"ERRORE PARSING FILE '{file_name}': {e}")
 
     return
 
 def scSyncOrders():
-    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO SINCRONIZZAZIONE ORDINI")
+    loggerScheduler.info(f"AVVIO SINCRONIZZAZIONE ORDINI")
 
     ordiniNonChiusi = Ordine.objects.filter(~Q(stato="CON"))
     

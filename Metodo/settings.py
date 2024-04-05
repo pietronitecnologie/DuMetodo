@@ -136,20 +136,30 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'Metodo/media/')
 MEDIA_ROOT_URL = '/media/'
 
 LOGGING = {
-    # Define the logging version
     'version': 1,
-    # Enable the existing loggers
     'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style': '{',
+        },
+    },
 
     # Define the handlers
     'handlers': {
         'schulerFile': {
             'class': 'logging.FileHandler',
             'filename': 'logSchedulazioni.log',
+            'formatter': 'verbose'
         },
         'metodoFile': {
             'class': 'logging.FileHandler',
             'filename': 'logMetodo.log',
+            'formatter': 'verbose'
         },
         'console': {
             'class': 'logging.StreamHandler',
