@@ -1,13 +1,13 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum
+from django.db.models import Sum, Q
 import zipfile
 import os
 import datetime
 from email import message_from_bytes
 import imapclient
 import logging
-
+import mysql.connector
 from .models import *
 
 logger = logging.getLogger(__name__)
@@ -306,3 +306,38 @@ def importhOrderByMail():
                 logger.error(f"Error parsing text file '{file_name}': {e}")
 
     return
+
+def syncOrders():
+    ordiniNonChiusi = Ordine.objects.filter(~Q(stato="CON"))
+    
+    dataBase = mysql.connector.connect(
+            host ="gekosas.it",
+            user ="gekosas_RoccoMySql",
+            passwd ="NelMezzoDelCammin"
+        )
+    cursorObject = dataBase.cursor()
+
+    for o in ordiniNonChiusi:
+        qry = "select * from gekosas_1102815production.inc_ord where Ord_num <="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
+        cursorObject.execute(qry)
+
+        row = cursorObject.fetchone()
+        print(row)
+        Status = row[0][20]
+        if Status == 'Consegnato':
+            stato = 'CON'        
+        elif Status == 'Lavorazione':
+            stato = 'Lav'
+        elif Status == 'Bloccato':
+            stato = 'BLC'
+        else:
+            stato = 'INS'
+        
+        o.stato = stato
+        o.save()
+
+    dataBase.close()
+
+    return ordiniNonChiusi
+
+
