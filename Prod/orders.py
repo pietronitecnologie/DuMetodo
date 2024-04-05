@@ -204,7 +204,7 @@ def parseOrderFromFiles(files):
 
     return data
 
-def fetchOrderByMail():
+def scFetchOrderByMail():
     # Create 'attachments' directory if it doesn't exist
     attachments_dir = 'Metodo/media/mailAttachments'
     extract_dir = 'Metodo/media/attachmentExtract'
@@ -272,7 +272,7 @@ def fetchOrderByMail():
     # Logout and close connection
     client.logout()
 
-def importhOrderByMail():
+def scImporthOrderByMail():
     ##rows = migrateFromGeko()
     extract_dir = 'Metodo/media/attachmentExtract/'
     data = []
@@ -307,7 +307,7 @@ def importhOrderByMail():
 
     return
 
-def syncOrders():
+def scSyncOrders():
     ordiniNonChiusi = Ordine.objects.filter(~Q(stato="CON"))
     
     dataBase = mysql.connector.connect(
@@ -315,7 +315,7 @@ def syncOrders():
             user ="gekosas_RoccoMySql",
             passwd ="NelMezzoDelCammin"
         )
-    cursorObject = dataBase.cursor()
+    cursorObject = dataBase.cursor(buffered=True)
 
     for o in ordiniNonChiusi:
         qry = "select * from gekosas_1102815production.inc_ord where Ord_num <="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
@@ -323,7 +323,7 @@ def syncOrders():
 
         row = cursorObject.fetchone()
         print(row)
-        Status = row[0][20]
+        Status = row[20]
         if Status == 'Consegnato':
             stato = 'CON'        
         elif Status == 'Lavorazione':

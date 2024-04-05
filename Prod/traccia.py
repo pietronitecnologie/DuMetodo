@@ -498,7 +498,7 @@ def vwPrint(request):
     return render(request, template_name='tplPrint.html', context=context)
 
 #Function scheduled every 8 hours
-def scItems():
+def scCreateWorkOrders():
     tracce = Tracciabilita.objects.filter(stored_item__linea__articolo = ARTICOLO_BATTERIE)
     for t in tracce:
         te = Tracciabilita.objects.filter(stored_item__codice__internalCode = t.stored_item.codice.internalCode).order_by('-data')

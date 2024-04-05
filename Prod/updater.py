@@ -1,22 +1,27 @@
 from apscheduler.schedulers.background import BackgroundScheduler
-from .traccia import scItems
-from .migrateDb import migrateFromGeko
-from .orders import fetchOrderByMail, importhOrderByMail
+from .traccia import scCreateWorkOrders
+from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
 
 
 def scheduleShift():
     schedulerTC = BackgroundScheduler()
-    schedulerTC.add_job(scItems, 'interval', minutes=5)
+    schedulerTC.add_job(scCreateWorkOrders, 'interval', minutes=5)
     schedulerTC.start()
 
-def readEmail():
+def scheduleReadEmail():
     schedulerMG = BackgroundScheduler()
-    schedulerMG.add_job(fetchOrderByMail, 'interval', minutes=5)
+    schedulerMG.add_job(scFetchOrderByMail, 'interval', minutes=5)
     schedulerMG.start()
     pass
 
-def importOrder():
+def scheduleImportOrderByMail():
     schedulerMG = BackgroundScheduler()
-    schedulerMG.add_job(importhOrderByMail, 'interval', minutes=5)
+    schedulerMG.add_job(scImporthOrderByMail, 'interval', minutes=5)
+    schedulerMG.start()
+    pass
+
+def scheduleSyncOrders():
+    schedulerMG = BackgroundScheduler()
+    schedulerMG.add_job(scSyncOrders, 'interval', minutes=5)
     schedulerMG.start()
     pass

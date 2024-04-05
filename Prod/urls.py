@@ -3,6 +3,7 @@ from .views import *
 from .traccia import *
 from .orders import *
 from .migrateDb import *
+from .debug import *
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -19,7 +20,7 @@ urlpatterns = [
     path('listaTracce', vwListaTracce, name="ListaTracce"),
     path('tracciaQualita', vwControlloQlta, name="TracciaQualita"),
     path('listaQualita', vwListaQlta, name="ListaQualita"),
-    path('migrateFromGeko', migrateRequest, name="migrateFromGeko"),
+    path('debug', debug, name="debug"),
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
     path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
 ]

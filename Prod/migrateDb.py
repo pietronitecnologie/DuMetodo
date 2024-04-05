@@ -40,10 +40,11 @@ import datetime
 from .models import Configuration
 import mysql.connector
 from django.shortcuts import render
-from .orders import insertLinea, syncOrders
+from .orders import insertLinea, scSyncOrders
 import os
 import datetime
 import logging
+
 logger = logging.getLogger(__name__)
 
 
@@ -128,16 +129,3 @@ def migrateFromGeko():
     return rows
 
 
-def migrateRequest(request):
-    
-    data = syncOrders()
-
-    context = {
-        'site': 'METODO',
-        'app': 'Production',
-        'pageTitle':'Lista Ordini',
-        'action': 'migration',
-        'debug': data,
-    }
-
-    return render(request, template_name='tplDebug.html', context=context)
