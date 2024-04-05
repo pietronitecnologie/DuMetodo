@@ -10,7 +10,8 @@ import logging
 import mysql.connector
 from .models import *
 
-logger = logging.getLogger(__name__)
+loggerScheduler = logging.getLogger('schedule')
+loggerError = logging.getLogger('metodo')
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -205,6 +206,8 @@ def parseOrderFromFiles(files):
     return data
 
 def scFetchOrderByMail():
+    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO LETTURA MAIL")
+
     # Create 'attachments' directory if it doesn't exist
     attachments_dir = 'Metodo/media/mailAttachments'
     extract_dir = 'Metodo/media/attachmentExtract'
@@ -262,18 +265,19 @@ def scFetchOrderByMail():
                             if file.lower().endswith('.zip'):
                                 os.remove(attachment_path)
 
-                        logger.info(f"Downloaded attachment '{filename}' for email '{subject}'")
+                        loggerScheduler.info(f"{datetime.datetime.now()} - ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
                         # Save the processed message ID to the database
                         ProcessedEmail.objects.create(message_id=msgid,subject= subject)
 
                     except Exception as e:
-                        logger.error(f"Error saving attachment '{filename}': {e}")
+                        loggerScheduler.error(f"{datetime.datetime.now()} - ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
 
     # Logout and close connection
     client.logout()
 
 def scImporthOrderByMail():
-    ##rows = migrateFromGeko()
+    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO IMPORTAZIONE ORDINI")
+
     extract_dir = 'Metodo/media/attachmentExtract/'
     data = []
     for file_name in os.listdir(extract_dir):
@@ -301,13 +305,16 @@ def scImporthOrderByMail():
                                         magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
                 #Remove file
                 os.remove(file_path)
+                loggerScheduler.info(f"{datetime.datetime.now()} - RIMOZIONE FILE: {file_path}")
 
             except Exception as e:
-                logger.error(f"Error parsing text file '{file_name}': {e}")
+                loggerScheduler.error(f"{datetime.datetime.now()} - ERRORE PARSING FILE '{file_name}': {e}")
 
     return
 
 def scSyncOrders():
+    loggerScheduler.info(f"{datetime.datetime.now()} - AVVIO SINCRONIZZAZIONE ORDINI")
+
     ordiniNonChiusi = Ordine.objects.filter(~Q(stato="CON"))
     
     dataBase = mysql.connector.connect(

@@ -43,9 +43,6 @@ from django.shortcuts import render
 from .orders import insertLinea, scSyncOrders
 import os
 import datetime
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 def migrateFromGeko():

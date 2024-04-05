@@ -134,3 +134,39 @@ LOGIN_REDIRECT_URL = '/login/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'Metodo/media/')
 
 MEDIA_ROOT_URL = '/media/'
+
+LOGGING = {
+    # Define the logging version
+    'version': 1,
+    # Enable the existing loggers
+    'disable_existing_loggers': False,
+
+    # Define the handlers
+    'handlers': {
+        'schulerFile': {
+            'class': 'logging.FileHandler',
+            'filename': 'logSchedulazioni.log',
+        },
+        'metodoFile': {
+            'class': 'logging.FileHandler',
+            'filename': 'logMetodo.log',
+        },
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+
+    # Define the loggers
+    'loggers': {
+        'schedule': {
+            'handlers': ['schulerFile'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'metodo': {
+            'handlers': ['metodoFile'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
