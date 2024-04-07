@@ -77,7 +77,7 @@
     <div class="container mt-3">
         <table class="text-center" id="ordersList" 
         data-toggle="table"
-        data-sortable="true" 
+        data-sortable="false" 
         data-search="true"
         data-searchable="true">
             <thead>
@@ -150,8 +150,20 @@
 
 {% block script %}
 
-  <script>
+<script>
+    function delay(time) {
+        return new Promise(resolve => setTimeout(resolve, time));
+      }
+
     $(document).ready(function () {     
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('page-change.bs.table', function (number, size) {
         htmx.process(htmx.find("#ordersList"));
     });
 </script>

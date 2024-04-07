@@ -42,9 +42,8 @@
   </form>
 </div>
 
-<table class="table"
+<table class="table" id="tableList"
       data-toggle="table" 
-      data-sortable="true" 
       data-search="true"
       data-searchable="true">
     <thead>
@@ -118,3 +117,21 @@
 {% endblock  %}
 
 {% block footer %}{% endblock  %}
+
+<script>
+  function delay(time) {
+      return new Promise(resolve => setTimeout(resolve, time));
+    }
+
+  $(document).ready(function () {     
+      htmx.process(htmx.find("#tableList"));
+  });
+
+  $('#tableList').on('search.bs.table', function (text) {
+      htmx.process(htmx.find("#tableList"));
+  });
+
+  $('#tableList').on('page-change.bs.table', function (number, size) {
+      htmx.process(htmx.find("#tableList"));
+  });
+</script>
