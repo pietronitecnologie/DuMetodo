@@ -1,6 +1,8 @@
 {% extends "tplCore.html" %}
 
-{% block header %}{% endblock  %}
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
 
 {% block title %} {{pageTitle}} {% endblock %}
 
@@ -114,17 +116,19 @@
                     <td class="text-start">
                     <button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
                         hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}" hx-target="#uxModal">Apri</button>
-                    <button type="button" class="btn btn-primary btn-sm m-1" 
-                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=LAV"
-                        hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
-                        >Lavora</button>
-                    <button type="button" class="btn btn-success btn-sm m-1" 
-                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=CON"
-                        hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
-                        >Consegna</button>
-                    <button type="button" class="btn btn-danger btn-sm m-1"
-                        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=BLC"
-                        hx-confirm="Vuoi davvero bloccare l'ordine {{o.rif_ordine}}">Blocca</button>
+                        {% if request.user|has_group:"Geko" %} 
+                            <button type="button" class="btn btn-primary btn-sm m-1" 
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=LAV"
+                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
+                                >Lavora</button>
+                            <button type="button" class="btn btn-success btn-sm m-1" 
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=CON"
+                                hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
+                                >Consegna</button>
+                            <button type="button" class="btn btn-danger btn-sm m-1"
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&a=stato&s=BLC"
+                                hx-confirm="Vuoi davvero bloccare l'ordine {{o.rif_ordine}}">Blocca</button>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

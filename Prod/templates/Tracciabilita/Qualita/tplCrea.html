@@ -12,9 +12,9 @@
         {% csrf_token %}
 
         <div class="mb-3">
-            <label for="ordine" class="form-label">Ordine di Riferimento</label>
+            <label for="ordine" class="form-label">Ordine/Stock di Riferimento</label>
             <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine' required>
-            <div id="ordineHelp" class="form-text">Inserisci l'ordine di riferimento per la batteria</div>
+            <div id="ordineHelp" class="form-text">Inserisci un numero di ordine o una descrizione dello stock.</div>
         </div>
 
         <fieldset disabled>

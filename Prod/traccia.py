@@ -336,7 +336,7 @@ def vwListaTracce(request):
     }
     return render(request, template_name='Tracciabilita/Generale/tplLista.html', context=context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwListBatterie(request):
 
@@ -411,7 +411,7 @@ def vwListBatterie(request):
     }
     return render(request, template_name='Tracciabilita/Batterie/tplLista.html', context=context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwListCavi(request):
 

@@ -11,6 +11,7 @@ import mysql.connector
 from .models import *
 from .mailbox import sendEmail
 
+
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
 
@@ -20,7 +21,8 @@ def isGeko(user):
 def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
 
-@user_passes_test(isGeko)
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwListaOrdini(request):
     #filters data
@@ -82,7 +84,7 @@ def vwListaOrdini(request):
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwOrdine(request):
     
@@ -101,7 +103,6 @@ def vwOrdine(request):
             sendEmail(f"[METODO][Nota Ordine:{ordine.rif_ordine}]",f"Nota: {nota}",fromMail, toMail, replyMail)
 
         #send mail to Geko
-        #TODO: Cambiare mail destinazione, reply
         if request.user.groups.filter(name='Customer').exists():
             replyMail = Configuration.objects.get(chiave="EMAIL_CUSTOMER_ADDRESS").valore
             toMail = Configuration.objects.get(chiave="EMAIL_GEKO_ADDRESS").valore
