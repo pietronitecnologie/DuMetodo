@@ -9,6 +9,7 @@ import imapclient
 import logging
 import mysql.connector
 from .models import *
+from .mailbox import sendEmail
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
@@ -90,8 +91,22 @@ def vwOrdine(request):
         n = Note(user=request.user, testo=nota)
         n.save()
         rif = request.POST.get("ordine", None)
-        ordine = ordine = Ordine.objects.get(rif_ordine= rif)
+        ordine = Ordine.objects.get(rif_ordine= rif)
         ordine.note.add(n)
+        #send mail to Customer
+        if request.user.groups.filter(name='Geko').exists():
+            replyMail = Configuration.objects.get(chiave="EMAIL_GEKO_ADDRESS").valore
+            toMail = Configuration.objects.get(chiave="EMAIL_CUSTOMER_ADDRESS").valore
+            fromMail = Configuration.objects.get(chiave="EMAIL_METODO_ADDRESS").valore
+            sendEmail(f"[METODO][Nota Ordine:{ordine.rif_ordine}]",f"Nota: {nota}",fromMail, toMail, replyMail)
+
+        #send mail to Geko
+        #TODO: Cambiare mail destinazione, reply
+        if request.user.groups.filter(name='Customer').exists():
+            replyMail = Configuration.objects.get(chiave="EMAIL_CUSTOMER_ADDRESS").valore
+            toMail = Configuration.objects.get(chiave="EMAIL_GEKO_ADDRESS").valore
+            fromMail = Configuration.objects.get(chiave="EMAIL_METODO_ADDRESS").valore
+            sendEmail(f"[METODO][Nota Ordine:{ordine.rif_ordine}]",f"Nota: {nota}",fromMail, toMail, replyMail)
 
         context = {
             'site': 'METODO',
@@ -111,6 +126,7 @@ def vwOrdine(request):
     else:
         ordine = {}
         tracce = []
+        ctrQta = []
 
     context = {
         'site': 'METODO',
@@ -219,8 +235,8 @@ def scFetchOrderByMail():
         os.makedirs(attachments_dir)
 
     # Connect to IMAP server
-    user = Configuration.objects.get(chiave="EMAIL_USER")
-    password = Configuration.objects.get(chiave="EMAIL_PASSWORD")
+    user = Configuration.objects.get(chiave="EMAIL_ORDINI_USER")
+    password = Configuration.objects.get(chiave="EMAIL_ORDINI_PASSWORD")
     server = Configuration.objects.get(chiave="EMAIL_SERVER")
  
     client = imapclient.IMAPClient(server.valore, use_uid=True)
