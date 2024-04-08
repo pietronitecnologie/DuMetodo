@@ -203,7 +203,7 @@ def vwTracciaBatteria(request):
         try:
             linea = Linea.objects.get(articolo=ARTICOLO_BATTERIE)
         except:
-            linea = Linea(articolo=ARTICOLO_BATTERIE, descrizione="Batteria 12V", qta=0, prezzo_ea=0)
+            linea = Linea(articolo=ARTICOLO_BATTERIE, qta=0, prezzo_ea=0)
             linea.save()
 
         location = Location.objects.get(path__code = location)

@@ -5,7 +5,7 @@ from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
 
 def scheduleShift():
     schedulerTC = BackgroundScheduler()
-    schedulerTC.add_job(scCreateWorkOrders, 'interval', minutes=5)
+    schedulerTC.add_job(scCreateWorkOrders, 'interval', hours=1)
     schedulerTC.start()
 
 def scheduleReadEmail():
