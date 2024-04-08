@@ -106,6 +106,8 @@ def vwOrdine(request):
     if rif:
         ordine = Ordine.objects.get(rif_ordine= rif)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine = rif)
+        ctrQta = ControlloQlta.objects.filter(ordine = rif)
+
     else:
         ordine = {}
         tracce = []
@@ -116,6 +118,7 @@ def vwOrdine(request):
         'pageTitle':'Modal Ordine',
         'ordine': ordine,
         'tracce': tracce,
+        'qlta': ctrQta,
     }
 
     print = request.GET.get("print", None)
@@ -185,7 +188,8 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         ord.linee.add(l)
         ord.save()
     except:
-        ord, created = Ordine.objects.get_or_create(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
+        ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
+        ord.save()
         ord.linee.add(l)
         ord.save()
     return
@@ -303,6 +307,7 @@ def scImporthOrderByMail():
                             insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
                                         qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
                                         magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
+                            loggerScheduler.info(f"INSERIMENTO LINEA: {d['N.ro Ordine'].strip()} - {d['Periodo riferimento'].strip()} - {d['Cod. Articolo'].strip()} - {d['Variante'].strip()}")
                 #Remove file
                 os.remove(file_path)
                 loggerScheduler.info(f"RIMOZIONE FILE: {file_path}")

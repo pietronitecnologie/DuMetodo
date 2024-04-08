@@ -50,3 +50,7 @@ class ControlloQltaAdmin(ImportExportModelAdmin):
 @admin.register(ProcessedEmail)
 class ProcessedEmailAdmin(ImportExportModelAdmin):
     list_display = ["message_id", 'subject']
+
+@admin.register(Email)
+class EmailAdmin(ImportExportModelAdmin):
+    list_display = ["message_id", 'subject']

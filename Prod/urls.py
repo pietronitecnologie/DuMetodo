@@ -3,6 +3,7 @@ from .views import *
 from .traccia import *
 from .orders import *
 from .migrateDb import *
+from .mailbox import *
 from .debug import *
 
 urlpatterns = [
@@ -23,4 +24,6 @@ urlpatterns = [
     path('debug', debug, name="debug"),
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
     path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
+    path('vwMailOrdini/', vwMailOrdini, name="MailOrdini"),
+    path('vwMailOrdiniDetail/<int:pk>/', vwMailOrdiniDetail, name="MailDetail"),
 ]

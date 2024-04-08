@@ -150,7 +150,7 @@ class ControlloQlta(models.Model):
     
     
     def __str__(self):
-        return self.stored_item.codice.internalCode or self.rif_ordine.rif_ordine or self.chiave
+        return self.ordine
 
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
@@ -174,5 +174,14 @@ class ProcessedEmail(models.Model):
     message_id = models.IntegerField(_("MessageId"), unique=True)
     subject  =  models.CharField(_("Oggetto"), max_length=250, null=True)
 
+    def __str__(self):
+        return self.subject
+    
+
+class Email(models.Model):
+    message_id = models.CharField(max_length=255, unique=True)
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    
     def __str__(self):
         return self.subject

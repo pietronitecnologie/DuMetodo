@@ -10,7 +10,7 @@ def scheduleShift():
 
 def scheduleReadEmail():
     schedulerRM = BackgroundScheduler()
-    schedulerRM.add_job(scFetchOrderByMail, 'interval', minutes=5)
+    schedulerRM.add_job(scFetchOrderByMail, 'interval', minutes=10)
     schedulerRM.start()
     pass
 

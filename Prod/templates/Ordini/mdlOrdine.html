@@ -71,11 +71,21 @@
             </table>
         </div>
         
-            <div class="container mt-5">
+        <div class="container mt-5">
             <h6 class="small mb-0">Tracciabilità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-center small table-success table-striped">
+            <table class="table text-start small table-success table-striped">
                 <tbody>
+                    <tr class="small">
+                        <td>Oggetto</td>
+                        <td>Ordine</td>
+                        <td>Data Inserimento</td>
+                        <td>Data Riferimento</td>
+                        <td>Chiave</td>
+                        <td>Valore</td>
+                        <td>Reparto</td>
+                        <td>Asset</td>
+                    </tr>
                     {% for t in tracce %}
                     <tr class="small">
                         <td>{{t.stored_item}}</td>
@@ -86,6 +96,27 @@
                         <td>{{t.valore}}</td>
                         <td>{{t.location}}</td>
                         <td>{{t.asset}}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="container mt-5">
+            <h6 class="small mb-0">Controlli Qualità</h6>
+            <hr class="border border-success border-1 opacity-75 mt-1">
+            <table class="table text-start small table-success table-striped">
+                <tbody>
+                    <tr class="small">
+                        <td>Data</td>
+                        <td>Campione</td>
+                        <td>Ko</td>
+                    </tr>
+                    {% for q in qlta %}
+                    <tr class="small">
+                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}} </td>
+                        <td>{{q.campione}}</td>
+                        <td>{{q.ko}}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

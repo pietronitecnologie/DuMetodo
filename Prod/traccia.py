@@ -46,7 +46,7 @@ def vwListaQlta(request):
         controlli = ControlloQlta.objects
 
         if ordine: 
-            controlli = controlli.filter(ordine = ordine)
+            controlli = controlli.filter(ordine__contains = ordine)
 
         if dtFrom and dtTo:
             controlli = controlli.filter(data_inserimento__range = [dtFrom, dtTo])
@@ -79,7 +79,7 @@ def vwControlloQlta(request):
 
 
         if state:
-            tr = ControlloQlta(ordine=ordine, campione = campione, ko = ko)
+            tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko)
             tr.save()
             
 
@@ -114,7 +114,7 @@ def vwCreaTraccia(request):
         tr = ''
         data = request.POST
         codice = data.get("codice")
-        ordine = data.get('ordine')
+        ordine = data.get('ordine').zfill(7)
         data_cst = data.get('data')
         data_inserimento = datetime.datetime.now()
         chiave = data.get('chiave')
@@ -188,7 +188,7 @@ def vwTracciaBatteria(request):
         tr = ''
         data = request.POST
         codice = data.get("codice")
-        ordine = data.get('ordine')
+        ordine = data.get('ordine').zfill(7)
         data_cst = data.get('data')
         data_inserimento = datetime.datetime.now()
         chiave = data.get('radioChiave')
@@ -550,7 +550,7 @@ def insertTracciaCavi(request):
     l = Location.objects.get(path__code = location)
 
     #GET ORDINE
-    o, created = Ordine.objects.get_or_create(rif_ordine = ordine, anno = anno)
+    o, created = Ordine.objects.get_or_create(rif_ordine = ordine.zfill(7), anno = anno)
 
     #GET ITEM
     articolo = Configuration.objects.get(chiave = "ARTICOLO_TRACCIA_CAVI")
