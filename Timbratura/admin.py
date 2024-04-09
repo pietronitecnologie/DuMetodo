@@ -8,7 +8,7 @@ from import_export.admin import ImportExportModelAdmin
 
 @admin.register(Timbratura)
 class TimbraturaAdmin(ImportExportModelAdmin):
-    list_display = ('resource', 'location', 'date_created')
-    list_filter = ('resource', 'location', 'date_created')
+    list_display = ('resource', 'location', 'date', 'duration')
+    list_filter = ('resource', 'location', 'date')
     search_fields = ('resource__name', 'location__name')
     readonly_fields = ('date_created',)

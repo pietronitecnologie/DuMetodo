@@ -5,6 +5,7 @@ from .models import Timbratura
 from Plan.models import Location, Resource
 from django.contrib.auth.models import User
 import pytz
+import openpyxl
 
 from datetime import datetime
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef
@@ -77,3 +78,28 @@ def create_timbratura(request):
 
     return JsonResponse({'message': 'Invalid request.'})
     
+def upload_file(request):
+    if request.method == 'POST' and request.FILES['myfile']:
+        myfile = request.FILES['myfile']
+        # Parse the Excel file
+        workbook = openpyxl.load_workbook(myfile)
+        sheet = workbook.active
+
+        # Assuming the first row contains headers
+        headers = [sheet.cell(row=1, column=col).value for col in range(1, sheet.max_column + 1)]
+
+        # Assuming your model fields match the headers exactly
+        for row_idx in range(2, sheet.max_row + 1):
+            row_data = [sheet.cell(row=row_idx, column=col).value for col in range(1, sheet.max_column + 1)]
+            # Create an instance of your model and save it
+            d = dict(zip(headers, row_data))
+            print(d)
+            r = Resource.objects.get(id = d['resource'])
+            l = Location.objects.get(id = d['location'])
+            try:
+                instance= Timbratura(id=d['id'], resource = r, location = l, date_created=d['date_created'],date=d['date'], duration = d['duration'] )
+                instance.save()
+            except:
+                pass
+
+    return render(request, 'timbratura/upload.html')

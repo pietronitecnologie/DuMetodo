@@ -16,7 +16,7 @@ class Timbratura(models.Model):
         app_label = "Timbratura"
 
     def __str__(self):
-        return self.resource.user.username
+        return self.resource.name + " " + self.resource.lastname
 
     def get_absolute_url(self):
         return reverse("timbratura_detail", kwargs={"pk": self.pk})
