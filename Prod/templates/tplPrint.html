@@ -139,12 +139,14 @@
             <table class="table text-start small table-success table-striped">
                 <tbody>
                     <tr class="small">
+                        <td>Codice Prodotto</td>
                         <td>Data</td>
                         <td>Campione</td>
                         <td>Ko</td>
                     </tr>
                     {% for q in qlta %}
                     <tr class="small">
+                        <td>{{q.codiceProdotto}}</td>
                         <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}} </td>
                         <td>{{q.campione}}</td>
                         <td>{{q.ko}}</td>

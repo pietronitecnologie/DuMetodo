@@ -29,9 +29,9 @@
                         <tr><td>
                             <form method="POST">
                                 {% csrf_token %}
-                            <div class="form-floating small">
+                            <div class="form-floating m-0 p-0 small w-100">
                                 <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
-                              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea" name="nota"  style="height: 100px"></textarea>
+                              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea" name="nota"  style="height: 100px; width:100%"></textarea>
                               <label for="floatingTextarea">Note</label>
                               <button type="button" class="btn btn-outline-primary btn-sm mt-1"  hx-post="/PRODUZIONE/vwOrdine" hx-target="#note">
                                 Salva Nota</button>
@@ -108,12 +108,14 @@
             <table class="table text-start small table-success table-striped">
                 <tbody>
                     <tr class="small">
+                        <td>Codice Prodotto</td>
                         <td>Data</td>
                         <td>Campione</td>
                         <td>Ko</td>
                     </tr>
                     {% for q in qlta %}
                     <tr class="small">
+                    <td>{{q.codiceProdotto}} </td>
                         <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}} </td>
                         <td>{{q.campione}}</td>
                         <td>{{q.ko}}</td>

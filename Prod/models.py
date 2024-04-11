@@ -143,7 +143,8 @@ class Tracciabilita(models.Model):
 
 
 class ControlloQlta(models.Model):
-    ordine = models.CharField(_("Ordine/Stock"), max_length=50)
+    ordine = models.CharField(_("Ordine/Stock"), max_length=50, blank=True, null=True)
+    codiceProdotto = models.CharField(_("Codice Prodotto"), max_length=50)
     data_inserimento = models.DateTimeField(_("Date"), auto_now=True, auto_now_add=False)
     campione = models.CharField(_("Campione"), max_length=50)
     ko = models.CharField(_("Ko"), max_length=50)

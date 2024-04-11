@@ -42,11 +42,15 @@ def vwListaQlta(request):
         ordine = request.POST.get('ordine', None)
         dtFrom = request.POST.get('dataInserimentoFrom', None)
         dtTo = request.POST.get('dataInserimentoTo', None)
+        codiceProdotto = request.POST.get('codiceProdotto', None)
 
         controlli = ControlloQlta.objects
 
         if ordine: 
             controlli = controlli.filter(ordine__contains = ordine)
+
+        if ordine: 
+            controlli = controlli.filter(codiceProdotto__contains = codiceProdotto)
 
         if dtFrom and dtTo:
             controlli = controlli.filter(data_inserimento__range = [dtFrom, dtTo])
@@ -59,7 +63,7 @@ def vwListaQlta(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Lista Ordini',
+        'pageTitle':'Lista Controlli Qualita',
         'controlli': controlli,
     }
 
@@ -76,17 +80,18 @@ def vwControlloQlta(request):
         ordine = data.get('ordine')
         campione = data.get('qtaControllo')
         ko = data.get('qtaKo')
+        codiceProdotto = data.get('codiceProdotto')
 
 
         if state:
-            tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko)
+            tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto)
             tr.save()
             
 
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Controllo Qualita',
             'action':'saveBatteria',
             'error': error,
             'result': 'Success' if state else 'Error',
@@ -98,12 +103,11 @@ def vwControlloQlta(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Controllo Qualita',
             'now': datetime.datetime.now(),
         }
 
     return render(request, template_name='Tracciabilita/Qualita/tplCrea.html', context=context)    
-
 
 @user_passes_test(isGeko)
 @login_required
@@ -155,7 +159,7 @@ def vwCreaTraccia(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Crea Tracciatura',
             'action':'saveBatteria',
             'error': error,
             'result': 'Success' if state else 'Error',
@@ -170,7 +174,7 @@ def vwCreaTraccia(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Crea Tracciatura',
             'now': datetime.datetime.now(),
             'codice': codice,
             'locations': locations,
@@ -236,7 +240,7 @@ def vwTracciaBatteria(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Crea Tracciatura Batteria',
             'action':'saveBatteria',
             'error': error,
             'result': 'Success' if state else 'Error',
@@ -250,7 +254,7 @@ def vwTracciaBatteria(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Crea Tracciatura Batteria',
             'action':'createBatteria',
             'now': datetime.datetime.now(),
             'codice': codice,
@@ -324,7 +328,7 @@ def vwListaTracce(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Production Home',
+        'pageTitle':'Lista Tracciature',
         'action':'listBatterie',
         'traces': traces,
         'item':item,
@@ -399,7 +403,7 @@ def vwListBatterie(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Production Home',
+        'pageTitle':'Lista Batterie',
         'action':'listBatterie',
         'traces': traces,
         'item':item,
@@ -474,7 +478,7 @@ def vwListCavi(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Production Home',
+        'pageTitle':'Lista Cavi',
         'action':'listBatterie',
         'traces': traces,
         'item':item,
@@ -494,7 +498,7 @@ def vwPrint(request):
         context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'Production Home',
+            'pageTitle':'Pagina di Stampa',
             'action':'barcode',
             'barcode': barcode
         }

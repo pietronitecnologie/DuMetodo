@@ -1,6 +1,7 @@
 from apscheduler.schedulers.background import BackgroundScheduler
 from .traccia import scCreateWorkOrders
 from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
+from .migrateDb import scLoadOrderFromGeko
 
 
 def scheduleShift():

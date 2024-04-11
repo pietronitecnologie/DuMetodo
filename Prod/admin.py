@@ -45,7 +45,7 @@ class WOTracciaAdmin(ImportExportModelAdmin):
 
 @admin.register(ControlloQlta)
 class ControlloQltaAdmin(ImportExportModelAdmin):
-    list_display = ['ordine', 'data_inserimento', 'campione','ko']
+    list_display = ['ordine', 'codiceProdotto', 'data_inserimento', 'campione','ko']
 
 @admin.register(ProcessedEmail)
 class ProcessedEmailAdmin(ImportExportModelAdmin):

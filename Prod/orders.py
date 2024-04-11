@@ -200,7 +200,7 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         ord = Ordine.objects.get(rif_ordine=ordine, anno=anno)
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
-        ord.anno = anno
+        #ord.anno = anno.strip()
         ord.stato = stato
         ord.linee.add(l)
         ord.save()

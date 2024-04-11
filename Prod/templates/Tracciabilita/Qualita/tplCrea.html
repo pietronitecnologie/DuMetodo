@@ -17,6 +17,12 @@
             <div id="ordineHelp" class="form-text">Inserisci un numero di ordine o una descrizione dello stock.</div>
         </div>
 
+        <div class="mb-3">
+            <label for="ordine" class="form-label">Codice prodotto</label>
+            <input type="text" class="form-control" id="codiceProdotto" aria-describedby="prodottoHelp" name='codiceProdotto' required>
+            <div id="prodottoHelp" class="form-text">Inserisci il codice del prodotto.</div>
+        </div>
+
         <fieldset disabled>
         <div class="mb-3">
             <label for="data_inserimento" class="form-label">Data inserimento</label>
@@ -50,6 +56,9 @@
             Ordine
             </th>
             <th>
+            Codice Prodotto
+            </th>
+            <th>
             Inserimento
             </th>
             <th>
@@ -66,6 +75,9 @@
             {{traccia.ordine}}
             </td>
             <td >
+            {{traccia.codiceProdotto}}
+            </td>
+            <td >
             {{traccia.data_inserimento}}
             </td>
             <td >
@@ -80,7 +92,7 @@
     <div class="row">
         <div class="col">
             <button type="button" class="btn btn-primary btn-sm" onclick='JsBarcode(".barcode").init();'>Genera Barcode</button>
-            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.ordine}},{{traccia.campione}},{{traccia.ko}},{{traccia.data_inserimento|date:"dmYhi"}}" >Print</a>
+            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.ordine}},{{traccia.codiceProdotto}},{{traccia.campione}},{{traccia.ko}},{{traccia.data_inserimento|date:"dmYhi"}}" >Print</a>
         </div>
     </div>
     <div class="row">

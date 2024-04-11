@@ -46,12 +46,12 @@ class gekoSAS_orders(models.Model):
     Ser_num = models.CharField(_("Serial Number"), max_length=15, null=True, blank=True)
     Ord_num = models.CharField(_("Order Number"), max_length=15)
     Appendice = models.CharField(_("Code"), max_length=15, null=True, blank=True)
-    Row_num = models.IntegerField(_("Numero Riga"))
+    Row_num = models.IntegerField(_("Numero Riga"), null=True, blank=True)
     Reg_date= models.DateField(_("Data Registrazione"), auto_now=False, auto_now_add=False)
     Cons_date= models.DateField(_("Data Consegna"),auto_now=False, auto_now_add=False, null=True, blank=True)
-    Cod_art = models.CharField(_(""), max_length=50)
+    Cod_art = models.CharField(_(""), max_length=50, null=True, blank=True)
     Variante = models.CharField(_(""), max_length=15, null=True, blank=True)
-    Quant = models.FloatField(_("Quantita"))
+    Quant = models.FloatField(_("Quantita"), null=True, blank=True)
     Prezzo = models.CharField(_(""), max_length=10, null=True, blank=True)
     Sc_1 = models.CharField(_(""), max_length=10, null=True, blank=True)
     Sc_2 = models.CharField(_(""), max_length=10, null=True, blank=True)
@@ -60,8 +60,8 @@ class gekoSAS_orders(models.Model):
     Sc_5 = models.CharField(_(""), max_length=10, null=True, blank=True)
     Sc_uni = models.CharField(_(""), max_length=10, null=True, blank=True)
     Prezzo_fin = models.CharField(_(""), max_length=10, null=True, blank=True)
-    Arr_date = models.CharField(_(""), max_length=12)
-    Status = models.CharField(_(""), max_length=15)
+    Arr_date = models.CharField(_(""), max_length=12, null=True, blank=True)
+    Status = models.CharField(_(""), max_length=15, null=True, blank=True)
     cons_geko = models.CharField(_(""), max_length=10, null=True, blank=True)
     note = models.TextField(_(""), null=True, blank=True)
     autnote = models.CharField(_(""), max_length=40, null=True, blank=True)
@@ -70,9 +70,9 @@ class gekoSAS_orders(models.Model):
     rif_magazzino = models.CharField(_(""), max_length=5, null=True, blank=True)
     rif_serie = models.CharField(_(""), max_length=10, null=True, blank=True)
     cliente = models.CharField(_(""), max_length=10, null=True, blank=True)
-    manca = models.IntegerField(_(""))
-    scorta = models.IntegerField(_(""))
-    cl = models.IntegerField(_(""))
+    manca = models.IntegerField(_(""), null=True, blank=True)
+    scorta = models.IntegerField(_(""), null=True, blank=True)
+    cl = models.IntegerField(_(""),  null=True, blank=True)
 
     class Meta:
         verbose_name = _("gekoSAS_orders")
@@ -81,7 +81,7 @@ class gekoSAS_orders(models.Model):
 
 
     def __str__(self):
-        return self.name or ''
+        return self.Ord_num or ''
 
 
     def get_absolute_url(self):
