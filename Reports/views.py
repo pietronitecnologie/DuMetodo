@@ -18,22 +18,37 @@ def isGeko(user):
 @user_passes_test(isGeko)
 @login_required
 def index(request):
-    woCreated = WorkOrder.objects.filter(date_created__gte = (datetime.datetime.today() - datetime.timedelta(days=7)) )
-    woClosed = WorkOrder.objects.filter(date_close__gte = (datetime.datetime.today() - datetime.timedelta(days=7)) )
-    woStats = {'nWO':len(woCreated), 'rWO':len(woCreated)/len(woClosed)}
+    time = int(request.GET.get("time", '7'))
+    woCreated = WorkOrder.objects.filter(date_created__gte = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+    woClosed = WorkOrder.objects.filter(date_close__gte = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+    
+    woStats = {'nWO':len(woCreated), 'rWO':len(woClosed)/len(woCreated)}
 
-    ord = Ordine.objects.filter(data_scadenza__gte  = (datetime.datetime.today() - datetime.timedelta(days=7)) ) \
+    ord = Ordine.objects.filter(data_scadenza__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) ) \
         .annotate(totale = Sum('linee__qta'))
+    
+    nOre = (Timbratura.objects.filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+                    .aggregate(time_spent = Sum('duration'))
+        )
+    nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
+    
+    tArea = (Timbratura.objects
+                    .filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+                    .values('location__area')
+                    .annotate(time_spent = Sum('duration'))
+                    .values('location__area', 'time_spent')
+                    .order_by('location__area')
+        )
+
     nArt = ord.aggregate(Sum('totale'))
     
-    ordStats = {'nArt':nArt['totale__sum']}
+    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea}
 
     context = {
         "site": "Metodo",
         "app": "REPORTS",
         "woStats": woStats,
         "ordStats": ordStats,
-        'ord': ord,
     }
 
     return render(request, "Reports/index.html", context)
@@ -374,6 +389,7 @@ def timbrature(request):
             if rsc == "---":
                 tb = (
                     Timbratura.objects
+                    .filter(date__range=[sd,ed])
                     .values('location__area', 'date__date','resource')
                     .annotate(time_spent = Sum('duration'))
                     .values('location__area', 'date__date','resource__name','resource__lastname','time_spent')
@@ -386,6 +402,7 @@ def timbrature(request):
                 tb = (
                     Timbratura.objects
                     .filter(resource=r)
+                    .filter(date__range=[sd,ed])
                     .values('location__area', 'date__date','resource')
                     .annotate(time_spent = Sum('duration'))
                     .values('location__area', 'date__date','resource__name','resource__lastname','time_spent')

@@ -4,53 +4,57 @@
 
 
 {% block content %}
-<div class="container-fluid d-flex">
-  <div class="card shadow m-2" style="width: 18rem;">
-    <div class="card-body">
-      <h6 class="card-title ps-2 ">Work Orders</h6>
-      <ul class="list-group small">
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Totale
-          <span class="badge bg-primary me-1 p-1">{{woStats.nWO }}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Pianificati/Eseguiti
-          <span class="badge bg-primary me-1 p-1">{{woStats.rWO}}</span>
-        </li>
-      </ul>
+{% load custom_filters %}
+
+<div class="container-fluid">
+  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=7">Settimanale</a>
+  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=30">Mensile</a>
+  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=90">Tri Mestrale</a>
+
+  <div class="container-fluid d-flex" id="reportsStats">
+    
+    <div class="card shadow m-2" style="width: 18rem;">
+      <div class="card-body">
+        <h6 class="card-title ps-2 ">Work Orders</h6>
+        <ul class="list-group small">
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Totale
+            <span class="badge bg-primary me-1 p-1">{{woStats.nWO }}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Pianificati/Eseguiti
+            <span class="badge bg-primary me-1 p-1">{{woStats.rWO|percentage}}</span>
+          </li>
+        </ul>
+      </div>
     </div>
-  </div>
-  
-  <div class="card shadow m-2" style="width: 18rem;">
-    <div class="card-body">
-      <h6 class="card-title ps-2 ">Produzione</h6>
-      <ul class="list-group small">
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Oggetti Totali
-          <span class="badge bg-primary me-1 p-1">{{ordStats.nArt}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Ore Totali
-          <span class="badge bg-primary me-1 p-1">2</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Reparto Pulsanti
-          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Reparto Cavi
-          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Reparto Catene
-          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
-        </li>
-      </ul>
+    
+    <div class="card shadow m-2" style="width: 18rem;">
+      <div class="card-body">
+        <h6 class="card-title ps-2 ">Produzione</h6>
+        <ul class="list-group small">
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Oggetti Totali
+            <span class="badge bg-primary me-1 p-1">{{ordStats.nArt}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Ore Totali
+            <span class="badge bg-primary me-1 p-1">{{ordStats.nOre}} ore</span>
+          </li>
+          {% for area in ordStats.tArea%}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            {{area.location__area}}
+            <span class="badge bg-primary me-1 p-1">{{area.time_spent|toHours}} ore </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
+
   </div>
 
 </div>
-
+{{ordStats}}
 <div id="modal" class="modal fade">
   <div id="dialog" class="modal-dialog modal-lg" hx-target="this"></div>
 </div>

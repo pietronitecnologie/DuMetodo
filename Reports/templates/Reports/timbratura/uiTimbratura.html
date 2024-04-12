@@ -13,7 +13,7 @@
             <select name='resource' class="form-select">
                 <option selected>---</option>
                 {% for r in resources%}
-                    <option value="{{r.id}}">{{r}}</option>
+                    <option value="{{r.id}}">{{r.name}} {{r.lastname}}</option>
                 {% endfor%}
             </select>
 
