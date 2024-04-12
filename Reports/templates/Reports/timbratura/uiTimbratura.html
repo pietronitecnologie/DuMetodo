@@ -8,7 +8,8 @@
 <div class="container-fluid">
     <div class="row mt-2">
         <div class="col-3" style="width:200px">
-            <form hx-target="#dataLeft" hx-trigger="submit" hx-get="/REPORTS/timbrature?action=stamps" hx-include="[name='resource']">
+          <form hx-target="#dataLeft" hx-trigger="submit" hx-get="/REPORTS/timbrature?action=stamps" hx-include="[name='resource']">
+	   
             <select name='resource' class="form-select">
                 <option selected>---</option>
                 {% for r in resources%}
@@ -43,7 +44,8 @@
             </div>
 
 
-            <input type="submit" class="btn btn-primary mt-2" />
+	    <input type="submit" class="btn btn-primary mt-2" />
+	    
 
         </form>
         </div>
