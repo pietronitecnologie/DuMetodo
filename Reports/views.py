@@ -3,12 +3,14 @@ from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, cons
 import xlsxwriter
 from django.http import HttpResponse
 from datetime import datetime, timedelta
-from Plan.models import Resource
+from Plan.models import Resource, WorkOrder
 from Timbratura.models import Timbratura
+from Prod.models import Ordine, Linea, ControlloQlta, Tracciabilita
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef, Sum
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField
 from django.db.models.functions import Coalesce
+import datetime
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -16,9 +18,22 @@ def isGeko(user):
 @user_passes_test(isGeko)
 @login_required
 def index(request):
+    woCreated = WorkOrder.objects.filter(date_created__gte = (datetime.datetime.today() - datetime.timedelta(days=7)) )
+    woClosed = WorkOrder.objects.filter(date_close__gte = (datetime.datetime.today() - datetime.timedelta(days=7)) )
+    woStats = {'nWO':len(woCreated), 'rWO':len(woCreated)/len(woClosed)}
+
+    ord = Ordine.objects.filter(data_scadenza__gte  = (datetime.datetime.today() - datetime.timedelta(days=7)) ) \
+        .annotate(totale = Sum('linee__qta'))
+    nArt = ord.aggregate(Sum('totale'))
+    
+    ordStats = {'nArt':nArt['totale__sum']}
+
     context = {
         "site": "Metodo",
         "app": "REPORTS",
+        "woStats": woStats,
+        "ordStats": ordStats,
+        'ord': ord,
     }
 
     return render(request, "Reports/index.html", context)

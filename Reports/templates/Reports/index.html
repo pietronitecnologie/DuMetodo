@@ -4,8 +4,50 @@
 
 
 {% block content %}
-
-<div class="container-fluid">
+<div class="container-fluid d-flex">
+  <div class="card shadow m-2" style="width: 18rem;">
+    <div class="card-body">
+      <h6 class="card-title ps-2 ">Work Orders</h6>
+      <ul class="list-group small">
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Totale
+          <span class="badge bg-primary me-1 p-1">{{woStats.nWO }}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Pianificati/Eseguiti
+          <span class="badge bg-primary me-1 p-1">{{woStats.rWO}}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+  
+  <div class="card shadow m-2" style="width: 18rem;">
+    <div class="card-body">
+      <h6 class="card-title ps-2 ">Produzione</h6>
+      <ul class="list-group small">
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Oggetti Totali
+          <span class="badge bg-primary me-1 p-1">{{ordStats.nArt}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Ore Totali
+          <span class="badge bg-primary me-1 p-1">2</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Reparto Pulsanti
+          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Reparto Cavi
+          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Reparto Catene
+          <span class="badge bg-primary me-1 p-1">Ore 1</span> <span class="badge bg-primary me-1 p-1">Oggetti 1</span>
+        </li>
+      </ul>
+    </div>
+  </div>
 
 </div>
 
@@ -13,6 +55,10 @@
   <div id="dialog" class="modal-dialog modal-lg" hx-target="this"></div>
 </div>
 
+
+{% endblock %}
+
+{% block script %}
 <script>
   const modal = new bootstrap.Modal(document.getElementById("modal"))
 
@@ -28,4 +74,3 @@
   })
 </script>
 {% endblock %}
-
