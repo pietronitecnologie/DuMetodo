@@ -416,6 +416,7 @@ def timbrature(request):
             "endDate": ed,
             "timbrate": tb,
             "group":group,
+            "request": request.build_absolute_uri()
         }
 
         if request.GET.get("export"):
