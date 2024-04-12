@@ -198,12 +198,13 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         l.save()
     try:
         ord = Ordine.objects.get(rif_ordine=ordine, anno=anno)
-        ord.data_consegna = data_consegna
-        ord.data_scadenza = data_scadenza
-        #ord.anno = anno.strip()
-        ord.stato = stato
-        ord.linee.add(l)
-        ord.save()
+        if ord.stato != "CON":
+            ord.data_consegna = data_consegna
+            ord.data_scadenza = data_scadenza
+            #ord.anno = anno.strip()
+            ord.stato = stato
+            ord.linee.add(l)
+            ord.save()
     except:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
         ord.save()
