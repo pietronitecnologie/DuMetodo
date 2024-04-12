@@ -417,8 +417,42 @@ def timbrature(request):
             "timbrate": tb,
             "group":group,
         }
-        return render(request, "Reports/timbratura/uixTimbratura.html", context)
+
+        if request.GET.get("export"):
+
+            # create the HttpResponse object ...
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = "attachment; filename=Timbratura.xlsx"
+        
+            wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone':True, 'default_date_format':'dd/mm/yyyy hh:mm'})
+            ws = wb.add_worksheet()
+
+            ws.write(0,0,"Nome")
+            ws.write(0,1,"Cognome")
+            ws.write(0,2,"Codice")
+            ws.write(0,3,"Data")
+            ws.write(0,4,"Prima Timbratura")
+            ws.write(0,5,"Ultima Timbratura")
+            ws.write(0,6,"Ore Totali")
+            ws.write(0,7,"Ore in Mensa")
             
+            
+            for row, datarow in enumerate(tb):
+                for col, (key, data) in enumerate(datarow.items()):
+                    if key=="time_mensa" or key=="time_difference":
+                        format2 = wb.add_format({'num_format': 'hh:mm:ss'})
+                        ws.write(row+1,col,data,format2)
+                    elif key=="date_date":
+                        format2 = wb.add_format({'num_format': 'dd/mm/yyy'})
+                        ws.write(row+1,col,data,format2)
+                    else:
+                        ws.write(row+1,col,data)            
+            wb.close()
+            return response
+
+        
+        
+        return render(request, "Reports/timbratura/uixTimbratura.html", context)  
 
 
     return render(request, "Reports/timbratura/uiTimbratura.html", context)
