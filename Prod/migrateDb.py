@@ -1,3 +1,4 @@
+from calendar import month
 import datetime
 from .models import Configuration
 import mysql.connector
@@ -80,7 +81,7 @@ def scLoadOrderFromGeko():
     return last_migration_id.valore
 
 def createOrderFromGeko():
-    rows = gekoSAS_orders.objects.all()    
+    rows = gekoSAS_orders.objects.filter(Cons_date__gte = (datetime.datetime.today() - datetime.timedelta(days=60)))
 
     for row in rows:
 
