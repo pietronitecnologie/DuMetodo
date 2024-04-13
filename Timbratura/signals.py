@@ -4,13 +4,12 @@ from django.dispatch import receiver
 from .models import Timbratura
 from django.utils import timezone
 
-
-
 # Signal to update date_end of the previous instance after saving the next instance
 @receiver(post_save, sender=Timbratura)
 def update_previous_date_end(sender, instance, **kwargs):
     previous_timbratura = Timbratura.objects.filter(date__lt=instance.date).filter(resource = instance.resource).order_by('-date').first()
     if previous_timbratura:
-        duration = instance.date_created - previous_timbratura.date
-        previous_timbratura.duration = duration
-        previous_timbratura.save()
+        if previous_timbratura.location.path.code != "GK01-OUT":
+            duration = instance.date - previous_timbratura.date
+            previous_timbratura.duration = duration
+            previous_timbratura.save()

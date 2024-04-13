@@ -24,7 +24,7 @@
 
 <div class=" mt-2">
   <div class="">
-  <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#indicator">
+  <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#response">
     {% csrf_token %}
     <div class="mb-3 row">
       <div class="form-floating col">

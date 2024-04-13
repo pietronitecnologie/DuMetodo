@@ -14,6 +14,17 @@ LIST_STATUS = (
     ("BLC", "Bloccato"),
 )
 
+LIST_TEST = (
+    ("CMP", "Campione"),
+    ("100", "100%"),
+    ("MIS", "Misura"),
+)
+
+LIST_UM = (
+    ("EA", "Pezzi"),
+    ("M", "Metri"),
+)
+
 LIST_WO_STATUS = (
     ("OPN", "Aperto"),
     ("CLS", "Chiuso"),
@@ -186,3 +197,30 @@ class Email(models.Model):
     
     def __str__(self):
         return self.subject
+
+class Test(models.Model):
+    nome = models.CharField(_("Nome"), max_length=50)
+    descrizione = models.CharField(_("Descrizione"), max_length=50)
+    tipo = models.CharField(_("Tipologia"), max_length=3, choices=LIST_TEST, default="CMP")
+    misura_min = models.FloatField(_("Misura Minima"), blank=True, null=True)
+    misura_max = models.FloatField(_("Misura Massima"), blank=True, null=True)
+    percentuale = models.FloatField(_("Percentuale"), blank=True, null=True)
+    checks = models.ManyToManyField("Prod.Check", verbose_name=_("Controlli"))
+
+    def __str__(self):
+        return self.nome
+
+class Check(models.Model):
+    nome = models.CharField(_("Nome"), max_length=50)
+    descrizione = models.CharField(_("Descrizione"), max_length=50)
+
+    def __str__(self):
+        return self.nome
+
+class Anagrafica(models.Model):
+    articolo = models.CharField(_("Articolo"), max_length=50)
+    location = models.ForeignKey("Plan.Location", verbose_name=_("Reparto di Competenza"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    test = models.ForeignKey("Prod.Test", verbose_name=_("Test"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    um = models.CharField(_("Unita di Misura"), max_length=3, choices=LIST_UM, default="EA")
+    def __str__(self):
+        return self.articolo

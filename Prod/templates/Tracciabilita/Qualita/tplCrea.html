@@ -8,103 +8,59 @@
     <div class="container-sm p-2">
         <div class="row">
             <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded noPrint">
-    <form method="post" action="">
-        {% csrf_token %}
+                <form method="post" action="">
+                    {% csrf_token %}
 
-        <div class="mb-3">
-            <label for="ordine" class="form-label">Ordine/Stock di Riferimento</label>
-            <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine' required>
-            <div id="ordineHelp" class="form-text">Inserisci un numero di ordine o una descrizione dello stock.</div>
-        </div>
+                    <div class="mb-3">
+                        <label for="ordine" class="form-label">Ordine/Stock di Riferimento</label>
+                        <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine' required>
+                        <div id="ordineHelp" class="form-text">Inserisci un numero di ordine o una descrizione dello stock.</div>
+                    </div>
 
-        <div class="mb-3">
-            <label for="ordine" class="form-label">Codice prodotto</label>
-            <input type="text" class="form-control" id="codiceProdotto" aria-describedby="prodottoHelp" name='codiceProdotto' required>
-            <div id="prodottoHelp" class="form-text">Inserisci il codice del prodotto.</div>
-        </div>
+                    <div class="mb-3">
+                        <label for="ordine" class="form-label">Codice prodotto</label>
+                        <input type="text" class="form-control" id="codiceProdotto" aria-describedby="prodottoHelp" name='codiceProdotto' required>
+                        <div id="prodottoHelp" class="form-text">Inserisci il codice del prodotto.</div>
+                    </div>
 
-        <div class="mb-3">
-            <label for="data_inserimento" class="form-label">Data inserimento</label>
-            <input type="input" class="form-control" id="data_inserimento" value="{{now}}">
-        </div>    
+                    <div class="mb-3">
+                        <label for="data_inserimento" class="form-label">Data inserimento</label>
+                        <input type="input" class="form-control" id="data_inserimento" value="{{now}}">
+                    </div>    
 
-        <div class="mb-3">
-            <label for="qtaControllo" class="form-label">Quantita del Controllo</label>
-            <input type="text" class="form-control" id="qtaControllo" aria-describedby="qtaControlloHelp" name='qtaControllo' required>
-            <div id="qtaControlloHelp" class="form-text">Inserisci il numero di oggetti totali del controllo.</div>
-        </div>
+                    <div class="mb-3">
+                        <label for="qtaControllo" class="form-label">Quantita del Controllo</label>
+                        <input type="text" class="form-control" id="qtaControllo" aria-describedby="qtaControlloHelp" name='qtaControllo' required>
+                        <div id="qtaControlloHelp" class="form-text">Inserisci il numero di oggetti totali del controllo.</div>
+                    </div>
 
-        <div class="mb-3">
-            <label for="qtaKo" class="form-label">Numero di KO</label>
-            <input type="text" class="form-control" id="qtaKo" aria-describedby="qtaKoHelp" name='qtaKo' required value="0">
-            <div id="qtaKoHelp" class="form-text">Inserisci il numero di Ko</div>
-        </div>
-      
-        <button type="submit" class="btn btn-primary">Submit</button>
-    </form>
-</div>
+                    <div class="mb-3">
+                        <label for="qtaKo" class="form-label">Numero di KO</label>
+                        <input type="text" class="form-control" id="qtaKo" aria-describedby="qtaKoHelp" name='qtaKo' required value="0">
+                        <div id="qtaKoHelp" class="form-text">Inserisci il numero di Ko</div>
+                    </div>
+                
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                </form>
+            </div>
 
-<div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
-    <span class='small'>{{result}} {{error }}</span>
-    <hr class="border border-danger border-2 opacity-50">
-    <table class="table">
-        <thead>
-        <tr>
-            <th>
-            Ordine
-            </th>
-            <th>
-            Codice Prodotto
-            </th>
-            <th>
-            Inserimento
-            </th>
-            <th>
-            Campione
-            </th>
-            <th>
-            Ko
-            </th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr>
-            <td >
-            {{traccia.ordine}}
-            </td>
-            <td >
-            {{traccia.codiceProdotto}}
-            </td>
-            <td >
-            {{traccia.data_inserimento}}
-            </td>
-            <td >
-            {{traccia.campione}}
-            </td>
-            <td >
-            {{traccia.ko}}
-            </td>
-        </tr>
-        </tbody>
-    </table>
-    <div class="row">
-        <div class="col">
-            <button type="button" class="btn btn-primary btn-sm" onclick='JsBarcode(".barcode").init();'>Genera Barcode</button>
-            <a class="btn btn-primary btn-sm" target="_blank" href="print?barcode={{traccia.ordine}},{{traccia.codiceProdotto}},{{traccia.campione}},{{traccia.ko}},{{traccia.data_inserimento|date:"dmYhi"}}" >Print</a>
+            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
+                <span>In sviluppo</span>
+                <div class="container">
+                    <label >Test</label>
+                    <select class="form-control" name="selectTest" hx-get="/PRODUZIONE/tracciaQualita" hx-target="#testValue">
+                        {% for t in test %}
+                        <option value="{{t.id}}">{{t.nome}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="container mt-3" id="testValue">
+
+                </div>
+            </div>
         </div>
     </div>
-    <div class="row">
-        <svg class="barcode"
-            jsbarcode-format="code128"
-            jsbarcode-value="{{traccia.ordine}},{{traccia.campione}},{{traccia.ko}},{{traccia.data_inserimento|date:"dmYhi"}}"
-            jsbarcode-textmargin="0"
-            jsbarcode-fontoptions="bold">
-        </svg>
-    </div>
-        
-    </div>
-</div>
-</div>
 </div>
 
 {% endblock  %}

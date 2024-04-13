@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta
+from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
 from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
@@ -86,8 +86,8 @@ def vwControlloQlta(request):
         if state:
             tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto)
             tr.save()
-            
-
+        
+        test = Test.objects.all()
         context = {
             'site': 'METODO',
             'app': 'Production',
@@ -95,16 +95,31 @@ def vwControlloQlta(request):
             'action':'saveBatteria',
             'error': error,
             'result': 'Success' if state else 'Error',
-            'traccia': tr
+            'traccia': tr,
+            'test': test
         }
-        
+    
+    if request.GET.get('selectTest'):
+        test = Test.objects.get(id = int(request.GET.get('selectTest')))
+
+        context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Controllo Qualita',
+        'test': test
+        }
+        return render(request, template_name='Tracciabilita/Qualita/uxReply.html', context=context) 
 
     if request.method == "GET":
+
+        test = Test.objects.all()
+
         context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle':'Controllo Qualita',
             'now': datetime.datetime.now(),
+            'test': test
         }
 
     return render(request, template_name='Tracciabilita/Qualita/tplCrea.html', context=context)    

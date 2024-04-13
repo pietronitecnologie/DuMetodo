@@ -54,3 +54,17 @@ class ProcessedEmailAdmin(ImportExportModelAdmin):
 @admin.register(Email)
 class EmailAdmin(ImportExportModelAdmin):
     list_display = ["message_id", 'subject']
+
+@admin.register(Anagrafica)
+class AnagraficaAdmin(ImportExportModelAdmin):
+    list_display = ["articolo", 'location','test', 'um']
+    search_fields =  ["articolo"]
+    list_editable = ( 'test', 'location', 'um')
+
+@admin.register(Test)
+class TestAdmin(ImportExportModelAdmin):
+    list_display = ["nome", 'descrizione','tipo']
+
+@admin.register(Check)
+class CheckAdmin(ImportExportModelAdmin):
+    list_display = ["nome", 'descrizione']

@@ -1,0 +1,13 @@
+<table class="table table-striped mt-3">
+{% for c in test.checks.all %}
+    <tr>
+        <td>{{c}}</td>
+        <td>
+            <input type="text" class="form-control" id="checkCampione_{{c.id}}" aria-describedby="ordineHelp" name='checkCampione_{{c.id}}' placeholder="Campione" required>
+        </td>
+        <td>
+            <input type="text" class="form-control" id="checkKo_{{c.id}}" aria-describedby="ordineHelp" name='checkKo_{{c.id}}' placeholder="Ko" required>
+        </td>
+    </tr>
+{% endfor %}
+</table>
