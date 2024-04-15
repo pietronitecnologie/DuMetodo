@@ -29,36 +29,24 @@
                     </div>    
 
                     <div class="mb-3">
-                        <label for="qtaControllo" class="form-label">Quantita del Controllo</label>
-                        <input type="text" class="form-control" id="qtaControllo" aria-describedby="qtaControlloHelp" name='qtaControllo' required>
-                        <div id="qtaControlloHelp" class="form-text">Inserisci il numero di oggetti totali del controllo.</div>
+                        <label >Test</label>
+                        <select class="form-control" name="idTest" hx-get="/PRODUZIONE/tracciaQualita" hx-target="#testValue">
+                            <option value="">Seleziona il Controllo</option>
+                            {% for t in test %}
+                            <option value="{{t.id}}">{{t.nome}}</option>
+                            {% endfor %}
+                        </select>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="qtaKo" class="form-label">Numero di KO</label>
-                        <input type="text" class="form-control" id="qtaKo" aria-describedby="qtaKoHelp" name='qtaKo' required value="0">
-                        <div id="qtaKoHelp" class="form-text">Inserisci il numero di Ko</div>
+                    <div class="container mt-3" id="testValue">
+
                     </div>
+                
                 
                     <button type="submit" class="btn btn-primary">Submit</button>
                 </form>
             </div>
 
-            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded">
-                <span>In sviluppo</span>
-                <div class="container">
-                    <label >Test</label>
-                    <select class="form-control" name="selectTest" hx-get="/PRODUZIONE/tracciaQualita" hx-target="#testValue">
-                        {% for t in test %}
-                        <option value="{{t.id}}">{{t.nome}}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="container mt-3" id="testValue">
-
-                </div>
-            </div>
         </div>
     </div>
 </div>

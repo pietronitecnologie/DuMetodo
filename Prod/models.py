@@ -9,9 +9,9 @@ import datetime
 
 LIST_STATUS = (
     ("INS", "Inserito"),
-    ("LAV", "Lavorazione"),
+    ("LAV", "In lavorazione"),
     ("CON", "Consegnato"),
-    ("BLC", "Bloccato"),
+    ("SPE", "In spedizione"),
 )
 
 LIST_TEST = (
@@ -156,7 +156,8 @@ class Tracciabilita(models.Model):
 class ControlloQlta(models.Model):
     ordine = models.CharField(_("Ordine/Stock"), max_length=50, blank=True, null=True)
     codiceProdotto = models.CharField(_("Codice Prodotto"), max_length=50)
-    data_inserimento = models.DateTimeField(_("Date"), auto_now=True, auto_now_add=False)
+    check_rif = models.ForeignKey("Prod.Check", verbose_name=_("Tipo di Controllo"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    data_inserimento = models.DateTimeField(_("Date"), auto_now=False, auto_now_add=False)
     campione = models.CharField(_("Campione"), max_length=50)
     ko = models.CharField(_("Ko"), max_length=50)
     

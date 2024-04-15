@@ -12,5 +12,6 @@ MetodoEnv/
 *.pem
 .vscode/
 .env
-Metodo/settings.py
+logSchedulazioni.log
+logMetodo.log
 Metodo/settings.py

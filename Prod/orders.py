@@ -348,23 +348,24 @@ def scSyncOrders():
     cursorObject = dataBase.cursor(buffered=True)
 
     for o in ordiniNonChiusi:
-        qry = "select * from gekosas_1102815production.inc_ord where Ord_num <="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
+        qry = "select * from gekosas_1102815production.inc_ord where Ord_num ="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
         cursorObject.execute(qry)
 
         row = cursorObject.fetchone()
-        print(row)
+
         Status = row[20]
         if Status == 'Consegnato':
             stato = 'CON'        
-        elif Status == 'Lavorazione':
-            stato = 'Lav'
-        elif Status == 'Bloccato':
-            stato = 'BLC'
+        elif Status == 'In lavorazione':
+            stato = 'LAV'
+        elif Status == 'In spedizione':
+            stato = 'SPE'
         else:
             stato = 'INS'
         
         o.stato = stato
         o.save()
+        loggerScheduler.info(f"SINCRONIZZAZIONE ORDINE: {o.rif_ordine} dallo stato {row[20]} allo stato {o.stato}")
 
     dataBase.close()
 

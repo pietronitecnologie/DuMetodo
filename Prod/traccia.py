@@ -7,7 +7,7 @@ from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
 import datetime
-from django.db.models import Max
+from django.db.models import Max, Count
 from Plan.views import index
 from django.contrib.auth.decorators import login_required, user_passes_test
 import datetime
@@ -73,20 +73,24 @@ def vwListaQlta(request):
 @login_required
 def vwControlloQlta(request):
     if request.method == "POST":
+        trr = []
         state = True
         error = ''
         tr = ''
         data = request.POST
         ordine = data.get('ordine')
-        campione = data.get('qtaControllo')
-        ko = data.get('qtaKo')
         codiceProdotto = data.get('codiceProdotto')
+        idTest = data.get('idTest')
+        nTest = Test.objects.get(id=int(idTest))
+        for c in nTest.checks.all() :
+            campione = data.get(f'qtaControllo_{c.id}')
+            ko = data.get(f'qtaKo_{c.id}')
 
+            if state:
+                tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c)
+                tr.save()
+                trr.append(tr)
 
-        if state:
-            tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto)
-            tr.save()
-        
         test = Test.objects.all()
         context = {
             'site': 'METODO',
@@ -95,12 +99,12 @@ def vwControlloQlta(request):
             'action':'saveBatteria',
             'error': error,
             'result': 'Success' if state else 'Error',
-            'traccia': tr,
+            'traccia': trr,
             'test': test
         }
     
-    if request.GET.get('selectTest'):
-        test = Test.objects.get(id = int(request.GET.get('selectTest')))
+    if request.GET.get('idTest'):
+        test = Test.objects.get(id = int(request.GET.get('idTest')))
 
         context = {
         'site': 'METODO',
