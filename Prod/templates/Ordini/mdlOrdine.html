@@ -108,6 +108,7 @@
             <table class="table text-start small table-success table-striped">
                 <tbody>
                     <tr class="small">
+                        <td>Riferimento</td>
                         <td>Codice Prodotto</td>
                         <td>Tipo di Controllo</td>
                         <td>Data</td>
@@ -116,9 +117,10 @@
                     </tr>
                     {% for q in qlta %}
                     <tr class="small">
-                        <td>{{q.codiceProdotto}} </td>
-                        <td>{{q.check_rif}} </td>
-                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}} </td>
+                        <td>{{q.ordine}}</td>
+                        <td>{{q.codiceProdotto}}</td>
+                        <td>{{q.check_rif}}</td>
+                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
                         <td>{{q.campione}}</td>
                         <td>{{q.ko}}</td>
                     </tr>

@@ -78,16 +78,18 @@ def vwControlloQlta(request):
         error = ''
         tr = ''
         data = request.POST
+        data_inserimento = data.get('data_inserimento')
         ordine = data.get('ordine')
         codiceProdotto = data.get('codiceProdotto')
         idTest = data.get('idTest')
         nTest = Test.objects.get(id=int(idTest))
+        
         for c in nTest.checks.all() :
             campione = data.get(f'qtaControllo_{c.id}')
             ko = data.get(f'qtaKo_{c.id}')
 
             if state:
-                tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c)
+                tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento )
                 tr.save()
                 trr.append(tr)
 

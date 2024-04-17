@@ -11,18 +11,18 @@ def scheduleShift():
 
 def scheduleReadEmail():
     schedulerRM = BackgroundScheduler()
-    schedulerRM.add_job(scFetchOrderByMail, 'interval', minutes=10)
+    schedulerRM.add_job(scFetchOrderByMail, 'interval', hours=1)
     schedulerRM.start()
     pass
 
 def scheduleImportOrderByMail():
     schedulerIO = BackgroundScheduler()
-    schedulerIO.add_job(scImporthOrderByMail, 'interval', minutes=5)
+    schedulerIO.add_job(scImporthOrderByMail, 'interval', hours=2)
     schedulerIO.start()
     pass
 
 def scheduleSyncOrders():
     schedulerSO = BackgroundScheduler()
-    schedulerSO.add_job(scSyncOrders, 'interval', minutes=10)
+    schedulerSO.add_job(scSyncOrders, 'interval', hours=1)
     schedulerSO.start()
     pass

@@ -137,17 +137,21 @@
             <h6 class="small mb-0">Controlli Qualità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
             <table class="table text-start small table-success table-striped">
-                <tbody>
+                   <tbody>
                     <tr class="small">
+                        <td>Riferimento</td>
                         <td>Codice Prodotto</td>
+                        <td>Tipo di Controllo</td>
                         <td>Data</td>
                         <td>Campione</td>
                         <td>Ko</td>
                     </tr>
                     {% for q in qlta %}
                     <tr class="small">
+                        <td>{{q.ordine}}</td>
                         <td>{{q.codiceProdotto}}</td>
-                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}} </td>
+                        <td>{{q.check_rif}}</td>
+                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
                         <td>{{q.campione}}</td>
                         <td>{{q.ko}}</td>
                     </tr>

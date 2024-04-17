@@ -122,7 +122,8 @@ def vwOrdine(request):
     if rif:
         ordine = Ordine.objects.get(rif_ordine= rif)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine = rif)
-        ctrQta = ControlloQlta.objects.filter(ordine = rif)
+
+        ctrQta = ControlloQlta.objects.filter(ordine__contains = rif.lstrip('0'))
 
     else:
         ordine = {}

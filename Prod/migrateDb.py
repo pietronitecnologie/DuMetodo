@@ -1,6 +1,6 @@
 from calendar import month
 import datetime
-from .models import Configuration
+from .models import Configuration, Ordine
 import mysql.connector
 from django.shortcuts import render
 from .orders import insertLinea, scSyncOrders
@@ -81,7 +81,8 @@ def scLoadOrderFromGeko():
     return last_migration_id.valore
 
 def createOrderFromGeko():
-    rows = gekoSAS_orders.objects.filter(Cons_date__gte = (datetime.datetime.today() - datetime.timedelta(days=60)))
+    orders = Ordine.objects.all().values_list('rif_ordine', flat=True)
+    rows = gekoSAS_orders.objects.exclude(Ord_num__in = orders)
 
     for row in rows:
 
