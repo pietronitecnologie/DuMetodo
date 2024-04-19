@@ -29,3 +29,20 @@ def toHours(td):
         return '{:.2f}'.format( time )
     else:
         return 0
+    
+@register.filter
+def divide(value, arg):
+    try:
+        val = float(value) / float(arg)
+        return '{:.2f}'.format( val )
+    except (ValueError, ZeroDivisionError):
+        return None
+    
+@register.filter
+def get(mapping, key):
+    return mapping.get(key, '')
+
+
+@register.filter
+def lstrip(value):
+    return value.strip('0')

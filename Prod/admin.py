@@ -32,7 +32,7 @@ class LineaAdmin(ImportExportModelAdmin):
 
 @admin.register(Ordine)
 class OrdineAdmin(ImportExportModelAdmin):
-    list_display = ["rif_ordine", "data_inserimento", "data_scadenza", "data_consegna", "anno"]
+    list_display = ["rif_ordine", "serie", "appendice", "data_inserimento", "data_scadenza", "data_consegna", "anno"]
     search_fields =  ["rif_ordine", "data_scadenza"]
     autocomplete_fields = ('linee',)
 

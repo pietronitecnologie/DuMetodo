@@ -9,7 +9,7 @@ import imapclient
 import logging
 import mysql.connector
 from .models import *
-from .mailbox import sendEmail
+from .mailing import sendEmail
 
 
 loggerScheduler = logging.getLogger('schedule')
@@ -162,7 +162,7 @@ def vwloadOrders(request):
             
             insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
                         qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
+                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
         
     context = {
         'site': 'METODO',
@@ -191,14 +191,14 @@ def setOrdine(request):
     }
     return render(request, template_name='Ordini/uxReply.html', context=context)
 
-def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato):
+def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     try:
-        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga, appendice=appendice)
     except:
-        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga, appendice=appendice)
         l.save()
     try:
-        ord = Ordine.objects.get(rif_ordine=ordine, anno=anno)
+        ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice=appendice)
         if ord.stato != "CON":
             ord.data_consegna = data_consegna
             ord.data_scadenza = data_scadenza
@@ -207,7 +207,7 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             ord.linee.add(l)
             ord.save()
     except:
-        ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato)
+        ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
         ord.save()
         ord.linee.add(l)
         ord.save()
@@ -272,8 +272,14 @@ def scFetchOrderByMail():
                     try:
                         with open(attachment_path, 'wb') as f:
                             f.write(part.get_payload(decode=True))
+
                         # Check if the attachment is a zip file
                         if filename.lower().endswith('.zip'):
+                            # Extract the contents into a directory named 'extracts'
+                            with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
+                                zip_ref.extractall(extract_dir)
+                        
+                        if filename.lower().endswith('.ZIP'):
                             # Extract the contents into a directory named 'extracts'
                             with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
                                 zip_ref.extractall(extract_dir)
@@ -325,8 +331,7 @@ def scImporthOrderByMail():
 
                             insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
                                         qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS')
-                            loggerScheduler.info(f"INSERIMENTO LINEA: {d['N.ro Ordine'].strip()} - {d['Periodo riferimento'].strip()} - {d['Cod. Articolo'].strip()} - {d['Variante'].strip()}")
+                                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
                 #Remove file
                 os.remove(file_path)
                 loggerScheduler.info(f"RIMOZIONE FILE: {file_path}")
@@ -371,5 +376,4 @@ def scSyncOrders():
     dataBase.close()
 
     return ordiniNonChiusi
-
 

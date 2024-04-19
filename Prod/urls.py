@@ -2,8 +2,7 @@ from django.urls import path, include
 from .views import *
 from .traccia import *
 from .orders import *
-from .mailbox import *
-from .debug import *
+from .console import *
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -20,9 +19,7 @@ urlpatterns = [
     path('listaTracce', vwListaTracce, name="ListaTracce"),
     path('tracciaQualita', vwControlloQlta, name="TracciaQualita"),
     path('listaQualita', vwListaQlta, name="ListaQualita"),
-    path('debug', debug, name="debug"),
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
     path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
-    path('vwMailOrdini/', vwMailOrdini, name="MailOrdini"),
-    path('vwMailOrdiniDetail/<int:pk>/', vwMailOrdiniDetail, name="MailDetail"),
+    path('vwConsole/', vwConsole, name="Console")
 ]

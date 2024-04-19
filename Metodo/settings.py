@@ -117,9 +117,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
 STATIC_ROOT = os.getenv('STATIC_ROOT')
-STATICFILES_DIRS = [
-    BASE_DIR / 'Metodo/static'
-]
+#STATICFILES_DIRS = [
+#    BASE_DIR / 'Metodo/static'
+#]
 STATIC_URL = '/static/'
 
 # Default primary key field type
@@ -152,7 +152,11 @@ LOGGING = {
     # Define the handlers
     'handlers': {
         'schulerFile': {
-            'class': 'logging.FileHandler',
+            'class': 'logging.handlers.TimedRotatingFileHandler',
+            'when': 'D',
+            'interval': 1,
+            'backupCount': 7,
+            'encoding': 'utf8',
             'filename': 'logSchedulazioni.log',
             'formatter': 'verbose'
         },

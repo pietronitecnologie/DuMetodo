@@ -1,15 +1,16 @@
+from re import X
 from django.shortcuts import render, redirect
 from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, consegneSciolti, consegneSchindler, suddivisioneTotale, statisticheTotale, syncOrdini, statisticheDiProduzione, getCustomQuery
 import xlsxwriter
 from django.http import HttpResponse
-from datetime import datetime, timedelta
+from datetime import datetime
 from Plan.models import Resource, WorkOrder
 from Timbratura.models import Timbratura
-from Prod.models import Ordine, Linea, ControlloQlta, Tracciabilita
+from Prod.models import Ordine, Anagrafica
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Extract
 import datetime
 
 def isGeko(user):
@@ -24,14 +25,17 @@ def index(request):
     
     woStats = {'nWO':len(woCreated), 'rWO':len(woClosed)/len(woCreated)}
 
+    # ordini e qta articoli per ordine.
     ord = Ordine.objects.filter(data_scadenza__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) ) \
         .annotate(totale = Sum('linee__qta'))
     
+    # tutte le ore
     nOre = (Timbratura.objects.filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
                     .aggregate(time_spent = Sum('duration'))
         )
     nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
-    
+
+    # timbratura per ogni area
     tArea = (Timbratura.objects
                     .filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
                     .values('location__area')
@@ -40,15 +44,98 @@ def index(request):
                     .order_by('location__area')
         )
 
+    # Articoli per ogni area
+    anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
+        
+    nArea = (Ordine.objects
+                .filter(data_consegna__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+                .values("linee__articolo")
+                .annotate(location = Subquery(anag))
+                .values("location")
+                .annotate(totale = Sum("linee__qta"))
+    )
+
+    combined_data = []
+
+    # Processing Areas
+    for t_entry in tArea:
+        area_name = t_entry['location__area']
+        time_spent = t_entry['time_spent']
+        combined_entry = {
+            'location': area_name,
+            'locationT': time_spent,
+            'locationN': 0
+        }
+        # Find corresponding nArea entry
+        for n_entry in nArea:
+            if n_entry['location'] == area_name:
+                total = n_entry['totale']
+                combined_entry['locationN'] = total
+        
+        combined_data.append(combined_entry)
+        
+
+    # tutti gli articoli
     nArt = ord.aggregate(Sum('totale'))
     
-    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea}
+    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea, 'Areas':combined_data,}
 
+
+    # Dati Grafico
+    # oggeti giornalieri
+    dataChart = (Ordine.objects
+            .filter(data_consegna__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+            .values("linee__articolo")
+            .annotate(location = Subquery(anag))
+            .values("location", "data_consegna")
+            .annotate(totale = Sum("linee__qta"))
+    )
+
+    lenXAxis = {}
+    nyAxis = {}
+    data = []
+
+    for d in dataChart:
+        #popolo le assi x di tutte le aree
+        if d['location'] not in lenXAxis:
+            lenXAxis[d['location']] = [] 
+        lenXAxis[d['location']].append(d['data_consegna'].strftime("%d/%m/%Y"))
+
+    #trovo l'asse x piu lungo
+    max = 0
+    maxKey = '' 
+    for key,val in lenXAxis.items():
+        if len(val) > max:
+            max = len(val)
+            maxKey = key
+
+    xAxis = lenXAxis[maxKey]
+
+    #popolo nyAxis con le liste giuste.
+    for d in dataChart:
+        area = d['location']
+        if area == None:
+            area = 'Other'
+        if area not in nyAxis:
+            nyAxis[area] = [0 * len(xAxis) for x in xAxis]
+        
+    for d in dataChart:
+        area = d['location']
+        if area == None:
+            area = 'Other'
+
+        idx = xAxis.index(d['data_consegna'].strftime("%d/%m/%Y"))
+        nyAxis[area][idx] = d['totale']
+
+        
     context = {
         "site": "Metodo",
         "app": "REPORTS",
         "woStats": woStats,
         "ordStats": ordStats,
+        "dataChart":dataChart,
+        "xAxis":xAxis,
+        "nyAxis":nyAxis
     }
 
     return render(request, "Reports/index.html", context)
