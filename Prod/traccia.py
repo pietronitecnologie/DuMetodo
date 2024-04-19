@@ -81,6 +81,7 @@ def vwControlloQlta(request):
         data_inserimento = data.get('data_inserimento')
         ordine = data.get('ordine')
         codiceProdotto = data.get('codiceProdotto')
+        qtaInOrdine = data.get('qtaInOrdine')
         idTest = data.get('idTest')
         nTest = Test.objects.get(id=int(idTest))
         
@@ -89,7 +90,7 @@ def vwControlloQlta(request):
             ko = data.get(f'qtaKo_{c.id}')
 
             if state:
-                tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento )
+                tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento, qtaInOrdine=qtaInOrdine)
                 tr.save()
                 trr.append(tr)
 
@@ -148,7 +149,8 @@ def vwCreaTraccia(request):
 
         #retrieve order
         try:
-            rOrdine = Ordine.objects.get(rif_ordine = ordine)
+            #TODO:gestire ls tringa ordine per le casistiche serie.ordineappendice -> ordine
+            rOrdine = Ordine.objects.get(rif_ordine__contains = ordine)
         except: 
             rOrdine = False
 

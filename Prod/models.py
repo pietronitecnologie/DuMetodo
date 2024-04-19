@@ -63,7 +63,6 @@ class Linea(models.Model):
     cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
     serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
     n_riga = models.CharField(_("Numero Riga"), max_length=15, null=True, blank=True)
-    appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
 
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
@@ -134,7 +133,10 @@ class Ordine(models.Model):
     appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
 
     def __str__(self):
-        return str(self.serie)+"."+str(self.rif_ordine)+str(self.appendice)+"-"+str(self.anno) or ''
+        if self.appendice != '0':
+            return str(self.serie)+"."+str(self.rif_ordine)+"."+str(self.appendice)+"-"+str(self.anno)
+        else:
+            return str(self.serie)+"."+str(self.rif_ordine)+"-"+str(self.anno) or ''
 
     def get_absolute_url(self):
         return reverse("Ordine_detail", kwargs={"pk": self.pk})
@@ -163,7 +165,7 @@ class ControlloQlta(models.Model):
     data_inserimento = models.DateTimeField(_("Date"), auto_now=False, auto_now_add=False)
     campione = models.CharField(_("Campione"), max_length=50)
     ko = models.CharField(_("Ko"), max_length=50)
-    
+    qtaInOrdine = models.CharField(_("Quantita in Ordine"), max_length=50, null=True, blank=True)
     
     def __str__(self):
         return self.ordine

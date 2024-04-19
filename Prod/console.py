@@ -29,8 +29,8 @@ def vwConsole(request):
         uxReply = True
 
     if request.GET.get('loadFromGeko', None):
-        createOrderFromGeko()
-        console = f"Ordini Creati" 
+        data = createOrderFromGeko()
+        console = f"Ordini Creati: {data}" 
         uxReply = True
 
     if request.GET.get("readMail", False):
@@ -61,7 +61,7 @@ def vwConsole(request):
     context = {
             'site': 'METODO',
             'app': 'Production',
-            'pageTitle':'MailBox',
+            'pageTitle':'Console',
             'console': console
         }
     if uxReply:

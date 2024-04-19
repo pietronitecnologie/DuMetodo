@@ -119,9 +119,12 @@ def vwOrdine(request):
         return render(request, template_name='Ordini/uxReply.html', context=context)
 
     rif = request.GET.get('order', None)
+    appendice = request.GET.get('appendice', None)
+    serie = request.GET.get('serie', None)
+    anno = request.GET.get('anno', None)
     if rif:
-        ordine = Ordine.objects.get(rif_ordine= rif)
-        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine = rif)
+        ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__contains = rif.lstrip('0'), rif_ordine__anno = anno, rif_ordine__appendice = appendice, rif_ordine__serie =serie)
 
         ctrQta = ControlloQlta.objects.filter(ordine__contains = rif.lstrip('0'))
 
@@ -175,10 +178,13 @@ def vwloadOrders(request):
 @user_passes_test(isGeko)
 @login_required
 def setOrdine(request):
-    rif = request.GET.get("ordine", None)
+    rif = request.GET.get('ordine', None)
+    appendice = request.GET.get('appendice', None)
+    serie = request.GET.get('serie', None)
+    anno = request.GET.get('anno', None)
     action = request.GET.get("a", None)
-    ordine = Ordine.objects.get(rif_ordine= rif)
-    
+    ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+ 
     if action == 'stato':
         ordine.stato = request.GET.get('s')
         ordine.save()
@@ -193,9 +199,9 @@ def setOrdine(request):
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     try:
-        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga, appendice=appendice)
+        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
     except:
-        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga, appendice=appendice)
+        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
         l.save()
     try:
         ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice=appendice)

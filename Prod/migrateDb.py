@@ -100,9 +100,9 @@ def createOrderFromGeko():
         else:
             data_consegna = None
             
-        insertLinea(ordine=row.Ord_num, data_consegna=data_consegna, data_scadenza=row.Cons_date, anno=row.Per_rif.strip(), articolo=row.Cod_art, qta=row.Quant, prezzo_ea=row.Prezzo_fin, variante=row.Variante, sconto=row.Sc_uni, magazzino=row.rif_magazzino, cliente=row.cliente, serie=row.Ser_num, n_riga=row.Row_num,stato=stato, appendice ="0")
+        insertLinea(ordine=row.Ord_num, data_consegna=data_consegna, data_scadenza=row.Cons_date, anno=row.Per_rif.strip(), articolo=row.Cod_art, qta=row.Quant, prezzo_ea=row.Prezzo_fin, variante=row.Variante, sconto=row.Sc_uni, magazzino=row.rif_magazzino, cliente=row.cliente, serie=row.Ser_num, n_riga=row.Row_num.strip(),stato=stato, appendice ="0")
 
 
-    return
+    return rows.count()
 
 
