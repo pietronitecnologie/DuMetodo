@@ -9,13 +9,17 @@
 <div class="container">
 
     <div class="container mt-3">
+        <h6>Lettura ordini da Email</h6>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?readMail=1" hx-target="#console" hx-indicator="#indicator">Leggi Mail</a>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadOrders=1" hx-target="#console" hx-indicator="#indicator">Crea Ordini</a>
     </div>
+    {% if user.is_superuser %}
     <div class="container mt-3">
+        <h6>Lettura ordini da gekosas</h6>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?fetchFromGeko=1" hx-target="#console" hx-indicator="#indicator">Fetch Geko orders</a>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadFromGeko=1" hx-target="#console" hx-indicator="#indicator">Load Orders</a>
     </div>
+    {% endif %}
     <div class="container mt-3">
         <h6 id="indicator" class="htmx-indicator">Loading...</h6>
     <div class="container mt-3" id="console"></div>
