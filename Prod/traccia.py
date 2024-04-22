@@ -562,7 +562,8 @@ def genCodiceBatteria(request):
 
 def insertTracciaCavi(request):
     ordine = request.GET.get('ordine', None)
-    lottoCavo = request.GET.get('lottoCavo', None)
+    lottoCavo = request.GET.get('lottoCavo', 'None')
+    codiceCavo = request.GET.get('codiceCavo', '---')
     misura = request.GET.get('misura', None)
     data = request.GET.get('data', None)
     asset = request.GET.get('asset', None)
@@ -585,12 +586,14 @@ def insertTracciaCavi(request):
     extension = uuid.uuid4().hex[:6].upper()
 
     code, created = Coding.objects.get_or_create(internalCode = codeCavi.valore+extension)
+    code.rawMaterialCode = lottoCavo
+    code.save()
+
     linea, created = Linea.objects.get_or_create(articolo = articolo.valore, qta = 1, prezzo_ea = 0)
     s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea, data_in = data)
 
-    
     #CREATE TRACCIA
-    t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = lottoCavo, valore = misura, location = l, asset=a)
+    t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = codiceCavo, valore = misura, location = l, asset=a)
     t.save()
 
     context = {

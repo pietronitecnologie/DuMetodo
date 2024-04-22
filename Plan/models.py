@@ -64,6 +64,7 @@ class Coding(models.Model):
     supplierCode = models.CharField(_("Supplier Code"), max_length=50, blank=True)
     internalCode = models.CharField(_("Internal Code"), max_length=50, unique=True)
     customerCode = models.CharField(_("Customer Code"), max_length=50, blank=True)
+    rawMaterialCode = models.CharField(_("Raw Material Code"), max_length=50, blank=True)
 
     class Meta:
         verbose_name = _("coding")
