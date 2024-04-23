@@ -30,7 +30,7 @@ def vwConsole(request):
 
     if request.GET.get('loadFromGeko', None):
         data = createOrderFromGeko()
-        console = f"Ordini Creati: {data}" 
+        console = f"Righe Create: {data}" 
         uxReply = True
 
     if request.GET.get("readMail", False):
