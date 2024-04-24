@@ -16,7 +16,7 @@ SECRET_KEY = 'django-insecure-h&-=)ob(@4=4y9zx#5%d0-u6al55wud)2^y%2v^!qfsa6tlh6v
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['127.0.0.1']
+ALLOWED_HOSTS = ['49.13.227.213', 'lanxessore.pietronitecnologie.com']
 
 
 # Application definition
@@ -69,8 +69,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
         'NAME': 'registro',
-        'USER': 'pt',
-        'PASSWORD': 'Ptc@2411!',
+        'USER': 'lanxess',
+        'PASSWORD': 'lanxess',
         'HOST': 'localhost',
         'PORT': '',
     }}
@@ -110,7 +110,7 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
-STATIC_ROOT = os.path.join(BASE_DIR, 'LanxessOre/')
+#STATIC_ROOT = '/root/LanxessOre/LanxessOre/static/'
 STATIC_URL = '/static/'
 STATICFILES_DIRS = (
     os.path.join(BASE_DIR, 'LanxessOre/static/'),
