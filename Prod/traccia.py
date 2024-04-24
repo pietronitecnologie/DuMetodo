@@ -569,7 +569,7 @@ def insertTracciaCavi(request):
     asset = request.GET.get('asset', None)
     location = request.GET.get('location', None)
 
-    data = datetime.datetime.strptime(data,"%Y/%m/%d,%H:%M:%S")
+    data = datetime.datetime.strptime(data,"%Y/%m/%d")
     anno = str(data.year)
     #GET ASSET
     a = Asset.objects.get(code = asset)
