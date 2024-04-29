@@ -9,8 +9,8 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField
-from django.db.models.functions import Extract
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value
+from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
 
 def isGeko(user):
@@ -86,9 +86,13 @@ def index(request):
     dataChart = (Ordine.objects
             .filter(data_consegna__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
             .values("linee__articolo")
-            .annotate(location = Subquery(anag))
-            .values("location", "data_consegna")
-            .annotate(totale = Sum("linee__qta"))
+            .annotate(
+                location = Subquery(anag),
+                week = ExtractWeek('data_consegna')
+                )
+            .values("location", "week")
+            .annotate(totale = Sum(Cast( Replace("linee__prezzo_ea",Value(","),Value(".")), output_field=FloatField() )*F("linee__qta")))
+            #.annotate(totale = Sum("linee__qta"))
     )
 
     lenXAxis = {}
@@ -99,34 +103,37 @@ def index(request):
         #popolo le assi x di tutte le aree
         if d['location'] not in lenXAxis:
             lenXAxis[d['location']] = [] 
-        lenXAxis[d['location']].append(d['data_consegna'].strftime("%d/%m/%Y"))
+        lenXAxis[d['location']].append(d['week'])
+    
+    try:
+        #trovo l'asse x piu lungo
+        max = 0
+        maxKey = '' 
+        for key,val in lenXAxis.items():
+            if len(val) > max:
+                max = len(val)
+                maxKey = key
 
-    #trovo l'asse x piu lungo
-    max = 0
-    maxKey = '' 
-    for key,val in lenXAxis.items():
-        if len(val) > max:
-            max = len(val)
-            maxKey = key
-
-    xAxis = lenXAxis[maxKey]
-
+        xAxis = lenXAxis[maxKey]
+            
     #popolo nyAxis con le liste giuste.
-    for d in dataChart:
-        area = d['location']
-        if area == None:
-            area = 'Other'
-        if area not in nyAxis:
-            nyAxis[area] = [0 * len(xAxis) for x in xAxis]
-        
-    for d in dataChart:
-        area = d['location']
-        if area == None:
-            area = 'Other'
+        for d in dataChart:
+            area = d['location']
+            if area == None:
+                area = 'Other'
+            if area not in nyAxis:
+                nyAxis[area] = [0 * len(xAxis) for x in xAxis]
+            
+        for d in dataChart:
+            area = d['location']
+            if area == None:
+                area = 'Other'
 
-        idx = xAxis.index(d['data_consegna'].strftime("%d/%m/%Y"))
-        nyAxis[area][idx] = d['totale']
-
+            idx = xAxis.index(d['week'])
+            nyAxis[area][idx] = d['totale']
+    except:
+        xAxis = []
+        nyAxis = {}
         
     context = {
         "site": "Metodo",

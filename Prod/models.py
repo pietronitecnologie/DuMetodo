@@ -70,6 +70,11 @@ class Linea(models.Model):
     def get_absolute_url(self):
         return reverse("Linea_detail", kwargs={"pk": self.pk})
 
+    def prezzo_totale(self):
+        n = self.prezzo_ea.replace(",",".").strip()
+        fp_ea = float(n)
+        return fp_ea * self.qta
+
 class Configuration(models.Model):
     chiave =models.CharField(_("Chiave"), max_length=50)
     valore = models.CharField(_("Valore"), max_length=50)
