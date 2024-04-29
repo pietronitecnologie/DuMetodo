@@ -9,7 +9,7 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Q
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
 
@@ -432,7 +432,7 @@ def timbrature(request):
                     Timbratura.objects
                     .filter(resource=OuterRef('resource'))
                     .filter(location__area='Mensa')
-                    .filter(date__range=[sd,ed])
+                    .filter(date__date=OuterRef('date__date'))
                     .values('resource')
                     .annotate(score = Sum('duration'))
                     .values('score')
@@ -456,7 +456,7 @@ def timbrature(request):
                     Timbratura.objects
                     .filter(resource=r)
                     .filter(location__area='Mensa')
-                    .filter(date__range=[sd,ed])
+                    .filter(date__date=OuterRef('date__date'))
                     .values('resource')
                     .annotate(score = Sum('duration'))
                     .values('score')
