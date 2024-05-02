@@ -1,3 +1,4 @@
+from curses import noraw
 from re import X
 from django.shortcuts import render, redirect
 from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, consegneSciolti, consegneSchindler, suddivisioneTotale, statisticheTotale, syncOrdini, statisticheDiProduzione, getCustomQuery
@@ -6,10 +7,10 @@ from django.http import HttpResponse
 from datetime import datetime
 from Plan.models import Resource, WorkOrder
 from Timbratura.models import Timbratura
-from Prod.models import Ordine, Anagrafica
+from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
 
@@ -19,25 +20,37 @@ def isGeko(user):
 @user_passes_test(isGeko)
 @login_required
 def index(request):
-    time = int(request.GET.get("time", '7'))
-    woCreated = WorkOrder.objects.filter(date_created__gte = (datetime.datetime.today() - datetime.timedelta(days=time)) )
-    woClosed = WorkOrder.objects.filter(date_close__gte = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+
+    dtF = request.GET.get("dtFrom", datetime.datetime.today() - datetime.timedelta(days=30))
+    dtT = request.GET.get("dtTo", datetime.datetime.today())
+    # Workorders
+    woCreated = WorkOrder.objects.filter(date_created__range = [dtF,dtT])
+    woClosed = WorkOrder.objects.filter(date_close__range = [dtF,dtT])
     
     woStats = {'nWO':len(woCreated), 'rWO':len(woClosed)/len(woCreated)}
 
+    # Controllo Qualita
+    qlta = ControlloQlta.objects.filter(data_inserimento__range = [dtF,dtT] )
+
+    # Tracciabilita
+    trcc = Tracciabilita.objects.filter(data_inserimento__range = [dtF,dtT])
+
+
+    qltaData = {'noQlta':qlta.count(), 'noTrcc':trcc.count()}
+
     # ordini e qta articoli per ordine.
-    ord = Ordine.objects.filter(data_scadenza__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) ) \
+    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
         .annotate(totale = Sum('linee__qta'))
     
     # tutte le ore
-    nOre = (Timbratura.objects.filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+    nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
                     .aggregate(time_spent = Sum('duration'))
         )
     nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
 
     # timbratura per ogni area
     tArea = (Timbratura.objects
-                    .filter(date__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+                    .filter(date__range = [dtF,dtT])
                     .values('location__area')
                     .annotate(time_spent = Sum('duration'))
                     .values('location__area', 'time_spent')
@@ -48,7 +61,7 @@ def index(request):
     anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
         
     nArea = (Ordine.objects
-                .filter(data_consegna__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+                .filter(data_consegna__range = [dtF,dtT])
                 .values("linee__articolo")
                 .annotate(location = Subquery(anag))
                 .values("location")
@@ -78,13 +91,13 @@ def index(request):
     # tutti gli articoli
     nArt = ord.aggregate(Sum('totale'))
     
-    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea, 'Areas':combined_data,}
+    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea, 'Areas':combined_data, 'noOrd':ord.count()}
 
 
     # Dati Grafico
-    # oggeti giornalieri
+    # oggetti giornalieri
     dataChart = (Ordine.objects
-            .filter(data_consegna__gte  = (datetime.datetime.today() - datetime.timedelta(days=time)) )
+            .filter(data_consegna__range = [dtF,dtT])
             .values("linee__articolo")
             .annotate(
                 location = Subquery(anag),
@@ -140,6 +153,7 @@ def index(request):
         "app": "REPORTS",
         "woStats": woStats,
         "ordStats": ordStats,
+        "qltaData": qltaData,
         "dataChart":dataChart,
         "xAxis":xAxis,
         "nyAxis":nyAxis

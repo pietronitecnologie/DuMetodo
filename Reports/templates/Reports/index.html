@@ -8,25 +8,46 @@
 <script src="{% static 'chart.js' %}"></script>
 
 <div class="container-fluid">
-  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=7">Settimanale</a>
-  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=30">Mensile</a>
-  <a class="btn btn-primary btn-sm mt-2" href="/REPORTS/main?time=90">Tri Mestrale</a>
-
+  <form method="GET" class="form-control mb-2 mt-2" action="/REPORTS/main">
+    <div class="row">
+      <div class="col mb-3 form-floating">
+          <input type="date" class="form-control" id="dtFrom" name="dtFrom">
+          <label for="dtFrom" class="form-label ms-2">Data Inizio Report</label>
+      </div>
+      <div class="col mb-3 form-floating">
+          <input type="date" class="form-control" id="dtTo" name="dtTo">
+          <label for="dtTo" class="form-label ms-2">Data Fine Report</label>
+      </div>
+   </div>
+   <button type="submit" class="btn btn-primary">Filtra</button>
+  </form>
   <div class="container-fluid d-flex" id="reportsStats">
     
     <div class="card shadow m-2" style="width: 18rem;">
       <div class="card-header">
-        <h6 class="card-title ps-2 ">Work Orders</h6>
+        <h6 class="card-title ps-2 ">Totalizzatori</h6>
       </div>
       <div class="card-body">
         <ul class="list-group small">
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            Totale
+          Workorders
             <span class="badge bg-primary me-1 p-1">{{woStats.nWO }}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            Pianificati/Eseguiti
+            WO Pianificati/Eseguiti
             <span class="badge bg-primary me-1 p-1">{{woStats.rWO|percentage}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Controlli Qualita
+            <span class="badge bg-primary me-1 p-1">{{qltaData.noQlta}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Tracciature
+            <span class="badge bg-primary me-1 p-1">{{qltaData.noTrcc}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Commesse
+            <span class="badge bg-primary me-1 p-1">{{ordStats.noOrd}}</span>
           </li>
         </ul>
       </div>
@@ -34,7 +55,7 @@
     
     <div class="card shadow m-2" style="width: 38rem;">
       <div class="card-header">
-        <h6 class="card-title ps-2 ">Produzione</h6>
+        <h6 class="card-title ps-2 ">Reparti</h6>
       </div>
       <div class="card-body">
         
