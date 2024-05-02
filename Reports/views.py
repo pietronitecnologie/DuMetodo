@@ -446,7 +446,7 @@ def timbrature(request):
                     Timbratura.objects
                     .filter(resource=OuterRef('resource'))
                     .filter(location__area='Mensa')
-                    .filter(date__range=[sd,ed])
+                    .filter(date__date=OuterRef('date__date'))
                     .values('resource')
                     .annotate(score = Sum('duration'))
                     .values('score')
@@ -470,7 +470,7 @@ def timbrature(request):
                     Timbratura.objects
                     .filter(resource=r)
                     .filter(location__area='Mensa')
-                    .filter(date__range=[sd,ed])
+                    .filter(date__date=OuterRef('date__date'))
                     .values('resource')
                     .annotate(score = Sum('duration'))
                     .values('score')
