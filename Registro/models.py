@@ -82,18 +82,18 @@ class operatori(models.Model):
         return self.nome + " " + self.Cognome
 
 class ordini(models.Model):
-    numero = models.CharField(_("Numero Ordine"), max_length=50, blank=True)
-    confirmation_ref = models.CharField(_("Numero Conferma"), max_length=50,unique=True)
+    numero = models.CharField(_("Numero Ordine"), max_length=50, blank=True, null=True)
+    confirmation_ref = models.CharField(_("Numero Conferma"), max_length=50, unique=True)
     activity = models.CharField(_("Activity"), max_length=50)
-    text = models.CharField(_("Short text"), max_length=255,blank=True)
+    text = models.CharField(_("Short text"), max_length=255,blank=True, null=True)
     location = models.CharField(_("Functional Location"), max_length=255)
-    description =models.CharField(_("Description"), max_length=255,blank=True)
-    workcenter = models.CharField(_("Work Center"), max_length=50,blank=True)
-    system = models.CharField(_("System Status"), max_length=50,blank=True)
+    description =models.CharField(_("Description"), max_length=255,blank=True, null=True)
+    workcenter = models.CharField(_("Work Center"), max_length=50,blank=True, null=True)
+    system = models.CharField(_("System Status"), max_length=50,blank=True, null=True)
     notification = models.CharField(_("Notification"), max_length=50)
     priority = models.CharField(_("Priority"), max_length=50)
-    referencedate = models.CharField(_("Reference Date"), max_length=50,blank=True)
-    vendor = models.CharField(_("Vendor"), max_length=50,blank=True)
+    referencedate = models.CharField(_("Reference Date"), max_length=50,blank=True, null=True)
+    vendor = models.CharField(_("Vendor"), max_length=50,blank=True, null=True)
     work = models.CharField(_("Work"), max_length=50,blank=True,null=True)
     actWork = models.CharField(_("Actual Work"), max_length=50,blank=True,null=True)
     
@@ -103,7 +103,7 @@ class ordini(models.Model):
         app_label = 'Registro'
 
     def __str__(self):
-        return self.numero+"/"+self.work+"0"
+        return f"{self.numero}/{self.work}0"
 
     def get_absolute_url(self):
         return reverse("ordini_detail", kwargs={"pk": self.pk})
