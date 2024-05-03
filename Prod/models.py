@@ -90,8 +90,8 @@ class Configuration(models.Model):
 
 
 class Stored_Item(models.Model):
-    codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.CASCADE, null=True, blank=True)
-    linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.CASCADE,  null=True, blank=True)
+    codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.DO_NOTHING,  null=True, blank=True)
     data_in = models.DateTimeField(_("Data Ingresso"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_out = models.DateTimeField(_("Data Uscita"), auto_now=False, auto_now_add=False, null=True, blank=True)
     
@@ -130,7 +130,7 @@ class Ordine(models.Model):
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
     urgenza = models.CharField(_("Urgenza"), max_length=50, choices=LIST_URGENZA, default="NRM")
     tipo = models.CharField(_("Stato"), max_length=50, choices=LIST_TIPO, default="ASM")
-    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE, null=True, blank=True)
+    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.DO_NOTHING, null=True, blank=True)
     note = models.ManyToManyField("Prod.Note", verbose_name=_("Note"), blank=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50)
     anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
@@ -147,14 +147,14 @@ class Ordine(models.Model):
         return reverse("Ordine_detail", kwargs={"pk": self.pk})
     
 class Tracciabilita(models.Model):
-    stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.CASCADE, null=True, blank=True)
-    rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.CASCADE, null=True, blank=True)
+    stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.DO_NOTHING, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Date"), auto_now=True, auto_now_add=False)
     data = models.DateTimeField(_("Data"), auto_now=False, auto_now_add=False, null=True, blank=True)
     chiave = models.CharField(_("Chiave"), max_length=50)
     valore = models.CharField(_("Valore"), max_length=50)
-    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.CASCADE)
-    asset = models.ForeignKey(Asset, verbose_name=_("Asset"), on_delete=models.CASCADE, null=True, blank=True)
+    location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.DO_NOTHING, null=True)
+    asset = models.ForeignKey(Asset, verbose_name=_("Asset"), on_delete=models.DO_NOTHING, null=True, blank=True)
     
     def __str__(self):
         return self.stored_item.codice.internalCode or self.rif_ordine.rif_ordine or self.chiave
@@ -171,7 +171,7 @@ class ControlloQlta(models.Model):
     campione = models.CharField(_("Campione"), max_length=50)
     ko = models.CharField(_("Ko"), max_length=50)
     qtaInOrdine = models.CharField(_("Quantita in Ordine"), max_length=50, null=True, blank=True)
-    
+
     def __str__(self):
         return self.ordine
 
@@ -179,9 +179,9 @@ class ControlloQlta(models.Model):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
 
 class WorkOrderTraccia(models.Model):
-    traccia = models.ForeignKey("Prod.Tracciabilita", verbose_name=_("Traccia"), on_delete=models.CASCADE)
+    traccia = models.ForeignKey("Prod.Tracciabilita", verbose_name=_("Traccia"), on_delete=models.DO_NOTHING, null=True)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_WO_STATUS, default="OPN", null=True)
-    risorsa = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa"), on_delete=models.CASCADE, null=True)
+    risorsa = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa"), on_delete=models.DO_NOTHING, null=True)
     class Meta:
         verbose_name = _("WorkOrderTraccia")
         verbose_name_plural = _("WorkOrderTraccias")
@@ -218,6 +218,8 @@ class Test(models.Model):
     misura_max = models.FloatField(_("Misura Massima"), blank=True, null=True)
     percentuale = models.FloatField(_("Percentuale"), blank=True, null=True)
     checks = models.ManyToManyField("Prod.Check", verbose_name=_("Controlli"))
+    checkDistinta = models.BooleanField(_("Controllo Distinta"), blank=True, null=True)
+    checkDisegno = models.BooleanField(_("Controllo Disegno"), blank=True, null=True)
 
     def __str__(self):
         return self.nome

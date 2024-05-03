@@ -10,4 +10,23 @@
         </td>
     </tr>
 {% endfor %}
+
+{% if test.checkDistinta %}
+<tr>
+    <td>Distinta Presente</td>
+    <td>
+        <input type="checkbox" class="form-check-inputl" id="distinta" name='distinta' checked>
+    </td>
+</tr>
+{% endif %}
+
+{% if test.checkDisegno %}
+<tr>
+    <td>Disegno Presente</td>
+    <td>
+        <input type="checkbox" class="form-check-inputl" id="disegno" name='disegno' checked>
+    </td>
+</tr>
+{% endif %}
+
 </table>

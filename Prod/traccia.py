@@ -2,7 +2,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
+from .models import Check, Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
 from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
@@ -49,7 +49,7 @@ def vwListaQlta(request):
         if ordine: 
             controlli = controlli.filter(ordine__contains = ordine)
 
-        if ordine: 
+        if codiceProdotto: 
             controlli = controlli.filter(codiceProdotto__contains = codiceProdotto)
 
         if dtFrom and dtTo:
@@ -83,6 +83,8 @@ def vwControlloQlta(request):
         codiceProdotto = data.get('codiceProdotto')
         qtaInOrdine = data.get('qtaInOrdine')
         idTest = data.get('idTest')
+        distinta = data.get('distinta', False)
+        disegno = data.get('disegno', False)
         nTest = Test.objects.get(id=int(idTest))
         
         for c in nTest.checks.all() :
@@ -93,6 +95,22 @@ def vwControlloQlta(request):
                 tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento, qtaInOrdine=qtaInOrdine)
                 tr.save()
                 trr.append(tr)
+
+        #Inserisco controllo distinta e disegno
+        if nTest.checkDisegno:
+            check = Check.objects.get(id=9)
+            ret = "Assente"
+            if disegno == 'on':
+                ret = "Presente"
+            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '-', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
+            tr.save()
+        if nTest.checkDistinta:
+            check = Check.objects.get(id=8)
+            ret = "Assente"
+            if distinta == 'on':
+                ret = "Presente"
+            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '-', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
+            tr.save()
 
         test = Test.objects.all()
         context = {
@@ -115,6 +133,7 @@ def vwControlloQlta(request):
         'pageTitle':'Controllo Qualita',
         'test': test
         }
+
         return render(request, template_name='Tracciabilita/Qualita/uxReply.html', context=context) 
 
     if request.method == "GET":

@@ -25,7 +25,10 @@
         <input type="text" class="form-control" id="ordine" name="ordine" {% if ordine %} value="{{ordine}}"{%endif%}>
         <label for="ordine" class="form-label ms-2">Ordine</label>
       </div>
-
+      <div class="col mb-3 form-floating">
+        <input type="text" class="form-control" id="codiceProdotto" name="codiceProdotto" {% if codiceProdotto %} value="{{codiceProdotto}}"{%endif%}>
+        <label for="codiceProdotto" class="form-label ms-2">Codice Prodotto</label>
+      </div>
     </div>
     <button class="btn btn-primary btn-sm mt-1" type="submit">Filtra</button>
   </form>
