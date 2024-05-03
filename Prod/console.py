@@ -55,8 +55,10 @@ def vwConsole(request):
         console = f"Ordini Caricati: {ordersAfter-ordersBefore}" 
         uxReply = True
 
-
-
+    if request.GET.get("syncOrders", False):
+        itemsPorcessed = scSyncOrders()
+        console = f"Synched {itemsPorcessed} items." 
+        uxReply = True
 
     context = {
             'site': 'METODO',

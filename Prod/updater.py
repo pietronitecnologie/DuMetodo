@@ -23,6 +23,6 @@ def scheduleImportOrderByMail():
 
 def scheduleSyncOrders():
     schedulerSO = BackgroundScheduler()
-    schedulerSO.add_job(scSyncOrders, 'interval', hours=1)
+    schedulerSO.add_job(scSyncOrders, 'interval', minutes=10)
     schedulerSO.start()
     pass

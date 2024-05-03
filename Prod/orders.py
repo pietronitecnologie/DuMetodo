@@ -356,11 +356,32 @@ def scImporthOrderByMail():
 
     return
 
+
+
 def scSyncOrders():
-    loggerScheduler.info(f"AVVIO SINCRONIZZAZIONE ORDINI")
+    item, created = Configuration.objects.get_or_create(chiave="IDX_SYNC")
+    if created:
+        idxStart = 0
+    else:
+        idxStart = int(item.valore)
 
     ordiniNonChiusi = Ordine.objects.filter(~Q(stato="CON"))
-    
+    idxMax = len(ordiniNonChiusi)
+
+    idxEnd = idxStart + 10
+    if idxEnd >= idxMax:
+        idxEnd = idxMax
+        idxStart = 0
+
+    ordiniDiLavoro = ordiniNonChiusi[idxStart:idxEnd]
+
+    idxStart = idxStart + 10
+    if idxStart >= idxMax:
+        idxStart = 0
+
+    item.valore = str(idxStart)
+    item.save()
+
     dataBase = mysql.connector.connect(
             host ="gekosas.it",
             user ="gekosas_RoccoMySql",
@@ -368,7 +389,7 @@ def scSyncOrders():
         )
     cursorObject = dataBase.cursor(buffered=True)
 
-    for o in ordiniNonChiusi:
+    for o in ordiniDiLavoro:
         qry = "select * from gekosas_1102815production.inc_ord where Ord_num ="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
         cursorObject.execute(qry)
 
@@ -386,11 +407,22 @@ def scSyncOrders():
         
         o.stato = stato
         o.save()
-        loggerScheduler.info(f"SINCRONIZZAZIONE ORDINE: {o.rif_ordine} dallo stato {row[20]} allo stato {o.stato}")
+
+    ordiniChiusi = Ordine.objects.filter(stato="CON", data_consegna=None)[:10]
+    for o in ordiniChiusi:
+        qry = "select * from gekosas_1102815production.inc_ord where Ord_num ="+str(o.rif_ordine) +" and Per_rif="+str(o.anno)+";"
+        cursorObject.execute(qry)
+
+        row = cursorObject.fetchone()
+
+        data_cons = row[7]
+        o.data_consegna = data_cons
+        o.save()
+
 
     dataBase.close()
 
-    return ordiniNonChiusi
+    return idxEnd
 
 def deleteDuplicate(self):
     ords = Ordine.objects.values('rif_ordine', 'serie', 'anno', 'appendice').annotate(count = Count('rif_ordine')).filter(count__gt= 1)
