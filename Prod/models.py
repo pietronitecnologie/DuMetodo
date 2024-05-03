@@ -196,7 +196,8 @@ class WorkOrderTraccia(models.Model):
 class ProcessedEmail(models.Model):
     message_id = models.IntegerField(_("MessageId"), unique=True)
     subject  =  models.CharField(_("Oggetto"), max_length=250, null=True)
-
+    data_inserimento = models.DateTimeField(_("Data inserimento"), auto_now=True, auto_now_add=False)
+    
     def __str__(self):
         return self.subject
     

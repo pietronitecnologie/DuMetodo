@@ -33,7 +33,7 @@ class LineaAdmin(ImportExportModelAdmin):
 @admin.register(Ordine)
 class OrdineAdmin(ImportExportModelAdmin):
     list_display = ["rif_ordine", "serie", "appendice", "data_inserimento", "data_scadenza", "data_consegna", "anno"]
-    search_fields =  ["rif_ordine", "data_scadenza"]
+    search_fields =  ["rif_ordine", "data_scadenza", "serie", "appendice"]
     autocomplete_fields = ('linee',)
 
 @admin.register(Configuration)
@@ -50,7 +50,8 @@ class ControlloQltaAdmin(ImportExportModelAdmin):
 
 @admin.register(ProcessedEmail)
 class ProcessedEmailAdmin(ImportExportModelAdmin):
-    list_display = ["message_id", 'subject']
+    list_display = ["message_id", 'subject', "data_inserimento"]
+    search_fields =  ["subject"]
 
 @admin.register(Email)
 class EmailAdmin(ImportExportModelAdmin):

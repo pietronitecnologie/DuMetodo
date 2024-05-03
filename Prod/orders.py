@@ -1,6 +1,7 @@
+from http.client import TEMPORARY_REDIRECT
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum, Q
+from django.db.models import Sum, Q, Count
 import zipfile
 import os
 import datetime
@@ -204,14 +205,22 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
         l.save()
     try:
-        ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice=appendice)
-        if ord.stato != "CON":
-            ord.data_consegna = data_consegna
-            ord.data_scadenza = data_scadenza
-            #ord.anno = anno.strip()
-            ord.stato = stato
-            ord.linee.add(l)
-            ord.save()
+        ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
+        for o in ords:
+            if o.appendice == '' or o.appendice == '0' or o.appendice == None:
+                ord = o
+                break
+            else:
+                ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
+                
+    
+        #if ord.stato != "CON":
+        ord.data_consegna = data_consegna
+        ord.data_scadenza = data_scadenza
+        #ord.anno = anno.strip()
+        ord.stato = stato
+        ord.linee.add(l)
+        ord.save()
     except:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
         ord.save()
@@ -383,3 +392,7 @@ def scSyncOrders():
 
     return ordiniNonChiusi
 
+def deleteDuplicate(self):
+    ords = Ordine.objects.values('rif_ordine', 'serie', 'anno', 'appendice').annotate(count = Count('rif_ordine')).filter(count__gt= 1)
+    for o in ords:
+        oo = Ordine.objects.filter(rif_ordine=o['rif_ordine'], serie=o['serie'], anno=o['anno'], appendice = o['appendice']).delete()
