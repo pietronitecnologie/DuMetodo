@@ -19,6 +19,12 @@
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?fetchFromGeko=1" hx-target="#console" hx-indicator="#indicator">Fetch Geko orders</a>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadFromGeko=1" hx-target="#console" hx-indicator="#indicator">Load Orders</a>
     </div>
+
+    <div class="container mt-3">
+        <h6>Anagrafica</h6>
+        <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?updateAnagrafica=1" hx-target="#console" hx-indicator="#indicator">Aggiorna DB</a>
+    </div>
+
     {% endif %}
     <div class="container mt-3">
         <h6 id="indicator" class="htmx-indicator">Loading...</h6>

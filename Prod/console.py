@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from .models import *
 from .orders import *
 from .migrateDb import *
+from django.db.models import Q,F
 import os
 import logging
 
@@ -20,6 +21,7 @@ def isCustomer(user):
 def vwConsole(request):
     console = ''
     uxReply = False
+    #Cerca nuovi ordini da geko e li mette nel modello gekosas
     if request.GET.get('fetchFromGeko', None):
         till =  int(request.GET.get('loop', 10))
         data = ''
@@ -28,11 +30,13 @@ def vwConsole(request):
         console = f"Looping:{ till }. ID Migrazione:{data}" 
         uxReply = True
 
+    #Carica ordini da Geko
     if request.GET.get('loadFromGeko', None):
         data = createOrderFromGeko()
         console = f"Righe Create: {data}" 
         uxReply = True
 
+    #Legge email in cerca di ordini e scarica i file
     if request.GET.get("readMail", False):
         mailsBefore = ProcessedEmail.objects.all().count()
         scFetchOrderByMail()
@@ -40,6 +44,7 @@ def vwConsole(request):
         console = f"Lettura Mail Ordini effettuata. Ci sono {mailsAfter - mailsBefore} nuovi ordini." 
         uxReply = True
 
+    #Carica Ordini da file
     if request.GET.get("loadOrders", False):
         ordersBefore = 0
         extract_dir = 'Metodo/media/attachmentExtract/'
@@ -55,9 +60,21 @@ def vwConsole(request):
         console = f"Ordini Caricati: {ordersAfter-ordersBefore}" 
         uxReply = True
 
+    #Sync Orders with Gekosas
     if request.GET.get("syncOrders", False):
         itemsPorcessed = scSyncOrders()
         console = f"Synched {itemsPorcessed} items." 
+        uxReply = True
+
+    #Aggiorna il databse anagrafica
+    if request.GET.get("updateAnagrafica", False):
+        ana = Anagrafica.objects.values_list('articolo',flat=True)
+        ll = Linea.objects.filter(~Q(articolo__in=ana)).values('articolo','prezzo_ea').distinct()
+        for l in ll:
+            a = Anagrafica(articolo=l['articolo'], prezzo = float(l['prezzo_ea'].replace(",",".")))
+            a.save()
+        
+        console = f"Anagrafica aggioranata con {len(ll)} nuovi oggetti." 
         uxReply = True
 
     context = {
@@ -70,3 +87,4 @@ def vwConsole(request):
         return render(request, template_name='Console/uxReply.html', context=context)
     else:
         return render(request, template_name='Console/tplConsole.html', context=context)
+
