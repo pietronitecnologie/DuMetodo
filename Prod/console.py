@@ -74,6 +74,12 @@ def vwConsole(request):
             a = Anagrafica(articolo=l['articolo'], prezzo = float(l['prezzo_ea'].replace(",",".")))
             a.save()
         
+        #remove duplicates
+        ana = Anagrafica.objects.all()
+        for a in ana.reverse():
+            if Anagrafica.objects.filter(articolo = a.articolo).count() > 1:
+                a.delete()
+
         console = f"Anagrafica aggioranata con {len(ll)} nuovi oggetti." 
         uxReply = True
 

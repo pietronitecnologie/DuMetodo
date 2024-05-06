@@ -31,31 +31,31 @@
         <ul class="list-group small">
           <li class="list-group-item d-flex justify-content-between align-items-center">
           Workorders
-            <span class="badge bg-primary me-1 p-1">{{woStats.nWO }}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noWO }}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             WO Pianificati/Eseguiti
-            <span class="badge bg-primary me-1 p-1">{{woStats.rWO|percentage}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.rWO|percentage}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             Controlli Qualita
-            <span class="badge bg-primary me-1 p-1">{{qltaData.noQlta}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noQlta}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             Tracciature
-            <span class="badge bg-primary me-1 p-1">{{qltaData.noTrcc}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noTrcc}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             Numero Commesse
-            <span class="badge bg-primary me-1 p-1">{{ordStats.noOrd}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             Numero Ore
-            <span class="badge bg-primary me-1 p-1">{{ordStats.nOre}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noOre}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
             Numero Articoli
-            <span class="badge bg-primary me-1 p-1">{{ordStats.nArt}}</span>
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
           </li>
         </ul>
       </div>
@@ -75,7 +75,7 @@
             <th>Pezzi Ora</th>
           </thead>
 
-          {% for area in ordStats.Areas%}
+          {% for area in tplStats.Areas%}
           <tr>
             <td>{{area.location}}</td>
             <td>{{area.locationT|toHours}}</td>
@@ -94,8 +94,6 @@
     <div class="card shadow m-2" style="width: 38rem;">
       <canvas id="ChartProduzione"></canvas>
     </div>
-
-
   </div>
 
 {% endblock %}

@@ -20,6 +20,8 @@ def isGeko(user):
 @user_passes_test(isGeko)
 @login_required
 def index(request):
+    tplStats = {}
+
 
     dtF = request.GET.get("dtFrom", datetime.datetime.today() - datetime.timedelta(days=30))
     dtT = request.GET.get("dtTo", datetime.datetime.today())
@@ -27,7 +29,8 @@ def index(request):
     woCreated = WorkOrder.objects.filter(date_created__range = [dtF,dtT])
     woClosed = WorkOrder.objects.filter(date_close__range = [dtF,dtT])
     
-    woStats = {'nWO':len(woCreated), 'rWO':len(woClosed)/len(woCreated)}
+    tplStats['noWO']=len(woCreated) 
+    tplStats['rWO']=len(woClosed)/len(woCreated)
 
     # Controllo Qualita
     qlta = ControlloQlta.objects.filter(data_inserimento__range = [dtF,dtT] )
@@ -36,7 +39,8 @@ def index(request):
     trcc = Tracciabilita.objects.filter(data_inserimento__range = [dtF,dtT])
 
 
-    qltaData = {'noQlta':qlta.count(), 'noTrcc':trcc.count()}
+    tplStats['noQlta']=qlta.count() 
+    tplStats['noTrcc']=trcc.count()
 
     # ordini e qta articoli per ordine.
     ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
@@ -91,20 +95,27 @@ def index(request):
     # tutti gli articoli
     nArt = ord.aggregate(Sum('totale'))
     
-    ordStats = {'nArt':nArt['totale__sum'], 'nOre':nOre, 'tArea':tArea, 'Areas':combined_data, 'noOrd':ord.count()}
+    tplStats['noArt']=nArt['totale__sum']
+    tplStats['noOre']=nOre 
+    tplStats['tArea']=tArea
+    tplStats['Areas']=combined_data
+    tplStats['noOrd']=ord.count()
 
 
     # Dati Grafico
     # oggetti giornalieri
+    anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('linee__articolo')).values('prezzo')
+    )
     dataChart = (Ordine.objects
             .filter(data_consegna__range = [dtF,dtT])
             .values("linee__articolo")
             .annotate(
                 location = Subquery(anag),
-                week = ExtractWeek('data_consegna')
+                week = ExtractWeek('data_consegna'),
                 )
             .values("location", "week")
-            .annotate(totale = Sum(Cast( Replace("linee__prezzo_ea",Value(","),Value(".")), output_field=FloatField() )*F("linee__qta")))
+            .annotate(totale = Sum(Subquery(anaPrice) * F('linee__qta')))
+            .values('location', 'week', 'totale')
             #.annotate(totale = Sum("linee__qta"))
     )
 
@@ -151,9 +162,7 @@ def index(request):
     context = {
         "site": "Metodo",
         "app": "REPORTS",
-        "woStats": woStats,
-        "ordStats": ordStats,
-        "qltaData": qltaData,
+        "tplStats": tplStats,
         "dataChart":dataChart,
         "xAxis":xAxis,
         "nyAxis":nyAxis
