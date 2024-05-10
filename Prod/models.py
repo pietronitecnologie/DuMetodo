@@ -169,7 +169,7 @@ class Reclami(models.Model):
     data =  models.DateTimeField(_("Data"), auto_now=True, auto_now_add=False)
     reparto = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.DO_NOTHING, null=True)
     note = models.TextField(_("Note"), null=True, blank=True)
-    file = models.FileField(_("File"), upload_to="media/Reclami", max_length=100)
+    file = models.FileField(_("File"), upload_to="Reclami", max_length=100)
 
 class ControlloQlta(models.Model):
     ordine = models.CharField(_("Ordine/Stock"), max_length=50, blank=True, null=True)
