@@ -88,10 +88,10 @@ def vwControlloQlta(request):
         nTest = Test.objects.get(id=int(idTest))
         
         for c in nTest.checks.all() :
-            campione = data.get(f'qtaControllo_{c.id}')
-            ko = data.get(f'qtaKo_{c.id}')
+            campione = data.get(f'qtaControllo_{c.id}', False)
+            ko = data.get(f'qtaKo_{c.id}', False)
 
-            if state:
+            if campione and ko:
                 tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento, qtaInOrdine=qtaInOrdine)
                 tr.save()
                 trr.append(tr)
@@ -587,7 +587,7 @@ def insertTracciaCavi(request):
     data = request.GET.get('data', None)
     asset = request.GET.get('asset', None)
     location = request.GET.get('location', None)
-    
+
     try:
         data = datetime.datetime.strptime(data,"%Y/%m/%d,%H:%M:%S")
     except:
