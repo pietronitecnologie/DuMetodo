@@ -72,3 +72,7 @@ class TestAdmin(ImportExportModelAdmin):
 class CheckAdmin(ImportExportModelAdmin):
     list_display = ["nome", 'descrizione', "id"]
     readonly_fields = ('id',)
+
+@admin.register(Reclami)
+class ReclamiAdmin(ImportExportModelAdmin):
+    list_display = ["ordine", 'articolo', "codice", "reparto"]

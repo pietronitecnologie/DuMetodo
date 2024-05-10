@@ -162,6 +162,14 @@ class Tracciabilita(models.Model):
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
 
+class Reclami(models.Model):
+    codice = models.CharField(_("Identificativo"), max_length=50)
+    articolo = models.CharField(_("Articolo"), max_length=50)
+    ordine = models.CharField(_("Ordine"), max_length=50)
+    data =  models.DateTimeField(_("Data"), auto_now=True, auto_now_add=False)
+    reparto = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.DO_NOTHING, null=True)
+    note = models.TextField(_("Note"), null=True, blank=True)
+    file = models.FileField(_("File"), upload_to="media/Reclami", max_length=100)
 
 class ControlloQlta(models.Model):
     ordine = models.CharField(_("Ordine/Stock"), max_length=50, blank=True, null=True)
