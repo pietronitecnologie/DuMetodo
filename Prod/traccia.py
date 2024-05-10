@@ -582,13 +582,17 @@ def genCodiceBatteria(request):
 def insertTracciaCavi(request):
     ordine = request.GET.get('ordine', None)
     lottoCavo = request.GET.get('lottoCavo', 'None')
-    codiceCavo = request.GET.get('codiceCavo', '---')
+    codiceCavo = request.GET.get('prodotto', '---')
     misura = request.GET.get('misura', None)
     data = request.GET.get('data', None)
     asset = request.GET.get('asset', None)
     location = request.GET.get('location', None)
+    
+    try:
+        data = datetime.datetime.strptime(data,"%Y/%m/%d,%H:%M:%S")
+    except:
+        data = datetime.datetime.strptime(data,"%Y/%m/%d")
 
-    data = datetime.datetime.strptime(data,"%Y/%m/%d")
     anno = str(data.year)
     #GET ASSET
     a = Asset.objects.get(code = asset)
