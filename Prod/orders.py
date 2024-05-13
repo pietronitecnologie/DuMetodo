@@ -157,7 +157,7 @@ def vwloadOrders(request):
     
     
     files = request.FILES.getlist('files', None)
-    print(files)
+
     if files:
         data = parseOrderFromFiles(files)
         for d in data:

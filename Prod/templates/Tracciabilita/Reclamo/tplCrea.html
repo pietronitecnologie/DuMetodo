@@ -1,0 +1,66 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+    <div class="container-sm p-2">
+        <div class="row">
+            <div class="col shadow-sm p-3 mb-5 bg-body-tertiary rounded noPrint">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="rif" class="form-label">Identificativo</label>
+                        <input type="text" class="form-control" id="rif" aria-describedby="rifHelp" name='rif' required>
+                        <div id="rifHelp" class="form-text">Identificativo del reclamo.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="ordine" class="form-label">Ordine</label>
+                        <input type="text" class="form-control" id="ordine" aria-describedby="ordineHelp" name='ordine' required>
+                        <div id="ordineHelp" class="form-text">Inserisci un numero di ordine</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="codiceProdotto" class="form-label">Codice prodotto</label>
+                        <input type="text" class="form-control" id="codiceProdotto" aria-describedby="prodottoHelp" name='codiceProdotto' required>
+                        <div id="prodottoHelp" class="form-text">Inserisci il codice del prodotto.</div>
+                    </div>
+
+                    <div class="mb-3 form-floating">
+                        <input type="text" class="form-control" id="location" name="location" list="reparti" required>
+                        <label for="location" class="form-label ms-2">Reparto</label>
+                        <datalist id="reparti">
+                            {% for l in locations %}
+                            <option value="{{l.path.code}}">{{l.area}}</option>
+                            {% endfor %}
+                        </datalist>  
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="data" class="form-label">Data del Reclamo</label>
+                        <input type="date" class="form-control" id="data" name ="data" value="{{now|date:"Y-m-d"}}">
+                    </div>                    
+                
+                    <div class="mb-3">
+                        <label for="note" class="form-label">Note</label>
+                        <textarea type="text" class="form-control" id="note" name ="note"></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="file" class="form-label">file</label>
+                        <input type="file" class="form-control" id="file" name ="file">
+                    </div>                    
+                
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+{% endblock  %}
+
+{% block footer %}{% endblock  %}

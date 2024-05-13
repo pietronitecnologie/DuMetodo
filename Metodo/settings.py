@@ -131,9 +131,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/login/'
 
+MEDIA_DIR= os.path.join(BASE_DIR, 'Metodo/media/')
 MEDIA_ROOT = os.path.join(BASE_DIR, 'Metodo/media/')
-
-MEDIA_ROOT_URL = '/media/'
+MEDIA_URL = '/media/'
 
 LOGGING = {
     'version': 1,

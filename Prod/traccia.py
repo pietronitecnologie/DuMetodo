@@ -1,8 +1,9 @@
+from pickle import FALSE
 from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Check, Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
+from .models import Check, Reclami, Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
 from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
@@ -624,3 +625,72 @@ def insertTracciaCavi(request):
             'traccia': t
             }
     return render(request, template_name='Tracciabilita/Cavi/uxReply.html', context=context)
+
+@user_passes_test(isGeko)
+@login_required
+def vwCreaReclamo(request):
+    if request.method == "POST":
+        ref = request.POST.get('rif', False)
+        codiceProdotto = request.POST.get('codiceProdotto', False)
+        ordine = request.POST.get('ordine', False)
+        location = request.POST.get('location', False)
+        data = request.POST.get('data', False)
+        note = request.POST.get('note', False)
+        file = request.FILES.get('file',False)
+
+        l = Location.objects.get(path__code = location)
+        reclamo = Reclami(codice = ref, articolo = codiceProdotto, ordine = ordine, data=data, reparto = l, note = note, file = file)
+        reclamo.save()
+
+        locations = Location.objects.all()
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Crea Reclamo',
+            'now': datetime.datetime.now(),
+            'locations': locations,
+        }
+
+    if request.method == "GET":
+        locations = Location.objects.all()
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Crea Reclamo',
+            'now': datetime.datetime.now(),
+            'locations': locations,
+        }
+
+    return render(request, template_name='Tracciabilita/Reclamo/tplCrea.html', context=context)  
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
+def vwListaReclamo(request):
+    articolo = request.GET.get('codiceProdotto',False)
+    ordine = request.GET.get('ordine',False)
+    rif = request.GET.get('rif', False)
+    dataFrom = request.GET.get("dataFrom", datetime.datetime.today()-datetime.timedelta(days=30))
+    dataTo = request.GET.get("dataTo", datetime.datetime.today())
+    
+    reclami = Reclami.objects
+    
+    if articolo:
+        reclami = reclami.filter(articolo__contains=articolo)
+    if ordine:
+        reclami = reclami.filter(ordine__contains = ordine)
+    if rif:
+        reclami = reclami.filter(codice__contains = rif)
+
+    reclami = reclami.filter(data__range=[dataFrom,dataTo])
+    
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Lista Reclami',
+        'reclami':reclami,
+        'dataFrom':dataFrom,
+        'dataTo':dataTo
+        }
+    
+    return render(request, template_name='Tracciabilita/Reclamo/tplLista.html', context=context)
