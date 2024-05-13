@@ -1,0 +1,53 @@
+{% load custom_filters %}
+<div class="card shadow m-2">
+  <div class="card-header">
+    <h6 class="card-title ps-2 ">Guadagno per Area</h6>
+  </div>
+  <div class="card-body">
+
+    <div class="card shadow m-2" style="width: 38rem;">
+      <canvas id="ChartProduzione"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const ctx = document.getElementById('ChartProduzione');
+  new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: {{xAxis|safe}},
+        datasets: [
+        {
+          label: 'Prezzo Area Pulsanti',
+          data: {{nyAxis|get:'Area Pulsanti'}},
+          order:1
+        },
+        {
+          label: 'Prezzo Area Cavi',
+          data: {{nyAxis|get:'Area Cavi'}},
+          order:2
+        },
+        {
+          label: 'Prezzo Area Conto Lavoro',
+          data: {{nyAxis|get:'Area Conto Lavoro'}},
+          order:3
+        },
+        {
+          label: 'Prezzo Other',
+          data: {{nyAxis|get:'Other'}},
+          order:3
+        }
+        ]
+      },
+      options: {
+        scales: {
+          y: {
+            beginAtZero: true
+          }
+        }
+      }
+    });
+
+</script>

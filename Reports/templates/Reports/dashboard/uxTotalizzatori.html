@@ -1,0 +1,40 @@
+{% load custom_filters %}
+
+<div class="card shadow m-2" style="width: 18rem;">
+    <div class="card-header">
+      <h6 class="card-title ps-2 ">Totalizzatori</h6>
+    </div>
+    <div class="card-body">
+      <ul class="list-group small">
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+        Workorders
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noWO }}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          WO Pianificati/Eseguiti
+          <span class="badge bg-primary me-1 p-1">{{tplStats.rWO|percentage}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Controlli Qualita
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noQlta}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Tracciature
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noTrcc}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Numero Commesse
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Numero Ore
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noOre}}</span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          Numero Articoli
+          <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+  

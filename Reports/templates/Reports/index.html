@@ -11,133 +11,29 @@
   <form method="GET" class="form-control mb-2 mt-2" action="/REPORTS/main">
     <div class="row">
       <div class="col mb-3 form-floating">
-          <input type="date" class="form-control" id="dtFrom" name="dtFrom">
+          <input type="date" class="form-control" id="dtFrom" name="dtFrom" value="{{dtF}}">
           <label for="dtFrom" class="form-label ms-2">Data Inizio Report</label>
       </div>
       <div class="col mb-3 form-floating">
-          <input type="date" class="form-control" id="dtTo" name="dtTo">
+          <input type="date" class="form-control" id="dtTo" name="dtTo"  value="{{dtT}}">
           <label for="dtTo" class="form-label ms-2">Data Fine Report</label>
       </div>
    </div>
-   <button type="submit" class="btn btn-primary">Filtra</button>
+   <div class="row">
+    <div class="col"> <button type="submit" class="btn btn-primary">Filtra</button> </div> 
+    <div class="col"> <a class="btn btn-success btn-sm">Genera Report</a> </div>
+   </div>
   </form>
   <div class="container-fluid d-flex" id="reportsStats">
-    
-    <div class="card shadow m-2" style="width: 18rem;">
-      <div class="card-header">
-        <h6 class="card-title ps-2 ">Totalizzatori</h6>
-      </div>
-      <div class="card-body">
-        <ul class="list-group small">
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-          Workorders
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noWO }}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            WO Pianificati/Eseguiti
-            <span class="badge bg-primary me-1 p-1">{{tplStats.rWO|percentage}}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            Controlli Qualita
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noQlta}}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            Tracciature
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noTrcc}}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            Numero Commesse
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            Numero Ore
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noOre}}</span>
-          </li>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            Numero Articoli
-            <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
-          </li>
-        </ul>
-      </div>
-    </div>
-    
-    <div class="card shadow m-2" style="width: 38rem;">
-      <div class="card-header">
-        <h6 class="card-title ps-2 ">Reparti</h6>
-      </div>
-      <div class="card-body">
-        
-        <table class="table small">
-          <thead>
-            <th>Reparto</th>
-            <th>Ore</th>
-            <th>Pezzi</th>
-            <th>Pezzi Ora</th>
-          </thead>
 
-          {% for area in tplStats.Areas%}
-          <tr>
-            <td>{{area.location}}</td>
-            <td>{{area.locationT|toHours}}</td>
-            <td>{{area.locationN}}</td>
-            <td>
-              {% with hours=area.locationT|toHours %}
-              {{area.locationN|divide:hours}}
-              {% endwith %}
-            </td>
-          </tr>
-          {% endfor %}
-        </table>
-      </div>
-    </div>
-
-    <div class="card shadow m-2" style="width: 38rem;">
-      <canvas id="ChartProduzione"></canvas>
-    </div>
+    <div class="" hx-get="uxTotalizzatori?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
+    <div class="" hx-get="uxAree?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
+    <div class="" hx-get="uxChart?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
   </div>
 
 {% endblock %}
 
 {% block script %}
 
-<script>
-    const ctx = document.getElementById('ChartProduzione');
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: {{xAxis|safe}},
-          datasets: [
-          {
-            label: 'Prezzo Area Pulsanti',
-            data: {{nyAxis|get:'Area Pulsanti'}},
-            order:1
-          },
-          {
-            label: 'Prezzo Area Cavi',
-            data: {{nyAxis|get:'Area Cavi'}},
-            order:2
-          },
-          {
-            label: 'Prezzo Area Conto Lavoro',
-            data: {{nyAxis|get:'Area Conto Lavoro'}},
-            order:3
-          },
-          {
-            label: 'Prezzo Other',
-            data: {{nyAxis|get:'Other'}},
-            order:3
-          }
-          ]
-        },
-        options: {
-          scales: {
-            y: {
-              beginAtZero: true
-            }
-          }
-        }
-      });
-
-  </script>
 
 {% endblock %}

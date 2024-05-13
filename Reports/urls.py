@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import dashboard
 
 urlpatterns = [
     path('', views.index, name="index"),
@@ -9,5 +10,8 @@ urlpatterns = [
     path('statistiche', views.statistiche,name="statistiche"),
     path('produzione', views.produzione,name="produzione"),
     path('ricerca', views.ricerca,name="ricerca"),
-    path('timbrature', views.timbrature, name="timbrature")
+    path('timbrature', views.timbrature, name="timbrature"),
+    path('uxTotalizzatori', dashboard.vwTotalizzatori, name="totalizzatori"),
+    path('uxAree', dashboard.vwAree, name="Aree"),
+    path('uxChart', dashboard.vwChart, name="Chart")
 ]
