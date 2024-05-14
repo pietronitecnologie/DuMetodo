@@ -1,0 +1,226 @@
+from urllib.request import HTTPDefaultErrorHandler
+from Prod.templatetags.custom_filters import toHours
+import xlsxwriter
+import io
+from django.shortcuts import render
+from Plan.models import WorkOrder
+from Timbratura.models import Timbratura
+from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
+from django.db.models import Max
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.db.models import F, Subquery, OuterRef, Sum, Count, Q
+from django.db.models.functions import ExtractWeek
+import datetime
+
+
+def productionReport(dF,dT):
+    output = io.BytesIO()
+
+    # Create an new Excel file and add a worksheet.
+    workbook = xlsxwriter.Workbook(output)
+    worksheet = workbook.add_worksheet()
+    worksheet.hide_gridlines(2)
+
+    #title
+    fTitle = workbook.add_format()
+    fTitle.set_font_size(32)
+    fTitle.set_font_color('white')
+    fTitle.set_bg_color('black')
+    fTitle.set_align('center')
+    fTitle.set_align('vcenter')
+    worksheet.merge_range('A1:F1', 'Geko srl', fTitle)
+
+    #subtitle
+    fSTitle = workbook.add_format()
+    fSTitle.set_font_size(20)
+    fSTitle.set_font_color('white')
+    fSTitle.set_bg_color('black')
+    fSTitle.set_align('left')
+    fSTitle.set_align('vcenter')
+    worksheet.merge_range('G1:M1', 'Metodo Report', fSTitle)
+
+
+    #data
+    fHeader = workbook.add_format()
+    fHeader.set_bold()
+    worksheet.merge_range('A3:B3', 'Data Inizio', fHeader)
+    worksheet.merge_range('A4:B4', 'Data Fine', fHeader)
+    worksheet.write('C3',f'{dF}')
+    worksheet.write('C4',f'{dT}')
+
+    #note
+    fNote = workbook.add_format({'align': 'left'})
+    fNote.set_border(1)
+    fNote.set_align('top')
+    worksheet.merge_range('H3:M5', 'Report di produzione. Generazione atuomatica da Metodo.', fNote)
+    worksheet.write('H2','Note',fHeader)
+
+    #section
+    fSection = workbook.add_format()
+    fSection.set_font_size(18)
+    fSection.set_bold()
+    fSection.set_bottom(1)
+    fSection.set_align('center')
+    worksheet.merge_range('A7:M7', 'Totalizzatori', fSection)
+
+    #tabella
+    worksheet.write('A9','Asset',fHeader)
+    worksheet.write('E9','Totale',fHeader)
+
+    #dati
+    fDati = workbook.add_format()
+    fDati.set_font_size(10)
+
+    #numeri
+    fNumeri = workbook.add_format()
+    fNumeri.set_num_format('#,##00.00')
+
+    #prendo dati totalizzatori
+    stats = getTotalizzatori(dtF=dF, dtT=dT)
+
+    worksheet.write('A10','Ordini di Lavoro',fDati)
+    worksheet.write('A11','OdL Eseguiti/Pianificati',fDati)
+    worksheet.write('A12','Controlli Qualita',fDati)
+    worksheet.write('A13','Tracciature',fDati)
+    worksheet.write('A14','Articoli',fDati)
+    worksheet.write('A15','Ore',fDati)
+    worksheet.write('A16','Commesse',fDati)
+
+    worksheet.write_number('E10',float(stats['noWO']),fNumeri)
+    worksheet.write_number('E11',float(stats['rWO']),fNumeri)
+    worksheet.write_number('E12',float(stats['noQlta']),fNumeri)
+    worksheet.write_number('E13',float(stats['noTrcc']),fNumeri)
+    worksheet.write_number('E14',float(stats['noArt']),fNumeri)
+    worksheet.write_number('E15',float(stats['noOre']),fNumeri)
+    worksheet.write_number('E16',float(stats['noOrd']),fNumeri)
+
+    #aree
+    worksheet.merge_range('A18:M18', 'Aree', fSection)
+    stats = getAree(dtF=dF, dtT=dT)
+
+    worksheet.write(f'A20',f"Area",fHeader)
+    worksheet.write(f'E20',f"Ore",fHeader)
+    worksheet.write(f'F20',f"Pezzi",fHeader)
+    worksheet.write(f'G20',f"PezziOra",fHeader)
+
+    n = 21
+    ni = n
+    for area in stats['Areas']:
+        worksheet.write(f'A{n}',f"{area['location']}",fDati)
+        worksheet.write_number(f'E{n}',float(area['locationT']),fDati)
+        worksheet.write_number(f'F{n}',float(area['locationN']),fDati)
+        worksheet.write(f'G{n}',f"=F{n}/E{n}",fDati)
+        n += 1
+    nf = n
+    
+    #somme
+    worksheet.write(f'E{nf}',f"=SUM(E{ni}:E{nf-1})",fHeader)
+    worksheet.write(f'F{nf}',f"=SUM(F{ni}:F{nf-1})",fHeader)
+    
+    #ko
+    n = nf+2
+    ko = getTopKo(dtF=dF,dtT=dT)
+
+
+
+    workbook.close()
+
+    output.seek(0)
+    
+    return output
+
+
+def getTotalizzatori(dtF,dtT):
+    tplStats = {}
+
+    # Workorders
+    woCreated = WorkOrder.objects.filter(date_created__range = [dtF,dtT])
+    woClosed = WorkOrder.objects.filter(date_close__range = [dtF,dtT])
+    
+    tplStats['noWO']=len(woCreated) 
+    tplStats['rWO']=len(woClosed)/len(woCreated)
+
+    # Controllo Qualita
+    qlta = ControlloQlta.objects.filter(data_inserimento__range = [dtF,dtT] )
+
+    # Tracciabilita
+    trcc = Tracciabilita.objects.filter(data_inserimento__range = [dtF,dtT])
+
+
+    tplStats['noQlta']=qlta.count() 
+    tplStats['noTrcc']=trcc.count()
+
+    # ordini e qta articoli per ordine.
+    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+        .annotate(totale = Sum('linee__qta'))
+    
+    # tutte le ore
+    nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
+                    .aggregate(time_spent = Sum('duration'))
+        )
+    nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
+
+    # tutti gli articoli
+    nArt = ord.aggregate(Sum('totale'))
+    
+    tplStats['noArt']=nArt['totale__sum']
+    tplStats['noOre']=nOre 
+    tplStats['noOrd']=ord.count()
+
+    return tplStats
+
+
+def getAree(dtF,dtT):
+    tplStats = {}
+
+     # timbratura per ogni area
+    tArea = (Timbratura.objects
+                    .filter(date__range = [dtF,dtT])
+                    .values('location__area')
+                    .annotate(time_spent = Sum('duration'))
+                    .values('location__area', 'time_spent')
+                    .order_by('location__area')
+        )
+
+    # Articoli per ogni area
+    anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
+        
+    nArea = (Ordine.objects
+                .filter(data_consegna__range = [dtF,dtT])
+                .values("linee__articolo")
+                .annotate(location = Subquery(anag))
+                .values("location")
+                .annotate(totale = Sum("linee__qta"))
+    )
+
+    combined_data = []
+
+    # Processing Areas
+    for t_entry in tArea:
+        area_name = t_entry['location__area']
+        time_spent = t_entry['time_spent']
+        combined_entry = {
+            'location': area_name,
+            'locationT': toHours(time_spent),
+            'locationN': 0
+        }
+        # Find corresponding nArea entry
+        for n_entry in nArea:
+            if n_entry['location'] == area_name:
+                total = n_entry['totale']
+                combined_entry['locationN'] = total
+        
+        combined_data.append(combined_entry)
+        
+
+    
+    tplStats['tArea']=tArea
+    tplStats['Areas']=combined_data
+
+    return tplStats
+
+def getTopKo(dtF,dtT):
+    ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
+    topCodice = ctr.filter(~Q(ko=0)).values('codiceProdotto').annotate(totale=Count('ordine')).order_by('-totale')
+    topCheck = ctr.filter(~Q(ko=0)).values('check_rif__nome').annotate(totale=Count('ordine')).order_by('-totale')
+    return {'topCodice':topCodice[:10], 'topCheck':topCheck[:10]}

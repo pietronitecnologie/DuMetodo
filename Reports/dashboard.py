@@ -1,12 +1,11 @@
-from django.shortcuts import render, redirect
-import xlsxwriter
-from Plan.models import Resource, WorkOrder
+from django.shortcuts import render
+from Plan.models import WorkOrder
 from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count
-from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
+from django.db.models import F, Subquery, OuterRef, Sum
+from django.db.models.functions import ExtractWeek
 import datetime
 
 def isGeko(user):

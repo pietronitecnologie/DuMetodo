@@ -1,4 +1,3 @@
-from re import X
 from django.shortcuts import render, redirect
 from .gekosas import consegneAltro, consegneContoLavoro, consegneMontaggio, consegneSciolti, consegneSchindler, suddivisioneTotale, statisticheTotale, syncOrdini, statisticheDiProduzione, getCustomQuery
 import xlsxwriter
@@ -7,6 +6,7 @@ from datetime import datetime
 from Plan.models import Resource, WorkOrder
 from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
+from Reports.report import productionReport
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count
@@ -22,6 +22,19 @@ def index(request):
     strDtf = datetime.datetime.today() - datetime.timedelta(days=30)
     dtF = request.GET.get("dtFrom", strDtf.strftime("%Y-%m-%d"))
     dtT = request.GET.get("dtTo", datetime.datetime.today().strftime("%Y-%m-%d"))
+
+    export = request.GET.get('export', False)
+
+    if export:
+        output = productionReport(dtF,dtT)
+        filename = f"GekoSrl_Metodo_ProductionReport_{dtF}_{dtT}.xlsx"
+        response = HttpResponse(
+            output,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            )
+        response['Content-Disposition'] = f"attachment; filename={filename}"
+        
+        return response
 
     context = {
         "site": "Metodo",
