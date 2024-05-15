@@ -1,7 +1,8 @@
 from django.shortcuts import render
 from Plan.models import WorkOrder
+from Prod.admin import LineaAdmin
 from Timbratura.models import Timbratura
-from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
+from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import F, Subquery, OuterRef, Sum
@@ -36,10 +37,9 @@ def vwTotalizzatori(request):
     tplStats['noQlta']=qlta.count() 
     tplStats['noTrcc']=trcc.count()
 
-    # ordini e qta articoli per ordine.
+    # ordini consegnati
     ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
-        .annotate(totale = Sum('linee__qta'))
-    
+       
     # tutte le ore
     nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
                     .aggregate(time_spent = Sum('duration'))
@@ -47,9 +47,12 @@ def vwTotalizzatori(request):
     nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
 
     # tutti gli articoli
-    nArt = ord.aggregate(Sum('totale'))
+    ordList = ord.values_list('rif_ordine',flat=True)
+    nArt = Linea.objects.filter(rif_ordine__in = ordList).aggregate(Sum('qta'))
     
-    tplStats['noArt']=nArt['totale__sum']
+
+
+    tplStats['noArt']=nArt['qta__sum']
     tplStats['noOre']=nOre 
     tplStats['noOrd']=ord.count()
 
@@ -62,7 +65,6 @@ def vwTotalizzatori(request):
         }
 
     return render(request, "Reports/dashboard/uxTotalizzatori.html", context)
-
 
 @user_passes_test(isGeko)
 @login_required
@@ -83,16 +85,17 @@ def vwAree(request):
         )
 
     # Articoli per ogni area
-    anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
-        
-    nArea = (Ordine.objects
-                .filter(data_consegna__range = [dtF,dtT])
-                .values("linee__articolo")
-                .annotate(location = Subquery(anag))
-                .values("location")
-                .annotate(totale = Sum("linee__qta"))
+    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
+    
+    orderList = Ordine.objects.filter(data_consegna__range = [dtF,dtT]).values_list('rif_ordine',flat=True)
+    nArea = (
+            Linea.objects
+            .filter(rif_ordine__in=orderList)
+            #.values('articolo')
+            .annotate(location = Subquery(anag))
+            .values('location')
+            .annotate(totale = Sum('qta'))
     )
-
     combined_data = []
 
     # Processing Areas
@@ -128,8 +131,6 @@ def vwAree(request):
 
     return render(request, "Reports/dashboard/uxAree.html", context)
 
-
-
 @user_passes_test(isGeko)
 @login_required
 def vwChart(request):
@@ -137,23 +138,26 @@ def vwChart(request):
     dtT = request.GET.get("dtTo", datetime.datetime.today())
     
     # Articoli per ogni area
-    anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
+    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
 
 
     # oggetti giornalieri
-    anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('linee__articolo')).values('prezzo')
-    )
-    dataChart = (Ordine.objects
-            .filter(data_consegna__range = [dtF,dtT])
-            .values("linee__articolo")
+    anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('articolo')).values('prezzo'))
+
+    ordList = Ordine.objects.filter(data_consegna__range = [dtF,dtT]).values_list('rif_ordine',flat=True)
+    ordCons = Ordine.objects.filter(data_consegna__range = [dtF,dtT], rif_ordine=OuterRef('rif_ordine')).values('data_consegna')
+    dataChart = (Linea.objects
+            .filter(rif_ordine__in = ordList)
+            .annotate(data_consegna=Subquery(ordCons))
+            .values("articolo")
             .annotate(
                 location = Subquery(anag),
                 week = ExtractWeek('data_consegna'),
                 )
             .values("location", "week")
-            .annotate(totale = Sum(Subquery(anaPrice) * F('linee__qta')))
+            .annotate(totale = Sum(Subquery(anaPrice) * F('qta')))
             .values('location', 'week', 'totale')
-            #.annotate(totale = Sum("linee__qta"))
+            
     )
 
     lenXAxis = {}
