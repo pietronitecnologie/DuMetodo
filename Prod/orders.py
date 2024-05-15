@@ -360,8 +360,6 @@ def scImporthOrderByMail():
 
     return
 
-
-
 def scSyncOrders():
     item, created = Configuration.objects.get_or_create(chiave="IDX_SYNC")
     if created:
