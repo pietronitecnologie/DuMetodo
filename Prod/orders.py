@@ -1,7 +1,7 @@
 from http.client import TEMPORARY_REDIRECT
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum, Q, Count
+from django.db.models import Sum, Q, Count, OuterRef, Subquery
 import zipfile
 import os
 import datetime
@@ -57,16 +57,19 @@ def vwListaOrdini(request):
         if rif: 
             ordini = ordini.filter(rif_ordine__contains = rif)
 
-        if articolo: 
-            ordini = ordini.filter(linee__articolo__contains = articolo)
+        if articolo:
+            ordArt = Linea.objects.filter(articolo__contains=articolo).values_list('rif_ordine', flat=True) 
+            ordini = ordini.filter(rif_ordine__in =ordArt)
     
         if dtsFrom and dtsTo:
             ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
 
         if dtcFrom and dtcTo:
             ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
-
-        ordini = ordini.annotate(totale = Sum('linee__qta'))
+        
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine')).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+            
+        ordini = ordini.annotate(totale = Subquery(lineeSum))
         
     else:
         ordini = []
@@ -126,13 +129,14 @@ def vwOrdine(request):
     if rif:
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__contains = rif.lstrip('0'), rif_ordine__anno = anno, rif_ordine__appendice = appendice, rif_ordine__serie =serie)
-
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         ctrQta = ControlloQlta.objects.filter(ordine__contains = rif.lstrip('0'))
 
     else:
         ordine = {}
         tracce = []
         ctrQta = []
+        linee = []
 
     context = {
         'site': 'METODO',
@@ -141,6 +145,7 @@ def vwOrdine(request):
         'ordine': ordine,
         'tracce': tracce,
         'qlta': ctrQta,
+        'linee': linee,
     }
 
     print = request.GET.get("print", None)
@@ -199,12 +204,16 @@ def setOrdine(request):
     return render(request, template_name='Ordini/uxReply.html', context=context)
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
+    #creo linea
     try:
-        l = Linea.objects.get(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+        l = Linea.objects.get(rif_ordine=ordine, data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
     except:
-        l = Linea(articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+        l = Linea(rif_ordine=ordine,data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
         l.save()
+
+    #creo ordine
     try:
+        #prendo l' ordine in base alla sua appendice.
         ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
         for o in ords:
             if o.appendice == '' or o.appendice == '0' or o.appendice == None:
@@ -213,18 +222,13 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             else:
                 ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
                 
-    
-        #if ord.stato != "CON":
+
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
-        #ord.anno = anno.strip()
         ord.stato = stato
-        ord.linee.add(l)
         ord.save()
     except:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
-        ord.save()
-        ord.linee.add(l)
         ord.save()
     return
 

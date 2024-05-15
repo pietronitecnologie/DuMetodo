@@ -49,6 +49,10 @@ LIST_TIPO = (
 
 
 class Linea(models.Model):
+    data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
+    rif_ordine = models.CharField(_("Riferimento"), max_length=50, null=True, blank=True)
+    anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
+    appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
     articolo = models.CharField(_("Articolo"), max_length=50)
     qta = models.FloatField(_("Quantita"))
     prezzo_ea = models.CharField(_("Prezzo"), max_length=10, null=True, blank=True)
@@ -123,7 +127,6 @@ class File(models.Model):
         return reverse("File_detail", kwargs={"pk": self.pk})
     
 class Ordine(models.Model):
-    linee = models.ManyToManyField("Prod.Linea", verbose_name=_("Linee"), blank = True)
     data_consegna = models.DateField(_("Data Consegna"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=True, auto_now_add=False)
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)

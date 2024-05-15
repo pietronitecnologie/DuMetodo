@@ -320,15 +320,15 @@ def vwListaTracce(request):
     if ordine:
         traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
-    dataFrom = request.POST.get('dataFrom', None)
-    dataTo = request.POST.get('dataTo', None)
-    if dataFrom and dataTo:
-        traces = traces.filter(data__range = [dataFrom,dataTo])
+    dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+    dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
+    traces = traces.filter(data__range = [dataFrom,dataTo])
+
 
     dataIFrom = request.POST.get('dataInserimentoFrom', None)
     dataITo = request.POST.get('dataInserimentoTo', None)
     if dataIFrom and dataITo:
-        traces = traces.filter(data__range = [dataIFrom,dataITo])
+        traces = traces.filter(data_inserimento__range = [dataIFrom,dataITo])
 
     if request.GET.get("export"):
 
@@ -472,15 +472,14 @@ def vwListCavi(request):
     if ordine:
         traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
-    dataFrom = request.POST.get('dataFrom', None)
-    dataTo = request.POST.get('dataTo', None)
-    if dataFrom and dataTo:
-        traces = traces.filter(data__range = [dataFrom,dataTo])
+    dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+    dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
+    traces = traces.filter(data__range = [dataFrom,dataTo])
 
-    dataIFrom = request.POST.get('dataInserimentoFrom', None)
-    dataITo = request.POST.get('dataInserimentoTo', None)
+    dataIFrom = request.POST.get('dataInserimentoFrom', False)
+    dataITo = request.POST.get('dataInserimentoTo', False)
     if dataIFrom and dataITo:
-        traces = traces.filter(data__range = [dataIFrom,dataITo])
+        traces = traces.filter(data_inserimento__range = [dataIFrom,dataITo])
 
     if request.GET.get("export"):
 

@@ -27,14 +27,13 @@ class FileAdmin(ImportExportModelAdmin):
     
 @admin.register(Linea)
 class LineaAdmin(ImportExportModelAdmin):
-    list_display = ["articolo", "variante", "qta", "prezzo_ea"]
-    search_fields =  ["articolo", "variante"]
+    list_display = ["rif_ordine", "anno", "serie", "articolo", "variante", "qta", "prezzo_ea"]
+    search_fields =  ["rif_ordine", "anno", "serie", "articolo", "variante"]
 
 @admin.register(Ordine)
 class OrdineAdmin(ImportExportModelAdmin):
     list_display = ["rif_ordine", "serie", "appendice", "data_inserimento", "data_scadenza", "data_consegna", "anno"]
     search_fields =  ["rif_ordine", "data_scadenza", "serie", "appendice"]
-    autocomplete_fields = ('linee',)
 
 @admin.register(Configuration)
 class ConfigurationAdmin(ImportExportModelAdmin):

@@ -58,7 +58,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for linea in ordine.linee.all%}
+                    {% for linea in linee%}
                     <tr class="">
                         <td>{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
@@ -71,7 +71,7 @@
                 </tbody>
             </table>
         </div>
-        
+
         <div class="container mt-5">
             <h6 class="small mb-0">Tracciabilità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
