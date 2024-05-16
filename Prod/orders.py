@@ -206,6 +206,8 @@ def setOrdine(request):
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     #creo linea
     lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+    if not lineaExists:
+        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
     if lineaExists:
         ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
         for l in ll:
