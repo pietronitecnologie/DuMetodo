@@ -87,11 +87,10 @@ def vwAree(request):
     # Articoli per ogni area
     anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
     
-    orderList = Ordine.objects.filter(data_consegna__range = [dtF,dtT]).values_list('rif_ordine',flat=True)
+    orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
     nArea = (
             Linea.objects
             .filter(rif_ordine__in=orderList)
-            #.values('articolo')
             .annotate(location = Subquery(anag))
             .values('location')
             .annotate(totale = Sum('qta'))
@@ -144,8 +143,8 @@ def vwChart(request):
     # oggetti giornalieri
     anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('articolo')).values('prezzo'))
 
-    ordList = Ordine.objects.filter(data_consegna__range = [dtF,dtT]).values_list('rif_ordine',flat=True)
-    ordCons = Ordine.objects.filter(data_consegna__range = [dtF,dtT], rif_ordine=OuterRef('rif_ordine')).values('data_consegna')
+    ordList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
+    ordCons = Ordine.objects.filter(rif_ordine=OuterRef('rif_ordine')).values('data_consegna')
     dataChart = (Linea.objects
             .filter(rif_ordine__in = ordList)
             .annotate(data_consegna=Subquery(ordCons))

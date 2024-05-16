@@ -205,14 +205,22 @@ def setOrdine(request):
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     #creo linea
-    try:
-        l = Linea.objects.get(rif_ordine=ordine, data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
-    except:
+    lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+    if lineaExists:
+        ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
+        for l in ll:
+            if l.data_scadenza != data_scadenza:
+                data_scadenza=data_scadenza
+                l.save()
+
+    if not lineaExists:
         l = Linea(rif_ordine=ordine,data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
         l.save()
 
     #creo ordine
-    try:
+    ordExists = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie).exists()
+    
+    if ordExists:
         #prendo l' ordine in base alla sua appendice.
         ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
         for o in ords:
@@ -227,9 +235,11 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         ord.data_scadenza = data_scadenza
         ord.stato = stato
         ord.save()
-    except:
+    
+    if not ordExists:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
         ord.save()
+    
     return
 
 def parseOrderFromFiles(files):
@@ -260,7 +270,11 @@ def scFetchOrderByMail():
     user = Configuration.objects.get(chiave="EMAIL_ORDINI_USER")
     password = Configuration.objects.get(chiave="EMAIL_ORDINI_PASSWORD")
     server = Configuration.objects.get(chiave="EMAIL_SERVER")
- 
+    
+    lastMessageIdIstance, created = Configuration.objects.get_or_create(chiave="ID_EMAIL")
+    lastMessageId = int(lastMessageIdIstance.valore)
+
+
     client = imapclient.IMAPClient(server.valore, use_uid=True)
     client.login(user.valore, password.valore)
     client.select_folder('INBOX')
@@ -270,9 +284,15 @@ def scFetchOrderByMail():
 
     # Search for emails with attachments
     messages = client.search(['NOT DELETED', 'HAS ATTACHMENT'])
-    
 
-    for msgid, data in client.fetch(messages, ['RFC822', 'INTERNALDATE']).items():
+    if lastMessageId > len(messages):
+        lastMessageId = 0
+
+    messages = [msgid for msgid in messages if int(msgid) > lastMessageId]
+
+    batch = messages[:50]
+
+    for msgid, data in client.fetch(batch, ['RFC822', 'INTERNALDATE']).items():
         email_message = message_from_bytes(data[b'RFC822'])
         internal_date = data[b'INTERNALDATE']
         
@@ -297,28 +317,25 @@ def scFetchOrderByMail():
                             # Extract the contents into a directory named 'extracts'
                             with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
                                 zip_ref.extractall(extract_dir)
-                        
-                        if filename.lower().endswith('.ZIP'):
-                            # Extract the contents into a directory named 'extracts'
-                            with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
-                                zip_ref.extractall(extract_dir)
 
                         # Remove all PDF files from the 'extracts' directory
                         for file in os.listdir(extract_dir):
                             if file.lower().endswith('.pdf'):
                                 os.remove(os.path.join(extract_dir, file))
 
-                        # Remove all ZIP files from the 'extracts' directory
-                        for file in os.listdir(attachments_dir):
-                            if file.lower().endswith('.zip'):
-                                os.remove(attachment_path)
-
                         loggerScheduler.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
-                        # Save the processed message ID to the database
-                        ProcessedEmail.objects.create(message_id=msgid,subject= subject)
+                        
 
                     except Exception as e:
                         loggerScheduler.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                    
+                    ProcessedEmail.objects.create(message_id=msgid,subject= subject)
+
+        lastMessageId = max(lastMessageId,int(msgid))
+    
+    lastMessageIdIstance.valore = str(lastMessageId)
+    lastMessageIdIstance.save()
+
 
     # Logout and close connection
     client.logout()

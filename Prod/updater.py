@@ -2,6 +2,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from .traccia import scCreateWorkOrders
 from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
 from .migrateDb import scLoadOrderFromGeko
+from .maintenance import scMaintenance
 
 
 def scheduleShift():
@@ -11,7 +12,7 @@ def scheduleShift():
 
 def scheduleReadEmail():
     schedulerRM = BackgroundScheduler()
-    schedulerRM.add_job(scFetchOrderByMail, 'interval', hours=4)
+    schedulerRM.add_job(scFetchOrderByMail, 'interval', minutes=5)
     schedulerRM.start()
     pass
 
@@ -25,4 +26,11 @@ def scheduleSyncOrders():
     schedulerSO = BackgroundScheduler()
     schedulerSO.add_job(scSyncOrders, 'interval', minutes=10)
     schedulerSO.start()
+    pass
+
+
+def scheduleMaintenance():
+    schedulerMA = BackgroundScheduler()
+    schedulerMA.add_job(scMaintenance, 'interval', minutes=10)
+    schedulerMA.start()
     pass

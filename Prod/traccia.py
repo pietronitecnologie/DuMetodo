@@ -594,6 +594,7 @@ def insertTracciaCavi(request):
         data = datetime.datetime.strptime(data,"%Y/%m/%d")
 
     anno = str(data.year)
+
     #GET ASSET
     a = Asset.objects.get(code = asset)
 
@@ -603,22 +604,28 @@ def insertTracciaCavi(request):
     #GET ORDINE
     o, created = Ordine.objects.get_or_create(rif_ordine = ordine.zfill(7), anno = anno)
 
-    #GET ITEM
-    articolo = Configuration.objects.get(chiave = "ARTICOLO_TRACCIA_CAVI")
-    codeCavi = Configuration.objects.get(chiave = "ITEM_CODE_CAVI") 
-    extension = uuid.uuid4().hex[:6].upper()
+    #check if already inserted
+    exists = Tracciabilita.objects.filter(rif_ordine = o, data = data, chiave = codiceCavo, valore = misura)
+    
+    if not exists:
+        #GET ITEM
+        articolo = Configuration.objects.get(chiave = "ARTICOLO_TRACCIA_CAVI")
+        codeCavi = Configuration.objects.get(chiave = "ITEM_CODE_CAVI") 
+        extension = uuid.uuid4().hex[:6].upper()
 
-    code, created = Coding.objects.get_or_create(internalCode = codeCavi.valore+extension)
-    code.rawMaterialCode = lottoCavo
-    code.save()
+        code, created = Coding.objects.get_or_create(internalCode = codeCavi.valore+extension)
+        code.rawMaterialCode = lottoCavo
+        code.save()
 
-    linea, created = Linea.objects.get_or_create(articolo = articolo.valore, qta = 1, prezzo_ea = 0)
-    s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea, data_in = data)
+        linea, created = Linea.objects.get_or_create(articolo = articolo.valore, qta = 1, prezzo_ea = 0)
+        s, created = Stored_Item.objects.get_or_create(codice = code, linea = linea, data_in = data)
 
-    #CREATE TRACCIA
-    t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = codiceCavo, valore = misura, location = l, asset=a)
-    t.save()
-
+        #CREATE TRACCIA
+        t = Tracciabilita(stored_item = s, rif_ordine = o, data = data, chiave = codiceCavo, valore = misura, location = l, asset=a)
+        t.save()
+    else:
+        t = []
+        
     context = {
             'action':'insertTracciaCavi',
             'traccia': t

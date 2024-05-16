@@ -83,6 +83,57 @@ def vwConsole(request):
         console = f"Anagrafica aggioranata con {len(ll)} nuovi oggetti." 
         uxReply = True
 
+    if request.GET.get("distinctOrdine", False):
+        ords = Ordine.objects.all()
+        for o in ords:
+            if Ordine.objects.filter(rif_ordine = o.rif_ordine, anno=o.anno, serie=o.serie, appendice = o.appendice).count() > 1:
+                o.delete()
+
+        console = f"Ordini Manutenuti" 
+        uxReply = True
+
+    if request.GET.get("distinctTraccia", False):
+        trcc = Tracciabilita.objects.all()
+        for t in trcc:
+            if Tracciabilita.objects.filter(rif_ordine = t.rif_ordine, chiave=t.chiave, valore=t.valore, data=t.data).count() > 1:
+                t.delete()
+
+        console = f"Ordini Manutenuti" 
+        uxReply = True
+
+    if request.GET.get("deleteLinee", False):
+        ll = Linea.objects.all()
+        #ss = Stored_Item.objects.values_list('linea', flat=True)
+
+        for l in ll:
+            try:
+                l.delete()
+            except:
+                pass
+
+        console = f"Linee Eliminte" 
+        uxReply = True
+
+    context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Console',
+            'console': console
+        }
+    
+    if request.GET.get("deleteEmail", False):
+        ll = ProcessedEmail.objects.all()
+        #ss = Stored_Item.objects.values_list('linea', flat=True)
+
+        for l in ll:
+            try:
+                l.delete()
+            except:
+                pass
+
+        console = f"Email Eliminte" 
+        uxReply = True
+
     context = {
             'site': 'METODO',
             'app': 'Production',
@@ -93,4 +144,6 @@ def vwConsole(request):
         return render(request, template_name='Console/uxReply.html', context=context)
     else:
         return render(request, template_name='Console/tplConsole.html', context=context)
+
+
 
