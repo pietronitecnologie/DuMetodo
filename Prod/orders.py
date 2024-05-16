@@ -204,12 +204,23 @@ def setOrdine(request):
     return render(request, template_name='Ordini/uxReply.html', context=context)
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
+    fromGekosas = False
     #creo linea
     lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+    
+    #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di qyesta variante
     if not lineaExists:
         lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+        fromGekosas = True
+    
     if lineaExists:
-        ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
+        if fromGekosas:
+            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie)
+        else:
+            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
+        
+        #aggiorno eventualmente la data di scadenza. 
+        #TODO: Valutare se possono cambiare anche le qta.
         for l in ll:
             if l.data_scadenza != data_scadenza:
                 data_scadenza=data_scadenza
