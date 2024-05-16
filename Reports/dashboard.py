@@ -181,6 +181,7 @@ def vwChart(request):
         xAxis = lenXAxis[maxKey]
             
     #popolo nyAxis con le liste giuste.
+        nyAxis['Other'] = []
         for d in dataChart:
             area = d['location']
             if area == None:
