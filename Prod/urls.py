@@ -24,4 +24,5 @@ urlpatterns = [
     path('vwConsole/', vwConsole, name="Console"),
     path('creaReclamo', vwCreaReclamo, name="CreaReclamo"),
     path('listaReclamo', vwListaReclamo, name="ListaReclamo"),
+    path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),
 ]

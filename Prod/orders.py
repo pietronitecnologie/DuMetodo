@@ -298,7 +298,9 @@ def scFetchOrderByMail():
     # Search for emails with attachments
     messages = client.search(['NOT DELETED', 'HAS ATTACHMENT'])
 
-    if lastMessageId > len(messages):
+    
+
+    if lastMessageId > 500: #len(messages)
         lastMessageId = 0
 
     messages = [msgid for msgid in messages if int(msgid) > lastMessageId]
@@ -460,3 +462,23 @@ def deleteDuplicate(self):
     ords = Ordine.objects.values('rif_ordine', 'serie', 'anno', 'appendice').annotate(count = Count('rif_ordine')).filter(count__gt= 1)
     for o in ords:
         oo = Ordine.objects.filter(rif_ordine=o['rif_ordine'], serie=o['serie'], anno=o['anno'], appendice = o['appendice']).delete()
+
+def vwAttivaProduzione(request):
+    oo = []
+    dtFrom = request.GET.get('dtFrom', None)
+    dtTo = request.GET.get('dtTo', None)
+    if request.GET:
+        oo = Ordine.objects.filter(data_scadenza__range=[dtFrom,dtTo], stato = "INS")
+        for o in oo:
+            o.stato = "LAV"
+            o.save()
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Ativa Produzione',
+        'ordini': oo,
+        'dtF':dtFrom,
+        'dtT':dtTo
+    }
+    return render(request, template_name='Ordini/attivaProduzione.html', context=context)
