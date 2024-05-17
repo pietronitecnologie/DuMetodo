@@ -1,0 +1,101 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container mt-3">
+    <table class="text-center" id="ordersList" 
+    data-toggle="table"
+    data-sortable="false" 
+    data-search="true"
+    data-searchable="true">
+        <thead>
+            <tr class="small">
+                <th data-field="ordine" data-sortable="true">Ordine</th>
+                <th data-field="stato" data-sortable="true">Stato</th>
+                <th data-field="dataS" data-sortable="true">Data Scadenza</th>
+                <th data-field="dataC" data-sortable="true">Data Consegna</th>
+                <th data-field="dataI" data-sortable="true">Data Inserimento</th>
+                <th data-field="note" data-sortable="true">Note</th>
+                <th data-field="urgenza" data-sortable="true">Urgenza</th>
+                <th data-field="reparto" data-sortable="true">Reparto</th>
+                <th data-field="articoli" data-sortable="true">Articoli</th>
+                <th data-field="comandi"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in ordini %}
+            <tr class="small">
+                <td>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %} - {{o.appendice}}{%endif%}</td>
+                <td>
+                    {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
+                    {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
+                    {% if o.stato == "SPE" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
+                    {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
+                </td>
+                <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
+                <td>{{o.data_consegna|date:"d-m-Y"}}</td>
+                <td>{{o.data_inserimento|date:"d-m-Y"}}</td>
+                <td>{{o.note.count}}</td>
+                <td>{{o.get_urgenza_display}}</td>
+                <td>{{o.location.area}}</td>
+                <td>{{o.totale}}</td>
+                <td class="text-start">
+                <button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
+                    hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" hx-target="#uxModal">Apri</button>
+                    <button type="button" class="btn btn-primary btn-sm m-1" 
+                    hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
+                    hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
+                    >Lavora</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="container mt-5">
+<a class="btn btn-success" href="/PRODUZIONE/consegna?consegnaTutto=1">Consegna Tutto</a>
+</div>
+</body>
+</html>
+
+<!-- Modal Ordine -->
+<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content" id="uxModal">
+        
+      </div>
+    </div>
+</div>
+
+
+
+{% endblock  %}
+
+{% block script %}
+
+<script>
+    function delay(time) {
+        return new Promise(resolve => setTimeout(resolve, time));
+      }
+
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('page-change.bs.table', function (number, size) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+</script>
+
+{% endblock  %}
+  

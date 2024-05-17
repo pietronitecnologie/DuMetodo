@@ -11,7 +11,7 @@ import logging
 import mysql.connector
 from .models import *
 from .mailing import sendEmail
-
+from django.http import HttpResponse
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
@@ -67,7 +67,7 @@ def vwListaOrdini(request):
         if dtcFrom and dtcTo:
             ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
         
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine')).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
         
@@ -207,11 +207,15 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     fromGekosas = False
     #creo linea
     lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
-    
+    print(f"1:{lineaExists}")
+
     #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di qyesta variante
     if not lineaExists:
-        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
-        fromGekosas = True
+        if appendice == "0":
+            lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+            fromGekosas = True
+        else:
+            lineaExists = False
     
     if lineaExists:
         if fromGekosas:
@@ -232,17 +236,25 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
 
     #creo ordine
     ordExists = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie).exists()
-    
-    if ordExists:
-        #prendo l' ordine in base alla sua appendice.
-        ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
-        for o in ords:
-            if o.appendice == '' or o.appendice == '0' or o.appendice == None:
-                ord = o
-                break
-            else:
-                ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
-                
+    ordAppExists = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice).exists()
+
+    if ordAppExists:
+        ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
+        ord.data_consegna = data_consegna
+        ord.data_scadenza = data_scadenza
+        ord.stato = stato
+        ord.save()
+
+    if not ordAppExists and ordExists:
+        if appendice != '' and appendice != '0' and appendice != None: #ordine con appendice R o T
+            ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
+            ord.save()
+        else: #ordine entrante proveniente da gekosas o senzs appendice
+            ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
+            for o in ords:
+                if o.appendice == '' or o.appendice == '0' or o.appendice == None:
+                    ord = o
+                    break
 
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
@@ -481,4 +493,43 @@ def vwAttivaProduzione(request):
         'dtF':dtFrom,
         'dtT':dtTo
     }
-    return render(request, template_name='Ordini/attivaProduzione.html', context=context)
+    return render(request, template_name='Ordini/tplAttivaProduzione.html', context=context)
+
+def vwConsegna(request):
+    oo = Ordine.objects.filter(stato = "SPE")
+
+    if request.GET:
+        consegnaTutto = request.GET.get('consegnaTutto', False)
+        consegaParziale = request.GET.get('consegnaParziale', False)
+        if consegnaTutto:
+            #TODO: genreare file
+
+            
+            filename = f"consegna.txt"
+            content = ""
+            for o in oo:
+                content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n" 
+                linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+                for l in linee:
+                    content += f"{l.articolo}.{l.variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+            
+            response = HttpResponse(content, content_type='text/plain')
+            response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
+            return response
+
+            #for o in oo:
+            #    o.stato = "CON"
+            #    o.save()
+
+        oo = Ordine.objects.filter(stato = "SPE")
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Consegna Produzione',
+        'ordini': oo,
+    }
+    return render(request, template_name='Ordini/tplConsegna.html', context=context)
+
+
+

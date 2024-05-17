@@ -99,7 +99,7 @@
             <tbody>
                 {% for o in ordini %}
                 <tr class="small">
-                    <td>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %} - {{o.appendice}}{%endif%}</td>
+                    <td>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</td>
                     <td>
                       {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
                       {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
@@ -121,10 +121,6 @@
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
                                 hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
                                 >Lavora</button>
-                            <button type="button" class="btn btn-success btn-sm m-1" 
-                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
-                                hx-confirm="Vuoi davvero chiudere l'ordine {{o.rif_ordine}}"
-                                >Consegna</button>
                             <button type="button" class="btn btn-warning btn-sm m-1"
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
                                 hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
