@@ -98,8 +98,9 @@
             </thead>
             <tbody>
                 {% for o in ordini %}
-                <tr class="small">
-                    <td>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</td>
+                <tr {% if o.anno|length < 4 %} class="small text-decoration-line-through" {%else%} class="small" {% endif %}>
+                    <td>
+                        {%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}-{{o.anno}}</td>
                     <td>
                       {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
                       {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
