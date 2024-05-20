@@ -344,6 +344,7 @@ def scFetchOrderByMail():
                             # Extract the contents into a directory named 'extracts'
                             with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
                                 zip_ref.extractall(extract_dir)
+                                os.remove(attachment_path)
 
                         # Remove all PDF files from the 'extracts' directory
                         for file in os.listdir(extract_dir):
@@ -384,8 +385,9 @@ def scImporthOrderByMail():
                         headers = lines[0].decode('utf-8').strip().split('@')
                         #Parse order lines
                         for line in lines[1:]:
+                            print(line)
                             d = {}
-                            values = line.decode('utf-8').strip().split('@')
+                            values = line.decode('latin-1').strip().split('@')
                             for i in range(len(headers)):
                                 d[headers[i]] = values[i]
                             
