@@ -311,13 +311,13 @@ def scFetchOrderByMail():
     messages = client.search(['NOT DELETED', 'HAS ATTACHMENT'])
 
     
-
-    if lastMessageId > 500: #len(messages)
+    print(len(messages))
+    if lastMessageId > len(messages):
         lastMessageId = 0
 
-    messages = [msgid for msgid in messages if int(msgid) > lastMessageId]
+   # messages = [msgid for msgid in messages if int(msgid) > lastMessageId]
 
-    batch = messages[:50]
+    batch = messages[lastMessageId:lastMessageId+50]
 
     for msgid, data in client.fetch(batch, ['RFC822', 'INTERNALDATE']).items():
         email_message = message_from_bytes(data[b'RFC822'])
