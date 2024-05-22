@@ -34,21 +34,44 @@
         <h6 id="indicator" class="htmx-indicator">Loading...</h6>
     <div class="container mt-3" id="console"></div>
     </div>
-
-    <hr class="bg-secondary border-2 border-top"  />
     
-    <div class="container mt-3" id="ordersStuck"></div>
-    <h6>Ordini in errore di importazione</h6>
-    <table class='table table-striped'>
-        <thead><tr><th>Ordine</th><th>Comandi</th></tr></thead>
-        <tbody>
-    {% for o in ordersStuck%}
-        <tr class='small'><td><a href="/media/attachmentExtract/{{o}}" download>{{o}}</a></td>
-            <td><a class='btn btn-danger btn-sm' hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?deleteAttachment={{o}}" hx-target="#console" hx-indicator="#indicator">Rimuovi File</a></td></tr>
-    {% endfor %}
-        </tbody>
-        </table>
+    {% if ordersStuck|length > 0 %}
+    <hr class="bg-danger border-2 border-top"  />
+        <div class="container mt-3" id="ordersStuck"></div>
+        <h6>Ordini in errore di importazione</h6>
+        <table class='table table-striped'>
+            <thead><tr><th>Ordine</th><th>Comandi</th></tr></thead>
+            <tbody>
+        {% for o in ordersStuck%}
+            <tr class='small'><td><a href="/media/attachmentExtract/{{o}}" download>{{o}}</a></td>
+                <td><a class='btn btn-danger btn-sm' hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?deleteAttachment={{o}}" hx-target="#console" hx-indicator="#indicator">Rimuovi File</a></td></tr>
+        {% endfor %}
+            </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    <hr class="bg-primary border-2 border-top"  />
+    <h6>LogFile Ordini</h6>
+    <div class="container mt-3 border-2 overflow-scroll small" style="height: 300px;" 
+    hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwLog?log=ordini" hx-trigger='load' >
+        Loading ...
     </div>
+
+    <hr class="bg-primary border-2 border-top"  />
+    <h6>LogFile Schedulazioni</h6>
+    <div class="container mt-3 border-2 overflow-scroll small" style="height: 300px;" 
+    hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwLog?log=scheduler" hx-trigger='load' >
+        Loading ...
+    </div>
+
+    <hr class="bg-primary border-2 border-top"  />
+    <h6>LogFile metodo</h6>
+    <div class="container mt-3 border-2 overflow-scroll small" style="height: 300px;" 
+    hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwLog?log=metodo" hx-trigger='load' >
+        Loading ...
+    </div>
+
 </div>
 </body>
 </html>

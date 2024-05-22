@@ -163,6 +163,31 @@ def vwConsole(request):
     else:
         return render(request, template_name='Console/tplConsole.html', context=context)
 
+def vwLog(request):
+    logname =request.GET.get("log", False)
+    path = f'Metodo/media/logs/metodo.log'
+    
+    if logname == 'ordini':
+        path = f'Metodo/media/logs/ordini.log'
+
+    if logname == 'scheduler':
+        path = f'Metodo/media/logs/schedulazioni.log'
+
+    if logname == 'metodo':
+        path = f'Metodo/media/logs/metodo.log'
+
+    f = open(path, 'r')
+    logData = f.read()
+    f.close()
+
+    context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle':'Log',
+            'logData': logData,
+        }
+
+    return render(request, template_name='Console/uxLog.html', context=context)
 
 
 def checkOrderStucks():

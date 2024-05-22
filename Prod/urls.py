@@ -22,6 +22,7 @@ urlpatterns = [
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
     path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
     path('vwConsole/', vwConsole, name="Console"),
+     path('vwLog/', vwLog, name="Log"),
     path('creaReclamo', vwCreaReclamo, name="CreaReclamo"),
     path('listaReclamo', vwListaReclamo, name="ListaReclamo"),
     path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),

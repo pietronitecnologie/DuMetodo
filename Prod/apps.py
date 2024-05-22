@@ -7,9 +7,6 @@ class ProdConfig(AppConfig):
 
     def ready(self):
         from . import updater
-        updater.scheduleShift()
-        updater.scheduleReadEmail()
-        updater.scheduleImportOrderByMail()
-        updater.scheduleSyncOrders()
+        updater.StartScheduler()
 
         
