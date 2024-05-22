@@ -119,12 +119,6 @@ def vwConsole(request):
         console = f"Linee Eliminte" 
         uxReply = True
 
-    context = {
-            'site': 'METODO',
-            'app': 'Production',
-            'pageTitle':'Console',
-            'console': console
-        }
     
     if request.GET.get("deleteEmail", False):
         ll = ProcessedEmail.objects.all()
@@ -145,6 +139,7 @@ def vwConsole(request):
             'pageTitle':'Console',
             'console': console
         }
+
     if uxReply:
         return render(request, template_name='Console/uxReply.html', context=context)
     else:
