@@ -127,7 +127,13 @@ def vwConsole(request):
         console = f"Linee Eliminte" 
         uxReply = True
 
-    
+    if request.GET.get("deleteAttachment", False):
+        attachment = request.GET.get("deleteAttachment", False)
+        loggerMetodo.info(f'AVVIO MANUALE: CANCELLAZIONE ALLEGATO: {attachment}')
+        deleteAttachment(attachment)
+        console = f"Allegato {attachment} eliminato." 
+        uxReply = True
+
     if request.GET.get("deleteEmail", False):
         loggerMetodo.info('AVVIO MANUALE: CANCELLAZIONE EMAIL')
         ll = ProcessedEmail.objects.all()
@@ -142,11 +148,14 @@ def vwConsole(request):
         console = f"Email Eliminte" 
         uxReply = True
 
+    ordersStuck = checkOrderStucks()
+
     context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle':'Console',
-            'console': console
+            'console': console,
+            'ordersStuck':ordersStuck
         }
 
     if uxReply:
@@ -156,3 +165,17 @@ def vwConsole(request):
 
 
 
+def checkOrderStucks():
+    ordersStuck = []
+    extract_dir = 'Metodo/media/attachmentExtract/'
+    
+    for file_name in os.listdir(extract_dir):
+        ordersStuck.append(file_name)
+    
+    return ordersStuck
+
+def deleteAttachment(filename):
+    attachmentPath = f'Metodo/media/attachmentExtract/{filename}'
+    
+    os.remove(attachmentPath)
+    return True
