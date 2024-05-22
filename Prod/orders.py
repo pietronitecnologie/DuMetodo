@@ -55,7 +55,8 @@ def vwListaOrdini(request):
             ordini = ordini.filter(location__area = reparto)
 
         if rif: 
-            ordini = ordini.filter(rif_ordine__contains = rif)
+            zif = rif.lstrip('0')
+            ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}$')
 
         if articolo:
             ordArt = Linea.objects.filter(articolo__contains=articolo).values_list('rif_ordine', flat=True) 
@@ -127,10 +128,11 @@ def vwOrdine(request):
     serie = request.GET.get('serie', None)
     anno = request.GET.get('anno', None)
     if rif:
+        zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
-        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__contains = rif.lstrip('0'), rif_ordine__anno = anno, rif_ordine__appendice = appendice, rif_ordine__serie =serie)
+        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__appendice = appendice, rif_ordine__serie =serie)
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
-        ctrQta = ControlloQlta.objects.filter(ordine__contains = rif.lstrip('0'))
+        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
 
     else:
         ordine = {}
@@ -310,14 +312,12 @@ def scFetchOrderByMail():
     # Search for emails with attachments
     messages = client.search(['NOT DELETED', 'HAS ATTACHMENT'])
 
-    
-    print(len(messages))
     if lastMessageId > len(messages):
         lastMessageId = 0
 
    # messages = [msgid for msgid in messages if int(msgid) > lastMessageId]
 
-    batch = messages[lastMessageId:lastMessageId+50]
+    batch = messages[-100:] + messages[lastMessageId:lastMessageId+100]
 
     for msgid, data in client.fetch(batch, ['RFC822', 'INTERNALDATE']).items():
         email_message = message_from_bytes(data[b'RFC822'])
