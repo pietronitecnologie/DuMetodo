@@ -14,7 +14,7 @@ from .mailing import sendEmail
 from django.http import HttpResponse
 
 loggerScheduler = logging.getLogger('schedule')
-loggerError = logging.getLogger('metodo')
+loggerMetodo = logging.getLogger('metodo')
 loggerOrdini = logging.getLogger('ordini')
 
 def isGeko(user):

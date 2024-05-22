@@ -7,8 +7,7 @@ from django.db.models import Q,F
 import os
 import logging
 
-loggerScheduler = logging.getLogger('schedule')
-loggerError = logging.getLogger('metodo')
+loggerMetodo = logging.getLogger('metodo')
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -23,6 +22,7 @@ def vwConsole(request):
     uxReply = False
     #Cerca nuovi ordini da geko e li mette nel modello gekosas
     if request.GET.get('fetchFromGeko', None):
+        loggerMetodo.info('AVVIO MANUALE: scLoadOrderFromGeko')       
         till =  int(request.GET.get('loop', 10))
         data = ''
         for i in range(till):
@@ -32,12 +32,14 @@ def vwConsole(request):
 
     #Carica ordini da Geko
     if request.GET.get('loadFromGeko', None):
+        loggerMetodo.info('AVVIO MANUALE: createOrderFromGeko') 
         data = createOrderFromGeko()
         console = f"Righe Create: {data}" 
         uxReply = True
 
     #Legge email in cerca di ordini e scarica i file
     if request.GET.get("readMail", False):
+        loggerMetodo.info('AVVIO MANUALE: scFetchOrderByMail') 
         mailsBefore = ProcessedEmail.objects.all().count()
         scFetchOrderByMail()
         mailsAfter = ProcessedEmail.objects.all().count()
@@ -46,6 +48,7 @@ def vwConsole(request):
 
     #Carica Ordini da file
     if request.GET.get("loadOrders", False):
+        loggerMetodo.info('AVVIO MANUALE: scImportOrderByMail') 
         ordersBefore = 0
         extract_dir = 'Metodo/media/attachmentExtract/'
         for file_name in os.listdir(extract_dir):
@@ -62,12 +65,14 @@ def vwConsole(request):
 
     #Sync Orders with Gekosas
     if request.GET.get("syncOrders", False):
+        loggerMetodo.info('AVVIO MANUALE: scSyncOrders') 
         itemsPorcessed = scSyncOrders()
         console = f"Synched {itemsPorcessed} items." 
         uxReply = True
 
     #Aggiorna il databse anagrafica
     if request.GET.get("updateAnagrafica", False):
+        loggerMetodo.info('AVVIO MANUALE: AGGIORNAMENTO ANAGRAFICA') 
         anaAll = Anagrafica.objects.all()
         for a in anaAll:
             a.articolo = a.articolo.strip()
@@ -89,6 +94,7 @@ def vwConsole(request):
         uxReply = True
 
     if request.GET.get("distinctOrdine", False):
+        loggerMetodo.info('AVVIO MANUALE: MANUTENZIONE ORDINI')
         ords = Ordine.objects.all()
         for o in ords:
             if Ordine.objects.filter(rif_ordine = o.rif_ordine, anno=o.anno, serie=o.serie, appendice = o.appendice).count() > 1:
@@ -98,15 +104,17 @@ def vwConsole(request):
         uxReply = True
 
     if request.GET.get("distinctTraccia", False):
+        loggerMetodo.info('AVVIO MANUALE: MANUTENZIONE TRACCIATURE')
         trcc = Tracciabilita.objects.all()
         for t in trcc:
             if Tracciabilita.objects.filter(rif_ordine = t.rif_ordine, chiave=t.chiave, valore=t.valore, data=t.data).count() > 1:
                 t.delete()
 
-        console = f"Ordini Manutenuti" 
+        console = f"Tracciature Manutenuti" 
         uxReply = True
 
     if request.GET.get("deleteLinee", False):
+        loggerMetodo.info('AVVIO MANUALE: CANCELLAZIONE LINEE')
         ll = Linea.objects.all()
         #ss = Stored_Item.objects.values_list('linea', flat=True)
 
@@ -121,6 +129,7 @@ def vwConsole(request):
 
     
     if request.GET.get("deleteEmail", False):
+        loggerMetodo.info('AVVIO MANUALE: CANCELLAZIONE EMAIL')
         ll = ProcessedEmail.objects.all()
         #ss = Stored_Item.objects.values_list('linea', flat=True)
 

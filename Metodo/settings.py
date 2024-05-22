@@ -172,7 +172,11 @@ LOGGING = {
         },
 
         'metodoFile': {
-            'class': 'logging.FileHandler',
+            'class': 'logging.handlers.TimedRotatingFileHandler',
+            'when': 'D',
+            'interval': 1,
+            'backupCount': 7,
+            'encoding': 'utf8',
             'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/metodo.log'),
             'formatter': 'verbose'
         },
