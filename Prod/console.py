@@ -68,6 +68,11 @@ def vwConsole(request):
 
     #Aggiorna il databse anagrafica
     if request.GET.get("updateAnagrafica", False):
+        anaAll = Anagrafica.objects.all()
+        for a in anaAll:
+            a.articolo = a.articolo.strip()
+            a.save()
+
         ana = Anagrafica.objects.values_list('articolo',flat=True)
         ll = Linea.objects.filter(~Q(articolo__in=ana)).values('articolo','prezzo_ea').distinct()
         for l in ll:
@@ -75,8 +80,8 @@ def vwConsole(request):
             a.save()
         
         #remove duplicates
-        ana = Anagrafica.objects.all()
-        for a in ana.reverse():
+        
+        for a in anaAll.reverse():
             if Anagrafica.objects.filter(articolo = a.articolo).count() > 1:
                 a.delete()
 
