@@ -560,6 +560,7 @@ def scCreateWorkOrders():
             if len(exists) == 0:
                 wo = WorkOrderTraccia(traccia = t)
                 wo.save()
+    loggerScheduler.info(f"FINE GENRAZIONE WORKORDER DA TRACCIATURA")
 
 def wotHandle(request):
     action = request.GET.get("action")             

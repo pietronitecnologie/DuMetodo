@@ -157,12 +157,23 @@ LOGGING = {
             'interval': 1,
             'backupCount': 7,
             'encoding': 'utf8',
-            'filename': 'logSchedulazioni.log',
+            'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/schedulazioni.log'),
             'formatter': 'verbose'
         },
+
+        'ordersFile': {
+            'class': 'logging.handlers.TimedRotatingFileHandler',
+            'when': 'D',
+            'interval': 1,
+            'backupCount': 7,
+            'encoding': 'utf8',
+            'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/ordini.log'),
+            'formatter': 'verbose'
+        },
+
         'metodoFile': {
             'class': 'logging.FileHandler',
-            'filename': 'logMetodo.log',
+            'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/metodo.log'),
             'formatter': 'verbose'
         },
         'console': {
@@ -179,6 +190,11 @@ LOGGING = {
         },
         'metodo': {
             'handlers': ['metodoFile'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'ordini': {
+            'handlers': ['ordersFile'],
             'level': 'INFO',
             'propagate': False,
         },

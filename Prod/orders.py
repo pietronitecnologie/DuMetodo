@@ -15,6 +15,7 @@ from django.http import HttpResponse
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
+loggerOrdini = logging.getLogger('ordini')
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -285,7 +286,7 @@ def parseOrderFromFiles(files):
     return data
 
 def scFetchOrderByMail():
-    loggerScheduler.info(f"AVVIO LETTURA MAIL")
+    loggerOrdini.info(f"AVVIO LETTURA MAIL")
 
     # Create 'attachments' directory if it doesn't exist
     attachments_dir = 'Metodo/media/mailAttachments'
@@ -351,11 +352,13 @@ def scFetchOrderByMail():
                             if file.lower().endswith('.pdf'):
                                 os.remove(os.path.join(extract_dir, file))
 
-                        loggerScheduler.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
-                        
+                        loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
 
+                        loggerOrdini.info(f"IMPORTAZIONE: '{filename}'")
+                        importFileAndDelete(os.path.join(extract_dir, filename))
+                        loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{filename}'")
                     except Exception as e:
-                        loggerScheduler.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                        loggerOrdini.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
                     
                     ProcessedEmail.objects.create(message_id=msgid,subject= subject)
 
@@ -364,12 +367,34 @@ def scFetchOrderByMail():
     lastMessageIdIstance.valore = str(lastMessageId)
     lastMessageIdIstance.save()
 
-
+    loggerOrdini.info(f"FINE LETTURA MAIL")
     # Logout and close connection
     client.logout()
 
+def importFileAndDelete(file):
+    lines = file.readlines()
+    #Parse Header
+    headers = lines[0].decode('utf-8').strip().split('@')
+    #Parse order lines
+    for line in lines[1:]:
+        d = {}
+        values = line.decode('latin-1').strip().split('@')
+        for i in range(len(headers)):
+            d[headers[i]] = values[i]
+        
+        #insert line in database
+        data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+
+        insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                    qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                    magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+    #Remove file
+    os.remove(file)
+
+
+
 def scImporthOrderByMail():
-    loggerScheduler.info(f"AVVIO IMPORTAZIONE ORDINI")
+    loggerOrdini.info(f"AVVIO IMPORTAZIONE ORDINI")
 
     extract_dir = 'Metodo/media/attachmentExtract/'
     data = []
@@ -399,14 +424,15 @@ def scImporthOrderByMail():
                                         magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
                 #Remove file
                 os.remove(file_path)
-                loggerScheduler.info(f"RIMOZIONE FILE: {file_path}")
+                loggerOrdini.info(f"RIMOZIONE FILE: {file_path}")
 
             except Exception as e:
-                loggerScheduler.error(f"ERRORE PARSING FILE '{file_name}': {e}")
-
+                loggerOrdini.error(f"ERRORE PARSING FILE '{file_name}': {e}")
+    loggerOrdini.info(f"FINE IMPORTAZIONE ORDINI")
     return
 
 def scSyncOrders():
+    loggerScheduler.info('AVVIO SINCRONIZZAZIONE ORDINI CON GEKOSAS')
     item, created = Configuration.objects.get_or_create(chiave="IDX_SYNC")
     if created:
         idxStart = 0
@@ -469,7 +495,7 @@ def scSyncOrders():
 
 
     dataBase.close()
-
+    loggerScheduler.info('FINE SINCRONIZZAZIONE ORDINI CON GEKOSAS')
     return idxEnd
 
 def deleteDuplicate(self):
