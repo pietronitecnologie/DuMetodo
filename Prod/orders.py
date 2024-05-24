@@ -12,6 +12,7 @@ import mysql.connector
 from .models import *
 from .mailing import sendEmail
 from django.http import HttpResponse
+import xlsxwriter
 
 loggerScheduler = logging.getLogger('schedule')
 loggerMetodo = logging.getLogger('metodo')
@@ -103,7 +104,35 @@ def vwListaArticoli(request):
         
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini_non_consegnati)
     linee = linee.values("articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
-     
+
+
+    if request.GET.get("export"):
+
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=ListArticoli.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"Articolo")
+        ws.write(0,1,"Variante")
+        ws.write(0,2,"Data Scadenza")
+        ws.write(0,3,"Quantita")
+
+        for instance in linee:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,instance['articolo'])
+            ws.write(row,1,instance['variante'])
+            ws.write(row,2,instance['data_scadenza'], format2)
+            ws.write(row,3,instance['totale'])
+            row = row +1
+
+        
+        wb.close()
+        return response
+
     context = {
         'site': 'METODO',
         'app': 'Production',
