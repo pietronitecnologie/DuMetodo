@@ -8,7 +8,6 @@
     <div class="card shadow m-2" style="width: 38rem;">
       <canvas id="ChartProduzione"></canvas>
     </div>
-
   </div>
 </div>
 
@@ -37,7 +36,12 @@
         {
           label: 'Prezzo Other',
           data: {{nyAxis|get:'Other'}},
-          order:3
+          order:4
+        },
+        {
+          label: 'Prezzo Area Pulsantiere',
+          data: {{nyAxis|get:'Area Pulsantiere'}},
+          order:5
         }
         ]
       },

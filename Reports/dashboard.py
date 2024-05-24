@@ -147,11 +147,11 @@ def vwChart(request):
     ordCons = Ordine.objects.filter(rif_ordine=OuterRef('rif_ordine')).values('data_consegna')
     dataChart = (Linea.objects
             .filter(rif_ordine__in = ordList)
-            .annotate(data_consegna=Subquery(ordCons))
+            #.annotate(data_consegna=Subquery(ordCons))
             .values("articolo")
             .annotate(
                 location = Subquery(anag),
-                week = ExtractWeek('data_consegna'),
+                week = ExtractWeek('data_scadenza'),
                 )
             .values("location", "week")
             .annotate(totale = Sum(Subquery(anaPrice) * F('qta')))
@@ -169,36 +169,35 @@ def vwChart(request):
             lenXAxis[d['location']] = [] 
         lenXAxis[d['location']].append(d['week'])
     
-    try:
-        #trovo l'asse x piu lungo
-        max = 0
-        maxKey = '' 
-        for key,val in lenXAxis.items():
-            if len(val) > max:
-                max = len(val)
-                maxKey = key
+    
+    #trovo l'asse x piu lungo
+    max = 0
+    maxKey = '' 
+    for key,val in lenXAxis.items():
+        if len(val) > max:
+            max = len(val)
+            maxKey = key
 
-        xAxis = lenXAxis[maxKey]
-            
-    #popolo nyAxis con le liste giuste.
-        nyAxis['Other'] = []
-        for d in dataChart:
-            area = d['location']
-            if area == None:
-                area = 'Other'
-            if area not in nyAxis:
-                nyAxis[area] = [0 * len(xAxis) for x in xAxis]
-            
-        for d in dataChart:
-            area = d['location']
-            if area == None:
-                area = 'Other'
-
+    xAxis = lenXAxis[maxKey]
+        
+#popolo nyAxis con le liste giuste.
+    nyAxis['Other'] = []
+    for d in dataChart:
+        area = d['location']
+        if area == None:
+            area = 'Other'
+        if area not in nyAxis:
+            nyAxis[area] = [0 * len(xAxis) for x in xAxis]
+        
+    for d in dataChart:
+        area = d['location']
+        if area == None:
+            area = 'Other'
+        try:
             idx = xAxis.index(d['week'])
             nyAxis[area][idx] = d['totale']
-    except:
-        xAxis = []
-        nyAxis = {}
+        except:
+            pass
     
 
     context = {
