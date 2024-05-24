@@ -5,7 +5,7 @@ import io
 from django.shortcuts import render
 from Plan.models import WorkOrder
 from Timbratura.models import Timbratura
-from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita
+from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import F, Subquery, OuterRef, Sum, Count, Q
@@ -18,7 +18,7 @@ def productionReport(dF,dT):
 
     # Create an new Excel file and add a worksheet.
     workbook = xlsxwriter.Workbook(output)
-    worksheet = workbook.add_worksheet()
+    worksheet = workbook.add_worksheet("Report")
     worksheet.hide_gridlines(2)
 
     #title
@@ -107,8 +107,8 @@ def productionReport(dF,dT):
     ni = n
     for area in stats['Areas']:
         worksheet.write(f'A{n}',f"{area['location']}",fDati)
-        worksheet.write_number(f'E{n}',float(area['locationT']),fDati)
-        worksheet.write_number(f'F{n}',float(area['locationN']),fDati)
+        worksheet.write_number(f'E{n}',float(area['locationT']),fNumeri)
+        worksheet.write_number(f'F{n}',float(area['locationN']),fNumeri)
         worksheet.write(f'G{n}',f"=F{n}/E{n}",fDati)
         n += 1
     nf = n
@@ -119,16 +119,38 @@ def productionReport(dF,dT):
     
     #ko
     n = nf+2
+
     ko = getTopKo(dtF=dF,dtT=dT)
+    #TopCodice
+    worksheet.merge_range(f'A{n}:M{n}', 'Top 10 Ko per Articolo', fSection)
+    n += 2
+    worksheet.write(f'A{n}','Articolo',fHeader)
+    worksheet.write(f'E{n}','Ko',fHeader)
 
+    worksheet.write(f'H{n}','Controllo',fHeader)
+    worksheet.write(f'L{n}','Ko',fHeader)
 
+    na = n + 1
+    nc = n + 1
+
+    for k in ko['topCodice']:
+        worksheet.write(f'A{na}',str(k['codiceProdotto']),fDati)
+        worksheet.write_number(f'E{na}',k['totale'],fNumeri)
+        na += 1
+
+    #TopCheck
+    for k in ko['topCheck']:
+        worksheet.write(f'H{nc}',str(k['check_rif__nome']),fDati)
+        worksheet.write_number(f'L{nc}',k['totale'],fNumeri)
+        nc += 1
+    
+    n = na + 1
 
     workbook.close()
 
     output.seek(0)
     
     return output
-
 
 def getTotalizzatori(dtF,dtT):
     tplStats = {}
@@ -150,10 +172,9 @@ def getTotalizzatori(dtF,dtT):
     tplStats['noQlta']=qlta.count() 
     tplStats['noTrcc']=trcc.count()
 
-    # ordini e qta articoli per ordine.
-    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
-        .annotate(totale = Sum('linee__qta'))
-    
+     # ordini consegnati
+    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") 
+
     # tutte le ore
     nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
                     .aggregate(time_spent = Sum('duration'))
@@ -161,14 +182,14 @@ def getTotalizzatori(dtF,dtT):
     nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
 
     # tutti gli articoli
-    nArt = ord.aggregate(Sum('totale'))
+    ordList = ord.values_list('rif_ordine',flat=True)
+    nArt = Linea.objects.filter(rif_ordine__in = ordList).aggregate(Sum('qta'))
     
-    tplStats['noArt']=nArt['totale__sum']
+    tplStats['noArt']=nArt['qta__sum']
     tplStats['noOre']=nOre 
     tplStats['noOrd']=ord.count()
 
     return tplStats
-
 
 def getAree(dtF,dtT):
     tplStats = {}
@@ -182,19 +203,19 @@ def getAree(dtF,dtT):
                     .order_by('location__area')
         )
 
-    # Articoli per ogni area
-    anag = Anagrafica.objects.filter(articolo=OuterRef('linee__articolo')).values("location__area")
-        
-    nArea = (Ordine.objects
-                .filter(data_consegna__range = [dtF,dtT])
-                .values("linee__articolo")
-                .annotate(location = Subquery(anag))
-                .values("location")
-                .annotate(totale = Sum("linee__qta"))
+     # Articoli per ogni area
+    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
+    
+    orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
+    nArea = (
+            Linea.objects
+            .filter(rif_ordine__in=orderList)
+            .annotate(location = Subquery(anag))
+            .values('location')
+            .annotate(totale = Sum('qta'))
     )
-
     combined_data = []
-
+    
     # Processing Areas
     for t_entry in tArea:
         area_name = t_entry['location__area']
