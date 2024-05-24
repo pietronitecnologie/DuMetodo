@@ -144,7 +144,6 @@ def vwListaArticoli(request):
 
     return render(request, template_name='Ordini/tplListaArticoli.html', context=context)
 
-
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwOrdine(request):
@@ -446,8 +445,6 @@ def importFileAndDelete(file):
     #Remove file
     os.remove(file)
 
-
-
 def scImporthOrderByMail():
     loggerOrdini.info(f"AVVIO IMPORTAZIONE ORDINI")
 
@@ -558,6 +555,7 @@ def deleteDuplicate(self):
     for o in ords:
         oo = Ordine.objects.filter(rif_ordine=o['rif_ordine'], serie=o['serie'], anno=o['anno'], appendice = o['appendice']).delete()
 
+@user_passes_test(isGeko)
 def vwAttivaProduzione(request):
     oo = []
     dtFrom = request.GET.get('dtFrom', None)
@@ -578,6 +576,7 @@ def vwAttivaProduzione(request):
     }
     return render(request, template_name='Ordini/tplAttivaProduzione.html', context=context)
 
+@user_passes_test(isGeko)
 def vwConsegna(request):
     oo = Ordine.objects.filter(stato = "SPE")
 
