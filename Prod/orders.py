@@ -92,6 +92,32 @@ def vwListaOrdini(request):
 
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
+def vwListaArticoli(request):
+
+    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
+    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=7)).strftime("%Y-%m-%d"))
+
+    ordini_non_consegnati = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
+
+    linee = Linea.objects
+        
+    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini_non_consegnati)
+    linee = linee.values("articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
+     
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Lista Ordini',
+        'linee': linee,
+        'dtF': dtsFrom,
+        'dtT': dtsTo,
+        }
+
+    return render(request, template_name='Ordini/tplListaArticoli.html', context=context)
+
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
 def vwOrdine(request):
     
     nota = request.POST.get("nota", None)

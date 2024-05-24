@@ -13,6 +13,7 @@ urlpatterns = [
     path('print', vwPrint, name="Print"),
     path('wotHandle', wotHandle, name="GestioneWOT"),
     path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
+    path('vwListaArticoli', vwListaArticoli, name="ListaArticoli"),
     path('vwOrdine', vwOrdine, name="ModalOrdine"),
     path('setOrdine', setOrdine,  name="SettaOrdine"),
     path('creaTraccia', vwCreaTraccia, name="CreaTraccia"),
