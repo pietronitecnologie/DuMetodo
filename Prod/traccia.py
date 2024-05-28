@@ -89,8 +89,8 @@ def vwControlloQlta(request):
         nTest = Test.objects.get(id=int(idTest))
         
         for c in nTest.checks.all() :
-            campione = data.get(f'qtaControllo_{c.id}', False)
-            ko = data.get(f'qtaKo_{c.id}', False)
+            campione = data.get(f'qtaControllo_{c.id}', None)
+            ko = data.get(f'qtaKo_{c.id}', None)
 
             if campione and ko:
                 tr = ControlloQlta(ordine=ordine.zfill(7), campione = campione, ko = ko, codiceProdotto=codiceProdotto, check_rif=c, data_inserimento = data_inserimento, qtaInOrdine=qtaInOrdine)
@@ -103,14 +103,14 @@ def vwControlloQlta(request):
             ret = "Assente"
             if disegno == 'on':
                 ret = "Presente"
-            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '-', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
+            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '0', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
             tr.save()
         if nTest.checkDistinta:
             check = Check.objects.get(id=8)
             ret = "Assente"
             if distinta == 'on':
                 ret = "Presente"
-            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '-', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
+            tr = ControlloQlta(ordine=ordine.zfill(7), check_rif=check, campione = '0', ko = ret, codiceProdotto=codiceProdotto,  data_inserimento = data_inserimento)
             tr.save()
 
         test = Test.objects.all()

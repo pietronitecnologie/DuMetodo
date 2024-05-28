@@ -1,3 +1,4 @@
+from sqlite3 import DataError
 from urllib.request import HTTPDefaultErrorHandler
 from Prod.templatetags.custom_filters import toHours
 import xlsxwriter
@@ -6,10 +7,10 @@ from django.shortcuts import render
 from Plan.models import WorkOrder
 from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
-from django.db.models import Max
+from django.db.models import Max, FloatField, IntegerField
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import F, Subquery, OuterRef, Sum, Count, Q
-from django.db.models.functions import ExtractWeek
+from django.db.models.functions import ExtractWeek, Cast
 import datetime
 
 
@@ -17,7 +18,18 @@ def productionReport(dF,dT):
     output = io.BytesIO()
 
     # Create an new Excel file and add a worksheet.
-    workbook = xlsxwriter.Workbook(output)
+    workbook = xlsxwriter.Workbook(output,{'remove_timezone':True,'default_date_format':'dd/mm/yyyy'})
+    
+    reportTotalizzatori(workbook, dF, dT)
+    reportListati(workbook, dF, dT)
+
+    workbook.close()
+
+    output.seek(0)
+    
+    return output
+
+def reportTotalizzatori(workbook, dF, dT):
     worksheet = workbook.add_worksheet("Report")
     worksheet.hide_gridlines(2)
 
@@ -117,22 +129,22 @@ def productionReport(dF,dT):
     worksheet.write(f'E{nf}',f"=SUM(E{ni}:E{nf-1})",fHeader)
     worksheet.write(f'F{nf}',f"=SUM(F{ni}:F{nf-1})",fHeader)
     
-    #ko
+    #TOPLISTS
     n = nf+2
 
     ko = getTopKo(dtF=dF,dtT=dT)
-    #TopCodice
     worksheet.merge_range(f'A{n}:M{n}', 'Top 10 Ko per Articolo', fSection)
     n += 2
     worksheet.write(f'A{n}','Articolo',fHeader)
     worksheet.write(f'E{n}','Ko',fHeader)
 
     worksheet.write(f'H{n}','Controllo',fHeader)
-    worksheet.write(f'L{n}','Ko',fHeader)
+    worksheet.write(f'K{n}','# Controlli in Ko',fHeader)
 
     na = n + 1
     nc = n + 1
-
+    
+    #TopCodice
     for k in ko['topCodice']:
         worksheet.write(f'A{na}',str(k['codiceProdotto']),fDati)
         worksheet.write_number(f'E{na}',k['totale'],fNumeri)
@@ -141,16 +153,46 @@ def productionReport(dF,dT):
     #TopCheck
     for k in ko['topCheck']:
         worksheet.write(f'H{nc}',str(k['check_rif__nome']),fDati)
-        worksheet.write_number(f'L{nc}',k['totale'],fNumeri)
+        worksheet.write_number(f'K{nc}',k['totale'],fNumeri)
         nc += 1
     
     n = na + 1
 
-    workbook.close()
+def reportListati(workbook, dF, dT):
+    listati = getListati(dF,dT)
+    #header
+    fHeader = workbook.add_format()
+    fHeader.set_bold()
 
-    output.seek(0)
+    #dati
+    fDati = workbook.add_format()
+    fDati.set_font_size(10)
+
+    #numeri
+    fNumeri = workbook.add_format()
+    fNumeri.set_num_format('#,##00.00')
     
-    return output
+    worksheet = workbook.add_worksheet("Listato Qlta Codice")
+    worksheet.hide_gridlines(2)
+
+
+    worksheet.write(f'A1',"Ordine",fHeader)
+    worksheet.write(f'B1',"Codice",fHeader)
+    worksheet.write(f'C1',"Controllo",fHeader)
+    worksheet.write(f'D1',"Data",fHeader)
+    worksheet.write(f'E1',"Ko",fHeader)
+    worksheet.write(f'F1',"Qta In Ordine",fHeader)
+    n=2
+    for l in listati['Qlta']:
+        worksheet.write(f'A{n}',l.ordine,fDati)
+        worksheet.write(f'B{n}',l.codiceProdotto,fDati)
+        worksheet.write(f'C{n}',l.check_rif.nome,fDati)
+        worksheet.write_datetime(f'D{n}',l.data_inserimento,fDati)
+        worksheet.write(f'E{n}',l.ko,fDati)
+        worksheet.write(f'F{n}',l.qtaInOrdine,fDati)
+        n += 1
+
+
 
 def getTotalizzatori(dtF,dtT):
     tplStats = {}
@@ -243,5 +285,16 @@ def getAree(dtF,dtT):
 def getTopKo(dtF,dtT):
     ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
     topCodice = ctr.filter(~Q(ko=0)).values('codiceProdotto').annotate(totale=Count('ordine')).order_by('-totale')
-    topCheck = ctr.filter(~Q(ko=0)).values('check_rif__nome').annotate(totale=Count('ordine')).order_by('-totale')
+    topCheck = ctr.filter(~Q(ko=0)).values('check_rif__nome') \
+        .filter(campione__regex = r'[0-9]+') \
+        .annotate(totale=Count('ordine')) \
+        .order_by('-totale')
+
     return {'topCodice':topCodice[:10], 'topCheck':topCheck[:10]}
+
+def getListati(dtF,dtT):
+    ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
+
+    
+    return {'Qlta':ctr}
+
