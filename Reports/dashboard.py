@@ -5,7 +5,7 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import F, Subquery, OuterRef, Sum
+from django.db.models import F, Subquery, OuterRef, Sum, Q
 from django.db.models.functions import ExtractWeek
 import datetime
 
@@ -143,15 +143,20 @@ def vwChart(request):
     # oggetti giornalieri
     anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('articolo')).values('prezzo'))
 
-    ordList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
-    ordCons = Ordine.objects.filter(rif_ordine=OuterRef('rif_ordine')).values('data_consegna')
+    ordList = Ordine.objects.filter(data_consegna__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
+    ordCons = Ordine.objects.filter(data_consegna__range = [dtF,dtT], \
+                                    anno=OuterRef('anno'), \
+                                    serie=OuterRef('serie'), \
+                                    rif_ordine=OuterRef('rif_ordine'), \
+                                    appendice=OuterRef('appendice')).values('data_consegna')
+
     dataChart = (Linea.objects
             .filter(rif_ordine__in = ordList)
-            #.annotate(data_consegna=Subquery(ordCons))
+            .annotate(data_consegna=Subquery(ordCons))
             .values("articolo")
             .annotate(
                 location = Subquery(anag),
-                week = ExtractWeek('data_scadenza'),
+                week = ExtractWeek('data_consegna'),
                 )
             .values("location", "week")
             .annotate(totale = Sum(Subquery(anaPrice) * F('qta')))
@@ -166,8 +171,10 @@ def vwChart(request):
     for d in dataChart:
         #popolo le assi x di tutte le aree
         if d['location'] not in lenXAxis:
-            lenXAxis[d['location']] = [] 
-        lenXAxis[d['location']].append(d['week'])
+            lenXAxis[d['location']] = []
+
+        if d['week']: 
+            lenXAxis[d['location']].append(d['week'])
     
     
     #trovo l'asse x piu lungo

@@ -172,7 +172,10 @@ def reportListati(workbook, dF, dT):
     fNumeri = workbook.add_format()
     fNumeri.set_num_format('#,##00.00')
     
-    worksheet = workbook.add_worksheet("Listato Qlta Codice")
+    #date
+    fDate = workbook.add_format({'num_format': 'dd/mm/yyy'})
+
+    worksheet = workbook.add_worksheet("Listato Qlta")
     worksheet.hide_gridlines(2)
 
 
@@ -187,12 +190,44 @@ def reportListati(workbook, dF, dT):
         worksheet.write(f'A{n}',l.ordine,fDati)
         worksheet.write(f'B{n}',l.codiceProdotto,fDati)
         worksheet.write(f'C{n}',l.check_rif.nome,fDati)
-        worksheet.write_datetime(f'D{n}',l.data_inserimento,fDati)
+        worksheet.write_datetime(f'D{n}',l.data_inserimento,fDate)
         worksheet.write(f'E{n}',l.ko,fDati)
         worksheet.write(f'F{n}',l.qtaInOrdine,fDati)
         n += 1
+    
+    worksheet = workbook.add_worksheet("Listato Ordini")
+    worksheet.hide_gridlines(2)
 
 
+    worksheet.write(f'A1',"Ordine",fHeader)
+    worksheet.write(f'B1',"Data Scadenza",fHeader)
+    worksheet.write(f'C1',"Data Consegna",fHeader)
+    worksheet.write(f'D1',"Anno",fHeader)
+    worksheet.write(f'E1',"Serie",fHeader)
+    worksheet.write(f'F1',"Appendice",fHeader)
+    n=2
+    for l in listati['Ord']:
+        worksheet.write(f'A{n}',l.rif_ordine,fDati)
+        worksheet.write_datetime(f'B{n}',l.data_scadenza,fDate)
+        worksheet.write_datetime(f'C{n}',l.data_consegna,fDate)
+        worksheet.write(f'D{n}',l.anno,fDati)
+        worksheet.write(f'E{n}',l.serie,fDati)
+        worksheet.write(f'F{n}',l.appendice,fDati)
+        n += 1
+
+    worksheet = workbook.add_worksheet("Listato Articoli")
+    worksheet.hide_gridlines(2)
+
+
+    worksheet.write(f'A1',"Articolo",fHeader)
+    worksheet.write(f'B1',"Variante",fHeader)
+    worksheet.write(f'C1',"Quantita",fHeader)
+    n=2
+    for l in listati['Art']:
+        worksheet.write(f'A{n}',l['articolo'],fDati)
+        worksheet.write(f'B{n}',l['variante'],fDati)
+        worksheet.write_number(f'C{n}',float(l['totale']),fNumeri)
+        n += 1
 
 def getTotalizzatori(dtF,dtT):
     tplStats = {}
@@ -293,8 +328,15 @@ def getTopKo(dtF,dtT):
     return {'topCodice':topCodice[:10], 'topCheck':topCheck[:10]}
 
 def getListati(dtF,dtT):
+    # controlli qualita
     ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
 
-    
-    return {'Qlta':ctr}
+     # ordini consegnati
+    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") 
+
+    # tutti gli articoli
+    ordList = ord.values_list('rif_ordine',flat=True)
+    art = Linea.objects.filter(rif_ordine__in = ordList).values('articolo', 'variante').annotate(totale=Sum('qta'))
+
+    return {'Qlta':ctr,'Ord':ord,'Art':art}
 
