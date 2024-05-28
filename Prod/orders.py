@@ -391,26 +391,24 @@ def scFetchOrderByMail():
                 if filename and filename.lower().endswith('.zip'):
                     attachment_path = os.path.join(attachments_dir, filename)
                     try:
-                        with open(attachment_path, 'wb') as f:
-                            f.write(part.get_payload(decode=True))
-
+                    
                         # Check if the attachment is a zip file
                         if filename.lower().endswith('.zip'):
-                            # Extract the contents into a directory named 'extracts'
+                            # Extract the contents into a directory named 'extracts' and delete zipfile.
                             with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
                                 zip_ref.extractall(extract_dir)
                                 os.remove(attachment_path)
+                                loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
 
-                        # Remove all PDF files from the 'extracts' directory
+                        # parse all extracted files: delete the pdf and import the txt.
                         for file in os.listdir(extract_dir):
                             if file.lower().endswith('.pdf'):
                                 os.remove(os.path.join(extract_dir, file))
-
-                        loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
-
-                        loggerOrdini.info(f"IMPORTAZIONE: '{filename}'")
-                        importFileAndDelete(os.path.join(extract_dir, filename))
-                        loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{filename}'")
+                            if file.lower().endswith('.txt'):
+                                loggerOrdini.info(f"IMPORTAZIONE: '{file}'")
+                                importFileAndDelete(os.path.join(extract_dir, file))
+                                loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{file}'")
+                                
                     except Exception as e:
                         loggerOrdini.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
                     
