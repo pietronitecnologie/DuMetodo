@@ -14,14 +14,14 @@ from django.db.models.functions import ExtractWeek, Cast
 import datetime
 
 
-def productionReport(dF,dT):
+def productionReport(dF,dT, export):
     output = io.BytesIO()
 
     # Create an new Excel file and add a worksheet.
     workbook = xlsxwriter.Workbook(output,{'remove_timezone':True,'default_date_format':'dd/mm/yyyy'})
     
-    reportTotalizzatori(workbook, dF, dT)
-    reportListati(workbook, dF, dT)
+    reportTotalizzatori(workbook, dF, dT, export)
+    reportListati(workbook, dF, dT, export)
 
     workbook.close()
 
@@ -29,7 +29,7 @@ def productionReport(dF,dT):
     
     return output
 
-def reportTotalizzatori(workbook, dF, dT):
+def reportTotalizzatori(workbook, dF, dT, export):
     worksheet = workbook.add_worksheet("Report")
     worksheet.hide_gridlines(2)
 
@@ -90,56 +90,65 @@ def reportTotalizzatori(workbook, dF, dT):
     #prendo dati totalizzatori
     stats = getTotalizzatori(dtF=dF, dtT=dT)
 
-    worksheet.write('A10','Ordini di Lavoro',fDati)
-    worksheet.write('A11','OdL Eseguiti/Pianificati',fDati)
-    worksheet.write('A12','Controlli Qualita',fDati)
-    worksheet.write('A13','Tracciature',fDati)
-    worksheet.write('A14','Articoli',fDati)
-    worksheet.write('A15','Ore',fDati)
-    worksheet.write('A16','Commesse',fDati)
-
-    worksheet.write_number('E10',float(stats['noWO']),fNumeri)
-    worksheet.write_number('E11',float(stats['rWO']),fNumeri)
-    worksheet.write_number('E12',float(stats['noQlta']),fNumeri)
-    worksheet.write_number('E13',float(stats['noTrcc']),fNumeri)
-    worksheet.write_number('E14',float(stats['noArt']),fNumeri)
-    worksheet.write_number('E15',float(stats['noOre']),fNumeri)
-    worksheet.write_number('E16',float(stats['noOrd']),fNumeri)
-
-    #aree
-    worksheet.merge_range('A18:M18', 'Aree', fSection)
-    stats = getAree(dtF=dF, dtT=dT)
-
-    worksheet.write(f'A20',f"Area",fHeader)
-    worksheet.write(f'E20',f"Ore",fHeader)
-    worksheet.write(f'F20',f"Pezzi",fHeader)
-    worksheet.write(f'G20',f"PezziOra",fHeader)
-
-    n = 21
-    ni = n
-    for area in stats['Areas']:
-        worksheet.write(f'A{n}',f"{area['location']}",fDati)
-        worksheet.write_number(f'E{n}',float(area['locationT']),fNumeri)
-        worksheet.write_number(f'F{n}',float(area['locationN']),fNumeri)
-        worksheet.write(f'G{n}',f"=F{n}/E{n}",fDati)
+    n = 10
+    worksheet.write(f'A{n}','Ordini di Lavoro',fDati)
+    worksheet.write_number(f'E{n}',float(stats['noWO']),fNumeri)
+    n += 1
+    worksheet.write(f'A{n}','OdL Eseguiti/Pianificati',fDati)
+    worksheet.write_number(f'E{n}',float(stats['rWO']),fNumeri)
+    n += 1
+    worksheet.write(f'A{n}','Controlli Qualita',fDati)
+    worksheet.write_number(f'E{n}',float(stats['noQlta']),fNumeri)
+    n += 1
+    worksheet.write(f'A{n}','Tracciature',fDati)
+    worksheet.write_number(f'E{n}',float(stats['noTrcc']),fNumeri)
+    n += 1
+    worksheet.write(f'A{n}','Articoli',fDati)
+    worksheet.write_number(f'E{n}',float(stats['noArt']),fNumeri)
+    if export == "produzione":
+        worksheet.write(f'A{n}','Ore',fDati)
+        worksheet.write_number(f'E{n}',float(stats['noOre']),fNumeri)
         n += 1
-    nf = n
-    
-    #somme
-    worksheet.write(f'E{nf}',f"=SUM(E{ni}:E{nf-1})",fHeader)
-    worksheet.write(f'F{nf}',f"=SUM(F{ni}:F{nf-1})",fHeader)
-    
+    worksheet.write(f'A{n}','Commesse',fDati)
+    worksheet.write_number(f'E{n}',float(stats['noOrd']),fNumeri)
+    n += 3
+
+    if export == "produzione":
+        #aree
+        worksheet.merge_range(f'A{n}:M{n}', 'Aree', fSection)
+        stats = getAree(dtF=dF, dtT=dT)
+        n += 2
+
+        worksheet.write(f'A{n}',f"Area",fHeader)
+        worksheet.write(f'E{n}',f"Ore",fHeader)
+        worksheet.write(f'F{n}',f"Pezzi",fHeader)
+        worksheet.write(f'G{n}',f"PezziOra",fHeader)
+
+        n += 1
+        ni = n
+        for area in stats['Areas']:
+            worksheet.write(f'A{n}',f"{area['location']}",fDati)
+            worksheet.write_number(f'E{n}',float(area['locationT']),fNumeri)
+            worksheet.write_number(f'F{n}',float(area['locationN']),fNumeri)
+            worksheet.write(f'G{n}',f"=F{n}/E{n}",fDati)
+            n += 1
+        nf = n
+        
+        #somme
+        worksheet.write(f'E{nf}',f"=SUM(E{ni}:E{nf-1})",fHeader)
+        worksheet.write(f'F{nf}',f"=SUM(F{ni}:F{nf-1})",fHeader)
+        n = nf+2
+
     #TOPLISTS
-    n = nf+2
 
     ko = getTopKo(dtF=dF,dtT=dT)
     worksheet.merge_range(f'A{n}:M{n}', 'Top 10 Ko per Articolo', fSection)
     n += 2
     worksheet.write(f'A{n}','Articolo',fHeader)
-    worksheet.write(f'E{n}','Ko',fHeader)
+    worksheet.write(f'E{n}','# Ordini in Ko',fHeader)
 
     worksheet.write(f'H{n}','Controllo',fHeader)
-    worksheet.write(f'K{n}','# Controlli in Ko',fHeader)
+    worksheet.write(f'K{n}','# Ordini in Ko',fHeader)
 
     na = n + 1
     nc = n + 1
@@ -158,7 +167,7 @@ def reportTotalizzatori(workbook, dF, dT):
     
     n = na + 1
 
-def reportListati(workbook, dF, dT):
+def reportListati(workbook, dF, dT, export):
     listati = getListati(dF,dT)
     #header
     fHeader = workbook.add_format()
@@ -319,10 +328,11 @@ def getAree(dtF,dtT):
 
 def getTopKo(dtF,dtT):
     ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
-    topCodice = ctr.filter(~Q(ko=0)).values('codiceProdotto').annotate(totale=Count('ordine')).order_by('-totale')
-    topCheck = ctr.filter(~Q(ko=0)).values('check_rif__nome') \
-        .filter(campione__regex = r'[0-9]+') \
-        .annotate(totale=Count('ordine')) \
+    topCodice = ctr.filter(data_inserimento__range=[dtF,dtT]).filter(~Q(ko__iregex = r'.*Presente.*'), ~Q(ko__iregex=r'0')  ) \
+        .values('codiceProdotto').annotate(totale=Count('ordine')).order_by('-totale')
+    topCheck = ctr.filter(data_inserimento__range=[dtF,dtT]).filter(~Q(ko__regex = r'.*Presente.*'), ~Q(ko__regex=r'0') ) \
+        .values('check_rif__nome') \
+        .annotate(totale=Count('ko')) \
         .order_by('-totale')
 
     return {'topCodice':topCodice[:10], 'topCheck':topCheck[:10]}

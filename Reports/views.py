@@ -26,8 +26,8 @@ def index(request):
     export = request.GET.get('export', False)
 
     if export:
-        output = productionReport(dtF,dtT)
-        filename = f"GekoSrl_Metodo_ProductionReport_{dtF}_{dtT}.xlsx"
+        output = productionReport(dtF,dtT, export)
+        filename = f"GekoSrl_Metodo_Report_{dtF}_{dtT}.xlsx"
         response = HttpResponse(
             output,
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

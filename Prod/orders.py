@@ -96,7 +96,7 @@ def vwListaOrdini(request):
 def vwListaArticoli(request):
 
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
-    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=7)).strftime("%Y-%m-%d"))
+    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
 
     ordini_non_consegnati = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
 
