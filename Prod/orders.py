@@ -262,11 +262,10 @@ def setOrdine(request):
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     fromGekosas = False
-    #creo linea
-    lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
-    print(f"1:{lineaExists}")
+    #capisco se la linea esiste, escludo qta dalla ricerca.
+    lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie).exists()
 
-    #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di qyesta variante
+    #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
     if not lineaExists:
         if appendice == "0":
             lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
@@ -276,15 +275,22 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     
     if lineaExists:
         if fromGekosas:
-            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie)
+            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, variante = variante, serie=serie)
         else:
-            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, qta = qta, variante = variante, serie=serie)
+            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie)
         
-        #aggiorno eventualmente la data di scadenza. 
-        #TODO: Valutare se possono cambiare anche le qta.
+        #aggiorno eventualmente la data di scadenza e qta
         for l in ll:
+            save = False
             if l.data_scadenza != data_scadenza:
-                data_scadenza=data_scadenza
+                l.data_scadenza=data_scadenza
+                save = True
+
+            if l.qta != qta:
+                l.qta=qta
+                save = True
+            
+            if save:
                 l.save()
 
     if not lineaExists:
@@ -391,26 +397,31 @@ def scFetchOrderByMail():
                 if filename and filename.lower().endswith('.zip'):
                     attachment_path = os.path.join(attachments_dir, filename)
                     try:
-                    
-                        # Check if the attachment is a zip file
-                        if filename.lower().endswith('.zip'):
-                            # Extract the contents into a directory named 'extracts' and delete zipfile.
-                            with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
-                                zip_ref.extractall(extract_dir)
-                                os.remove(attachment_path)
-                                loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
+                        with open(attachment_path, 'wb') as f:
+                            f.write(part.get_payload(decode=True))
 
-                        # parse all extracted files: delete the pdf and import the txt.
-                        for file in os.listdir(extract_dir):
-                            if file.lower().endswith('.pdf'):
-                                os.remove(os.path.join(extract_dir, file))
-                            if file.lower().endswith('.txt'):
-                                loggerOrdini.info(f"IMPORTAZIONE: '{file}'")
-                                importFileAndDelete(os.path.join(extract_dir, file))
-                                loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{file}'")
-                                
+                        # Extract the contents into a directory named 'extracts' and delete zipfile.     
+                        with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
+                            zip_ref.extractall(extract_dir)
+                            loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
+                    
                     except Exception as e:
                         loggerOrdini.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                            
+
+                    # parse all extracted files: delete the pdf and import the txt.
+                    for file in os.listdir(extract_dir):
+                        if file.lower().endswith('.pdf'):
+                            os.remove(os.path.join(extract_dir, file))
+                        if file.lower().endswith('.txt'):
+                            loggerOrdini.info(f"IMPORTAZIONE: '{file}'")
+                            try:
+                                importFileAndDelete(os.path.join(extract_dir, file))
+                                loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{file}'")
+                            except Exception as e:
+                                loggerOrdini.error(f"ERRORE IMPORTAZIONE '{file}': {e}")
+
+                    os.remove(attachment_path)
                     
                     ProcessedEmail.objects.create(message_id=msgid,subject= subject)
 
@@ -424,22 +435,23 @@ def scFetchOrderByMail():
     client.logout()
 
 def importFileAndDelete(file):
-    lines = file.readlines()
-    #Parse Header
-    headers = lines[0].decode('utf-8').strip().split('@')
-    #Parse order lines
-    for line in lines[1:]:
-        d = {}
-        values = line.decode('latin-1').strip().split('@')
-        for i in range(len(headers)):
-            d[headers[i]] = values[i]
-        
-        #insert line in database
-        data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+    with open(file, 'rb') as f:
+        lines = f.readlines()
+        #Parse Header
+        headers = lines[0].decode('utf-8').strip().split('@')
+        #Parse order lines
+        for line in lines[1:]:
+            d = {}
+            values = line.decode('latin-1').strip().split('@')
+            for i in range(len(headers)):
+                d[headers[i]] = values[i]
+            
+            #insert line in database
+            data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
 
-        insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
-                    qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                    magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+            insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                        qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
     #Remove file
     os.remove(file)
 
@@ -460,7 +472,6 @@ def scImporthOrderByMail():
                         headers = lines[0].decode('utf-8').strip().split('@')
                         #Parse order lines
                         for line in lines[1:]:
-                            print(line)
                             d = {}
                             values = line.decode('latin-1').strip().split('@')
                             for i in range(len(headers)):
