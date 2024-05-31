@@ -177,7 +177,7 @@ def vwLog(request):
         path = f'Metodo/media/logs/metodo.log'
 
     f = open(path, 'r')
-    logData = f.read()
+    logData = f.readlines()
     f.close()
 
     context = {
