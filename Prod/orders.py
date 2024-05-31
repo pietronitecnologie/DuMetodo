@@ -185,7 +185,7 @@ def vwOrdine(request):
     if rif:
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
-        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__appendice = appendice, rif_ordine__serie =serie)
+        tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
 
