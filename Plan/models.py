@@ -1,3 +1,4 @@
+from calendar import month
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -279,3 +280,13 @@ class Comments(models.Model):
     def get_absolute_url(self):
         return reverse("Comments_detail", kwargs={"pk": self.pk})
 
+class Event(models.Model):
+    dateFrom = models.DateField(_("Inizio Evento"), auto_now=False, auto_now_add=False)
+    dateStop = models.DateField(_("Fine Evento"), auto_now=False, auto_now_add=False)
+    author = models.CharField(_("Autore"), max_length=50)
+    description = models.TextField(_("Descrizione"))
+
+class Announce(models.Model):
+    date = models.DateField(_("Data Annuncio"), auto_now=False, auto_now_add=False)
+    description = models.TextField(_("Descrizione"))
+    active = models.BooleanField(_("Attiva"))

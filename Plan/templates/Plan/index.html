@@ -6,15 +6,25 @@
 {% block content %}
 
 <div class="container-fluid">
+
   <div class="row">
     <div class="col-6 m-2 p-1 ptBoardColumn shadow-sm" hx-get="/PLAN?mode=clean" hx-trigger="load, every 5s " hx-target="#targetPlan">
       <span id="targetPlan">loading...</span>
     </div>
 
     <div class="col m-2 p-1 shadow-sm small">
-      <span hx-get="/TIMBRATURA?mode=clean" hx-trigger="load delay:1s" hx-swap="outerHTML">loading...</span>
+      <div class="row m-2 p-1 shadow-sm small">
+        <span hx-get="/TIMBRATURA?mode=clean" hx-trigger="load delay:1s" hx-swap="outerHTML">loading...</span>
+      </div>
+
+      <div class="row m-2 p-1 shadow-sm small">
+        <span>Eventi</span>
+      </div>
     </div>
 
+  </div>
+  <div class="row">
+    Annunci
   </div>
 
 </div>
