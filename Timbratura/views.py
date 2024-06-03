@@ -31,8 +31,10 @@ def TimbraturaView(request):
 
     if instLoc.path.code == "GK01-IN":
         tt = Timbratura.objects.filter(duration__isnull=True ).filter(~Q(location__path__code = "GK01-OUT" ))
-    else:
+    elif instLoc.path.code == "GK01-IN" and not instLoc.path.code == "GK01-OUT":
         tt = Timbratura.objects.filter(location = instLoc).filter(duration__isnull=True )
+    else:
+        tt= []
 
     resources = Resource.objects.all()
     context = { 'user': request.user, 
