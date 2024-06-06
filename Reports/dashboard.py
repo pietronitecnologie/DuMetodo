@@ -1,11 +1,11 @@
 from django.shortcuts import render
 from Plan.models import WorkOrder
-from Prod.admin import LineaAdmin
+from Prod.admin import AnagraficaAdmin, LineaAdmin
 from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import F, Subquery, OuterRef, Sum, Q
+from django.db.models import F, Subquery, OuterRef, Sum, Q, Count
 from django.db.models.functions import ExtractWeek
 import datetime
 
@@ -48,11 +48,14 @@ def vwTotalizzatori(request):
 
     # tutti gli articoli
     ordList = ord.values_list('rif_ordine',flat=True)
-    nArt = Linea.objects.filter(rif_ordine__in = ordList).aggregate(Sum('qta'))
+    anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
+    anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
+    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).aggregate(Sum('qta'))
+    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).aggregate(Count('qta'))
     
 
 
-    tplStats['noArt']=nArt['qta__sum']
+    tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
     tplStats['noOre']=nOre 
     tplStats['noOrd']=ord.count()
 

@@ -105,10 +105,12 @@ def reportTotalizzatori(workbook, dF, dT, export):
     n += 1
     worksheet.write(f'A{n}','Articoli',fDati)
     worksheet.write_number(f'E{n}',float(stats['noArt']),fNumeri)
+    n += 1
     if export == "produzione":
         worksheet.write(f'A{n}','Ore',fDati)
         worksheet.write_number(f'E{n}',float(stats['noOre']),fNumeri)
         n += 1
+
     worksheet.write(f'A{n}','Commesse',fDati)
     worksheet.write_number(f'E{n}',float(stats['noOrd']),fNumeri)
     n += 3
@@ -269,9 +271,12 @@ def getTotalizzatori(dtF,dtT):
 
     # tutti gli articoli
     ordList = ord.values_list('rif_ordine',flat=True)
-    nArt = Linea.objects.filter(rif_ordine__in = ordList).aggregate(Sum('qta'))
+    anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
+    anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
+    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).aggregate(Sum('qta'))
+    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).aggregate(Count('qta'))
     
-    tplStats['noArt']=nArt['qta__sum']
+    tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
     tplStats['noOre']=nOre 
     tplStats['noOrd']=ord.count()
 
