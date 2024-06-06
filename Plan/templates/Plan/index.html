@@ -17,8 +17,10 @@
     </div>
 
   </div>
-  <div class="row">
-    Annunci
+  <div class="row"  hx-get="/PLAN?mode=annunci" hx-trigger="load, every 10s " hx-target="#targetAnnunci">
+    <span id="targetAnnunci">
+      loading...
+    </span>
   </div>
 
 </div>

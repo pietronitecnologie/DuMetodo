@@ -1,5 +1,5 @@
 from django.shortcuts import render, redirect
-from .models import WorkOrder, Resource, WorkOrderSchedule, Asset, Location, Comments
+from .models import Annunci, WorkOrder, Resource, WorkOrderSchedule, Asset, Location, Comments
 import xlsxwriter
 from django.http import HttpResponse
 import datetime
@@ -22,7 +22,11 @@ def index(request):
     wot = WorkOrderTraccia.objects.filter(stato = "OPN")
     if len(wot) == 0:
         wot = False
-        
+    try:
+        annunci = Annunci.objects.filter(active = True)
+    except:
+        annunci = []
+
     context = {
         "site": "Metodo",
         "app": "PLAN",
@@ -31,12 +35,14 @@ def index(request):
         "woop": woop,
         "wopl": wopl,
         "compl": compl,
-        "wot": wot
+        "wot": wot,
+        "annunci":annunci
     }
 
     if request.GET.get("mode") == "clean":
         return render(request, 'Plan/dashboard/uixDashboard.html', context)    
-
+    if request.GET.get("mode") == "annunci":
+        return render(request, 'Plan/dashboard/uixAnnunci.html', context)   
 
     return render(request, "Plan/index.html", context)
 

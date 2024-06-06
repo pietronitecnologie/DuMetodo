@@ -18,6 +18,11 @@ class WorkorderScheduleAdmin(ImportExportModelAdmin):
     list_display = ["name", "description", "type", "scheduler" ]
 
 
+@admin.register(Annunci)
+class AnnunciAdmin(ImportExportModelAdmin):
+    list_display = ["description", "date", "active" ]
+
+
 @admin.register(Asset)
 class AssetAdmin(ImportExportModelAdmin):
     list_display = ["name", "code", "description", "location" ]

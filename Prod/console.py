@@ -163,6 +163,8 @@ def vwConsole(request):
     else:
         return render(request, template_name='Console/tplConsole.html', context=context)
 
+@user_passes_test(isGeko)
+@login_required
 def vwLog(request):
     logname =request.GET.get("log", False)
     path = f'Metodo/media/logs/metodo.log'
