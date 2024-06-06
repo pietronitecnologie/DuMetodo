@@ -8,7 +8,7 @@ class Timbratura(models.Model):
     location = models.ForeignKey(Location, verbose_name=_("Location"), on_delete=models.DO_NOTHING)
     date_created = models.DateTimeField(_("Date Created"), auto_now=False, auto_now_add=True)
     date = models.DateTimeField(_("Date"), auto_now=False, auto_now_add=False, null=True)
-    duration = models.DurationField(_("Duration"),null=True)
+    duration = models.DurationField(_("Duration"),null=True, blank=True)
 
     class Meta:
         verbose_name = _("timbratura")
