@@ -320,8 +320,13 @@ def vwListaTracce(request):
     if ordine:
         traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
-    dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
-    dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
+    if request.GET.get("export", False):
+        dataFrom = request.GET.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+        dataTo = request.GET.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d")) 
+    else:
+        dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+        dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
+    
     traces = traces.filter(data__range = [dataFrom,dataTo])
 
 
@@ -330,8 +335,7 @@ def vwListaTracce(request):
     if dataIFrom and dataITo:
         traces = traces.filter(data_inserimento__range = [dataIFrom,dataITo])
 
-    if request.GET.get("export"):
-
+    if request.GET.get("export", False):
         # create the HttpResponse object ...
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = "attachment; filename=ListaBatterie.xlsx"
@@ -472,9 +476,12 @@ def vwListCavi(request):
     if ordine:
         traces = traces.filter(rif_ordine__rif_ordine__contains = ordine)
 
-    dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
-    dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
-    traces = traces.filter(data__range = [dataFrom,dataTo])
+    if request.GET.get("export", False):
+        dataFrom = request.GET.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+        dataTo = request.GET.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d")) 
+    else:
+        dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
+        dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
 
     dataIFrom = request.POST.get('dataInserimentoFrom', False)
     dataITo = request.POST.get('dataInserimentoTo', False)
@@ -495,12 +502,14 @@ def vwListCavi(request):
         ws.write(0,1,"Codice")
         ws.write(0,2,"Ordine")
         ws.write(0,3,"Data Inserimento")
-        ws.write(0,4,"Data Ricarica")
+        ws.write(0,4,"Data Lavorazione")
         ws.write(0,5,"Azione")
+        ws.write(0,5,"Lunghezza")
         ws.write(0,6,"Area")
 
         for instance in traces:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            format3 = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm'})
             ws.write(row,0,row)
             ws.write(row,1,instance.stored_item.codice.internalCode)
             if instance.rif_ordine:
@@ -508,8 +517,9 @@ def vwListCavi(request):
             else:
                 ws.write(row,2,'')
             ws.write(row,3,instance.data_inserimento,format2)
-            ws.write(row,4,instance.data,format2)
+            ws.write(row,4,instance.data,format3)
             ws.write(row,5,instance.chiave)
+            ws.write(row,5,instance.valore)
             ws.write(row,6,instance.location.area)
             row = row +1
 
