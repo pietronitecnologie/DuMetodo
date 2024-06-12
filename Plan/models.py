@@ -44,6 +44,7 @@ class Resource(models.Model):
     position = models.CharField(_("Position"), max_length=50, choices=LIST_POSITIONS)
     code = models.CharField(_("Code"), max_length=50, unique=True)
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING, verbose_name=_("User"), null=True)
+    active = models.BooleanField(_("Resource Active"), default=True)
 
 
     class Meta:

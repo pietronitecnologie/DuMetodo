@@ -47,6 +47,27 @@ LIST_TIPO = (
 )
 # Create your models here.
 
+class DocumentiTrasporto (models.Model):
+    no_ddt = models.CharField(_("Numero dtt"), max_length=20, null=True, blank=True)
+    data_ddt = models.DateField(_("Data dtt"), auto_now=False, auto_now_add=True)
+    data_inserimento = models.DateField(_("Data Inserimento"), auto_now=False, auto_now_add=True)
+    rif_ordine = models.CharField(_("Riferimento"), max_length=50, null=True, blank=True)
+    anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
+    appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
+    articolo = models.CharField(_("Articolo"), max_length=50)
+    qta = models.FloatField(_("Quantita"))
+    variante = models.CharField(_("Variante"), max_length=20, null=True, blank=True)
+    cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
+    serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
+    n_riga = models.CharField(_("Numero Riga"), max_length=15, null=True, blank=True)
+
+    def __str__(self):
+        return self.no_ddt + ": " +str(self.qta) or ''
+
+    def get_absolute_url(self):
+        return reverse("ddt_detail", kwargs={"pk": self.pk})
+
+
 
 class Linea(models.Model):
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)

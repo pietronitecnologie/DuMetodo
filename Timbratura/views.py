@@ -36,7 +36,7 @@ def TimbraturaView(request):
     else:
         tt= []
 
-    resources = Resource.objects.all()
+    resources = Resource.objects.filter(active=True)
     context = { 'user': request.user, 
                 'location':location,
                 "site": "Metodo",        

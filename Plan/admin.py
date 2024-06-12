@@ -33,7 +33,7 @@ class ItemAdmin(ImportExportModelAdmin):
 
 @admin.register(Resource)
 class ResourceAdmin(ImportExportModelAdmin):
-    list_display = ["name", "lastname", "position", "code"]
+    list_display = ["name", "lastname", "position", "code", "active"]
 
 @admin.register(Coding)
 class CodingAdmin(ImportExportModelAdmin):

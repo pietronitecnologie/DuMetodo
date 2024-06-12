@@ -33,8 +33,19 @@ def vwListaOrdini(request):
     urgenze = LIST_URGENZA
     reparti = Location.objects.all()
 
+    if request.GET.get('serie',False):
+        serie = request.GET.get('serie', False)
+        statoNot = request.GET.get('statenot',None)
+        ordini = Ordine.objects.filter(serie__contains = serie)
 
-    if request.POST:
+        if statoNot:
+            ordini = ordini.filter(~Q(stato = statoNot))
+
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+            
+        ordini = ordini.annotate(totale = Subquery(lineeSum))
+
+    elif request.POST:
         #filter the search
         stato = request.POST.get('state',None)
         urgenza = request.POST.get('priority',None)
@@ -45,6 +56,8 @@ def vwListaOrdini(request):
         dtsTo = request.POST.get('dtSTo', None)
         dtcFrom = request.POST.get('dtCFrom', None)
         dtcTo = request.POST.get('dtCTo', None)
+        serie = request.POST.get('serie', None)
+        appendice = request.POST.get('appendice', None)
 
         ordini = Ordine.objects
         if stato:
@@ -70,6 +83,12 @@ def vwListaOrdini(request):
         if dtcFrom and dtcTo:
             ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
         
+        if serie:
+            ordini = ordini.filter(serie__contains = serie)
+
+        if appendice:
+            ordini = ordini.filter(appendice__contains = appendice)
+
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
@@ -591,11 +610,11 @@ def vwConsegna(request):
 
     if request.GET:
         consegnaTutto = request.GET.get('consegnaTutto', False)
+        consegnaTuttoDMG = request.GET.get('consegnaTuttoDMG', False)
         consegaParziale = request.GET.get('consegnaParziale', False)
-        if consegnaTutto:
-            #TODO: genreare file
-
-            
+        
+        if consegnaTutto:         
+            #genero file consegna per ReadyPro
             filename = f"consegna.txt"
             content = ""
             for o in oo:
@@ -608,10 +627,11 @@ def vwConsegna(request):
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
             return response
 
+            #TODO: decommetanre per messa in produzione e salvare in ddt
             #for o in oo:
             #    o.stato = "CON"
             #    o.save()
-
+        
         oo = Ordine.objects.filter(stato = "SPE")
 
     context = {
@@ -623,4 +643,16 @@ def vwConsegna(request):
     return render(request, template_name='Ordini/tplConsegna.html', context=context)
 
 
-
+def vwddt():
+        ddts = DocumentiTrasporto.objects.all()
+        #genero file consegna per DMG
+        filename = f"consegnaDMG.txt"
+        content = ""
+        testata = "T+R"
+        for l in ddts:
+            content += f"{testata}@3649@{l.data_ddt}@{l.no_ddt}@{l.articolo}@{l.variante}@{l.qta}@{l.anno}.{l.serie}.{l.rif_ordine}.{l.n_riga}@1\r\n" 
+            testata = "RIG"
+                
+        response = HttpResponse(content, content_type='text/plain')
+        response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
+        return response
