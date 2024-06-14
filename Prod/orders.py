@@ -622,16 +622,30 @@ def vwConsegna(request):
                 linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
                 for l in linee:
                     content += f"{l.articolo}.{l.variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+
+                    #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
+                    dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
+                                                anno = l.anno,
+                                                appendice = l.appendice,
+                                                articolo = l.articolo,
+                                                qta = l.qta,
+                                                variante = l.variante,
+                                                cliente = l.cliente,
+                                                serie = l.serie,
+                                                n_riga = l.n_riga)
+                    dtLinea.save()
             
             response = HttpResponse(content, content_type='text/plain')
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
-            return response
+            
 
-            #TODO: decommetanre per messa in produzione e salvare in ddt
+            #TODO: decommetanre per messa in produzione
             #for o in oo:
             #    o.stato = "CON"
             #    o.save()
-        
+
+            return response
+
         oo = Ordine.objects.filter(stato = "SPE")
 
     context = {
@@ -643,16 +657,3 @@ def vwConsegna(request):
     return render(request, template_name='Ordini/tplConsegna.html', context=context)
 
 
-def vwddt():
-        ddts = DocumentiTrasporto.objects.all()
-        #genero file consegna per DMG
-        filename = f"consegnaDMG.txt"
-        content = ""
-        testata = "T+R"
-        for l in ddts:
-            content += f"{testata}@3649@{l.data_ddt}@{l.no_ddt}@{l.articolo}@{l.variante}@{l.qta}@{l.anno}.{l.serie}.{l.rif_ordine}.{l.n_riga}@1\r\n" 
-            testata = "RIG"
-                
-        response = HttpResponse(content, content_type='text/plain')
-        response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
-        return response

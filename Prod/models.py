@@ -49,7 +49,7 @@ LIST_TIPO = (
 
 class DocumentiTrasporto (models.Model):
     no_ddt = models.CharField(_("Numero dtt"), max_length=20, null=True, blank=True)
-    data_ddt = models.DateField(_("Data dtt"), auto_now=False, auto_now_add=True)
+    data_ddt = models.DateField(_("Data dtt"), auto_now=False, auto_now_add=True, null=True, blank=True)
     data_inserimento = models.DateField(_("Data Inserimento"), auto_now=False, auto_now_add=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50, null=True, blank=True)
     anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
@@ -60,7 +60,7 @@ class DocumentiTrasporto (models.Model):
     cliente = models.CharField(_("Cliente"), max_length=20, null=True, blank=True)
     serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
     n_riga = models.CharField(_("Numero Riga"), max_length=15, null=True, blank=True)
-
+    inviato = models.BooleanField(_("Inviato a DMG"), default=False)
     def __str__(self):
         return self.no_ddt + ": " +str(self.qta) or ''
 

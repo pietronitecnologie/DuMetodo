@@ -1,4 +1,6 @@
 from django.urls import path, include
+
+from Prod.ddt import vwDDT
 from .views import *
 from .traccia import *
 from .orders import *
@@ -28,4 +30,5 @@ urlpatterns = [
     path('listaReclamo', vwListaReclamo, name="ListaReclamo"),
     path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),
     path('consegna', vwConsegna, name="Consegna"),
+    path('vwddt', vwDDT, name="DDT"),
 ]
