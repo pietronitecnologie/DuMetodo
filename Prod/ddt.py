@@ -23,10 +23,10 @@ def isCustomer(user):
 @user_passes_test(isGeko)
 def vwDDT(request):
     ddts = DocumentiTrasporto.objects.filter(inviato=False)
-    if request.GET.get('generateTechnicalFile',False):
+    if request.POST.get('generateTechnicalFile',False):
         fileResponse = generateFile(ddts)
-    
-    oo = Ordine.objects.filter(stato = "SPE")
+        return fileResponse
+        #TODO: inviare il file invece di salvarlo.
 
     context = {
         'site': 'METODO',
