@@ -23,10 +23,22 @@ def isCustomer(user):
 @user_passes_test(isGeko)
 def vwDDT(request):
     ddts = DocumentiTrasporto.objects.filter(inviato=False)
-    if request.POST.get('generateTechnicalFile',False):
-        fileResponse = generateFile(ddts)
-        return fileResponse
-        #TODO: inviare il file invece di salvarlo.
+    ddtFile = []
+    if request.POST:
+        noDDT = request.POST.get('noDDT', False)
+        for d in ddts:
+            cfr = f"linea_{d.pk}"
+            if request.POST.get(cfr, False):
+                 d.no_ddt = noDDT
+                 d.data_ddt = datetime.date.today()
+                 #d.inviato = True #TODO: decommentare per salvare i data in db
+                 d.save()
+                 ddtFile.append(d)
+
+        fileResponse = generateFile(ddtFile)
+        return fileResponse  #TODO: inviare il file invece di salvarlo.
+        
+        
 
     context = {
         'site': 'METODO',

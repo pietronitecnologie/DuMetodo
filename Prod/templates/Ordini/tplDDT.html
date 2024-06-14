@@ -11,91 +11,54 @@
 <div class="container mt-3">
     <form method="POST">
         {% csrf_token %}
-
-        <table class="text-center" id="ordersList" 
-        data-toggle="table"
-        data-sortable="false" 
-        data-search="true"
-        data-searchable="true">
-            <thead>
-                <tr class="small">
-                    <th data-field="ordine" data-sortable="true">Ordine</th>
-                    <th data-field="articolo" data-sortable="true">Articolo</th>
-                    <th data-field="varainte" data-sortable="true">Variante</th>
-                    <th data-field="qta" data-sortable="true">Qta</th>
-                    <th data-field="cliente" data-sortable="true">Cliente</th>
-                    <th data-field="genera" data-sortable="true">Genera</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for d in ddts %}
-                <tr class="small">
-                    <td>{%if d.serie != '0' %}{{d.serie|slice:"3:5"}}.{%endif%}{{d.rif_ordine}}{% if d.appendice != '0' %} - {{d.appendice}}{%endif%}</td>
-                    <td>
-                        {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
-                        {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
-                        {% if o.stato == "SPE" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
-                        {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
-                    </td>
-                    <td>{{d.articolo}}</td>
-                    <td>{{d.variante}}</td>
-                    <td>{{d.qta}}</td>
-                    <td>{{d.cliente}}</td>
-                    <td></td>
-                    <td>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" value="{{d.pk}}" id="genera_{{d.pk}}" checked>
-                            <label class="form-check-label" for="flexCheckChecked">
-                            Genera
-                            </label>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="row">
+            <table class="table table-sm text-center">
+                <thead>
+                    <tr class="small">
+                        <th>Ordine</th>
+                        <th>Articolo</th>
+                        <th>Variante</th>
+                        <th>Qta</th>
+                        <th>Appendice</th>
+                        <th>Genera</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in ddts %}
+                    <tr class="small">
+                        <td>{%if d.serie != '0' %}{{d.serie|slice:"3:5"}}.{%endif%}{{d.rif_ordine}}.{{d.anno}}{% if d.appendice != '0' %}-{{d.appendice}}{%endif%}</td>
+                        <td>{{d.articolo}}</td>
+                        <td>{{d.variante}}</td>
+                        <td>{{d.qta}}</td>
+                        <td>{{d.appendice}}</td>
+                        <td>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="linea_{{d.pk}}" value="{{d.pk}}" id="genera_{{d.pk}}" checked>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="row">
+            <div class="col-6">
+                <input type="text" class="form-control" id="noDDT" name="noDDT" placeholder="Numero DDT" required/>
+            </div>
+            <div class="col-8">
+                <button type="submit" class="btn btn-success">Genera File Tecnico</button>
+            </div>
+        </div>
     </form>
-
-</div>
-<div class="container mt-5">
-<input type="text" class="form-control" id="noDDT" name="noDDT" placeholder="Numero DDT" />
-<a class="btn btn-success" href="/PRODUZIONE/vwddt?generateTechnicalFile=1">Genera File Tecnico</a>
 </div>
 </body>
 </html>
-
-<!-- Modal Ordine -->
-<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content" id="uxModal">
-        
-      </div>
-    </div>
-</div>
 
 
 
 {% endblock  %}
 
 {% block script %}
-
-<script>
-    function delay(time) {
-        return new Promise(resolve => setTimeout(resolve, time));
-      }
-
-    $(document).ready(function () {     
-        htmx.process(htmx.find("#ordersList"));
-    });
-
-    $('#ordersList').on('search.bs.table', function (text) {
-        htmx.process(htmx.find("#ordersList"));
-    });
-
-    $('#ordersList').on('page-change.bs.table', function (number, size) {
-        htmx.process(htmx.find("#ordersList"));
-    });
-</script>
 
 {% endblock  %}
   

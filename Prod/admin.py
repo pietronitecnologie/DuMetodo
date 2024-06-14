@@ -81,4 +81,4 @@ class ReclamiAdmin(ImportExportModelAdmin):
 class DocumentiTrasportoAdmin(ImportExportModelAdmin):
     list_display = ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante', 'qta', 'inviato']
     search_fields =  ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante',]
-    list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )
+    #list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )
