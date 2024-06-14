@@ -75,3 +75,10 @@ class CheckAdmin(ImportExportModelAdmin):
 @admin.register(Reclami)
 class ReclamiAdmin(ImportExportModelAdmin):
     list_display = ["ordine", 'articolo', "codice", "reparto"]
+
+
+@admin.register(DocumentiTrasporto)
+class DocumentiTrasportoAdmin(ImportExportModelAdmin):
+    list_display = ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante', 'qta', 'inviato']
+    search_fields =  ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante',]
+    list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )
