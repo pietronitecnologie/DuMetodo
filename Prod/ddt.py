@@ -35,7 +35,7 @@ def vwDDT(request):
                  d.save()
                  ddtFile.append(d)
 
-        fileResponse = generateFile(ddtFile)
+        fileResponse = generateFile(ddtFile, noDDT)
         return fileResponse  #TODO: inviare il file invece di salvarlo.
         
         
@@ -49,13 +49,30 @@ def vwDDT(request):
     return render(request, template_name='Ordini/tplDDT.html', context=context)
 
 
-def generateFile(ddts):
+def generateFile(ddts, noDDT):
      #genero file consegna per DMG
-        filename = f"consegnaDMG.txt"
+
+        filename = f"DDA_3649_{datetime.date.today().year}_{noDDT}.txt"
         content = ""
         testata = "T+R"
         for l in ddts:
-            content += f"{testata}@3649@{l.data_ddt}@{l.no_ddt}@{l.articolo}@{l.variante}@{l.qta}@{l.anno}.{l.serie}.{l.rif_ordine}.{l.n_riga}@1\r\n" 
+            #format variante
+            if l.variante:
+                var = l.varainte
+            else:
+                 var = ''
+
+            #format qta
+            qta = str(l.qta).replace(".0","")
+            qta = qta.replace(".",",")
+
+            content += f"{testata}@3649@{l.data_ddt}@{l.no_ddt}@{l.articolo}@{var}@{qta}@"
+            content +=f"{l.anno}.{l.serie.lstrip('0')}.{l.rif_ordine.lstrip('0')}"
+            if l.appendice != '0':
+                 content+= f".{l.appendice.lstrip('0')}"
+            
+            content+= f".{l.n_riga.lstrip('0')},00@1\r\n" 
+            
             testata = "RIG"
                 
         response = HttpResponse(content, content_type='text/plain')
