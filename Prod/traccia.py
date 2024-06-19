@@ -13,6 +13,7 @@ from Plan.views import index
 from django.contrib.auth.decorators import login_required, user_passes_test
 import datetime
 import logging
+import re
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
@@ -211,9 +212,12 @@ def vwCreaTraccia(request):
         
 
     if request.method == "GET":
-        codice = request.GET.get('codice', None)
-        ordine = request.GET.get('ordine', None)
+        codice = request.GET.get('codice', False)
+        ordine = request.GET.get('ordine', False)
+        chiave = request.GET.get('chiave', False)
+        valore = request.GET.get('valore', False)
         locations = Location.objects.all()
+
         context = {
             'site': 'METODO',
             'app': 'Production',
@@ -222,6 +226,8 @@ def vwCreaTraccia(request):
             'codice': codice,
             'locations': locations,
             'ordine': ordine,
+            'chiave': chiave,
+            'valore': valore,
         }
 
     return render(request, template_name='Tracciabilita/Generale/tplCrea.html', context=context)    
@@ -482,6 +488,8 @@ def vwListCavi(request):
     else:
         dataFrom = request.POST.get('dataFrom', (datetime.datetime.today()-datetime.timedelta(days=2)).strftime("%Y-%m-%d"))
         dataTo = request.POST.get('dataTo', datetime.datetime.today().strftime("%Y-%m-%d"))
+    
+    traces = traces.filter(data__range = [dataFrom, dataTo])
 
     dataIFrom = request.POST.get('dataInserimentoFrom', False)
     dataITo = request.POST.get('dataInserimentoTo', False)
@@ -613,6 +621,10 @@ def insertTracciaCavi(request):
     l = Location.objects.get(path__code = location)
 
     #GET ORDINE
+    p = re.compile('[0-9]{5}\.([0-9]{7})-[0-9]{4}')
+    ret = p.match(ordine)
+    if ret:
+        ordine= ret.group(1)
     o, created = Ordine.objects.get_or_create(rif_ordine = ordine.zfill(7), anno = anno)
 
     #check if already inserted

@@ -36,13 +36,13 @@
 
         <div class="mb-3">
             <label for="chiave" class="form-label">Chiave</label>
-            <input type="text" class="form-control" id="chiave" aria-describedby="ordineHelp" name='chiave'>
+            <input type="text" class="form-control" id="chiave" aria-describedby="ordineHelp" name='chiave' {% if chiave %}  value="{{chiave}}" {% endif %}>
             <div id="chiaveHelp" class="form-text">Inserisci la chiave della traccia</div>
         </div>
 
         <div class="mb-3">
             <label for="valore" class="form-label">Valore</label>
-            <input type="text" class="form-control" id="valore" aria-describedby="ordineHelp" name='valore'>
+            <input type="text" class="form-control" id="valore" aria-describedby="ordineHelp" name='valore' {% if valore %}  value="{{valore}}" {% endif %}> 
             <div id="valoreHelp" class="form-text">Inserisci il valore da associare alla chiave della traccia</div>
         </div>
 

@@ -42,35 +42,38 @@
   </form>
 </div>
 
-<table class="table" id="tableList"
-      data-toggle="table"
-      data-search="true"
-      data-searchable="true">
+<table class="table"
     <thead>
       <tr>
-        <th data-field="oggetto" data-sortable="true">
+        <th>
           Item
         </th>
-        <th data-field="ordine" data-sortable="true">
+        <th>
           Ordine
         </th>
-        <th data-field="dataI" data-sortable="true">
+        <th>
+          Lotto
+        </th>
+        <th>
           Inserimento
         </th>
-        <th data-field="data" data-sortable="true">
+        <th>
           Data
         </th>
-        <th data-field="lotto" data-sortable="true">
-          Lotto Cavo
+        <th>
+          Prodotto
         </th>
-        <th data-field="misura" data-sortable="true">
+        <th>
           Misura
         </th>
-        <th data-field="reparto" data-sortable="true">
+        <th>
           Reparto
         </th>
-        <th data-field="asset" data-sortable="true">
+        <th>
           Asset
+        </th>
+        <th>
+          Comandi
         </th>
       </tr>
     </thead>
@@ -82,6 +85,9 @@
         </td>
         <td>
           {{t.rif_ordine}}
+        </td>
+        <td>
+          {{t.stored_item.codice.rawMaterialCode}}
         </td>
         <td>
           {{t.data_inserimento}}
@@ -100,6 +106,13 @@
         </td>
         <td>
           {{t.asset}}
+        </td>
+        <td>
+          <button type="button" 
+          hx-get="/PRODUZIONE/insertTracciaCavi?lottoCavo={{t.stored_item.codice.rawMaterialCode}}&ordine={{t.rif_ordine}}&prodotto={{t.stored_item}}&misura=Intestato&asset=GKAST-107&location=GK01-CVI&data={% now "Y/m/d,H:i:s"%}" 
+          hx-trigger="click"
+          hx-swap="outerHTML"
+          class="btn btn-sm btn-success">Intestato</button>
         </td>
       </tr>
       {% endfor %}
