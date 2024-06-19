@@ -1,6 +1,9 @@
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
+from Prod.models import Configuration
 
 def extractBodyText(email_message):
     body_text = ""
@@ -15,7 +18,7 @@ def extractBodyText(email_message):
                 body_text += payload.decode('utf-8', 'ignore')
     return body_text
 
-def sendEmail(subject, message, fromAddress, toAddress, replyAddress):
+def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment_path=None):
     # Connect to SMTP server
     smtp_username = Configuration.objects.get(chiave="EMAIL_METODO_USER").valore
     smtp_password = Configuration.objects.get(chiave="EMAIL_METODO_PASSWORD").valore
@@ -32,6 +35,15 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress):
     msg['Subject'] = subject
     msg.add_header('reply-to', reply_to_email)
     msg.attach(MIMEText(message, 'plain'))
+
+    # Attach a file, if provided
+    if attachment_path:
+        with open(attachment_path, 'rb') as attachment:
+            part = MIMEBase('application', 'octet-stream')
+            part.set_payload(attachment.read())
+            encoders.encode_base64(part)
+            part.add_header('Content-Disposition', f'attachment; filename={attachment_path}')
+            msg.attach(part)
 
     with smtplib.SMTP(smtp_server, smtp_port) as server:
         server.starttls()

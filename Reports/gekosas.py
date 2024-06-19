@@ -114,7 +114,6 @@ def statisticheTotale():
     )
  
     cursorObject = dataBase.cursor()
-    #TODO togliere codici che riportano nelle quantita i metri invece che i pezzi
     qry = "select YEAR(cons_date), MONTH(cons_date), sum(Quant) from gekosas_1102815production.inc_ord where cons_date <= now() group by YEAR(cons_date),MONTH(cons_date);"
     cursorObject.execute(qry)
     
