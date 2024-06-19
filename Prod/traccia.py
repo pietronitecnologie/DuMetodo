@@ -170,8 +170,8 @@ def vwCreaTraccia(request):
 
         #retrieve order
         try:
-            #TODO:gestire ls tringa ordine per le casistiche serie.ordineappendice -> ordine
-            rOrdine = Ordine.objects.get(rif_ordine__contains = ordine)
+            #TODO:gestire la stringa ordine per le casistiche serie.ordinea-ppendice -> ordine
+            rOrdine = Ordine.objects.filter(rif_ordine__contains = ordine).first()
         except: 
             rOrdine = False
 
