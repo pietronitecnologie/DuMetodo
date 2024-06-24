@@ -16,7 +16,7 @@ SECRET_KEY = 'django-insecure-h&-=)ob(@4=4y9zx#5%d0-u6al55wud)2^y%2v^!qfsa6tlh6v
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['49.13.227.213', 'lanxessore.pietronitecnologie.com']
+ALLOWED_HOSTS = ['49.13.227.213', 'lanxessore.pietronitecnologie.com', "127.0.0.1"]
 
 
 # Application definition
@@ -124,6 +124,6 @@ LOGOUT_REDIRECT_URL = "/"  # new
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-MEDIA_ROOT = os.path.join(BASE_DIR, 'Lanxessore/media/'),
+MEDIA_ROOT = os.path.join(BASE_DIR, 'LanxessOre/media/')
 
 MEDIA_ROOT_URL = '/media/'

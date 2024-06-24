@@ -2,7 +2,7 @@ from time import strftime, strptime
 from django.shortcuts import render, redirect
 from .models import ditte, registrazioniTemp, registrazioni, ordini, operatori
 from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup
-from datetime import datetime
+from datetime import datetime, timedelta
 from django_tables2.config import RequestConfig
 from django_tables2.export.export import TableExport
 import pandas as pd
@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
-from django.db.models import  Sum, Count, F, Func, Value, CharField
+from django.db.models import  Sum, Count, F, Func, Value, CharField, Subquery, OuterRef, FloatField
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -194,9 +194,9 @@ def consultazione(request):
     if request.method == 'GET': 
         try:     
             codice = request.GET['ditta']
-            try:
+            if request.GET.get('monthDitta'):
                 queryset = registrazioni.objects.filter(operatore__ditta__codice= codice).filter(data_registrazione__month = datetime.now().month)
-            except:
+            else:
                 queryset = registrazioni.objects.filter(operatore__ditta__codice= codice)
 
             table = registrazioniTable(queryset)
@@ -205,9 +205,9 @@ def consultazione(request):
 
         try:     
             codice = request.GET['operatore']
-            try:
+            if request.GET.get('monthOper'):
                 queryset = registrazioni.objects.filter(operatore__codice= codice).filter(data_registrazione__month = datetime.now().month)
-            except:
+            else:
                 queryset = registrazioni.objects.filter(operatore__codice= codice)
             table = registrazioniTable(queryset)
         except:
@@ -235,7 +235,6 @@ def consultazione(request):
         return exporter.response(f"table.{export_format}")
     
     return render(request, "registro/consultazione.html", context)
-
 
 @login_required
 @user_passes_test(isLanxessAdmin)
@@ -292,7 +291,7 @@ def SAPImport(request):
         fs = FileSystemStorage()
         filename = fs.save(myfile.name, myfile)
         uploaded_file_url = fs.url(filename)              
-        empexceldata = pd.read_excel("/home/ubuntu/Metodo/Metodo/media/"+filename)        
+        empexceldata = pd.read_excel("/root/LanxessOre/LanxessOre/media/"+filename)        
         dbframe = empexceldata
         for dbframe in dbframe.itertuples():
             try:

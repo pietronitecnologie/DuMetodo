@@ -1,4 +1,5 @@
 from django.db import models
+from django.forms import FloatField
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.models import User
@@ -58,7 +59,6 @@ class ditte(models.Model):
     def get_absolute_url(self):
         return reverse("ditte_detail", kwargs={"pk": self.pk})
 
-
 class operatori(models.Model):
     nome = models.CharField(_("Nome"), max_length=255)
     Cognome = models.CharField(_("Cognome"), max_length=255)
@@ -109,7 +109,6 @@ class ordini(models.Model):
         return reverse("ordini_detail", kwargs={"pk": self.pk})
     
     objects = models.Manager()
-
 
 class registrazioniTemp(models.Model):
     workorder_ref = models.ForeignKey(ordini, verbose_name=_("Ordine"), on_delete=models.DO_NOTHING, null=True, blank=True)
