@@ -30,8 +30,10 @@ def index(request):
     dataFine_str = datetime.now().strftime("%d/%m/%Y %H:%M")
     dataFine = datetime.strptime(dataFine_str,"%d/%m/%Y %H:%M")
     init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':dataFine}
-    
+    strError = False
+
     if request.method == "POST":
+        
 
         payload = request.POST.copy() # to make it mutable
         ordernumber = payload['workorder_ref']
@@ -60,8 +62,34 @@ def index(request):
         except:
             concluso = False   
 
-        if not no_wo and not error_oper:
-            print(no_wo)
+        #test delle date
+        data_inizio =datetime.strptime(payload['data_inizio'] ,"%Y-%m-%dT%H:%M")
+        data_fine =datetime.strptime(payload['data_fine'] ,"%Y-%m-%dT%H:%M")
+        data_registrazione =datetime.strptime(payload['data_registrazione'] ,"%Y-%m-%dT%H:%M:%S")
+        if data_inizio <= data_fine <= data_registrazione:
+            coeranza_date = True
+        else:
+            coeranza_date = False
+
+        #test ore
+        coerenza_ore = True
+        ore_ordinarie = payload['ore_ordinarie']
+        ore_straordinarie = payload['ore_straordinarie']
+        ore_festive = payload['ore_festive']
+        #ore_reperibili = payload['ore_reperibili']
+        ore_totali = float(ore_straordinarie) + float(ore_festive) + float(ore_ordinarie)
+
+        dateDiff = data_fine - data_inizio
+        ore_lavoro = dateDiff.total_seconds() / 3600
+        print(ore_totali, ore_lavoro)
+
+        if float(ore_totali) > ore_lavoro:
+            coerenza_ore = False
+        else:
+            coerenza_ore = True
+
+        
+        if not no_wo and not error_oper and coeranza_date and coerenza_ore:
             wo = ordini.objects.get(numero = payload['workorder_ref'], confirmation_ref = payload['confirmation_ref'])
             op = operatori.objects.get(codice = payload['operatore'])
 
@@ -81,7 +109,7 @@ def index(request):
             )
             item.save()
         
-        elif no_wo and not error_oper:
+        elif no_wo and not error_oper and coeranza_date:
             op = operatori.objects.get(codice = payload['operatore'])
 
             item = registrazioniTemp(
@@ -98,8 +126,18 @@ def index(request):
                 tipo_prestazione = payload['tipo_prestazione'],
             )
             item.save()
-        else:
+        elif not coeranza_date:
+            strError = "Errore nelle Date"
+            print("Errore Date")
+        elif not coerenza_ore:
+            strError = "Errore: Ore segnate superiori a quelle del lavoro."
+            print("Errore Ore")
+        elif error_oper:
+            strError = "Errore: Operatore Sconosciuto"
             print("Errore Operatore")
+        else:
+            strError = "Errore: Generico"
+            print("Errore")
             
 
         wo_ref = request.POST['workorder_ref']
@@ -120,6 +158,7 @@ def index(request):
         "app": "Ore",
         "form": form,
         "table": table,
+        "error": strError
     }
     return render(request, "registro/index.html", context)
 
