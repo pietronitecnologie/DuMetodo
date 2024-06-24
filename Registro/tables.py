@@ -117,3 +117,38 @@ class SAPControlloGroup(ExportMixin, tables.Table):
     ore_festive= tables.Column(verbose_name="Ore Festive")
     class Meta:
         attrs = {"class": "table table-striped small table-sm"}
+
+
+class SAPErrorTable(ExportMixin, tables.Table):
+    Confirmation= tables.Column(verbose_name="Confirmation") 
+    Order= tables.Column(verbose_name="Order")
+    Activity= tables.Column(verbose_name="Activity")
+    ActWork= tables.Column(verbose_name="Act.Work")
+    Stat= tables.Column(verbose_name="Start")
+    StartTime= tables.Column(verbose_name="Start time")
+    End= tables.Column(verbose_name="End")
+    EndTime= tables.Column(verbose_name="End time")
+    Pers = tables.Column(verbose_name="Pers. No.")
+    Plnt = tables.Column(verbose_name="Plnt")
+    PostingDate= tables.Column(verbose_name="Posting date")
+    ActType= tables.Column(verbose_name="Act.Type")
+    WorkCenter= tables.Column(verbose_name="Work Center")
+    Rem = tables.Column(verbose_name="Finale")
+    Alnd = tables.Column(verbose_name="Alnd")
+    WgeTy = tables.Column(verbose_name="WgeTy.")
+    Unit = tables.Column(verbose_name="Unit")
+    OprShortText= tables.Column(verbose_name="Opr.short text")
+    Suboperation = tables.Column(verbose_name="Suboperation")
+    Capacity = tables.Column(verbose_name="Capacity")
+    SplitNumber = tables.Column(verbose_name="SplitNumber")
+    Reper = tables.Column(verbose_name="Numero Reperibilità")
+    class Meta:
+        attrs = {"class": "table table-striped small table-sm",
+                'tbody': {
+                    'class': 'bg-danger',
+                },
+                'td':{
+                    'class':'text-white'
+                }
+                }
+        

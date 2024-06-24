@@ -1,7 +1,7 @@
 from time import strftime, strptime
 from django.shortcuts import render, redirect
 from .models import ditte, registrazioniTemp, registrazioni, ordini, operatori
-from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup
+from .tables import registrazioniTempTable, registrazioniTempForm, registrazioniFilter,registrazioniTable, SAPTable, SAPFilter, SAPTableGroup, SAPControlloGroup, SAPErrorTable
 from datetime import datetime, timedelta
 from django_tables2.config import RequestConfig
 from django_tables2.export.export import TableExport
@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
-from django.db.models import  Sum, Count, F, Func, Value, CharField, Subquery, OuterRef, FloatField
+from django.db.models import  Sum, Count, F, Q
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -280,10 +280,15 @@ def consultazione(request):
 def SAP(request):
     
     data =[]
-    for q in registrazioni.objects.filter(esportata=False):
+    for q in registrazioni.objects.filter(esportata=False).filter(workorder_ref__isnull = False):
         data.append(q.getSAP())
     table = SAPTable(data=data)
-    
+
+    dataE=[]
+    for q in registrazioni.objects.filter(esportata=False).filter(workorder_ref__isnull = True):
+        dataE.append(q.getSAP())
+    inError = SAPErrorTable(data=dataE)
+
     annotate = registrazioni.objects.filter(esportata=False).values("operatore__ditta__nome","data_registrazione__date", "operatore__ditta__codiceSAP").annotate(ore=Sum('ore_ordinarie')+Sum('ore_straordinarie')).annotate(persone=Count('ore_ordinarie')).order_by()
     group = SAPTableGroup(data=annotate)
     link = request.get_full_path()
@@ -299,7 +304,8 @@ def SAP(request):
         "exportlink": link,
         "exportlinkAgg": link+"&agg=1",
         "qry": data,
-        "grouped": group
+        "grouped": group,
+        "inError": inError
     }
 
     export_format = request.GET.get("_export", None)
@@ -311,7 +317,7 @@ def SAP(request):
             else:
                 exporter = TableExport(export_format, table)
 
-                objsA = registrazioni.objects.filter(esportata=False)
+                objsA = registrazioni.objects.filter(esportata=False).filter(workorder_ref__isnull = False)
                 
                 for o in objsA:
                     o.esportata= True

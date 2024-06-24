@@ -12,6 +12,10 @@
 </div>
 
 <div class="m-2 border border-dark rounded p-2">
+    {% render_table inError  %}
+</div>    
+
+<div class="m-2 border border-dark rounded p-2">
     {% render_table grouped  %}
     <button class="btn btn-primary my-1" onclick="location.href='{{exportlinkAgg}}'" type="button">Export Aggregato</button>
 </div>
