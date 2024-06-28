@@ -1,3 +1,4 @@
+from calendar import month
 from time import strftime, strptime
 from django.shortcuts import render, redirect
 from .models import ditte, registrazioniTemp, registrazioni, ordini, operatori
@@ -231,7 +232,7 @@ def consultazione(request):
         codiceDitta = -1
     
     
-    if request.method == 'GET': 
+    if request.method == 'GET'  and auth >= 2: 
         try:     
             codice = request.GET['ditta']
             if request.GET.get('monthDitta'):
@@ -243,6 +244,7 @@ def consultazione(request):
         except:
             pass
 
+    if request.method == 'GET'  and auth >= 1:        
         try:     
             codice = request.GET['operatore']
             if request.GET.get('monthOper'):
@@ -252,6 +254,19 @@ def consultazione(request):
             table = registrazioniTable(queryset)
         except:
             pass
+
+    if request.method == 'GET'  and auth >= 3: 
+ 
+        db = request.GET.get('allDitte',False)
+        if db:
+            nMonth = request.GET.get('monthDB')
+            if db and nMonth:
+                queryset = registrazioni.objects.filter(data_registrazione__gte = datetime.now()-timedelta(days=int(nMonth)*30))
+            else:
+                queryset = registrazioni.objects.all()
+            table = registrazioniTable(queryset)
+
+
             
     link = request.get_full_path()
 

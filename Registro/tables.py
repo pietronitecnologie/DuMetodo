@@ -54,6 +54,27 @@ class registrazioniTable(ExportMixin, tables.Table):
         model = registrazioni
         exclude = ("id", )
         attrs = {"class": "table table-striped small table-sm"}
+        fields = ("workorder_ref",
+                "confirmation_ref",
+                "operatore__codice",
+                "operatore__nome",
+                "operatore__Cognome",
+                "ore_ordinarie",
+                "ore_straordinarie",
+                "ore_festive",
+                "ore_reperibili",
+                "data_inizio",
+                "data_fine",
+                "data_registrazione",
+                "lavoro_concluso",
+                "tipo_prestazione",
+                "esportata",
+                "data_esportazione",)
+
+    
+
+
+
 
 class registrazioniFilter(FilterSet):
     operatore = ModelChoiceFilter(queryset=operatori.objects.all(),field_name="operatore", lookup_expr="exact", label="Operatore")
