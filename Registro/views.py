@@ -11,6 +11,7 @@ from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
 from django.db.models import  Sum, Count, F, Q
+from django.utils import timezone
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -27,9 +28,9 @@ def index(request):
 
     now = datetime.now()
     dataInizio = now.replace(hour=8, minute=00, second=00)
-    dataFine_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    dataFine_str = timezone.localtime(timezone.now()).strftime("%d/%m/%Y %H:%M")
     dataFine = datetime.strptime(dataFine_str,"%d/%m/%Y %H:%M")
-    init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':dataFine}
+    init={'data_registrazione': timezone.localtime(timezone.now()), 'data_inizio':dataInizio, 'data_fine':dataFine}
     strError = False
 
     if request.method == "POST":
@@ -83,7 +84,7 @@ def index(request):
         ore_lavoro = dateDiff.total_seconds() / 3600
         print(ore_totali, ore_lavoro)
 
-        if float(ore_totali) > ore_lavoro:
+        if float(ore_totali) > ore_lavoro+8:
             coerenza_ore = False
         else:
             coerenza_ore = True
