@@ -207,12 +207,15 @@ def vwOrdine(request):
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
+        files = FileOrdini.objects.filter(rif_ordine__contains = zif, anno__contains=anno, appendice__contains=appendice, serie__contains=serie)
+        
 
     else:
         ordine = {}
         tracce = []
         ctrQta = []
         linee = []
+        files =[]
 
     context = {
         'site': 'METODO',
@@ -222,6 +225,7 @@ def vwOrdine(request):
         'tracce': tracce,
         'qlta': ctrQta,
         'linee': linee,
+        'files': files
     }
 
     print = request.GET.get("print", None)

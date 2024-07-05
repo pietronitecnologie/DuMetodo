@@ -1,0 +1,90 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+<h1>Upload File</h1>
+<form  id="uploadForm" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label for="file" class="form-label">File:</label>
+    <input class="form-control" type="file" id="fileInput" accept="image/*" capture="camera" required><br><br>
+    
+    <label for="rif_ordine" class="form-label"> Riferimento:</label>
+    <input class="form-control" type="text" name="rif_ordine" required><br><br>
+    
+    <label for="anno" class="form-label">Anno:</label>
+    <input class="form-control" type="text" name="anno"><br><br>
+    
+    <label for="serie"> class="form-label"Serie:</label>
+    <input class="form-control" type="text" name="serie"><br><br>
+    
+    <label for="appendice" class="form-label">Appendice:</label>
+    <input class="form-control" type="text" name="appendice"><br><br>
+    
+    <button type="submit" class="btn btn-primary">Carica</button>
+</form>
+
+<script>
+    document.getElementById('uploadForm').addEventListener('submit', function(event) {
+        event.preventDefault();
+        
+        const fileInput = document.getElementById('fileInput');
+        const file = fileInput.files[0];
+        if (!file) {
+            alert('Please select an image file.');
+            return;
+        }
+        
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        
+        img.onload = function() {
+            const maxDimension = 1024; // Maximum width/height for the resized image
+            let width = img.width;
+            let height = img.height;
+            
+            if (width > height) {
+                if (width > maxDimension) {
+                    height *= maxDimension / width;
+                    width = maxDimension;
+                }
+            } else {
+                if (height > maxDimension) {
+                    width *= maxDimension / height;
+                    height = maxDimension;
+                }
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            canvas.toBlob(function(blob) {
+                const formData = new FormData(document.getElementById('uploadForm'));
+                formData.set('file', blob, file.name);
+                
+                fetch('', {
+                    method: 'POST',
+                    body: formData,
+                }).then(response => {
+                    if (response.ok) {
+                        window.location.href = '{% url "ListaFoto" %}';
+                    } else {
+                        alert('Upload failed.');
+                    }
+                }).catch(error => {
+                    console.error('Upload error:', error);
+                    alert('Upload error.');
+                });
+            }, 'image/jpeg', 0.8); // Adjust image/jpeg quality as needed
+        };
+        
+        img.src = URL.createObjectURL(file);
+    });
+</script>
+{% endblock  %}
+
+{% block footer %}{% endblock  %}

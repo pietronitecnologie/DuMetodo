@@ -271,3 +271,15 @@ class Anagrafica(models.Model):
     
     def __str__(self):
         return self.articolo
+    
+
+class FileOrdini(models.Model):
+    file = models.FileField(upload_to='file/')
+    rif_ordine = models.CharField(_("Riferimento"), max_length=50)
+    anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
+    serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
+    appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
+    data_inserimento = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.serie}-{self.rif_ordine}-{self.appendice}-{self.anno}"

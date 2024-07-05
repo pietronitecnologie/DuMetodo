@@ -1,6 +1,7 @@
 from django.urls import path, include
 
 from Prod.ddt import vwDDT
+from Prod.files import vwCreaPhoto, vwListaPhoto
 from .views import *
 from .traccia import *
 from .orders import *
@@ -25,10 +26,12 @@ urlpatterns = [
     path('loadOrders', vwloadOrders, name="CaricaOrdini"),
     path('insertTracciaCavi', insertTracciaCavi, name="InserisciCavo"),
     path('vwConsole/', vwConsole, name="Console"),
-     path('vwLog/', vwLog, name="Log"),
+    path('vwLog/', vwLog, name="Log"),
     path('creaReclamo', vwCreaReclamo, name="CreaReclamo"),
     path('listaReclamo', vwListaReclamo, name="ListaReclamo"),
     path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),
     path('consegna', vwConsegna, name="Consegna"),
     path('vwddt', vwDDT, name="DDT"),
+    path('vwCreaFoto/', vwCreaPhoto, name='CreaFoto'),
+    path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
 ]

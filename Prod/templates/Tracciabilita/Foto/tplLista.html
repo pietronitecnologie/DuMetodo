@@ -1,0 +1,68 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<table class="table" id="tableList"
+      data-toggle="table"
+      data-search="true"
+      data-searchable="true">
+    <thead>
+      <tr>
+        <th data-field="ordine" data-sortable="true">
+          Ordine
+        </th>
+        <th data-field="dataI" data-sortable="true">
+          Inserimento
+        </th>
+        <th data-field="serie" data-sortable="true">
+          Serie
+        </th>
+        <th data-field="anno" data-sortable="true">
+          Anno
+        </th>
+        <th data-field="appendice" data-sortable="true">
+          Appendice
+        </th>
+        <th data-field="file" data-sortable="true">
+          File
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in files %}
+    <tr>
+        <td>
+          {{t.rif_ordine}}
+        </td>
+        <td>
+          {{t.data_inserimento}}
+        </td>
+        <td>
+          {{t.serie}}
+        </td>
+        <td>
+          {{t.anno}}
+        </td>
+        <td>
+          {{t.appedice}}
+        </td>
+        <td>
+          <a href="{{t.file.url}}" download>{{t.file}}</a>
+        </td>
+        
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+{% endblock  %}
+
+{% block footer %}{% endblock  %}
+
+{% block script %}
+
+{% endblock  %}

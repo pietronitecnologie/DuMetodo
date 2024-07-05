@@ -159,6 +159,27 @@
                 </tbody>
             </table>
         </div>
+
+        <div class="container mt-5">
+            <h6 class="small mb-0">Files</h6>
+            <hr class="border border-success border-1 opacity-75 mt-1">
+            <table class="table text-start small table-success table-striped">
+                <tbody>
+                    <tr class="small">
+                        <td>Riferimento</td>
+                        <td>Data</td>
+                        <td>File</td>
+                    </tr>
+                    {% for q in files %}
+                    <tr class="small">
+                        <td>{{q.rif_ordine}}</td>
+                        <td>{{q.data_inserimento}}</td>
+                        <td><a href="{{q.file.url}}" download>{{q.file}}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 {% endif %}
 

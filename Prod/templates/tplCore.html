@@ -48,6 +48,10 @@
                         <li><h6 class="dropdown-header">Reclami</h6></li>
                         <li><a class="dropdown-item" href="{% url 'CreaReclamo' %}">Registra</a></li>
                         <li><a class="dropdown-item" href="{% url 'ListaReclamo' %}">Lista</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">File</h6></li>
+                        <li><a class="dropdown-item" href="{% url 'CreaFoto' %}">Carica Foto</a></li>
+                        <li><a class="dropdown-item" href="{% url 'ListaFoto' %}">Lista Foto</a></li>
                     </ul>                    
                 </li>
                 <li class="nav-item dropdown">
@@ -67,7 +71,7 @@
                     </ul>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Console</a>
+                    <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Toolbox</a>
                     <ul class="dropdown-menu">
                         <li><a class="dropdown-item" href="{% url 'Console' %}">Console</a></li>
                         <li><a class="dropdown-item" href="/admin">Administration</a></li>

@@ -18,11 +18,15 @@ class SotoredItemAdmin(ImportExportModelAdmin):
 @admin.register(Note)
 class NoteAdmin(ImportExportModelAdmin):
     list_display = ["testo", "data", "user"]
-                    
-                    
+
+
 @admin.register(File)
 class FileAdmin(ImportExportModelAdmin):
     list_display = ["nome", "file"]
+
+@admin.register(FileOrdini)
+class FileOrdiniAdmin(ImportExportModelAdmin):
+    list_display = ["rif_ordine", "anno", "serie", "appendice", "file"]
 
     
 @admin.register(Linea)
