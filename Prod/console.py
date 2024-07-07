@@ -107,7 +107,8 @@ def vwConsole(request):
         loggerMetodo.info('AVVIO MANUALE: MANUTENZIONE TRACCIATURE')
         trcc = Tracciabilita.objects.all()
         for t in trcc:
-            if Tracciabilita.objects.filter(rif_ordine = t.rif_ordine, chiave=t.chiave, valore=t.valore, data=t.data).count() > 1:
+            within_5_minutes = t.data + datetime.timedelta(seconds=180)
+            if Tracciabilita.objects.filter(rif_ordine = t.rif_ordine, chiave=t.chiave, valore=t.valore, data__range=[t.data, within_5_minutes]).count() > 1:
                 t.delete()
 
         console = f"Tracciature Manutenuti" 
