@@ -17,7 +17,14 @@ DEBUG = os.getenv('DEBUG') == 'True'
 
 ALLOWED_HOSTS = ['127.0.0.1','metodo.gekotecnologie.com','159.69.195.101', 'localhost']
 
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
 
+SECURE_HSTS_PRELOAD = True
+SECURE_HSTS_SECONDS = 5
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+SECURE_SSL_REDIRECT = True
 # Application definition
 
 INSTALLED_APPS = [
