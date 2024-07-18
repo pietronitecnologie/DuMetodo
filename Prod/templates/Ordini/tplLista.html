@@ -132,9 +132,11 @@
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
                                 hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
                                 >Lavora</button>
+                                {% if not o.stato == 'SPP'%}
                             <button type="button" class="btn btn-warning btn-sm m-1"
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
                                 hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
+                                {% endif %}
                         {% endif %}
                     </td>
                 </tr>

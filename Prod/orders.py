@@ -625,8 +625,7 @@ def vwConsegna(request):
 
     if request.GET:
         consegnaTutto = request.GET.get('consegnaTutto', False)
-        consegnaTuttoDMG = request.GET.get('consegnaTuttoDMG', False)
-        consegaParziale = request.GET.get('consegnaParziale', False)
+    
         
         if consegnaTutto:         
             #genero file consegna per ReadyPro
@@ -674,8 +673,6 @@ def vwConsegna(request):
             #            o.save()
 
             return response
-        if consegaParziale:
-            pass
 
         oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = 'SPP'))
 
