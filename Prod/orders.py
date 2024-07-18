@@ -110,7 +110,7 @@ def vwListaOrdini(request):
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
 
-@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@user_passes_test(lambda u: isGeko(u))
 @login_required
 def vwListaArticoli(request):
 
@@ -269,10 +269,21 @@ def setOrdine(request):
     serie = request.GET.get('serie', None)
     anno = request.GET.get('anno', None)
     action = request.GET.get("a", None)
+    articolo = request.GET.get('articolo', False)
+    variante = request.GET.get('variante', False)
+
     ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
- 
+
     if action == 'stato':
-        ordine.stato = request.GET.get('s')
+        stato = request.GET.get('s')
+        #evasione Parziale di una linea dell'ordine. Questo va in stato SPP(Spedizione Parziale) e non SPE (spedizione).
+        if stato == 'SPP':
+            if articolo:
+                linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, articolo = articolo, variante=variante)
+                linea.evasione_parziale = True
+                linea.save()
+
+        ordine.stato = stato
         ordine.save()
 
     context = {
@@ -610,7 +621,7 @@ def vwAttivaProduzione(request):
 
 @user_passes_test(isGeko)
 def vwConsegna(request):
-    oo = Ordine.objects.filter(stato = "SPE")
+    oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato='SPP'))
 
     if request.GET:
         consegnaTutto = request.GET.get('consegnaTutto', False)
@@ -625,19 +636,22 @@ def vwConsegna(request):
                 content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n" 
                 linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
                 for l in linee:
-                    content += f"{l.articolo}.{l.variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+                    #evasione parziale
+                    if (o.stato == 'SPP' and l.evasione_parziale) or o.stato == "SPE":
+    
+                        content += f"{l.articolo}.{l.variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
 
-                    #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
-                    dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
-                                                anno = l.anno,
-                                                appendice = l.appendice,
-                                                articolo = l.articolo,
-                                                qta = l.qta,
-                                                variante = l.variante,
-                                                cliente = l.cliente,
-                                                serie = l.serie,
-                                                n_riga = l.n_riga)
-                    dtLinea.save()
+                        #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
+                        dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
+                                                    anno = l.anno,
+                                                    appendice = l.appendice,
+                                                    articolo = l.articolo,
+                                                    qta = l.qta,
+                                                    variante = l.variante,
+                                                    cliente = l.cliente,
+                                                    serie = l.serie,
+                                                    n_riga = l.n_riga)
+                        dtLinea.save()
             
             response = HttpResponse(content, content_type='text/plain')
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
@@ -645,12 +659,25 @@ def vwConsegna(request):
 
             #TODO: decommetanre per messa in produzione
             #for o in oo:
-            #    o.stato = "CON"
-            #    o.save()
+            #    if o.stato == "SPE":
+            #        o.stato = "CON"
+            #        o.save()
+            #    #evasione parziale
+            #    if o.stato == "SPP":
+            #        linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+            #        close = True
+            #        for l in linee:
+            #            if not l.evasione_parziale:
+            #               close = False
+            #        if close:
+            #            o.stato = "CON"
+            #            o.save()
 
             return response
+        if consegaParziale:
+            pass
 
-        oo = Ordine.objects.filter(stato = "SPE")
+        oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = 'SPP'))
 
     context = {
         'site': 'METODO',

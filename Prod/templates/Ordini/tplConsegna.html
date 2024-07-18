@@ -37,6 +37,7 @@
                     {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
                     {% if o.stato == "SPE" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
                     {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
+                    {% if o.stato == "SPP" %}  <b class="text-danger">{{o.get_stato_display}}</b> {% endif %}
                 </td>
                 <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
                 <td>{{o.data_consegna|date:"d-m-Y"}}</td>

@@ -1,3 +1,4 @@
+{% load custom_filters %}
 <div class="modal-header">
     <h1 class="modal-title fs-5" id="ModalOrderLabel">Ordine {{ordine.rif_ordine}}</h1>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -59,13 +60,28 @@
                 </thead>
                 <tbody>
                     {% for linea in linee%}
+                    {% if linea.evasione_parziale %}
+                    <tr class="bg-danger">
+                    {% else %}
                     <tr class="">
+                    {% endif %}
                         <td>{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
                         <td>{{linea.magazzino}}</td>
                         <td>{{linea.cliente}}</td>
-                        <td>{{linea.prezzo_ea}}</td>
+                       
+                        <td>
+                            {% if not linea.evasione_parziale%} 
+                            {% if request.user|has_group:"Geko" %}
+                            <button type="button" class="btn btn-warning btn-sm m-1"
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&articolo={{linea.articolo}}&variante={{linea.variante}}&a=stato&s=SPP"
+                                hx-confirm="Vuoi davvero spedire l'ordine {{linea.rif_ordine}}">Evadi Linea</button>
+                            {% endif %}
+                            {% else %}
+                            Linea Evasa
+                            {% endif %}
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
