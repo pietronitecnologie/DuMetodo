@@ -9,6 +9,11 @@
 {% block contents %}
 
 <div class="container mt-3">
+    <div class="container mt-5">
+        <a class="btn btn-success mr-5 mb-5" href="/PRODUZIONE/vwEtichette?export=1">Genera Etichette</a>
+        <a class="btn btn-success mr-5 mb-5" href="/PRODUZIONE/consegna?consegnaTutto=1">Consegna Tutto</a>
+    </div>
+
     <table class="text-center" id="ordersList" 
     data-toggle="table"
     data-sortable="false" 
@@ -59,9 +64,7 @@
         </tbody>
     </table>
 </div>
-<div class="container mt-5">
-<a class="btn btn-success" href="/PRODUZIONE/consegna?consegnaTutto=1">Consegna Tutto</a>
-</div>
+
 </body>
 </html>
 

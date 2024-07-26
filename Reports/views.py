@@ -49,6 +49,7 @@ def index(request):
 @login_required
 def toolsConsegne(request):
     name = "test"
+    qry = {}
     if request.GET.get("etichette") == 'montaggio':
         qry = consegneMontaggio()
         name = "montaggio" 

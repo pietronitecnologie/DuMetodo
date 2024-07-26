@@ -1,0 +1,17 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container">
+    <div class="container mt-5">
+        <a class="btn btn-success mr-5 mb-5" href="/PRODUZIONE/vwEtichette?export=1">Genera Etichette</a>
+    </div>
+</div>
+{% endblock  %}
+  

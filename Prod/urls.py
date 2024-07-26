@@ -2,10 +2,11 @@ from django.urls import path, include
 
 from Prod.ddt import vwDDT
 from Prod.files import vwCreaPhoto, vwListaPhoto
-from .views import *
-from .traccia import *
-from .orders import *
-from .console import *
+from Prod.views import *
+from Prod.traccia import *
+from Prod.orders import *
+from Prod.console import *
+from Prod.etichette import *
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -34,4 +35,5 @@ urlpatterns = [
     path('vwddt', vwDDT, name="DDT"),
     path('vwCreaFoto/', vwCreaPhoto, name='CreaFoto'),
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
+    path('vwEtichette/', vwEtichette, name='Etichette'),
 ]
