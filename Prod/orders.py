@@ -621,7 +621,10 @@ def vwAttivaProduzione(request):
 
 @user_passes_test(isGeko)
 def vwConsegna(request):
+
     oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato='SPP'))
+
+    
 
     if request.GET:
         cAll = request.GET.get('consegnaTutto', False)
@@ -698,6 +701,9 @@ def vwConsegna(request):
             return response
 
         oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = 'SPP'))
+
+    lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+    oo = oo.annotate(totale = Subquery(lineeSum))
 
     context = {
         'site': 'METODO',
