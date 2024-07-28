@@ -624,16 +624,39 @@ def vwConsegna(request):
     oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato='SPP'))
 
     if request.GET:
-        consegnaTutto = request.GET.get('consegnaTutto', False)
-    
-        
-        if consegnaTutto:         
+        cAll = request.GET.get('consegnaTutto', False)
+        c40 = request.GET.get('c40', False)
+        c41 = request.GET.get('c41', False)
+        c42 = request.GET.get('c42', False)
+        c43 = request.GET.get('c43', False)
+
+        suffix = ""
+        if cAll: 
+            oo = oo
+            suffix += "Tutto"
+        if c40: 
+            oo = oo.filter(serie__contains = '40')
+            suffix += "40"
+        if c41: 
+            oo = oo.filter(serie__contains = '41')
+            suffix += "41"
+        if c42: 
+            oo = oo.filter(serie__contains = '42')
+            suffix += "42"
+        if c43: 
+            oo = oo.filter(serie__contains = '43')
+            suffix += "43"
+               
+
+        filename = f"consegna{suffix}.txt"
+
+        if cAll or c41 or c42 or c43 or c40:         
             #genero file consegna per ReadyPro
-            filename = f"consegna.txt"
             content = ""
             for o in oo:
-                content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n" 
+                content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n"
                 linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+
                 for l in linee:
                     #evasione parziale
                     if (o.stato == 'SPP' and l.evasione_parziale) or o.stato == "SPE":

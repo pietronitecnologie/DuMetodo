@@ -1,6 +1,6 @@
 from http.client import TEMPORARY_REDIRECT
 from urllib import response
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery
 import os
@@ -29,34 +29,61 @@ def isCustomer(user):
 @user_passes_test(isGeko)
 def vwEtichette(request):
 
-    ordini = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = "SPP"))
+    oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = "SPP"))
 
-     
-    if request.GET.get("export"):
+
+    exportTutto = request.GET.get("etichetteTutto", False)
+    exportE40 = request.GET.get("e40", False)
+    exportE41 = request.GET.get("e41", False)
+    exportE42 = request.GET.get("e42", False)
+    exportE43 = request.GET.get("e43", False)
+
+    suffix = ""
+    if exportTutto: 
+        oo = oo
+        suffix += "Tutto"
+    if exportE40: 
+        oo = oo.filter(serie__contains = '40')
+        suffix += "40"
+    if exportE41: 
+        oo = oo.filter(serie__contains = '41')
+        suffix += "41"
+    if exportE42: 
+        oo = oo.filter(serie__contains = '42')
+        suffix += "42"
+    if exportE43: 
+        oo = oo.filter(serie__contains = '43')
+        suffix += "43"   
+    
+    filename = f"Etichette{suffix}.xlsx"
+
+    if exportE40 or exportE41 or exportE42 or exportE43 or exportTutto:
 
         # create the HttpResponse object ...
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = "attachment; filename=Etichette.xlsx"
+        response['Content-Disposition'] = f"attachment; filename={filename}"
         
         wb = xlsxwriter.Workbook(response, {'in_memory': True})
         ws = wb.add_worksheet()
 
-        for row, data in enumerate(ordini):
+        for row, data in enumerate(oo):
             ws.write(row,0,data.rif_ordine.lstrip('0'))
-            ws.write(row,1,data.serie.lstrip('0'))
-            ws.write(row,2,data.anno)
-            
-            barcode = str(data.serie.lstrip('0')) + str(data.rif_ordine.lstrip('0')) +str(data.anno)
+            ws.write(row,1,data.data_consegna)
+            ws.write(row,2,data.data_scadenza)
+            ws.write(row,3,dict(LIST_STATUS)[data.stato])
+            ws.write(row,4,'')
+            ws.write(row,5,data.appendice)
+            ws.write(row,6,'')
+            ws.write(row,7,data.anno)
+            ws.write(row,8,'0003659')
+            ws.write(row,10,data.serie.lstrip('0'))
 
-            ws.write(row,3,barcode.strip())
+            barcode = str(data.anno)+str(data.serie[2:]) + str(data.rif_ordine.lstrip('0'))
+
+            ws.write(row,11,barcode.strip())
         
         wb.close()
         return response
 
-    context = {
-        'site': 'METODO',
-        'app': 'Production',
-        'pageTitle':'Genera Etichette',
-        'etichette' : ordini 
-    }
-    return render(request, template_name='Etichette/tplEtichette.html', context=context)
+
+    return redirect("/PRODUZIONE/consegna")
