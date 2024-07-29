@@ -7,6 +7,21 @@
 
 {% block content %}
 <div class="m-2 border border-dark rounded p-2 row">
+    {% if auth >= 3%}
+    <div class="col">
+        <form action="/Consultazione" method="get" class="PTForm" >
+            {% if auth == 3%}
+            <span>Esporta tutti i dati del Database.</span>
+            <input type="hidden" name="allDitte" placeholder="Codice Ditta" value="Tutti i Dati" readonly/><br />
+            <input type="hidden" name="_export" placeholder="Codice Ditta" value="xls" readonly/><br />
+            <input type="number" name="monthDB" placeholder="Numero Mesi" />
+            
+            {% endif %}
+            <button type="submit" class="btn btn-primary">Esporta</button>
+        </form>
+    </div>
+    {% endif %}
+
     {% if auth >= 2%}
     <div class="col">
         <form action="/Consultazione" method="get" class="PTForm" >
