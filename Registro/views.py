@@ -11,6 +11,7 @@ from django.core.files.storage import FileSystemStorage
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
 from django.db.models import  Sum, Count, F, Q
+from django.utils import timezone
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -27,9 +28,9 @@ def index(request):
 
     now = datetime.now()
     dataInizio = now.replace(hour=8, minute=00, second=00)
-    dataFine_str = datetime.now().strftime("%d/%m/%Y %H:%M")
+    dataFine_str = timezone.localtime(timezone.now()).strftime("%d/%m/%Y %H:%M")
     dataFine = datetime.strptime(dataFine_str,"%d/%m/%Y %H:%M")
-    init={'data_registrazione': datetime.now(), 'data_inizio':dataInizio, 'data_fine':dataFine}
+    init={'data_registrazione': timezone.localtime(timezone.now()), 'data_inizio':dataInizio, 'data_fine':dataFine}
     strError = False
 
     if request.method == "POST":
@@ -166,7 +167,11 @@ def index(request):
 @login_required
 def getOrder(request):
     ordernumber = request.GET.get('order', None)
-    odr = ordernumber[0:ordernumber.find("/")]
+    lIdx = ordernumber.find("/")
+    if lIdx >= 0:
+        odr = ordernumber[0:lIdx]
+    else:
+        odr = ordernumber
 
     obj = ordini.objects.filter(numero = odr)
     data = serializers.serialize('json',obj)
@@ -342,7 +347,7 @@ def SAPImport(request):
             try:
                 obj = ordini.objects.get(confirmation_ref=dbframe.Confirmation)
                 obj.numero=dbframe.Order
-                obj.activity=dbframe._4
+                obj.activity=dbframe.Activity
                 obj.text=dbframe._7
                 obj.location=dbframe._8
                 obj.description=dbframe._19
@@ -352,12 +357,12 @@ def SAPImport(request):
                 obj.priority=dbframe.Priority
                 obj.referencedate=dbframe._6
                 obj.vendor=''
-                obj.work=dbframe.Counter
+              #  obj.work=dbframe.Counter
                 obj.actWork=dbframe._9
                 obj.save()
             except ordini.DoesNotExist:
                 obj  = ordini.objects.create(numero=dbframe.Order,
-                                        activity=dbframe._4, 
+                                        activity=dbframe.Activity, 
                                         text=dbframe._7,
                                         location=dbframe._8,
                                         description=dbframe._19, 
@@ -367,7 +372,7 @@ def SAPImport(request):
                                         priority=dbframe.Priority,
                                         referencedate=dbframe._6,
                                         vendor='',
-                                        work=dbframe.Counter,
+                                      #  work=dbframe.Counter,
                                         actWork=dbframe._9,
                                         confirmation_ref=dbframe.Confirmation)      
                 obj.save()

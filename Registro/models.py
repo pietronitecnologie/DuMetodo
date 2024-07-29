@@ -176,7 +176,7 @@ class registrazioni(models.Model):
         if self.workorder_ref:
             return {"Confirmation": self.confirmation_ref, 
                     "Order": self.workorder_ref.numero, 
-                    "Activity": self.workorder_ref.work+"0",
+                    "Activity": self.workorder_ref.activity,
                     "ActWork": self.ore_ordinarie+self.ore_festive+self.ore_straordinarie, 
                     "Stat": self.data_inizio.date().strftime("%d.%m.%Y"), 
                     "StartTime": self.data_inizio.time().strftime("%H:%M:%S"), 

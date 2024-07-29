@@ -18,7 +18,6 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['49.13.227.213', 'lanxessore.pietronitecnologie.com', "127.0.0.1"]
 
-
 # Application definition
 
 INSTALLED_APPS = [
@@ -101,7 +100,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Europe/Rome'
 
 USE_I18N = True
 
