@@ -14,16 +14,10 @@
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadOrders=1" hx-target="#console" hx-indicator="#indicator">Crea Ordini</a>
     </div>
     {% if user.is_superuser %}
-    <div class="container mt-3">
-        <h6>Lettura ordini da gekosas</h6>
-        <a class="btn btn-primary btn-sm disabled" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?fetchFromGeko=1" hx-target="#console" hx-indicator="#indicator">Fetch Geko orders</a>
-        <a class="btn btn-primary btn-sm disabled" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadFromGeko=1" hx-target="#console" hx-indicator="#indicator">Load Orders</a>
-    </div>
 
     <div class="container mt-3">
         <h6>Anagrafica</h6>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?updateAnagrafica=1" hx-target="#console" hx-indicator="#indicator">Aggiorna Anagrafica</a>
-        <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?distinctOrdine=1" hx-target="#console" hx-indicator="#indicator">Controlla Ordini</a>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?distinctTraccia=1" hx-target="#console" hx-indicator="#indicator">Controlla Tracciature</a>
         </div>
 
