@@ -16,6 +16,9 @@ import datetime
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
+def isGekoAdmin(user):
+    return user.groups.filter(name='GekoAdmin').exists()
+
 @user_passes_test(isGeko)
 @login_required
 def index(request):
@@ -293,7 +296,7 @@ def ricerca(request):
     return render(request, "Reports/statistiche/ricerca.html", context)
 
 
-@user_passes_test(isGeko)
+@user_passes_test(isGekoAdmin)
 @login_required
 def timbrature(request):
     context = {

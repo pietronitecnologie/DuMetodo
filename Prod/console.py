@@ -12,10 +12,13 @@ loggerMetodo = logging.getLogger('metodo')
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
+def isGekoAdmin(user):
+    return user.groups.filter(name='GekoAdmin').exists()
+
 def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
 
-@user_passes_test(isGeko)
+@user_passes_test(isGekoAdmin)
 @login_required
 def vwConsole(request):
     console = ''
