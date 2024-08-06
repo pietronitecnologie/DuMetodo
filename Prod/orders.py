@@ -92,7 +92,7 @@ def vwListaOrdini(request):
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
-        
+
     else:
         ordini = []
 
@@ -205,7 +205,7 @@ def vwOrdine(request):
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
-        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by("articolo")
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
         if appendice == "0":
             re_appendice = ".*"
