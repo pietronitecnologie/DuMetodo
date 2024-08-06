@@ -17,7 +17,7 @@ def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
 def isGekoAdmin(user):
-    return user.groups.filter(name='GekoAdmin').exists()
+    return user.groups.filter(name='Geko Admin').exists()
 
 @user_passes_test(isGeko)
 @login_required

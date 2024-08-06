@@ -13,7 +13,7 @@ def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
 def isGekoAdmin(user):
-    return user.groups.filter(name='GekoAdmin').exists()
+    return user.groups.filter(name='Geko Admin').exists()
 
 def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
