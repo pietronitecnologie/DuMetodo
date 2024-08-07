@@ -91,7 +91,7 @@
 <div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content" id="uxModal">
-        
+        <h5 class='m-2'>Loading...</h5>
       </div>
     </div>
 </div>
@@ -118,6 +118,12 @@
     $('#ordersList').on('page-change.bs.table', function (number, size) {
         htmx.process(htmx.find("#ordersList"));
     });
+
+    $(document).ready(function() {
+        $(".modal").on("hidden.bs.modal", function() {
+          $("#uxModal").html("<h5 class='m-2'>Loading...</h5>");
+        });
+      });
 </script>
 
 {% endblock  %}
