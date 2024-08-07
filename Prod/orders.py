@@ -92,6 +92,7 @@ def vwListaOrdini(request):
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
+        ordini = ordini.order_by("rif_ordine")
 
     else:
         ordini = []

@@ -126,7 +126,9 @@
                     <td>{{o.totale}}</td>
                     <td class="text-start">
                     <button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
-                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" hx-target="#uxModal">Apri</button>
+                        hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" 
+                        hx-target="#uxModal"
+                        >Apri</button>
                         {% if request.user|has_group:"Geko" %} 
                             <button type="button" class="btn btn-primary btn-sm m-1" 
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
@@ -161,7 +163,7 @@
 <div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content" id="uxModal">
-        
+        <h5 class='m-2'>Loading...</h5>
       </div>
     </div>
 </div>
@@ -188,6 +190,13 @@
     $('#ordersList').on('page-change.bs.table', function (number, size) {
         htmx.process(htmx.find("#ordersList"));
     });
+
+    $(document).ready(function() {
+        $(".modal").on("hidden.bs.modal", function() {
+          $("#uxModal").html("<h5 class='m-2'>Loading...</h5>");
+        });
+      });
+    
 </script>
 
 {% endblock  %}
