@@ -68,6 +68,7 @@
                         <th>Quantità</th>
                         <th>Data Inserimento</th>
                         <th>Riga</th>
+                        <th>Cliente</th>
                         <th>Comandi</th>
                     </tr>
                 </thead>
@@ -83,7 +84,7 @@
                         <td>{{linea.qta}}</td>
                         <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
                         <td>{{linea.n_riga}}</td>
-                       
+                        <td>{{linea.cliente}}</td>
                         <td>
                             {% if not linea.evasione_parziale%} 
                             {% if request.user|has_group:"Geko" %}

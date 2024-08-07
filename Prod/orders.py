@@ -58,6 +58,7 @@ def vwListaOrdini(request):
         dtcTo = request.POST.get('dtCTo', None)
         serie = request.POST.get('serie', None)
         appendice = request.POST.get('appendice', None)
+        cliente = request.POST.get('cliente', None)
 
         ordini = Ordine.objects
         if stato:
@@ -88,6 +89,10 @@ def vwListaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__contains = appendice)
+
+        if cliente:
+            ordList = Linea.objects.filter(cliente__contains = cliente).values_list('rif_ordine', flat=True)
+            ordini = ordini.filter(rif_ordine__in = ordList)
 
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
@@ -332,7 +337,10 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             if l.qta != qta:
                 l.qta=qta
                 save = True
-            
+            if l.cliente != cliente:
+                l.cliente = cliente
+                save = True
+
             if save:
                 l.save()
 
@@ -494,7 +502,7 @@ def importFileAndDelete(file):
 
             insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
                         qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+                        magazzino='', cliente=d['Tipo doc. riferimento cliente'], serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
     #Remove file
     os.remove(file)
 

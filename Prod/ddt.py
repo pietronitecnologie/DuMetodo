@@ -57,7 +57,7 @@ def vwDDT(request):
 
 def generate_file(ddts, no_ddt):
     # Generate file content
-    filename = f"DDA_3649_{datetime.date.today().year}_{no_ddt}.txt"
+    filename = f"DDT_3649_{datetime.date.today().year}_{no_ddt}.txt"
     content = ""
     testata = "T+R"
     for l in ddts:
@@ -79,7 +79,9 @@ def generate_file(ddts, no_ddt):
         # N_riga
         n_riga = l.n_riga.lstrip('0') if l.n_riga else '-'
 
-        content += f"{testata}@3649@{l.data_ddt}@{l.no_ddt}@{l.articolo}@{var}@{qta}@"
+        #data
+        dataDMY = l.data_ddt.strftime("%d/%m/%Y")
+        content += f"{testata}@3649@{dataDMY}@{l.no_ddt}@{l.articolo}@{var}@{qta}@"
         content += f"{l.anno}.{serie}.{rif_ordine}"
         if l.appendice != '0':
             content += f".{appendice}"
