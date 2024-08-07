@@ -45,7 +45,20 @@
             </div>
         </div>
         <div class="container mt-3">
-            <h6 class="small mb-0">Lista Articoli</h6>
+            <div class="row mt-2">
+                <div class="col align-bottom">
+                    <h6 class="small m-0 pt-3">Lista Articoli</h6>
+                </div>
+                <div class="col">
+                    {% if not ordine.stato == 'SPP'%}
+                    {% if not ordine.stato == 'SPE'%}
+                        <button type="button" class="btn btn-warning btn-sm m-1"
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&a=stato&s=SPE"
+                        hx-confirm="Vuoi davvero spedire l'ordine {{ordine.rif_ordine}}">Spedisci Commessa</button>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
             <hr class="border border-success border-1 opacity-75 mt-1">
             <table class="table table-striped text-start small">
                 <thead>
@@ -76,7 +89,7 @@
                             {% if request.user|has_group:"Geko" %}
                             <button type="button" class="btn btn-warning btn-sm m-1"
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&articolo={{linea.articolo}}&variante={{linea.variante}}&a=stato&s=SPP"
-                                hx-confirm="Vuoi davvero spedire l'ordine {{linea.rif_ordine}}">Evadi Linea</button>
+                                hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi Linea</button>
                             {% endif %}
                             {% else %}
                             Linea Evasa

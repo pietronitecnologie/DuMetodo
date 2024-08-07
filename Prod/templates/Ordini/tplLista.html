@@ -120,7 +120,7 @@
                     <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
                     <td>{{o.data_consegna|date:"d-m-Y"}}</td>
                     <td>{{o.data_inserimento|date:"d-m-Y"}}</td>
-                    <td>{{o.note.count}}</td>
+                    <td {% if o.note.count > 0 %} class="bg-info" {% endif %} >{{o.note.count}}</td>
                     <td>{{o.get_urgenza_display}}</td>
                     <td>{{o.location.area}}</td>
                     <td>{{o.totale}}</td>
@@ -136,9 +136,9 @@
                                 >Lavora</button>
                                 {% if not o.stato == 'SPP'%}
                                 {% if not o.stato == 'SPE'%}
-                            <button type="button" class="btn btn-warning btn-sm m-1"
-                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
-                                hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
+                                    <button type="button" class="btn btn-warning btn-sm m-1"
+                                    hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
+                                    hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
                                 {% endif %}
                                 {% endif %}
                         {% endif %}
