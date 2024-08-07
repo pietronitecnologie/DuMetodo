@@ -684,21 +684,20 @@ def vwConsegna(request):
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
             
 
-            #TODO: decommetanre per messa in produzione
-            #for o in oo:
-            #    if o.stato == "SPE":
-            #        o.stato = "CON"
-            #        o.save()
-            #    #evasione parziale
-            #    if o.stato == "SPP":
-            #        linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
-            #        close = True
-            #        for l in linee:
-            #            if not l.evasione_parziale:
-            #               close = False
-            #        if close:
-            #            o.stato = "CON"
-            #            o.save()
+            for o in oo:
+                if o.stato == "SPE":
+                    o.stato = "CON"
+                    o.save()
+                #evasione parziale
+                if o.stato == "SPP":
+                    linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+                    close = True
+                    for l in linee:
+                        if not l.evasione_parziale:
+                           close = False
+                    if close:
+                        o.stato = "CON"
+                        o.save()
 
             return response
 

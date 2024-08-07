@@ -40,7 +40,7 @@ def vwDDT(request):
             if request.POST.get(cfr, False):
                  d.no_ddt = noDDT
                  d.data_ddt = datetime.date.today()
-                 #d.inviato = True #TODO: decommentare per salvare i data in db
+                 d.inviato = True 
                  d.save()
                  ddtFile.append(d)
 

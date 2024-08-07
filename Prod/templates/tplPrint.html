@@ -84,31 +84,37 @@
                         <th>Quantità</th>
                         <th>Magazzino</th>
                         <th>Cliente</th>
-                        <th>Prezzo</th>
+                        <th>Comandi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for linea in ordine.linee.all%}
+                    {% for linea in linee%}
+                    {% if linea.evasione_parziale %}
+                    <tr class="bg-danger">
+                    {% else %}
                     <tr class="">
+                    {% endif %}
                         <td>{{linea.articolo}}</td>
-                        <td>{{linea.extra.variante}}</td>
+                        <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
                         <td>{{linea.magazzino}}</td>
-                        <td>{{linea.cliente}}</td>
-                        <td>{{linea.prezzo_ea}}</td>
+                        <td>{{linea.cliente}}</td>     
+                        <td>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        
-            <div class="container mt-5">
+
+        <div class="container mt-5">
             <h6 class="small mb-0">Tracciabilità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
             <table class="table text-start small table-success table-striped">
                 <tbody>
                     <tr class="small">
                         <td>Oggetto</td>
+                        <td>Codice Materia Prima</td>
                         <td>Ordine</td>
                         <td>Data Inserimento</td>
                         <td>Data Riferimento</td>
@@ -120,6 +126,7 @@
                     {% for t in tracce %}
                     <tr class="small">
                         <td>{{t.stored_item}}</td>
+                        <td>{{t.stored_item.codice.rawMaterialCode}}</td>
                         <td>{{t.rif_ordine}}</td>
                         <td>{{t.data_inserimento|date:"d-m-Y h:i:s"}} </td>
                         <td>{{t.data|date:"d-m-Y h:i:s"}}</td>
@@ -137,12 +144,13 @@
             <h6 class="small mb-0">Controlli Qualità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
             <table class="table text-start small table-success table-striped">
-                   <tbody>
+                <tbody>
                     <tr class="small">
                         <td>Riferimento</td>
-                        <td>Codice Prodotto</td>
-                        <td>Tipo di Controllo</td>
                         <td>Data</td>
+                        <td>File</td>
+                        <td>Data</td>
+                        <td>Quantità in Ordine</td>
                         <td>Campione</td>
                         <td>Ko</td>
                     </tr>
@@ -152,6 +160,7 @@
                         <td>{{q.codiceProdotto}}</td>
                         <td>{{q.check_rif}}</td>
                         <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                        <td>{{q.qtaInOrdine}}</td>
                         <td>{{q.campione}}</td>
                         <td>{{q.ko}}</td>
                     </tr>
@@ -181,10 +190,13 @@
             </table>
         </div>
     </div>
+
+    
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?print=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Stampa</a>
+  </div>
+</div>
+
 {% endif %}
-
-
-</body>
-
-</html>
-
