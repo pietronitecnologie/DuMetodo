@@ -117,12 +117,16 @@ def vwListaArticoli(request):
 
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
+    stato = request.GET.get('stato', False)
 
-    ordini_non_consegnati = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
+    if stato == "notCon":
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
+    else:
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).values_list("rif_ordine", flat=True)
 
     linee = Linea.objects
         
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini_non_consegnati)
+    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
     linee = linee.values("articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
 
 
@@ -202,11 +206,12 @@ def vwOrdine(request):
     appendice = request.GET.get('appendice', None)
     serie = request.GET.get('serie', None)
     anno = request.GET.get('anno', None)
+    #TODO: filtro le linee con n_riga uguale, prendendo la piu recente.
     if rif:
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
-        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by("articolo")
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by("n_riga")
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
         if appendice == "0":
             re_appendice = ".*"
@@ -309,6 +314,7 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             fromGekosas = True
         else:
             lineaExists = False
+
     
     if lineaExists:
         if fromGekosas:

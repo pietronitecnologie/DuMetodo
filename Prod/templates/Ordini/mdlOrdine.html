@@ -66,8 +66,8 @@
                         <th>Articolo</th>
                         <th>Variante</th>
                         <th>Quantità</th>
-                        <th>Magazzino</th>
-                        <th>Cliente</th>
+                        <th>Data Inserimento</th>
+                        <th>Riga</th>
                         <th>Comandi</th>
                     </tr>
                 </thead>
@@ -81,8 +81,8 @@
                         <td>{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
-                        <td>{{linea.magazzino}}</td>
-                        <td>{{linea.cliente}}</td>
+                        <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                        <td>{{linea.n_riga}}</td>
                        
                         <td>
                             {% if not linea.evasione_parziale%} 

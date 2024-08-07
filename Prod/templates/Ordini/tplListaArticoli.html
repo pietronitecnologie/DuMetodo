@@ -20,9 +20,23 @@
             <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
             <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
         </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="stato" id="nonConsegnati" value="notCon">
+            <label class="form-check-label" for="nonConsegnati">
+              Solo Non Consegnati
+            </label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="stato" id="Tutti" value="all" checked>
+            <label class="form-check-label" for="Tutti">
+              Tutti
+            </label>
+        </div>
      </div>
-    <button type="submit" class="btn btn-primary">Filtra</button> 
-    <a class='btn btn-primary ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta</a>
+     <div class="form-floating">
+        <button type="submit" class="btn btn-primary">Filtra</button>
+        <a class='btn btn-primary ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta</a>
+    </div> 
     </form>
 </div>
     <div class="container mt-3">

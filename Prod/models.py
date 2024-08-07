@@ -72,6 +72,7 @@ class DocumentiTrasporto (models.Model):
 
 class Linea(models.Model):
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
+    data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=False, auto_now_add=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50, null=True, blank=True)
     anno = models.CharField(_("Anno"), max_length=20, null=True, blank=True)
     appendice = models.CharField(_("Appendice"), max_length=20, null=True, blank=True)
