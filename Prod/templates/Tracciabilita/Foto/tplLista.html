@@ -5,6 +5,40 @@
 {% block title %} {{pageTitle}} {% endblock %}
 
 {% block contents %}
+<div class="container">
+  <button class="btn btn-primary btn-sm mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#filters">Filters</button>
+<div class="container p-2 collapse" id="filters">
+  <form method="POST">
+  {% csrf_token %}
+  <div class="row">
+      <div class="col mb-3 form-floating">
+          <input type="date" class="form-control" id="date" name="date">
+          <label for="date" class="form-label ms-2">Data</label>
+      </div>
+    </div>
+      <div class="col mb-3 form-floating">
+          <input type="text" class="form-control" id="order" name="order">
+          <label for="order" class="form-label ms-2">Ordine</label>
+      </div>
+
+      <div class="col mb-3 form-floating">
+          <input type="text" class="form-control" id="serie" name="serie">
+          <label for="serie" class="form-label ms-2">Serie</label>
+      </div>
+      <div class="col mb-3 form-floating">
+          <input type="text" class="form-control" id="appendice" name="appendice">
+          <label for="appendice" class="form-label ms-2">Appendice</label>
+      </div>
+        <div class="col mb-3 form-floating">
+          <input type="text" class="form-control" id="anno" name="anno">
+          <label for="anno" class="form-label ms-2">Anno</label>
+      </div>
+
+  <button type="submit" class="btn btn-primary">Filtra</button>
+  </form>
+</div>
+
+
 
 <table class="table" id="tableList"
       data-toggle="table"

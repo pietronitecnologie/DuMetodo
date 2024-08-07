@@ -55,7 +55,30 @@ def vwCreaPhoto(request):
 @user_passes_test(isGeko)
 def vwListaPhoto(request):
 
-    files = FileOrdini.objects.all()
+    if request.POST:
+        #filter the search
+        rif = request.POST.get('order', None)
+        date = request.POST.get('date', None)
+        serie = request.POST.get('serie', None)
+        anno = request.POST.get('anno', None)
+        appendice = request.POST.get('appendice', None)
+
+
+        files = FileOrdini.objects
+
+        if rif:
+            files = files.filter(rif_ordine__contains = rif)
+        if date:
+            files = files.filter(data_inserimento = date)
+        if serie:
+            files = files.filter(serie__contains = serie)
+        if anno:
+            files = files.filter(anno__contains = anno)
+        if appendice:
+            files = files.filter(appendice__contains = appendice)
+
+    else:
+        files = FileOrdini.objects.filter(data_inserimento__range=[datetime.datetime.today() -datetime.timedelta(days=2), datetime.datetime.today() + datetime.timedelta(days=1)])
 
     context = {
         'site': 'METODO',
