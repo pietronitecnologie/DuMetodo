@@ -309,44 +309,7 @@ def setOrdine(request):
 
 def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezzo_ea, variante, sconto, magazzino, cliente, serie, n_riga, stato, appendice):
     fromGekosas = False
-    #capisco se la linea esiste, escludo qta dalla ricerca.
-    lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie).exists()
-
-    #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
-    if not lineaExists:
-        if appendice == "0":
-            lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
-            fromGekosas = True
-        else:
-            lineaExists = False
-
-    
-    if lineaExists:
-        if fromGekosas:
-            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, variante = variante, serie=serie)
-        else:
-            ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie)
-        
-        #aggiorno eventualmente la data di scadenza e qta
-        for l in ll:
-            save = False
-            if l.data_scadenza != data_scadenza:
-                l.data_scadenza=data_scadenza
-                save = True
-
-            if l.qta != qta:
-                l.qta=qta
-                save = True
-            if l.cliente != cliente:
-                l.cliente = cliente
-                save = True
-
-            if save:
-                l.save()
-
-    if not lineaExists:
-        l = Linea(rif_ordine=ordine,data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
-        l.save()
+    ordineGiaConsegnato = False
 
     #creo ordine
     ordExists = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie).exists()
@@ -354,15 +317,19 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
 
     if ordAppExists:
         ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
-        ord.data_consegna = data_consegna
-        ord.data_scadenza = data_scadenza
-        ord.stato = stato
-        ord.save()
+        if ord.stato != "CON":
+            ord.data_consegna = data_consegna
+            ord.data_scadenza = data_scadenza
+            ord.stato = stato
+            ord.save()
+        else:
+            ordineGiaConsegnato = True
+            loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")
 
     if not ordAppExists and ordExists:
         if appendice != '' and appendice != '0' and appendice != None: #ordine con appendice R o T
             ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
-            ord.save()
+            #ord.save()
         else: #ordine entrante proveniente da gekosas o senzs appendice
             ords = Ordine.objects.filter(rif_ordine=ordine, anno=anno, serie=serie)
             for o in ords:
@@ -372,12 +339,61 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
 
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
-        ord.stato = stato
-        ord.save()
+        if ord.stato != "CON":
+            ord.stato = stato
+            ord.save()
+        else:
+            ordineGiaConsegnato = True
+            loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")
     
     if not ordExists:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
         ord.save()
+
+
+    #IMPORTO LINEEE
+    if not ordineGiaConsegnato:
+        #capisco se la linea esiste, escludo qta dalla ricerca.
+        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie).exists()
+
+        #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
+        if not lineaExists:
+            if appendice == "0":
+                lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+                fromGekosas = True
+            else:
+                lineaExists = False
+
+        
+        if lineaExists:
+            if fromGekosas:
+                ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, variante = variante, serie=serie)
+            else:
+                ll = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie)
+            
+            #aggiorno eventualmente la data di scadenza e qta
+            for l in ll:
+                save = False
+                if l.data_scadenza != data_scadenza:
+                    l.data_scadenza=data_scadenza
+                    save = True
+
+                if l.qta != qta:
+                    l.qta=qta
+                    save = True
+
+                if l.cliente != cliente:
+                    l.cliente = cliente
+                    save = True
+
+                if save:
+                    l.save()
+
+        if not lineaExists:
+            l = Linea(rif_ordine=ordine,data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
+            l.save()
+
+    
     
     return
 
@@ -497,12 +513,18 @@ def importFileAndDelete(file):
             for i in range(len(headers)):
                 d[headers[i]] = values[i]
             
+            #cliente a volte non ha l'header quindi lo prendo come assoluto
+            try:
+                clienteField = d['Tipo doc. riferimento cliente']
+            except:
+                clienteField = values[len(values)-1]
+
             #insert line in database
             data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
 
             insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
                         qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                        magazzino='', cliente=d['Tipo doc. riferimento cliente'], serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+                        magazzino='', cliente=clienteField, serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
     #Remove file
     os.remove(file)
 

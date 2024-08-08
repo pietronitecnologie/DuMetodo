@@ -162,7 +162,7 @@ LOGGING = {
             'class': 'logging.handlers.TimedRotatingFileHandler',
             'when': 'D',
             'interval': 1,
-            'backupCount': 7,
+            'backupCount': 30,
             'encoding': 'utf8',
             'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/schedulazioni.log'),
             'formatter': 'verbose'
@@ -172,7 +172,7 @@ LOGGING = {
             'class': 'logging.handlers.TimedRotatingFileHandler',
             'when': 'D',
             'interval': 1,
-            'backupCount': 7,
+            'backupCount': 30,
             'encoding': 'utf8',
             'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/ordini.log'),
             'formatter': 'verbose'
@@ -182,7 +182,7 @@ LOGGING = {
             'class': 'logging.handlers.TimedRotatingFileHandler',
             'when': 'D',
             'interval': 1,
-            'backupCount': 7,
+            'backupCount': 30,
             'encoding': 'utf8',
             'filename': os.path.join(BASE_DIR, 'Metodo/media/logs/metodo.log'),
             'formatter': 'verbose'
