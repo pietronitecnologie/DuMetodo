@@ -263,7 +263,8 @@ def consultazione(request):
  
         db = request.GET.get('allDitte',False)
         if db:
-            nMonth = request.GET.get('monthDB')
+            nMonth = request.GET.get('monthDB', False)
+            print(nMonth)
             if db and nMonth:
                 queryset = registrazioni.objects.filter(data_registrazione__gte = datetime.now()-timedelta(days=int(nMonth)*30))
             else:
