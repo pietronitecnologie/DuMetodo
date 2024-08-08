@@ -59,9 +59,15 @@ def vwListaOrdini(request):
         serie = request.POST.get('serie', None)
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
+        multistati = request.POST.get('stati', None)
 
+        print(multistati)
         ordini = Ordine.objects
-        if stato:
+
+        if multistati == 'lavorazione':
+            ordini = ordini.filter(Q(stato="LAV") | Q(stato="INS") | Q(stato="SPP"))
+
+        if stato and not multistati:
             ordini = ordini.filter(stato = stato)
         
         if urgenza: 

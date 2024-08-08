@@ -86,6 +86,7 @@
                         <td>{{linea.n_riga}}</td>
                         <td>{{linea.cliente}}</td>
                         <td>
+                            {% if not ordine.stato == 'SPE'%}
                             {% if not linea.evasione_parziale%} 
                             {% if request.user|has_group:"Geko" %}
                             <button type="button" class="btn btn-warning btn-sm m-1"
@@ -94,6 +95,7 @@
                             {% endif %}
                             {% else %}
                             Linea Evasa
+                            {% endif %}
                             {% endif %}
                         </td>
                     </tr>
