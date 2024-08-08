@@ -91,6 +91,7 @@ class Linea(models.Model):
     serie = models.CharField(_("Serie"), max_length=20, null=True, blank=True)
     n_riga = models.CharField(_("Numero Riga"), max_length=15, null=True, blank=True)
     evasione_parziale = models.BooleanField(_("Evasione Parziale"), null=True, blank=True)
+    emessa_bolla = models.BooleanField(_("Bolla Emessa"), null=True, blank=True)
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
 

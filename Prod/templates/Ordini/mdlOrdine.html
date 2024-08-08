@@ -75,9 +75,13 @@
                 <tbody>
                     {% for linea in linee%}
                     {% if linea.evasione_parziale %}
-                    <tr class="bg-danger">
+                        {%if linea.emessa_bolla %}
+                            <tr class="bg-success">
+                        {% else %}
+                            <tr class="bg-warning">
+                        {% endif %}
                     {% else %}
-                    <tr class="">
+                        <tr class="">
                     {% endif %}
                         <td>{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>

@@ -707,9 +707,10 @@ def vwConsegna(request):
 
                 for l in linee:
                     #evasione parziale
-                    if (o.stato == 'SPP' and l.evasione_parziale) or o.stato == "SPE":
-    
-                        content += f"{l.articolo}.{l.variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+                    if (o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE":
+                        
+                        variante = l.variante.replace("_","")
+                        content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
 
                         #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
                         dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
@@ -722,7 +723,12 @@ def vwConsegna(request):
                                                     serie = l.serie,
                                                     n_riga = l.n_riga)
                         dtLinea.save()
-            
+                        
+                        #se in evasione parziale segnare che la bolla 'e stata creata 
+                        if l.evasione_parziale:
+                            l.emessa_bolla = True
+                            l.save()
+                            
             response = HttpResponse(content, content_type='text/plain')
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
             
