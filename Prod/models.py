@@ -295,7 +295,8 @@ class Errori(models.Model):
     appendice = models.CharField(_("Appendice"), max_length=50)
     anno = models.CharField(_("Anno"), max_length=50)
     data_errore = models.DateTimeField(_("Data Errore"), auto_now=False, auto_now_add=True)
-
+    accettato = models.BooleanField(_("Accettato"), default=False)
+    
     class Meta:
         verbose_name = _("Errori")
         verbose_name_plural = _("Erroris")

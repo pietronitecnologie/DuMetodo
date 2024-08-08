@@ -90,6 +90,6 @@ class DocumentiTrasportoAdmin(ImportExportModelAdmin):
 
 @admin.register(Errori)
 class ErroriAdmin(ImportExportModelAdmin):
-    list_display = ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
+    list_display = ["name","rif_ordine", 'serie','appendice', 'anno', 'testo', 'accettato']
     search_fields =  ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
-    #list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )
+    list_editable = ( 'accettato',)

@@ -68,11 +68,11 @@ def vwConsole(request):
         uxReply = True
 
     #Sync Orders with Gekosas
-    if request.GET.get("syncOrders", False):
-        loggerMetodo.info('AVVIO MANUALE: scSyncOrders') 
-        itemsPorcessed = scSyncOrders()
-        console = f"Synched {itemsPorcessed} items." 
-        uxReply = True
+#    if request.GET.get("syncOrders", False):
+#        loggerMetodo.info('AVVIO MANUALE: scSyncOrders') 
+#        itemsPorcessed = scSyncOrders()
+#        console = f"Synched {itemsPorcessed} items." 
+#        uxReply = True
 
     #Aggiorna il databse anagrafica
     if request.GET.get("updateAnagrafica", False):
@@ -141,28 +141,39 @@ def vwConsole(request):
         console = f"Allegato {attachment} eliminato." 
         uxReply = True
 
-    if request.GET.get("deleteEmail", False):
-        loggerMetodo.info('AVVIO MANUALE: CANCELLAZIONE EMAIL')
-        ll = ProcessedEmail.objects.all()
-        #ss = Stored_Item.objects.values_list('linea', flat=True)
+#    if request.GET.get("deleteEmail", False):
+#        loggerMetodo.info('AVVIO MANUALE: CANCELLAZIONE EMAIL')
+#        ll = ProcessedEmail.objects.all()
+#        #ss = Stored_Item.objects.values_list('linea', flat=True)
+#
+#        for l in ll:
+#            try:
+#                l.delete()
+#            except:
+#                pass
+#
+#        console = f"Email Eliminte" 
+#        uxReply = True
 
-        for l in ll:
-            try:
-                l.delete()
-            except:
-                pass
-
-        console = f"Email Eliminte" 
-        uxReply = True
+    if request.GET.get('AckError', False):
+        errorid = request.GET.get('AckError', False)
+        try:
+            e = Errori.objects.get(id = errorid)
+            e.accettato = True
+            e.save()
+        except:
+            pass
 
     ordersStuck = checkOrderStucks()
+    errori = Errori.objects.filter(data_errore__gte = (datetime.datetime.today() - datetime.timedelta(days=30)) ).filter(accettato = False)
 
     context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle':'Console',
             'console': console,
-            'ordersStuck':ordersStuck
+            'ordersStuck':ordersStuck,
+            'errori': errori,
         }
 
     if uxReply:
@@ -197,7 +208,6 @@ def vwLog(request):
         }
 
     return render(request, template_name='Console/uxLog.html', context=context)
-
 
 def checkOrderStucks():
     ordersStuck = []
