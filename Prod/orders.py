@@ -75,7 +75,7 @@ def vwListaOrdini(request):
             ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}$')
 
         if articolo:
-            ordArt = Linea.objects.filter(articolo__contains=articolo).values_list('rif_ordine', flat=True) 
+            ordArt = Linea.objects.filter(articolo__icontains=articolo).values_list('rif_ordine', flat=True) 
             ordini = ordini.filter(rif_ordine__in =ordArt)
     
         if dtsFrom and dtsTo:
@@ -88,10 +88,10 @@ def vwListaOrdini(request):
             ordini = ordini.filter(serie__contains = serie)
 
         if appendice:
-            ordini = ordini.filter(appendice__contains = appendice)
+            ordini = ordini.filter(appendice__icontains = appendice)
 
         if cliente:
-            ordList = Linea.objects.filter(cliente__contains = cliente).values_list('rif_ordine', flat=True)
+            ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
             ordini = ordini.filter(rif_ordine__in = ordList)
 
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
