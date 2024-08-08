@@ -276,7 +276,7 @@ class Comments(models.Model):
         app_label="Plan"
 
     def __str__(self):
-        return self.name
+        return self.author
 
     def get_absolute_url(self):
         return reverse("Comments_detail", kwargs={"pk": self.pk})
