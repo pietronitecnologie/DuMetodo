@@ -331,6 +331,8 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         else:
             ordineGiaConsegnato = True
             loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")
+            err = Errori(name="Importazione Ordini", testo="Ordine gia consegnato", rif_ordine=f"{ord.rif_ordine}", serie=f"{ord.serie}", anno=f"{ord.anno}", appendice=f"{ord.appendice}")
+            err.save()
 
     if not ordAppExists and ordExists:
         if appendice != '' and appendice != '0' and appendice != None: #ordine con appendice R o T
@@ -351,6 +353,8 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         else:
             ordineGiaConsegnato = True
             loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")
+            err = Errori(name="Importazione Ordini", testo="Ordine gia consegnato", rif_ordine=f"{ord.rif_ordine}", serie=f"{ord.serie}", anno=f"{ord.anno}", appendice=f"{ord.appendice}")
+            err.save()
     
     if not ordExists:
         ord = Ordine(rif_ordine=ordine,data_consegna = data_consegna, data_scadenza = data_scadenza, anno = anno, stato = stato, serie=serie, appendice=appendice)
@@ -480,6 +484,8 @@ def scFetchOrderByMail():
                     
                     except Exception as e:
                         loggerOrdini.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                        err = Errori(name="Importazione Ordini", testo=f"Errore Salvataggio '{filename}': {e}", rif_ordine=f"-", serie=f"-", anno=f"-", appendice=f"-")
+                        err.save()
                             
 
                     # parse all extracted files: delete the pdf and import the txt.
@@ -493,6 +499,8 @@ def scFetchOrderByMail():
                                 loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{file}'")
                             except Exception as e:
                                 loggerOrdini.error(f"ERRORE IMPORTAZIONE '{file}': {e}")
+                                err = Errori(name="Importazione Ordini", testo=f"Errore importazione '{file}': {e}", rif_ordine=f"-", serie=f"-", anno=f"-", appendice=f"-")
+                                err.save()
 
                     os.remove(attachment_path)
                     
@@ -725,10 +733,10 @@ def vwConsegna(request):
                         dtLinea.save()
                         
                         #se in evasione parziale segnare che la bolla 'e stata creata 
-                        if l.evasione_parziale:
-                            l.emessa_bolla = True
-                            l.save()
-                            
+                        
+                        l.emessa_bolla = True
+                        l.save()
+
             response = HttpResponse(content, content_type='text/plain')
             response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
             

@@ -87,3 +87,9 @@ class DocumentiTrasportoAdmin(ImportExportModelAdmin):
     list_display = ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante', 'qta', 'inviato']
     search_fields =  ['no_ddt', 'data_ddt', "rif_ordine", 'serie','appendice', 'anno', 'articolo', 'variante',]
     #list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )
+
+@admin.register(Errori)
+class ErroriAdmin(ImportExportModelAdmin):
+    list_display = ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
+    search_fields =  ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
+    #list_editable = ( 'no_ddt', 'data_ddt', 'inviato' )

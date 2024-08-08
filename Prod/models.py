@@ -286,3 +286,22 @@ class FileOrdini(models.Model):
 
     def __str__(self):
         return f"{self.serie}-{self.rif_ordine}-{self.appendice}-{self.anno}"
+    
+class Errori(models.Model):
+    name = models.CharField(_("Nome"), max_length=50)
+    testo = models.CharField(_("Testo Errore"), max_length=50)
+    rif_ordine = models.CharField(_("Ordine"), max_length=50)
+    serie = models.CharField(_("Serie"), max_length=50)
+    appendice = models.CharField(_("Appendice"), max_length=50)
+    anno = models.CharField(_("Anno"), max_length=50)
+    data_errore = models.DateTimeField(_("Data Errore"), auto_now=False, auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Errori")
+        verbose_name_plural = _("Erroris")
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("Errori_detail", kwargs={"pk": self.pk})
