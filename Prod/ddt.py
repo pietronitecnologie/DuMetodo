@@ -44,8 +44,8 @@ def vwDDT(request):
                  d.save()
                  ddtFile.append(d)
 
-        file = generate_file(ddtFile, noDDT)
-        sendEmail("File Tecnico","Come da Oggetto",emailFrom.valore, emailTo.valore,emailReply.valore,file)
+        file_path, filename = generate_file(ddtFile, noDDT)
+        sendEmail("File Tecnico","Come da Oggetto",emailFrom.valore, emailTo.valore,emailReply.valore,file_path, filename)
         
     context = {
         'site': 'METODO',
@@ -95,4 +95,4 @@ def generate_file(ddts, no_ddt):
     with open(file_path, 'w') as file:
         file.write(content)
 
-    return file_path
+    return (file_path, filename)

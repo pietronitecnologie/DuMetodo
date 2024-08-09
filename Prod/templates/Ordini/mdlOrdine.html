@@ -14,7 +14,7 @@
                         <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
                         <tr class="small"><td><b>Data Scadenza: </b></td><td>{{ordine.data_scadenza|date:"d-m-Y"}}</td></tr>
                         <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
-                        <tr class="small"><td><b>Stato: </b></td><td>{{ordine.get_stato_display}}</td></tr>
+                        <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
                         <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
                     </table>
@@ -98,7 +98,11 @@
                                 hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi Linea</button>
                             {% endif %}
                             {% else %}
-                            Linea Evasa
+                                {%if linea.emessa_bolla %}
+                                    Linea Evasa
+                                {% else %}
+                                    Linea in Spedizione
+                                {% endif %}
                             {% endif %}
                             {% endif %}
                         </td>

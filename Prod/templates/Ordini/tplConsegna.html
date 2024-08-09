@@ -66,7 +66,7 @@
                 <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
                 <td>{{o.data_consegna|date:"d-m-Y"}}</td>
                 <td>{{o.data_inserimento|date:"d-m-Y"}}</td>
-                <td>{{o.note.count}}</td>
+                <td {% if o.note.count > 0 %} class="bg-info" {% endif %} >{{o.note.count}}</td>
                 <td>{{o.get_urgenza_display}}</td>
                 <td>{{o.location.area}}</td>
                 <td>{{o.totale}}</td>

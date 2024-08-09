@@ -224,6 +224,8 @@ def vwOrdine(request):
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by("n_riga")
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
+        lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
+
         if appendice == "0":
             re_appendice = ".*"
         files = FileOrdini.objects.filter(rif_ordine__contains = zif, anno__contains=anno, serie__contains=serie.lstrip('0'), appendice__iregex=re_appendice)
@@ -244,6 +246,7 @@ def vwOrdine(request):
         'tracce': tracce,
         'qlta': ctrQta,
         'linee': linee,
+        'lineeSum': lineeSum,
         'files': files
     }
 
