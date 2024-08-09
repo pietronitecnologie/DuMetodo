@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from .models import *
 from .orders import *
 from .migrateDb import *
-from django.db.models import Q,F
+from django.db.models import Q,F, Count
 import os
 import logging
 
@@ -12,14 +12,14 @@ loggerError = logging.getLogger('metodo')
 
 
 def scMaintenance():
-    #remove duplicated orders
-    ords = Ordine.objects.all()
-    for o in ords:
-        if Ordine.objects.filter(rif_ordine = o.rif_ordine, anno=o.anno, serie=o.serie, appendice = o.appendice).count() > 1:
-            o.delete()
+    #duplicated lines - set duplicata flag.
+    lineeDuplicate = Linea.objects.values('rif_ordine','serie','appendice','anno','n_riga','articolo','variante','qta').annotate(Count('n_riga')).filter(n_riga__count__gt =1)
+    
+    for l in lineeDuplicate:
+        linee = Linea.objects.filter(rif_ordine = l['rif_ordine'], serie = l['serie'], anno = l['anno'], appendice = l['appendice'], n_riga = l['n_riga'] )
+        for linea in linee:
+            linea.duplicata = True
+            linea.save()
 
-    #remove duplicated tracciabilita
-    trcc = Tracciabilita.objects.all()
-    for t in trcc:
-        if Tracciabilita.objects.filter(rif_ordine = t.rif_ordine, chiave=t.chiave, valore=t.valore, data=t.data).count() > 1:
-            t.delete()
+
+

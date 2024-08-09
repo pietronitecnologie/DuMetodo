@@ -17,6 +17,7 @@
                         <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
                         <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
+                        <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
                     </table>
                 </div>
                 <div class="col">
@@ -52,11 +53,12 @@
                 <div class="col">
                    
                     {% if not ordine.stato == 'SPE'%}
+                    {% if not ordine.stato == 'CON'%}
                         <button type="button" class="btn btn-warning btn-sm m-1"
                         hx-get="/PRODUZIONE/setOrdine?ordine={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&a=stato&s=SPE"
                         hx-confirm="Vuoi davvero spedire l'ordine {{ordine.rif_ordine}}">Spedisci Commessa</button>
                     {% endif %}
-                   
+                    {% endif %}
                 </div>
             </div>
             <hr class="border border-success border-1 opacity-75 mt-1">
@@ -89,19 +91,23 @@
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
                         <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{linea.n_riga}}</td>
+                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                            {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
+                        </td>
                         <td>{{linea.cliente}}</td>
                         <td>
                             {% if not ordine.stato == 'SPE'%}
                                 {% if not linea.evasione_parziale %} 
-                                    {% if request.user|has_group:"Geko" %}
-                                    <button type="button" class="btn btn-warning btn-sm m-1"
-                                        hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
-                                        hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
-                                        {% if not linea.blocca_linea %}
-                                        <button type="button" class="btn btn-danger btn-sm m-1"
-                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
-                                            hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
+                                    {% if not ordine.stato == 'CON'%}
+                                        {% if request.user|has_group:"Geko" %}
+                                        <button type="button" class="btn btn-warning btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
+                                            hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
+                                            {% if not linea.blocca_linea %}
+                                            <button type="button" class="btn btn-danger btn-sm m-1"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
+                                                hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
+                                            {% endif %}
                                         {% endif %}
                                     {% endif %}
                                 {% else %}

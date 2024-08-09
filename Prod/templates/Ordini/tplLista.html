@@ -145,25 +145,31 @@
                         hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" 
                         hx-target="#uxModal"
                         >Apri</button>
-                        {% if request.user|has_group:"Geko" %} 
-                            <button type="button" class="btn btn-primary btn-sm m-1" 
+                        {% if request.user|has_group:"Geko" %}
+                            {% if not o.stato == 'CON'%} 
+                                <button type="button" class="btn btn-primary btn-sm m-1" 
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
                                 hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
                                 >Lavora</button>
-                                {% if not o.stato == 'SPP'%}
-                                {% if not o.stato == 'SPE'%}
-                                    <button type="button" class="btn btn-warning btn-sm m-1"
-                                    hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
-                                    hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
-                                {% endif %}
-                                {% endif %}
-                        {% endif %}
+                            {% endif %}
 
+                            {% if not o.stato == 'SPP'%}
+                            {% if not o.stato == 'SPE'%}
+                            {% if not o.stato == 'CON'%}
+                                <button type="button" class="btn btn-warning btn-sm m-1"
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=SPE"
+                                hx-confirm="Vuoi davvero spedire l'ordine {{o.rif_ordine}}">Spedisci</button>
+                            {% endif%}
+                            {% endif %}
+                            {% endif %}
+                        {% endif %}
+                        {% if not o.stato == 'CON'%}
                         {% if request.user|has_group:"Geko Admin" %}
-                        <button type="button" class="btn btn-success btn-sm m-1" 
-                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
-                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
-                                >Consegnato</button>
+                            <button type="button" class="btn btn-success btn-sm m-1" 
+                            hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
+                            hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
+                            >Consegnato</button>
+                        {% endif %}
                         {% endif %}
                     </td>
                 </tr>

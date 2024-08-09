@@ -93,6 +93,7 @@ class Linea(models.Model):
     evasione_parziale = models.BooleanField(_("Evasione Parziale"), null=True, blank=True)
     emessa_bolla = models.BooleanField(_("Bolla Emessa"), null=True, blank=True)
     blocca_linea = models.BooleanField(_("Blocca Linea"), null=True, blank=True)
+    duplicata = models.BooleanField(_("Linea Duplicata"), null=True, blank=True)
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
 
@@ -153,7 +154,7 @@ class File(models.Model):
     
 class Ordine(models.Model):
     data_consegna = models.DateField(_("Data Consegna"), auto_now=False, auto_now_add=False, null=True, blank=True)
-    data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=True, auto_now_add=False)
+    data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=False, auto_now_add=True)
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
     urgenza = models.CharField(_("Urgenza"), max_length=50, choices=LIST_URGENZA, default="NRM")

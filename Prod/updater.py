@@ -12,7 +12,6 @@ def StartScheduler():
     scheduler.add_job(scCreateWorkOrders, 'interval', hours=1, name='CreateWorkOrder')
     scheduler.add_job(scFetchOrderByMail, 'interval', minutes=30, name='FetchOrderByMail')
     scheduler.add_job(scImporthOrderByMail, 'interval', hours=5, name='ImporthOrderByMail')
-    #scheduler.add_job(scSyncOrders, 'interval', minutes=10, name='SyncOrders')
-    #scheduler.add_job(scMaintenance, 'interval', minutes=10, name='Maintenance')
+    scheduler.add_job(scMaintenance, 'interval', hours=10, name='Maintenance')
     scheduler.start()
 
