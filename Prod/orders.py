@@ -1,4 +1,5 @@
 from http.client import TEMPORARY_REDIRECT
+from pickletools import TAKEN_FROM_ARGUMENT4
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery
@@ -291,19 +292,37 @@ def setOrdine(request):
     serie = request.GET.get('serie', None)
     anno = request.GET.get('anno', None)
     action = request.GET.get("a", None)
-    articolo = request.GET.get('articolo', False)
-    variante = request.GET.get('variante', False)
-
+    idLinea = request.GET.get('idLinea', False)
+    blocca = request.GET.get('blocca', False)
+    evadi = request.GET.get('evadi', False)
     ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
 
     if action == 'stato':
         stato = request.GET.get('s')
-        #evasione Parziale di una linea dell'ordine. Questo va in stato SPP(Spedizione Parziale) e non SPE (spedizione).
-        if stato == 'SPP':
-            if articolo:
-                linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, articolo = articolo, variante=variante)
+            
+        if idLinea:
+            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+        
+            if evadi:
+                linea.blocca_linea = False
                 linea.evasione_parziale = True
-                linea.save()
+
+            if blocca:
+                linea.evasione_parziale = False
+                linea.blocca_linea = True
+
+            linea.save()
+
+        # se stato in spedizione (SPE) ed esiste una linea bloccata, allora lo sato diventa spedizione parziale. (SPP)
+        if stato == 'SPE':
+            blockedLine = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, blocca_linea=True).exists()
+            if blockedLine:
+                linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+                for l in linee:
+                    if not l.blocca_linea:
+                        l.evasione_parziale = True
+                        l.save()
+                stato = 'SPP' 
 
         ordine.stato = stato
         ordine.save()
@@ -718,7 +737,7 @@ def vwConsegna(request):
 
                 for l in linee:
                     #evasione parziale
-                    if (o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE":
+                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea:
                         
                         variante = l.variante.replace("_","")
                         content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 

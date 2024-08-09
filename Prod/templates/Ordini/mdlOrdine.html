@@ -50,13 +50,13 @@
                     <h6 class="small m-0 pt-3">Lista Articoli</h6>
                 </div>
                 <div class="col">
-                    {% if not ordine.stato == 'SPP'%}
+                   
                     {% if not ordine.stato == 'SPE'%}
                         <button type="button" class="btn btn-warning btn-sm m-1"
                         hx-get="/PRODUZIONE/setOrdine?ordine={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&a=stato&s=SPE"
                         hx-confirm="Vuoi davvero spedire l'ordine {{ordine.rif_ordine}}">Spedisci Commessa</button>
                     {% endif %}
-                    {% endif %}
+                   
                 </div>
             </div>
             <hr class="border border-success border-1 opacity-75 mt-1">
@@ -80,6 +80,8 @@
                         {% else %}
                             <tr class="bg-warning">
                         {% endif %}
+                    {% elif linea.blocca_linea%}
+                        <tr class="bg-danger">
                     {% else %}
                         <tr class="">
                     {% endif %}
@@ -91,19 +93,24 @@
                         <td>{{linea.cliente}}</td>
                         <td>
                             {% if not ordine.stato == 'SPE'%}
-                            {% if not linea.evasione_parziale%} 
-                            {% if request.user|has_group:"Geko" %}
-                            <button type="button" class="btn btn-warning btn-sm m-1"
-                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&articolo={{linea.articolo}}&variante={{linea.variante}}&a=stato&s=SPP"
-                                hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi Linea</button>
-                            {% endif %}
-                            {% else %}
-                                {%if linea.emessa_bolla %}
-                                    Linea Evasa
+                                {% if not linea.evasione_parziale %} 
+                                    {% if request.user|has_group:"Geko" %}
+                                    <button type="button" class="btn btn-warning btn-sm m-1"
+                                        hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
+                                        hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
+                                        {% if not linea.blocca_linea %}
+                                        <button type="button" class="btn btn-danger btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
+                                            hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
+                                        {% endif %}
+                                    {% endif %}
                                 {% else %}
-                                    Linea in Spedizione
+                                    {%if linea.emessa_bolla %}
+                                        Linea Evasa
+                                    {% else %}
+                                        Linea in Spedizione
+                                    {% endif %}
                                 {% endif %}
-                            {% endif %}
                             {% endif %}
                         </td>
                     </tr>
