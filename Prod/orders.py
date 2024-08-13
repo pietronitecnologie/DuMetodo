@@ -738,8 +738,10 @@ def vwConsegna(request):
                 for l in linee:
                     #evasione parziale
                     if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea:
-                        
-                        variante = l.variante.replace("_","")
+                        try:
+                            variante = l.variante.replace("_","")
+                        except:
+                            variante = l.variante
                         content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
 
                         #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
