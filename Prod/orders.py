@@ -356,10 +356,11 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     if ordAppExists:
         ord = Ordine.objects.get(rif_ordine=ordine, anno=anno, serie=serie, appendice= appendice)
         if ord.stato != "CON":
-            ord.data_consegna = data_consegna
-            ord.data_scadenza = data_scadenza
-            ord.stato = stato
-            ord.save()
+            if ord.stato != "ANN":
+                ord.data_consegna = data_consegna
+                ord.data_scadenza = data_scadenza
+                ord.stato = stato
+                ord.save()
         else:
             ordineGiaConsegnato = True
             loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")
@@ -380,8 +381,9 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
         ord.data_consegna = data_consegna
         ord.data_scadenza = data_scadenza
         if ord.stato != "CON":
-            ord.stato = stato
-            ord.save()
+            if ord.stato != "ANN":
+                ord.stato = stato
+                ord.save()
         else:
             ordineGiaConsegnato = True
             loggerOrdini.error(f"Ordine {ord.rif_ordine} già consegnato. Lo stato non sarà aggiornato.")

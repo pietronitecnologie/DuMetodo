@@ -12,7 +12,8 @@ LIST_STATUS = (
     ("LAV", "In lavorazione"),
     ("CON", "Consegnato"),
     ("SPE", "In spedizione"),
-    ('SPP', "Evasione Parziale")
+    ('SPP', "Evasione Parziale"),
+    ('ANN', "Annullato")
 )
 
 LIST_TEST = (

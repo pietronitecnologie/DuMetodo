@@ -8,7 +8,7 @@
 
 {% block contents %}
 
-<div class="container">
+<div class="container-fluid">
     <button class="btn btn-primary btn-sm mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#filters">Filters</button>
  <div class="container p-2 collapse" id="filters">
     <form method="POST">
@@ -101,7 +101,7 @@
     <button type="submit" class="btn btn-primary">Filtra</button>
     </form>
 </div>
-    <div class="container mt-3">
+    <div class="container-fluid mt-3">
         <table class="text-center" id="ordersList" 
         data-toggle="table"
         data-sortable="false" 
@@ -132,6 +132,7 @@
                       {% if o.stato == "SPE" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
                       {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
                       {% if o.stato == "SPP" %}  <b class="text-danger">{{o.get_stato_display}}</b> {% endif %}
+                      {% if o.stato == "ANN" %}  <b class="text-secondary">{{o.get_stato_display}}</b> {% endif %}
                     </td>
                     <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
                     <td>{{o.data_consegna|date:"d-m-Y"}}</td>
@@ -169,6 +170,12 @@
                             hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
                             hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
                             >Consegnato</button>
+                            {% if not o.stato == "ANN" %}
+                                <button type="button" class="btn btn-secondary btn-sm m-1" 
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=ANN"
+                                hx-confirm="Vuoi davvero annullare l'ordine {{o.rif_ordine}}?"
+                                >Annulla</button>
+                            {% endif %}
                         {% endif %}
                         {% endif %}
                     </td>
