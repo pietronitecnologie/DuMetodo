@@ -139,7 +139,7 @@ def vwListaArticoli(request):
     linee = Linea.objects
         
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
-    linee = linee.values("articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
+    linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
 
 
     if request.GET.get("export"):
@@ -152,17 +152,25 @@ def vwListaArticoli(request):
         ws = wb.add_worksheet()
 
         row = 1
-        ws.write(0,0,"Articolo")
-        ws.write(0,1,"Variante")
-        ws.write(0,2,"Data Scadenza")
-        ws.write(0,3,"Quantita")
+        ws.write(0,0,"Serie")
+        ws.write(0,1,"Ordine")
+        ws.write(0,2,"Appendice")
+        ws.write(0,3,"Anno")
+        ws.write(0,4,"Articolo")
+        ws.write(0,5,"Variante")
+        ws.write(0,6,"Data Scadenza")
+        ws.write(0,7,"Quantita")
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
-            ws.write(row,0,instance['articolo'])
-            ws.write(row,1,instance['variante'])
-            ws.write(row,2,instance['data_scadenza'], format2)
-            ws.write(row,3,instance['totale'])
+            ws.write(row,0,instance['serie'])
+            ws.write(row,1,instance['rif_ordine'])
+            ws.write(row,2,instance['appendice'])
+            ws.write(row,3,instance['anno'])
+            ws.write(row,4,instance['articolo'])
+            ws.write(row,5,instance['variante'])
+            ws.write(row,6,instance['data_scadenza'], format2)
+            ws.write(row,7,instance['totale'])
             row = row +1
 
         
@@ -229,6 +237,8 @@ def vwOrdine(request):
 
         if appendice == "0":
             re_appendice = ".*"
+        else:
+            re_appendice = appendice
         files = FileOrdini.objects.filter(rif_ordine__contains = zif, anno__contains=anno, serie__contains=serie.lstrip('0'), appendice__iregex=re_appendice)
         
 
@@ -742,7 +752,11 @@ def vwConsegna(request):
                             variante = l.variante.replace("_","")
                         except:
                             variante = l.variante
-                        content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+                        
+                        if variante == "" or variante == None:
+                            content += f"{l.articolo}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n"
+                        else:
+                            content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
 
                         #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
                         dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
