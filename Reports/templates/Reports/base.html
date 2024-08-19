@@ -2,7 +2,7 @@
 {% load static %}
 <html lang="en">
 <head>
-<title>METODO</title>
+<title>{% block title %}{% endblock %}</title>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% load static %}
@@ -15,7 +15,6 @@
 <link rel="stylesheet" href="{%static 'bootstrap-table.min.css'%}">
 <script src="{% static 'JsBarcode.all.min.js' %}"></script>
 <script src="{% static 'jquery-3.7.1.min.js' %}"></script>
-{% block title %}{% endblock %}
 </head>
 <body>
 
@@ -49,6 +48,7 @@
           <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Produzione</a>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="{% url 'ReportProduzione' %}">Lista Ordini</a></li>
+            <li><a class="dropdown-item" href="{% url 'ControlloPrezzi' %}">Controllo Prezzi</a></li>
           </ul>
         </li>
 

@@ -1,0 +1,104 @@
+{% extends "Reports/base.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+
+<div class="container">
+    <div class="container p-2" id="filters">
+    <form method="GET">
+    <div class="row">
+        <div class="col mb-3 form-floating">
+            <input type="date" class="form-control" id="dtSFrom" name="dtSFrom" value="{{dtF}}">
+            <label for="dtSFrom" class="form-label ms-2">Data Scadenza da</label>
+        </div>
+        <div class="col mb-3 form-floating">
+            <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
+            <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
+        </div>
+        </div>
+     </div>
+     <div class="form-floating">
+        <button type="submit" class="btn btn-primary">Ricerca</button>
+        <hr class="border-1 border-success"/>
+        <span class="small">Prima di esportare, effettuare la ricerca.</span>
+        <br class="m-0 p-0"/>
+        <a class='btn btn-sm btn-success ml-2' href="/REPORTS/produzione/controlloPrezzi?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta</a>
+    </div> 
+    </form>
+</div>
+    <div class="container mt-3">
+        <table class="text-center" id="ordersList" 
+        data-toggle="table"
+        data-sortable="false" 
+        data-search="true"
+        data-searchable="true">
+            <thead>
+                <tr class="small">
+                    <th data-field="ordine" data-sortable="true">Ordine</th>
+                    <th data-field="articolo" data-sortable="true">Articolo</th>
+                    <th data-field="variante" data-sortable="true">Variante</th>
+                    <th data-field="prezzo" data-sortable="true">Prezzo Ordine</th>
+                    <th data-field="prezzoT" data-sortable="true">Prezzo Anagrafica</th>
+                    </tr>
+            </thead>
+            <tbody>
+                {% for l in linee %}
+                {% if l.prezzoFloat != l.prezzoAnagrafica %}
+                    <tr class="bg-warning">
+                {% else %}
+                    <tr class="">
+                {% endif %}
+                        <td>{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
+                        <td>{{l.articolo}}</td>
+                        <td>{{l.variante}}
+                        <td>{{l.prezzoFloat}}</td>
+                        <td>{{l.prezzoAnagrafica}}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>
+
+<!-- Modal Ordine -->
+<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content" id="uxModal">
+        
+      </div>
+    </div>
+</div>
+
+
+
+{% endblock  %}
+
+{% block script %}
+
+<script>
+    function delay(time) {
+        return new Promise(resolve => setTimeout(resolve, time));
+      }
+
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('page-change.bs.table', function (number, size) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+</script>
+
+{% endblock  %}
+  
