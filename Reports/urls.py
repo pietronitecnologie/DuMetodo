@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import dashboard
+from . import produzione
 
 urlpatterns = [
     path('', views.index, name="index"),
@@ -13,5 +14,6 @@ urlpatterns = [
     path('timbrature', views.timbrature, name="timbrature"),
     path('uxTotalizzatori', dashboard.vwTotalizzatori, name="totalizzatori"),
     path('uxAree', dashboard.vwAree, name="Aree"),
-    path('uxChart', dashboard.vwChart, name="Chart")
+    path('uxChart', dashboard.vwChart, name="Chart"),
+    path('produzione/listaOrdini', produzione.vwProduzione, name="ReportProduzione")
 ]

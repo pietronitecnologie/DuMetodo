@@ -5,12 +5,17 @@
 <title>METODO</title>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
 {% load bootstrap5 %}
 {% bootstrap_css %}
 {% bootstrap_javascript %}
+
 <link rel="stylesheet" href="{% static 'metodo.css' %}">
-<script src="{% static 'htmx.min.js' %}"></script>
-<script src="{% static 'jquery.min.js' %}"></script>
+<link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
+<link rel="stylesheet" href="{%static 'bootstrap-table.min.css'%}">
+<script src="{% static 'JsBarcode.all.min.js' %}"></script>
+<script src="{% static 'jquery-3.7.1.min.js' %}"></script>
+
 </head>
 <body>
 
@@ -27,22 +32,23 @@
           <a class="nav-link"  href="/REPORTS">Stato</a>
         </li>
         <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Geko</a>
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Geko SAS</a>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="/REPORTS/suddivisione">Suddivisione</a></li>
             <li><a class="dropdown-item" href="/REPORTS/statistiche">Statistiche</a></li>
             <li><a class="dropdown-item" href="/REPORTS/produzione">Produzione</a></li>
             <li><a class="dropdown-item" href="/REPORTS/ricerca">Ricerca</a></li>
-          </ul>
-        </li>
-        <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Tools</a>
-          <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=montaggio">Etichette Montaggio</a></li>
             <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=sciolti">Etichette Sciolti</a></li>
             <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=contolavoro">Etichette Conto Lavoro</a></li>
             <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=schindler">Etichette Schindler</a></li>
             <li><a class="dropdown-item" href="/REPORTS/tools/consegne?etichette=altro">Etichette Altro</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Produzione</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'ReportProduzione' %}">Lista Ordini</a></li>
           </ul>
         </li>
 
@@ -69,6 +75,10 @@
   
 <!-- End Page Content -->
 </div>
+
+    <script src="{% static 'bootstrap-table.min.js' %}"></script>
+    <script src="{% static 'htmx.min.js' %}"></script>
+    
 {% block script %}{% endblock %}
 
 
