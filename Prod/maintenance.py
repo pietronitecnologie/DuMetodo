@@ -20,6 +20,3 @@ def scMaintenance():
         for linea in linee:
             linea.duplicata = True
             linea.save()
-
-
-
