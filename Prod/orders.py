@@ -783,6 +783,7 @@ def vwConsegna(request):
 
             for o in oo:
                 if o.stato == "SPE":
+                    o.data_consegna = datetime.date.today()
                     o.stato = "CON"
                     o.save()
                 #evasione parziale
@@ -793,6 +794,7 @@ def vwConsegna(request):
                         if not l.evasione_parziale:
                            close = False
                     if close:
+                        o.data_consegna = datetime.date.today()
                         o.stato = "CON"
                         o.save()
 
