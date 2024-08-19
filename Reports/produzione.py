@@ -75,7 +75,7 @@ def vwProduzione(request):
 
     context = {
         'site': 'METODO',
-        'app': 'Production',
+        'app': 'REPORTS',
         'pageTitle':'Lista Ordini',
         'linee': linee,
         'dtF': dtsFrom,
