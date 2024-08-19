@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from datetime import datetime
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
 from Prod.models import Anagrafica, Ordine, Linea
@@ -101,7 +101,8 @@ def vwControlloPrezzi(request):
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
         .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) ) \
-        .annotate(prezzoAnagrafica = Subquery(anagrafica))
+        .annotate(prezzoAnagrafica = Subquery(anagrafica)) \
+        .filter(~Q(prezzoFloat = F('prezzoAnagrafica')))
 
     
 
