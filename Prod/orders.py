@@ -196,8 +196,13 @@ def vwOrdine(request):
     if nota:
         n = Note(user=request.user, testo=nota)
         n.save()
+
         rif = request.POST.get("ordine", None)
-        ordine = Ordine.objects.get(rif_ordine= rif)
+        serie = request.POST.get("serie", None)
+        appendice = request.POST.get("appendice", None)
+        anno = request.POST.get("anno", None)
+
+        ordine = Ordine.objects.get(rif_ordine= rif, serie = serie, appendice = appendice, anno =anno)
         ordine.note.add(n)
         #send mail to Customer
         if request.user.groups.filter(name='Geko').exists():
@@ -248,6 +253,7 @@ def vwOrdine(request):
         ctrQta = []
         linee = []
         files =[]
+        lineeSum = []
 
     context = {
         'site': 'METODO',

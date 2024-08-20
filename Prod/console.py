@@ -113,6 +113,8 @@ def vwConsole(request):
     ordersStuck = checkOrderStucks()
     errori = Errori.objects.filter(data_errore__gte = (datetime.datetime.today() - datetime.timedelta(days=30)) ).filter(accettato = False)
 
+    ordiniDoppi = ordiniConsegnatiDoppi()
+
     context = {
             'site': 'METODO',
             'app': 'Production',
@@ -120,6 +122,7 @@ def vwConsole(request):
             'console': console,
             'ordersStuck':ordersStuck,
             'errori': errori,
+            'ordinidoppi':ordiniDoppi,
         }
 
     if uxReply:
@@ -169,3 +172,10 @@ def deleteAttachment(filename):
     
     os.remove(attachmentPath)
     return True
+
+
+def ordiniConsegnatiDoppi():
+    ordCon = Ordine.objects.filter(stato="CON").values_list('rif_ordine', flat=True)
+    ordAperti = Ordine.objects.filter(~Q(stato="CON"), rif_ordine__in=ordCon).filter(~Q(stato="ANN"))
+
+    return ordAperti
