@@ -292,7 +292,7 @@ class FileOrdini(models.Model):
     
 class Errori(models.Model):
     name = models.CharField(_("Nome"), max_length=50)
-    testo = models.CharField(_("Testo Errore"), max_length=50)
+    testo = models.TextField(_("Testo Errore"))
     rif_ordine = models.CharField(_("Ordine"), max_length=50)
     serie = models.CharField(_("Serie"), max_length=50)
     appendice = models.CharField(_("Appendice"), max_length=50)
