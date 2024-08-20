@@ -132,7 +132,7 @@ def vwListaArticoli(request):
     stato = request.GET.get('stato', False)
 
     if stato == "notCon":
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).values_list("rif_ordine", flat=True)
     else:
         ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).values_list("rif_ordine", flat=True)
 
