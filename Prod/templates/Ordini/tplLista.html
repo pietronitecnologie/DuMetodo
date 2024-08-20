@@ -164,20 +164,35 @@
                             {% endif %}
                             {% endif %}
                         {% endif %}
-                        {% if not o.stato == 'CON'%}
+
                         {% if request.user|has_group:"Geko Admin" %}
-                            <button type="button" class="btn btn-success btn-sm m-1" 
-                            hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
-                            hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
-                            >Consegnato</button>
-                            {% if not o.stato == "ANN" %}
+                            {% if not o.stato == 'CON'%}
+                                <button type="button" class="btn btn-success btn-sm m-1" 
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
+                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
+                                >Consegnato</button>
+                                {% if not o.stato == "ANN" %}
+                                    <button type="button" class="btn btn-secondary btn-sm m-1" 
+                                    hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=ANN"
+                                    hx-confirm="Vuoi davvero annullare l'ordine {{o.rif_ordine}}?"
+                                    >Annulla</button>
+                                {% endif %}
+
+                            {% endif %}
+                            {% if o.stato == 'CON'%} 
+                                <button type="button" class="btn btn-primary btn-sm m-1" 
+                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
+                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
+                                >Lavora</button>
+
                                 <button type="button" class="btn btn-secondary btn-sm m-1" 
                                 hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=ANN"
                                 hx-confirm="Vuoi davvero annullare l'ordine {{o.rif_ordine}}?"
                                 >Annulla</button>
                             {% endif %}
                         {% endif %}
-                        {% endif %}
+
+
                     </td>
                 </tr>
                 {% endfor %}
