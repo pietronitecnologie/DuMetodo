@@ -404,12 +404,12 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     #IMPORTO LINEEE
     if not ordineGiaConsegnato:
         #capisco se la linea esiste, escludo qta dalla ricerca.
-        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie).exists()
+        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
 
         #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
         if not lineaExists:
             if appendice == "0":
-                lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie).exists()
+                lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice='0', articolo=articolo, qta = qta, variante = variante, serie=serie, n_riga=n_riga).exists()
                 fromGekosas = True
             else:
                 lineaExists = False
