@@ -24,6 +24,8 @@ def vwProduzione(request):
 
     ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
 
+    getStato = Ordine.objects.filter(rif_ordine =OuterRef('rif_ordine'), serie = OuterRef('serie'), appendice = OuterRef('appendice'), anno = OuterRef('anno')).values('stato')
+
     elegibleOrder = Ordine.objects.filter()
     linee = Linea.objects
         
@@ -31,7 +33,8 @@ def vwProduzione(request):
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
     .annotate(qtaTotale = Cast(Sum("qta"),FloatField())) \
     .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
-    .annotate(prezzoTotale= F('qtaTotale') * F('prezzoFloat') )
+    .annotate(prezzoTotale= F('qtaTotale') * F('prezzoFloat') ) \
+    .annotate(stato = Subquery(getStato))
 
 
     if request.GET.get("export"):
