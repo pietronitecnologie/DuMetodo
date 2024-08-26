@@ -22,8 +22,9 @@ def vwProduzione(request):
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
 
-    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).values_list("rif_ordine", flat=True)
+    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
 
+    elegibleOrder = Ordine.objects.filter()
     linee = Linea.objects
         
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)

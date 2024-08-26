@@ -11,6 +11,7 @@ urlpatterns = [
     path('logout/REPORTS', auth_views.LogoutView.as_view(template_name='registration/logoutREPORTS.html'), name='logout'),
     path('logout/PLAN', auth_views.LogoutView.as_view(template_name='registration/logoutPLAN.html'), name='logout'),
     path('logout/TIMBRATURA', auth_views.LogoutView.as_view(template_name='registration/logoutTIMBRATURA.html'), name='logout'),
+    path('logout/PRODUZIONE', auth_views.LogoutView.as_view(template_name='registration/logoutPRODUZIONE.html'), name='logout'),
 
     path('accounts/', include('django.contrib.auth.urls')),
     path('PLAN/', include("Plan.urls")),
