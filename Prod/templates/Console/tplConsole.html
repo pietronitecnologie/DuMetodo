@@ -72,20 +72,18 @@
     <table class="table table-striped table-hover table-warning mt-3 mb-5 table-sm small">
     {% for o in ordinidoppi %}
     <tr class="small">
+        <td>{{o.serie}}</td>
         <td>{{o.rif_ordine}}</td>
+        <td>{{o.appendice}}</td>
+        <td>{{o.anno}}</td>
         <td>
         {% if request.user|has_group:"Geko Admin" %}
-        <button type="button" class="btn btn-success btn-sm m-1" 
-        hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=CON"
-        hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in Consegnato?"
-        >Consegnato</button>
-        {% if not o.stato == "ANN" %}
-            <button type="button" class="btn btn-secondary btn-sm m-1" 
-            hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=ANN"
-            hx-confirm="Vuoi davvero annullare l'ordine {{o.rif_ordine}}?"
-            >Annulla</button>
+            <form method="POST"action="/PRODUZIONE/vwListaOrdini">
+                {% csrf_token %}
+                <input type="text" value={{o.rif_ordine}} name="order" hidden>
+                <button type="submit" class="btn btn-primary btn-sm">Apri Ordini</button>
+            </form>
         {% endif %}
-    {% endif %}
         </td>
     {% endfor %}
 <div class="container mt-3" id="console"></div>
