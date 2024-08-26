@@ -28,6 +28,7 @@ class FileAdmin(ImportExportModelAdmin):
 class FileOrdiniAdmin(ImportExportModelAdmin):
     list_display = ["rif_ordine", "anno", "serie", "appendice", "file"]
     list_editable = ("rif_ordine", "anno", "serie", "appendice")
+    search_fields =  ["rif_ordine", "anno", "serie", "appendice"]
 
     
 @admin.register(Linea)
