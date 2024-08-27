@@ -9,8 +9,11 @@
 <form  id="uploadForm" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <label for="file" class="form-label">File:</label>
-    <input class="form-control" type="file" id="fileInput" accept="image/*" capture="camera" required><br><br>
+    <input class="form-control" type="file" id="fileInput1" accept="image/*" capture="camera" required><br>
     
+    <label for="file" class="form-label">File:</label>
+    <input class="form-control" type="file" id="fileInput2" accept="image/*" capture="camera"><br>
+
     <label for="rif_ordine" class="form-label"> Riferimento:</label>
     <input class="form-control" type="text" name="rif_ordine" required><br>
     
@@ -29,18 +32,22 @@
 <script>
     document.getElementById('uploadForm').addEventListener('submit', function(event) {
         event.preventDefault();
-        
-        const fileInput = document.getElementById('fileInput');
-        const file = fileInput.files[0];
-        if (!file) {
+
+        const fileInput1 = document.getElementById('fileInput1');
+        const file1 = fileInput1.files[0];
+
+        const fileInput2 = document.getElementById('fileInput2');
+        const file2 = fileInput2.files[0];
+
+        if (!file1) {
             alert('Please select an image file.');
             return;
         }
-        
+
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         const img = new Image();
-        
+
         img.onload = function() {
             const maxDimension = 1024; // Maximum width/height for the resized image
             let width = img.width;
@@ -64,14 +71,16 @@
             
             canvas.toBlob(function(blob) {
                 const formData = new FormData(document.getElementById('uploadForm'));
-                formData.set('file', blob, file.name);
+                formData.set('file', blob, file1.name);
                 
                 fetch('', {
                     method: 'POST',
                     body: formData,
                 }).then(response => {
                     if (response.ok) {
-                        window.location.href = '{% url "ListaFoto" %}';
+                        if (!file2){
+                            window.location.href = '{% url "ListaFoto" %}';
+                        }
                     } else {
                         alert('Upload failed.');
                     }
@@ -82,7 +91,56 @@
             }, 'image/jpeg', 0.8); // Adjust image/jpeg quality as needed
         };
         
-        img.src = URL.createObjectURL(file);
+        img.src = URL.createObjectURL(file1);
+
+        if (file2) {
+
+            const img1 = new Image();
+            img1.onload = function() {
+                const maxDimension = 1024; // Maximum width/height for the resized image
+                let width = img.width;
+                let height = img.height;
+                
+                if (width > height) {
+                    if (width > maxDimension) {
+                        height *= maxDimension / width;
+                        width = maxDimension;
+                    }
+                } else {
+                    if (height > maxDimension) {
+                        width *= maxDimension / height;
+                        height = maxDimension;
+                    }
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                canvas.toBlob(function(blob) {
+                    const formData = new FormData(document.getElementById('uploadForm'));
+                    formData.set('file', blob, file2.name);
+                    
+                    fetch('', {
+                        method: 'POST',
+                        body: formData,
+                    }).then(response => {
+                        if (response.ok) {
+                           window.location.href = '{% url "ListaFoto" %}';
+                        } else {
+                            alert('Upload failed.');
+                        }
+                    }).catch(error => {
+                        console.error('Upload error:', error);
+                        alert('Upload error.');
+                    });
+                }, 'image/jpeg', 0.8); // Adjust image/jpeg quality as needed
+            };
+
+            img1.src = URL.createObjectURL(file2);
+        }
+
+
     });
 </script>
 {% endblock  %}

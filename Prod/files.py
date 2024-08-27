@@ -37,6 +37,7 @@ def vwCreaPhoto(request):
                 serie=serie,
                 appendice=appendice
             )
+
             return redirect('ListaFoto')  # Redirect to a page showing the uploaded files
     
     if request.method == 'GET':
@@ -83,7 +84,7 @@ def vwListaPhoto(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Carica Foto',
+        'pageTitle':'Lista Foto',
         'files': files
 
     }
