@@ -78,7 +78,7 @@ def vwEtichette(request):
             ws.write(row,8,'0003659')
             ws.write(row,10,data.serie.lstrip('0'))
 
-            barcode = str(data.anno)+str(data.serie[2:]) + str(data.rif_ordine.lstrip('0'))
+            barcode = str(data.anno)+str(data.serie[2:]) + str(data.rif_ordine.lstrip('0').zfill(5))
 
             ws.write(row,11,barcode.strip())
         
