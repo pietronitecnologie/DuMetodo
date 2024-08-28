@@ -717,8 +717,6 @@ def vwConsegna(request):
 
     oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato='SPP'))
 
-    
-
     if request.GET:
         cAll = request.GET.get('consegnaTutto', False)
         c40 = request.GET.get('c40', False)
