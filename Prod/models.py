@@ -159,7 +159,7 @@ class Ordine(models.Model):
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
     stato = models.CharField(_("Stato"), max_length=50, choices=LIST_STATUS, default="INS")
     urgenza = models.CharField(_("Urgenza"), max_length=50, choices=LIST_URGENZA, default="NRM")
-    tipo = models.CharField(_("Stato"), max_length=50, choices=LIST_TIPO, default="ASM")
+    tipo = models.CharField(_("Tipo"), max_length=50, choices=LIST_TIPO, default="ASM")
     location = models.ForeignKey(Location, verbose_name=_("Reparto"), on_delete=models.DO_NOTHING, null=True, blank=True)
     note = models.ManyToManyField("Prod.Note", verbose_name=_("Note"), blank=True)
     rif_ordine = models.CharField(_("Riferimento"), max_length=50)
