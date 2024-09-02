@@ -2,7 +2,7 @@ from http.client import TEMPORARY_REDIRECT
 from pickletools import TAKEN_FROM_ARGUMENT4
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum, Q, Count, OuterRef, Subquery
+from django.db.models import Sum, Q, Count, OuterRef, Subquery, Max
 import zipfile
 import os
 import datetime
@@ -236,7 +236,10 @@ def vwOrdine(request):
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
-        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by("n_riga")
+        maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
+        #SOLO ULTIME LINEE INSERITE.
+        #linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, data_inserimento__date = maxLinee['data']).order_by('n_riga','-data_inserimento')
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by('n_riga','-data_inserimento')
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
         lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
 
