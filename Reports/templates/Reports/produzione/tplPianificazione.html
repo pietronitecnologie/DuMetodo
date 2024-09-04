@@ -1,0 +1,46 @@
+{% extends "Reports/base.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+
+<div class="container">
+    <div class="row">
+        <div class="col">
+            {% for week in weeks%}
+            <a class='btn btn-sm btn-success ml-2 mt-2' 
+                hx-trigger='click' 
+                hx-get="/REPORTS/produzione/pianificazione?showWeek={{week}}"
+                hx-target="#ShowMenu">Settimana {{week}}</a>
+            {% endfor %}
+        </div>
+</div>
+
+<div class="container m-0 mt-3 p-0" id="ShowMenu">
+    
+</div>
+
+</body>
+</html>
+
+<!-- Modal Ordine -->
+<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content" id="uxModal">
+        
+      </div>
+    </div>
+</div>
+
+
+
+{% endblock  %}
+
+{% block script %}
+
+{% endblock  %}
+  

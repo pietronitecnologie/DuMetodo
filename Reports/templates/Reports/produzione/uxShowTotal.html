@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+<title>{% block title %}{% endblock %}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
+{% load bootstrap5 %}
+{% bootstrap_css %}
+{% bootstrap_javascript %}
+
+<link rel="stylesheet" href="{% static 'metodo.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
+<link rel="stylesheet" href="{%static 'bootstrap-table.min.css'%}">
+<script src="{% static 'JsBarcode.all.min.js' %}"></script>
+<script src="{% static 'jquery-3.7.1.min.js' %}"></script>
+</head>
+<body>
+<hr class="border border-1 opacity-50">
+<a class='btn btn-sm btn-success mt-2' href="/REPORTS/produzione/pianificazione?export=1&showWeek={{showWeek}}&showTotal=True">Esporta</a> 
+
+<div class="container">
+    <h6 class="mt-1 mb-1 p-0 small">Prezzo Orario per il calcolo: {{resaOraria}} Euro</h6>
+    
+    <table class="text-center" id="ordersList" 
+    data-toggle="table"
+    data-sortable="false" 
+    data-search="true"
+    data-searchable="true">
+        <thead>
+            <tr class="small">
+                <th data-field="location" data-sortable="true">Reparto</th>
+                <th data-field="prezzo" data-sortable="true">Prezzo</th>
+                <th data-field="tempo" data-sortable="true">Tempo</th>
+                </tr>
+        </thead>
+        <tbody>
+            {% for l in linee %}
+                <tr class="">
+                    <td>{{l.location}}</td>
+                    <td>{{l.sumPrezzo}}</td>
+                    <td>{{l.tempo}}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+<script src="{% static 'bootstrap-table.min.js' %}"></script>
+<script src="{% static 'htmx.min.js' %}"></script>
+
+
+<script>
+    function delay(time) {
+        return new Promise(resolve => setTimeout(resolve, time));
+      }
+
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+
+    $('#ordersList').on('page-change.bs.table', function (number, size) {
+        htmx.process(htmx.find("#ordersList"));
+    });
+</script>
+
+</body>
+</html>

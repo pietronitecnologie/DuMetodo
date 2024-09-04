@@ -7,7 +7,8 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
-from Prod.models import Anagrafica, Ordine, Linea
+from Prod.models import Anagrafica, Ordine, Linea, Configuration
+
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -90,7 +91,8 @@ def vwProduzione(request):
 
     return render(request, "Reports/produzione/tplLista.html", context)
 
-
+@user_passes_test(isGekoAdmin)
+@login_required
 def vwControlloPrezzi(request):
 
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
@@ -158,3 +160,147 @@ def vwControlloPrezzi(request):
 
 
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwPianificazione(request):
+    resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
+    fResa = float(resa_oraria.valore)
+
+    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()))
+    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=30)))
+    
+    showWeek = request.GET.get('showWeek', False)
+    showArticles = request.GET.get('showArticles', False)
+    showTotal = request.GET.get('showTotal', False)
+
+    weeks = []
+    isocal = {}
+    for dt in rangeofdates(dtsFrom, dtsTo):
+        w = str(dt.isocalendar()[1])
+        if w not in weeks:
+            weeks.append(w)
+            isocal[w] = dt.isocalendar()
+    print(isocal)
+
+    if showWeek:
+        linee = []
+        startDay = dt.fromisocalendar(isocal[showWeek][0],isocal[showWeek][1],1)
+        stopDay = dt.fromisocalendar(isocal[showWeek][0],isocal[showWeek][1],7)
+
+        if showArticles:
+            ordini = Ordine.objects.filter(data_scadenza__range = [startDay, stopDay]) \
+            .filter(~Q(stato = "CON")) \
+            .filter(~Q(stato = "ANN")) \
+            .values_list("rif_ordine", flat=True)
+
+            anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
+
+            linee = Linea.objects
+                
+            linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
+            linee = linee.annotate(location = Subquery(anag)).values('location').values("location","articolo") \
+                .annotate(week = ExtractWeek('data_scadenza')) \
+                .annotate(sumQta = Sum('qta') ) \
+                .annotate(sumPrezzo = Sum(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) ) \
+                .annotate(tempo = F('sumPrezzo')/fResa) 
+    
+        if showTotal:
+            ordini = Ordine.objects.filter(data_scadenza__range = [startDay, stopDay]) \
+            .filter(~Q(stato = "CON")) \
+            .filter(~Q(stato = "ANN")) \
+            .values_list("rif_ordine", flat=True)
+
+            anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
+
+            linee = Linea.objects
+                
+            linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
+            linee = linee.annotate(location = Subquery(anag)).values('location') \
+                .annotate(sumPrezzo = Sum(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) ) \
+                .annotate(tempo = F('sumPrezzo')/fResa)         
+
+        #DOWNLOAD REPORT
+        if request.GET.get("export"):
+
+            # create the HttpResponse object ...
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = "attachment; filename=Pianificazione.xlsx"
+            
+            wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+            ws = wb.add_worksheet()
+
+            row = 1
+            ws.write(0,0,"Articolo")
+            ws.write(0,1,"Settimana")
+            ws.write(0,2,"Quantita")
+            ws.write(0,3,"Prezzo")
+            ws.write(0,4,"Tempo")
+            ws.write(0,5,"Area")
+
+            for instance in linee:
+                format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+                try:
+                    ws.write(row,0,instance['articolo'])
+                except:
+                    pass
+                try:
+                    ws.write(row,1,instance['week'])
+                except:
+                    pass
+                try:
+                    ws.write(row,2,instance['sumQta'])
+                except:
+                    pass
+                try:
+                    ws.write(row,3,instance['sumPrezzo'])
+                except:
+                    pass
+                try:
+                    ws.write(row,4,instance['tempo'])
+                except:
+                    pass
+                try:
+                    ws.write(row,5,instance['location'])
+                except:
+                    pass
+                row = row +1
+
+            
+            wb.close()
+            return response
+    else:
+        linee = []
+        startDay = 0
+        stopDay = 0
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle':'Pianificazione Lavoro',
+        'linee': linee,
+        'dtF': dtsFrom.strftime("%Y-%m-%d"),
+        'dtT': dtsTo.strftime("%Y-%m-%d"),
+        'startDay': startDay,
+        'stopDay': stopDay,
+        'weeks': weeks,
+        'showWeek': showWeek,
+        'showTotal': showTotal,
+        'showArticles': showArticles,
+        'resaOraria': resa_oraria.valore
+        }
+  
+
+    if showWeek and showArticles:
+        return render(request, "Reports/produzione/uxShowArticles.html", context)
+    elif showWeek and showTotal:
+        return render(request, "Reports/produzione/uxShowTotal.html", context)
+    elif showWeek:
+        return render(request, "Reports/produzione/uxShowWeek.html", context)
+    else:
+        return render(request, "Reports/produzione/tplPianificazione.html", context)
+
+
+def rangeofdates(startdate, enddate):
+    for n in range(int ((enddate - startdate).days)+1):
+        yield startdate + datetime.timedelta(n)

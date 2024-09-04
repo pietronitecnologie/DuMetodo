@@ -1,0 +1,18 @@
+<hr class="border border-1 opacity-50">
+<div class="container m-0 p-0">
+<h6>{{startDay}} - {{stopDay}}</h6>
+
+    <a class='btn btn-sm btn-success ml-2 mt-2' 
+    hx-trigger='click' 
+    hx-get="/REPORTS/produzione/pianificazione?showWeek={{showWeek}}&showTotal=True"
+    hx-target="#ShowData">Totalizzatori</a>
+
+    <a class='btn btn-sm btn-success ml-2 mt-2' 
+    hx-trigger='click' 
+    hx-get="/REPORTS/produzione/pianificazione?showWeek={{showWeek}}&showArticles=True"
+    hx-target="#ShowData">Articoli</a>
+
+</div>
+
+<div class="container" id="ShowData">
+</div>
