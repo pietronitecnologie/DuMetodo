@@ -1,0 +1,143 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid">
+  
+    <form method="POST" class="form-control mb-2 mt-2" action="/PRODUZIONE/vwInserimentoManuale/">
+    <div class="row">
+        {% csrf_token %}
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="rif_ordine" name="rif_ordine">
+            <label for="rif_ordine" class="form-label ms-2">Ordine</label>
+        </div>
+
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="serie" name="serie">
+            <label for="serie" class="form-label ms-2">Serie</label>
+        </div>
+
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="anno" name="anno">
+            <label for="anno" class="form-label ms-2">Anno</label>
+        </div>
+
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="appendice" name="appendice">
+            <label for="appendice" class="form-label ms-2">Appendice</label>
+        </div>
+
+        <div class="col mb-3 form-floating">
+            <input type="date" class="form-control" id="dataScadenza" name="dataScadenza">
+            <label for="dataScadenza" class="form-label ms-2">Data Scadenza</label>
+        </div>
+   </div>
+   <a class="btn btn-sm btn-primary" onclick="newLine()"> Crea Riga </a>
+
+    <div class="row">
+        <div class="col">Articolo</div>
+        <div class="col">Variante</div>
+        <div class="col">Quantità</div>
+        <div class="col">Prezzo</div>
+        <div class="col">Scadenza</div>
+        <div id="dynamicLines">
+
+        </div>
+    </div>
+    <button class="btn">Inserisci</button>
+  </form>
+
+{{lineeCount}}
+{{ordiniCount}}
+{{lineeDict}}
+
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+    riga = 0
+    newLine = () => {
+        var dform = document.getElementById("dynamicLines");
+       
+        var divRow =  document.createElement("div");
+        divRow.setAttribute('class', 'row mt-1');
+
+        //COL1
+        var divCol1 =  document.createElement("div");
+        divCol1.setAttribute('class', 'col');
+
+        var articolo = document.createElement("input");
+        articolo.setAttribute('type', 'text');
+        articolo.setAttribute('name', 'articolo_'+riga);
+        articolo.setAttribute('class', 'form-control');
+        
+        divCol1.appendChild(articolo);
+        
+        //COL2
+        var divCol2 =  document.createElement("div");
+        divCol2.setAttribute('class', 'col');
+
+        var variante = document.createElement("input");
+        variante.setAttribute('type', 'text');
+        variante.setAttribute('name', 'variante_'+riga);
+        variante.setAttribute('class', 'form-control');
+        
+        divCol2.appendChild(variante);
+        
+        //COL3
+        var divCol3 =  document.createElement("div");
+        divCol3.setAttribute('class', 'col');
+
+        var qta = document.createElement("input");
+        qta.setAttribute('type', 'text');
+        qta.setAttribute('name', 'qta_'+riga);
+        qta.setAttribute('class', 'form-control');
+        
+        divCol3.appendChild(qta);
+
+        //COL4
+        var divCol4 =  document.createElement("div");
+        divCol4.setAttribute('class', 'col');
+
+        var prezzo = document.createElement("input");
+        prezzo.setAttribute('type', 'text');
+        prezzo.setAttribute('name', 'prezzo_'+riga);
+        prezzo.setAttribute('class', 'form-control');
+        
+        divCol4.appendChild(prezzo);
+
+        //COL5
+        var divCol5 =  document.createElement("div");
+        divCol5.setAttribute('class', 'col');
+
+        var scadenza = document.createElement("input");
+        scadenza.setAttribute('type', 'date');
+        scadenza.setAttribute('name', 'scadenza_'+riga);
+        scadenza.setAttribute('class', 'form-control');
+        
+        divCol5.appendChild(scadenza);
+
+
+        divRow.appendChild(divCol1);
+        divRow.appendChild(divCol2);
+        divRow.appendChild(divCol3);
+        divRow.appendChild(divCol4);
+        divRow.appendChild(divCol5);
+
+        dform.appendChild(divRow);
+
+        //update row
+        riga = riga+1;
+    }
+    
+ </script>
+
+{% endblock %}

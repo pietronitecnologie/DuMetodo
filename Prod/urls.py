@@ -36,4 +36,5 @@ urlpatterns = [
     path('vwCreaFoto/', vwCreaPhoto, name='CreaFoto'),
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
     path('vwEtichette/', vwEtichette, name='Etichette'),
+    path('vwInserimentoManuale/', vwInserimentoManuale, name='InserimentoManuale')
 ]

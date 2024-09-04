@@ -829,4 +829,59 @@ def vwConsegna(request):
     }
     return render(request, template_name='Ordini/tplConsegna.html', context=context)
 
+@user_passes_test(isGeko)
+def vwInserimentoManuale(request):
+    lineeCount = 0
+    ordiniCount = 0
+    lineeScadenze = []
+    linee = []
+
+    #GENERA TANTI ORDINI QUANTI SONO LE LINEE CON SACENDENZA DIVERSE, GLI ORDINI SARANNO NOMINATI SERIE.ORDINE.APPENDICE.ANNO:DATA
+    if request.POST:
+
+
+        rif_ordine = request.POST.get('rif_ordine', False)
+        serie = request.POST.get('serie', False)
+        anno = request.POST.get('anno', False)
+        appendice = request.POST.get('appendice', False)
+        dataScadenza = request.POST.get('dataScadenza', False) 
+
+        ordiniCount = 1
+
+        #linee
+        for r in range(0,50):
+            articolo = request.POST.get(f'articolo_{r}',False)
+            variante = request.POST.get(f'variante_{r}',False)
+            qta = request.POST.get(f'qta_{r}',False)
+            prezzo = request.POST.get(f'prezzo_{r}',False)
+            scadenza = request.POST.get(f'scadenza_{r}', False) 
+
+            #numero di linee
+            if articolo:
+                lineeCount += 1
+
+            #numero di ordini e popolo le linee
+            if scadenza:
+                if scadenza not in lineeScadenze:
+                    lineeScadenze.append(scadenza)
+
+                linee.append({'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
+            
+        ordiniCount = len(lineeScadenze)
+            
+        #creo gli ordini
+        for l in linee:
+            pass
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Inserimento Manuale Ordine',
+        'lineeCount': lineeCount,
+        'ordiniCount': ordiniCount,
+        'lineeDict': linee,
+    }
+    return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
+
+
 
