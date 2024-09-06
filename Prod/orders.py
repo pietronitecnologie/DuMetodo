@@ -314,6 +314,7 @@ def setOrdine(request):
     idLinea = request.GET.get('idLinea', False)
     blocca = request.GET.get('blocca', False)
     evadi = request.GET.get('evadi', False)
+    duplica = request.GET.get('duplica', False)
     ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
 
     if action == 'stato':
@@ -329,6 +330,9 @@ def setOrdine(request):
             if blocca:
                 linea.evasione_parziale = False
                 linea.blocca_linea = True
+
+            if duplica:
+                linea.duplicata = True
 
             linea.save()
 
@@ -689,11 +693,6 @@ def scSyncOrders():
     loggerScheduler.info('FINE SINCRONIZZAZIONE ORDINI CON GEKOSAS')
     return idxEnd
 
-def deleteDuplicate(self):
-    ords = Ordine.objects.values('rif_ordine', 'serie', 'anno', 'appendice').annotate(count = Count('rif_ordine')).filter(count__gt= 1)
-    for o in ords:
-        oo = Ordine.objects.filter(rif_ordine=o['rif_ordine'], serie=o['serie'], anno=o['anno'], appendice = o['appendice']).delete()
-
 @user_passes_test(isGeko)
 def vwAttivaProduzione(request):
     oo = []
@@ -772,7 +771,7 @@ def vwConsegna(request):
                 
                 for l in linee:
                     #evasione parziale
-                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea:
+                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata:
                         try:
                             variante = l.variante.replace("_","")
                         except:
