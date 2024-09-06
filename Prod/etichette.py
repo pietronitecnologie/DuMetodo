@@ -33,6 +33,7 @@ def vwEtichette(request):
 
 
     exportTutto = request.GET.get("etichetteTutto", False)
+    appendice = request.GET.get("appendice", False)
     exportE40 = request.GET.get("e40", False)
     exportE41 = request.GET.get("e41", False)
     exportE42 = request.GET.get("e42", False)
@@ -41,18 +42,33 @@ def vwEtichette(request):
     suffix = ""
     if exportTutto: 
         oo = oo
+        if appendice:
+            oo = oo.filter(appendice__contains=appendice)
+            suffix += "_T_"
         suffix += "Tutto"
     if exportE40: 
         oo = oo.filter(serie__contains = '40')
+        if appendice:
+            oo = oo.filter(appendice__contains=appendice)
+            suffix += "_T_"
         suffix += "40"
     if exportE41: 
         oo = oo.filter(serie__contains = '41')
+        if appendice:
+            oo = oo.filter(appendice__contains=appendice)
+            suffix += "_T_"
         suffix += "41"
     if exportE42: 
         oo = oo.filter(serie__contains = '42')
+        if appendice:
+            oo = oo.filter(appendice__contains=appendice)
+            suffix += "_T_"
         suffix += "42"
     if exportE43: 
         oo = oo.filter(serie__contains = '43')
+        if appendice:
+            oo = oo.filter(appendice__contains=appendice)
+            suffix += "_T_"
         suffix += "43"   
     
     filename = f"Etichette{suffix}.xlsx"

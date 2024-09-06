@@ -751,9 +751,25 @@ def vwConsegna(request):
             #genero file consegna per ReadyPro
             content = ""
             for o in oo:
-                content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n"
+                
                 linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
-
+                
+                #se ci sono linee da spedire scrivo l'intestazione.
+                ordineDaInserire = False
+                if o.stato == 'SPP':
+                    #ordine in evasione parziale, esiste una lina in evasione con bolla non emessa.
+                    for l in linee: 
+                        if l.evasione_parziale and not l.emessa_bolla:
+                            ordineDaInserire = True
+                            break
+                else:
+                    ordineDaInserire = True
+                            
+                if ordineDaInserire:
+                    content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n"
+                else:
+                    pass
+                
                 for l in linee:
                     #evasione parziale
                     if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea:

@@ -3,9 +3,10 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from .models import *
 from .orders import *
 from .migrateDb import *
+from Plan.models import Location
 from django.db.models import Q,F, Value, FloatField, Max
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
-import os
+import os, re
 import logging
 
 loggerMetodo = logging.getLogger('metodo')
@@ -77,6 +78,23 @@ def vwConsole(request):
         for a in anaAll.reverse():
             if Anagrafica.objects.filter(articolo = a.articolo).count() > 1:
                 a.delete()
+
+        #Reparto
+  #      for a in anaAll:
+  #          try:
+  #              articolo = a.articolo.strip()
+  #              l = Linea.objects.filter(articolo__contains = articolo).latest('data_inserimento')
+  #          except:
+  #              continue
+#
+#            if l.appendice:
+#                if 'R' in l.appendice:
+#                    reparto = Location.objects.get(path__code = "GK01-ETT")
+#                    a.location = reparto
+#                if 'T' in l.appendice:
+#                    reparto = Location.objects.get(path__code = "GK01-PLS")
+#                    a.location = reparto            
+#            a.save()
 
         console = f"Anagrafica aggioranata con {len(ll)} nuovi oggetti." 
         uxReply = True

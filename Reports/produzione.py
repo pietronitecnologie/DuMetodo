@@ -27,7 +27,6 @@ def vwProduzione(request):
 
     getStato = Ordine.objects.filter(rif_ordine =OuterRef('rif_ordine'), serie = OuterRef('serie'), appendice = OuterRef('appendice'), anno = OuterRef('anno')).values('stato')
 
-    elegibleOrder = Ordine.objects.filter()
     linee = Linea.objects
         
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
@@ -190,6 +189,7 @@ def vwPianificazione(request):
 
         if showArticles:
             ordini = Ordine.objects.filter(data_scadenza__range = [startDay, stopDay]) \
+            .filter(~Q(appendice='0')) \
             .filter(~Q(stato = "CON")) \
             .filter(~Q(stato = "ANN")) \
             .values_list("rif_ordine", flat=True)
@@ -198,27 +198,32 @@ def vwPianificazione(request):
 
             linee = Linea.objects
                 
-            linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
-            linee = linee.annotate(location = Subquery(anag)).values('location').values("location","articolo") \
-                .annotate(week = ExtractWeek('data_scadenza')) \
-                .annotate(sumQta = Sum('qta') ) \
-                .annotate(sumPrezzo = Sum(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) ) \
+            linee = linee.filter(rif_ordine__in = ordini)
+            linee = linee.annotate(location = Subquery(anag)).values('location') \
+                .annotate(qtaTotale = Cast(Sum("qta"),FloatField())) \
+                .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
+                .annotate(sumPrezzo= F('qtaTotale') * F('prezzoFloat') ) \
                 .annotate(tempo = F('sumPrezzo')/fResa) 
     
         if showTotal:
             ordini = Ordine.objects.filter(data_scadenza__range = [startDay, stopDay]) \
+            .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
             .filter(~Q(stato = "CON")) \
             .filter(~Q(stato = "ANN")) \
             .values_list("rif_ordine", flat=True)
 
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
-
-            linee = Linea.objects
                 
-            linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
-            linee = linee.annotate(location = Subquery(anag)).values('location') \
-                .annotate(sumPrezzo = Sum(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) ) \
+                
+            linee = Linea.objects.filter(rif_ordine__in = ordini) \
+                .values("rif_ordine","articolo") \
+                .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
+                .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
+                .annotate(location = Subquery(anag)) \
+                .values('location') \
+                .annotate(sumPrezzo= Sum('prezzoLinea')) \
                 .annotate(tempo = F('sumPrezzo')/fResa)         
+
 
         #DOWNLOAD REPORT
         if request.GET.get("export"):
