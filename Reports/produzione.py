@@ -23,17 +23,18 @@ def vwProduzione(request):
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
 
-    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
 
     getStato = Ordine.objects.filter(rif_ordine =OuterRef('rif_ordine'), serie = OuterRef('serie'), appendice = OuterRef('appendice'), anno = OuterRef('anno')).values('stato')
 
     linee = Linea.objects
         
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
-    linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
-    .annotate(qtaTotale = Cast(Sum("qta"),FloatField())) \
+    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini) \
+            .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) 
+    linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
     .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
-    .annotate(prezzoTotale= F('qtaTotale') * F('prezzoFloat') ) \
+    .annotate(prezzoLinea = F('qta') * F('prezzoFloat')) \
+    .annotate(prezzoTotale= Sum('prezzoLinea') ) \
     .annotate(stato = Subquery(getStato))
 
 
@@ -68,7 +69,7 @@ def vwProduzione(request):
             ws.write(row,4,instance['articolo'])
             ws.write(row,5,instance['variante'])
             ws.write(row,6,instance['data_scadenza'], format2)
-            ws.write(row,7,instance['qtaTotale'])
+            ws.write(row,7,instance['qta'])
             ws.write(row,8,instance['prezzoFloat'])
             ws.write(row,9,instance['prezzoTotale'])
             row = row +1
@@ -196,13 +197,14 @@ def vwPianificazione(request):
 
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
 
-            linee = Linea.objects
-                
-            linee = linee.filter(rif_ordine__in = ordini)
-            linee = linee.annotate(location = Subquery(anag)).values('location') \
-                .annotate(qtaTotale = Cast(Sum("qta"),FloatField())) \
+            linee = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+                .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
+                .values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
-                .annotate(sumPrezzo= F('qtaTotale') * F('prezzoFloat') ) \
+                .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
+                .annotate(location = Subquery(anag)) \
+                .values('location', 'articolo', 'variante', 'qta') \
+                .annotate(sumPrezzo= Sum('prezzoLinea')) \
                 .annotate(tempo = F('sumPrezzo')/fResa) 
     
         if showTotal:
@@ -215,8 +217,9 @@ def vwPianificazione(request):
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
                 
                 
-            linee = Linea.objects.filter(rif_ordine__in = ordini) \
-                .values("rif_ordine","articolo") \
+            linee = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+                .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
+                .values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
                 .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
                 .annotate(location = Subquery(anag)) \
@@ -237,7 +240,7 @@ def vwPianificazione(request):
 
             row = 1
             ws.write(0,0,"Articolo")
-            ws.write(0,1,"Settimana")
+            ws.write(0,1,"Variante")
             ws.write(0,2,"Quantita")
             ws.write(0,3,"Prezzo")
             ws.write(0,4,"Tempo")
@@ -250,11 +253,11 @@ def vwPianificazione(request):
                 except:
                     pass
                 try:
-                    ws.write(row,1,instance['week'])
+                    ws.write(row,1,instance['variante'])
                 except:
                     pass
                 try:
-                    ws.write(row,2,instance['sumQta'])
+                    ws.write(row,2,instance['qta'])
                 except:
                     pass
                 try:
