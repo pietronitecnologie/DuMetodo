@@ -41,6 +41,7 @@
    <a class="btn btn-sm btn-primary" onclick="newLine()"> Crea Riga </a>
 
     <div class="row">
+        <div class="col">Riga</div>
         <div class="col">Articolo</div>
         <div class="col">Variante</div>
         <div class="col">Quantità</div>
@@ -50,12 +51,8 @@
 
         </div>
     </div>
-    <button class="btn">Inserisci</button>
+    <button class="btn btn-primary btn-sm">Inserisci</button>
   </form>
-
-{{lineeCount}}
-{{ordiniCount}}
-{{lineeDict}}
 
 </div>
 
@@ -70,6 +67,20 @@
         var divRow =  document.createElement("div");
         divRow.setAttribute('class', 'row mt-1');
 
+        //COL0
+        var divCol0 =  document.createElement("div");
+        divCol0.setAttribute('class', 'col-1');
+
+        var n_riga = document.createElement("input");
+        n_riga.setAttribute('type', 'text');
+        n_riga.setAttribute('name', 'n_riga_'+riga);
+        n_riga.setAttribute('id', 'n_riga_'+riga);
+        n_riga.setAttribute('value', riga);
+        n_riga.setAttribute('class', 'form-control');
+        
+        divCol0.appendChild(n_riga);
+
+        
         //COL1
         var divCol1 =  document.createElement("div");
         divCol1.setAttribute('class', 'col');
@@ -125,7 +136,7 @@
         
         divCol5.appendChild(scadenza);
 
-
+        divRow.appendChild(divCol0);
         divRow.appendChild(divCol1);
         divRow.appendChild(divCol2);
         divRow.appendChild(divCol3);
@@ -134,6 +145,8 @@
 
         dform.appendChild(divRow);
 
+
+        document.getElementById('n_riga_'+riga).readOnly = true;
         //update row
         riga = riga+1;
     }

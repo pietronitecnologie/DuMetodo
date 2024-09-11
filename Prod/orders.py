@@ -79,7 +79,7 @@ def vwListaOrdini(request):
 
         if rif: 
             zif = rif.lstrip('0')
-            ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}$')
+            ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
 
         if articolo:
             ordArt = Linea.objects.filter(articolo__icontains=articolo).values_list('rif_ordine', flat=True) 
@@ -865,6 +865,7 @@ def vwInserimentoManuale(request):
 
         #linee
         for r in range(0,50):
+            n_riga = request.POST.get(f'n_riga_{r}',False)
             articolo = request.POST.get(f'articolo_{r}',False)
             variante = request.POST.get(f'variante_{r}',False)
             qta = request.POST.get(f'qta_{r}',False)
@@ -880,13 +881,25 @@ def vwInserimentoManuale(request):
                 if scadenza not in lineeScadenze:
                     lineeScadenze.append(scadenza)
 
-                linee.append({'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
+                linee.append({'n_riga':n_riga, 'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
             
         ordiniCount = len(lineeScadenze)
             
         #creo gli ordini
         for l in linee:
-            pass
+            if ordiniCount > 1:
+                orderName = f"{l['rif_ordine'].zfill(7)}_{l['scadenza']}" 
+            else:
+                orderName = l['rif_ordine'].zfill(7)
+
+            serie = l['serie'].zfill(5)
+
+            #creo linee
+            insertLinea(n_riga=l['n_riga'], ordine=orderName, articolo=l['articolo'], 
+                        variante=l['variante'], qta=l['qta'], prezzo_ea=l['prezzo'], data_scadenza=l['scadenza'], 
+                        serie=serie, anno=l['anno'], appendice=l['appendice'],
+                        data_consegna=None, sconto=None, magazzino=None, cliente=None, stato='INS')
+
 
     context = {
         'site': 'METODO',
