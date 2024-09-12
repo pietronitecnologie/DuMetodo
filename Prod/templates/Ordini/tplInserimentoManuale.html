@@ -14,27 +14,27 @@
     <div class="row">
         {% csrf_token %}
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="rif_ordine" name="rif_ordine">
+            <input type="text" class="form-control" id="rif_ordine" name="rif_ordine" required>
             <label for="rif_ordine" class="form-label ms-2">Ordine</label>
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="serie" name="serie">
+            <input type="text" class="form-control" id="serie" name="serie" required>
             <label for="serie" class="form-label ms-2">Serie</label>
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="anno" name="anno">
+            <input type="text" class="form-control" id="anno" name="anno" required>
             <label for="anno" class="form-label ms-2">Anno</label>
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="appendice" name="appendice">
+            <input type="text" class="form-control" id="appendice" name="appendice" required>
             <label for="appendice" class="form-label ms-2">Appendice</label>
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dataScadenza" name="dataScadenza">
+            <input type="date" class="form-control" id="dataScadenza" name="dataScadenza" required>
             <label for="dataScadenza" class="form-label ms-2">Data Scadenza</label>
         </div>
    </div>
@@ -51,7 +51,11 @@
 
         </div>
     </div>
-    <button class="btn btn-primary btn-sm">Inserisci</button>
+    <div class="row">
+        <div class="col">
+            <button class="btn btn-primary btn-sm">Inserisci</button>
+        </div>
+    </div>
   </form>
 
 </div>
@@ -87,6 +91,7 @@
 
         var articolo = document.createElement("input");
         articolo.setAttribute('type', 'text');
+        articolo.setAttribute('id', 'articolo_'+riga);
         articolo.setAttribute('name', 'articolo_'+riga);
         articolo.setAttribute('class', 'form-control');
         
@@ -99,6 +104,7 @@
         var variante = document.createElement("input");
         variante.setAttribute('type', 'text');
         variante.setAttribute('name', 'variante_'+riga);
+        variante.setAttribute('id', 'variante_'+riga);
         variante.setAttribute('class', 'form-control');
         
         divCol2.appendChild(variante);
@@ -110,6 +116,7 @@
         var qta = document.createElement("input");
         qta.setAttribute('type', 'text');
         qta.setAttribute('name', 'qta_'+riga);
+        qta.setAttribute('id', 'qta_'+riga);
         qta.setAttribute('class', 'form-control');
         
         divCol3.appendChild(qta);
@@ -121,6 +128,7 @@
         var prezzo = document.createElement("input");
         prezzo.setAttribute('type', 'text');
         prezzo.setAttribute('name', 'prezzo_'+riga);
+        prezzo.setAttribute('id', 'prezzo_'+riga);
         prezzo.setAttribute('class', 'form-control');
         
         divCol4.appendChild(prezzo);
@@ -132,6 +140,7 @@
         var scadenza = document.createElement("input");
         scadenza.setAttribute('type', 'date');
         scadenza.setAttribute('name', 'scadenza_'+riga);
+        scadenza.setAttribute('id', 'scadenza_'+riga);
         scadenza.setAttribute('class', 'form-control');
         
         divCol5.appendChild(scadenza);
@@ -147,6 +156,13 @@
 
 
         document.getElementById('n_riga_'+riga).readOnly = true;
+        document.getElementById('n_riga_'+riga).required =true;
+        document.getElementById('articolo_'+riga).required =true;
+        //document.getElementById('varainte'+riga).required =true;
+        document.getElementById('qta_'+riga).required =true;
+        document.getElementById('prezzo_'+riga).required =true;
+        document.getElementById('scadenza_'+riga).required =true;
+
         //update row
         riga = riga+1;
     }
