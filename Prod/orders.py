@@ -410,22 +410,24 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
 
     #IMPORTO LINEEE
     if not ordineGiaConsegnato:
-        #marco linee vecchie come duplicate.
-        #oldLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie)
+        #marco linee vecchie come annullate.
+        #oldLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(data_inserimento__lt = datetime.datetime.today().date())
         #for ol in oldLines:
         #    ol.annullata = True
         #    ol.save()
-
-        #determino se esiste gia un linea con lo stesso numero di riga e la marco come duplicata
-        duplicated = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga).exists()
-        if duplicated:
-            dupLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga)
-            for d in dupLines:
-                d.duplicata = True
-                d.save()
-
+        
         #capisco se la linea esiste, escludo qta dalla ricerca.
         lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
+        #lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).filter(~Q(annullata=True)).exists()
+        
+        #determino se esiste gia un linea con lo stesso numero di riga ma articolo o variante diverso e la marco come duplicata (linee cancellate o modificate)
+        if not lineaExists:
+            duplicated = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga).exists()
+            if duplicated:
+                dupLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga)
+                for d in dupLines:
+                    d.duplicata = True
+                    d.save()
 
         #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
         if not lineaExists:
