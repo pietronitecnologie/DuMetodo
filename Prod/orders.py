@@ -428,7 +428,7 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
                 for d in dupLines:
                     d.duplicata = True
                     d.save()
-                    loggerOrdini.error(f"Linea duplicata ordine: {d.rif_ordine}-{d.appendice}-{d.anno} riga: {d.n_riga}")
+                    loggerOrdini.warning(f"Linea duplicata ordine: {d.rif_ordine}-{d.appendice}-{d.anno} riga: {d.n_riga}")
 
         #ordini provenienti da GekoSAS hanno appendice = 0, quindi va provato anche l' esistenza di questa variante
         if not lineaExists:
