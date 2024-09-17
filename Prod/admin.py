@@ -95,3 +95,8 @@ class ErroriAdmin(ImportExportModelAdmin):
     list_display = ["name","rif_ordine", 'serie','appendice', 'anno', 'testo', 'accettato']
     search_fields =  ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
     list_editable = ( 'accettato',)
+
+@admin.register(Inventario)
+class InventarioAdmin(ImportExportModelAdmin):
+    list_display = ["articolo","variante", 'qta','data']
+    search_fields =  ["articolo","variante", 'qta','data']

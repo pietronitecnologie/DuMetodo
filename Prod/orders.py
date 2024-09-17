@@ -410,6 +410,20 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
 
     #IMPORTO LINEEE
     if not ordineGiaConsegnato:
+        #marco linee vecchie come duplicate.
+        #oldLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie)
+        #for ol in oldLines:
+        #    ol.annullata = True
+        #    ol.save()
+
+        #determino se esiste gia un linea con lo stesso numero di riga e la marco come duplicata
+        duplicated = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga).exists()
+        if duplicated:
+            dupLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga)
+            for d in dupLines:
+                d.duplicata = True
+                d.save()
+
         #capisco se la linea esiste, escludo qta dalla ricerca.
         lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
 
@@ -450,7 +464,6 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             l = Linea(rif_ordine=ordine,data_scadenza=data_scadenza, anno=anno, appendice=appendice, articolo=articolo, qta = qta, prezzo_ea=prezzo_ea, variante = variante, sconto_uni = sconto, magazzino = magazzino, cliente = cliente, serie=serie, n_riga=n_riga)
             l.save()
 
-    
     
     return
 
@@ -770,8 +783,8 @@ def vwConsegna(request):
                     pass
                 
                 for l in linee:
-                    #evasione parziale
-                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata:
+                    #evasione parziale, non bloccata, non annullata, non duplicata
+                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata and not l.annullata:
                         try:
                             variante = l.variante.replace("_","")
                         except:

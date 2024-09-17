@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from .models import *
 from .orders import *
 from .migrateDb import *
+from .maintenance import *
 from Plan.models import Location
 from django.db.models import Q,F, Value, FloatField, Max
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
@@ -26,6 +27,9 @@ def vwConsole(request):
     console = ''
     uxReply = False
 
+    if request.GET.get("maintenance", False):
+        scMaintenance()
+        
     #Legge email in cerca di ordini e scarica i file
     if request.GET.get("readMail", False):
         loggerMetodo.info('AVVIO MANUALE: scFetchOrderByMail') 

@@ -79,6 +79,7 @@
                 </thead>
                 <tbody>
                     {% for linea in linee%}
+                    {% if not linea.annullata %}
                     {% if linea.evasione_parziale %}
                         {%if linea.emessa_bolla %}
                             <tr class="bg-success">
@@ -126,6 +127,7 @@
                             {% endif %}
                         </td>
                     </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>

@@ -95,6 +95,7 @@ class Linea(models.Model):
     emessa_bolla = models.BooleanField(_("Bolla Emessa"), null=True, blank=True)
     blocca_linea = models.BooleanField(_("Blocca Linea"), null=True, blank=True)
     duplicata = models.BooleanField(_("Linea Duplicata"), null=True, blank=True)
+    annullata = models.BooleanField(_("Linea Annullata"), null=True, blank=True)
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
 
@@ -309,3 +310,20 @@ class Errori(models.Model):
 
     def get_absolute_url(self):
         return reverse("Errori_detail", kwargs={"pk": self.pk})
+
+
+class Inventario(models.Model):
+    articolo =models.CharField(_("Articolo"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=50, null=True, blank=True)
+    qta = models.FloatField(_("Quantita"))
+    data = models.DateTimeField(_("Data"), auto_now=False, auto_now_add=False)
+
+    class Meta:
+        verbose_name = _("Inventario")
+        verbose_name_plural = _("Inventarios")
+
+    def __str__(self):
+        return self.articolo
+
+    def get_absolute_url(self):
+        return reverse("Inventario_detail", kwargs={"pk": self.pk})
