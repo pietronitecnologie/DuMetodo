@@ -271,9 +271,13 @@ def vwOrdine(request):
     }
 
     print = request.GET.get("print", None)
+    manage = request.GET.get("manage", None)
     if print:
         context['action'] = 'ordine'
         return render(request, template_name='tplPrint.html', context=context)
+    elif manage:
+        context['action'] = 'ordine'
+        return render(request, template_name='tplManageOrder.html', context=context)
     else:
         return render(request, template_name='Ordini/mdlOrdine.html', context=context)
 
@@ -317,6 +321,7 @@ def setOrdine(request):
     duplica = request.GET.get('duplica', False)
     ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
 
+    #CAMBIO STATO LINEE
     if action == 'stato':
         stato = request.GET.get('s')
             
@@ -334,7 +339,16 @@ def setOrdine(request):
             if duplica:
                 linea.duplicata = True
 
+
             linea.save()
+
+    #DIVISIONE DELLE LINEE PER MODIFICA QUANTITA
+    if action == 'dividi':
+        if idLinea:
+            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            (oldLinea, newLinea) = dividiLinea(linea=linea)
+            #oldLinea.save()
+            #newLinea.save()
 
         # se stato in spedizione (SPE) ed esiste una linea bloccata, allora lo sato diventa spedizione parziale. (SPP)
         if stato == 'SPE':
@@ -709,7 +723,8 @@ def scSyncOrders():
     loggerScheduler.info('FINE SINCRONIZZAZIONE ORDINI CON GEKOSAS')
     return idxEnd
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u))
+@login_required
 def vwAttivaProduzione(request):
     oo = []
     dtFrom = request.GET.get('dtFrom', None)
@@ -730,7 +745,8 @@ def vwAttivaProduzione(request):
     }
     return render(request, template_name='Ordini/tplAttivaProduzione.html', context=context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u))
+@login_required
 def vwConsegna(request):
 
     oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato='SPP'))
@@ -860,7 +876,8 @@ def vwConsegna(request):
     }
     return render(request, template_name='Ordini/tplConsegna.html', context=context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u))
+@login_required
 def vwInserimentoManuale(request):
     lineeCount = 0
     ordiniCount = 0
@@ -928,4 +945,8 @@ def vwInserimentoManuale(request):
     return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
 
 
+def dividiLinea(linea:Linea):
+    print(linea)
+    
+    return (linea,linea)
 

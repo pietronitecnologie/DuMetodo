@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>{% block title %}{% endblock  %}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% load static %}
+{% load bootstrap5 %}
+{% bootstrap_css %}
+{% bootstrap_javascript %}
+<link rel="stylesheet" href="{% static 'metodo.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
+<script src="{% static 'htmx.min.js' %}"></script>
+
+</head>
+<body>
+
+{% if action == 'ordine'  %}
+
+ <div class="container-fluid">
+        <div class="container-fluid">
+            <div class="row">
+                <div class="col">
+                    <table class"table small">
+                        <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
+                        <tr class="small"><td><b>Data Scadenza: </b></td><td>{{ordine.data_scadenza|date:"d-m-Y"}}</td></tr>
+                        <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
+                        <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
+                    </table>
+                </div>
+                <div class="col">
+                    <table class"table small">
+                        <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
+                        <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
+                        <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="container-fluid mt-3">
+            <div class="row mt-2">
+                <div class="col align-bottom">
+                    <h6 class="small m-0 pt-3">Lista Articoli</h6>
+                </div>
+                <div class="col">
+                    {% if not ordine.stato == 'SPE'%}
+                    {% if not ordine.stato == 'CON'%}
+                        <button type="button" class="btn btn-warning btn-sm m-1"
+                        hx-get="/PRODUZIONE/setOrdine?ordine={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&a=stato&s=SPE"
+                        hx-confirm="Vuoi davvero spedire l'ordine {{ordine.rif_ordine}}">Spedisci Commessa</button>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+            <hr class="border border-success border-1 opacity-75 mt-1">
+            <table class="table table-striped text-start small">
+                <thead>
+                    <tr>
+                        <th>Articolo</th>
+                        <th>Variante</th>
+                        <th>Quantità</th>
+                        <th>Data Inserimento</th>
+                        <th>Riga</th>
+                        <th>Cliente</th>
+                        <th>Comandi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for linea in linee%}
+                    {% if not linea.annullata %}
+                    {% if linea.evasione_parziale %}
+                        {%if linea.emessa_bolla %}
+                            <tr class="bg-success">
+                        {% else %}
+                            <tr class="bg-warning">
+                        {% endif %}
+                    {% elif linea.blocca_linea%}
+                        <tr class="bg-danger">
+                    {% else %}
+                        <tr class="">
+                    {% endif %}
+                        <td>{{linea.articolo}}</td>
+                        <td>{{linea.variante}}</td>
+                        <td>{{linea.qta}}</td>
+                        <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                            {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
+                        </td>
+                        <td>{{linea.cliente}}</td>
+                        <td>
+                            {% if not ordine.stato == 'SPE'%}
+                                {% if not linea.evasione_parziale %} 
+                                    {% if not ordine.stato == 'CON'%}
+                                        {% if request.user|has_group:"Geko" %}
+                                        <button type="button" class="btn btn-warning btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
+                                            hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
+                                            {% if not linea.blocca_linea %}
+                                            <button type="button" class="btn btn-danger btn-sm m-1"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
+                                                hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
+                                            {% endif %}
+                                            <button type="button" class="btn btn-secondary btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
+                                            hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
+
+                                            <button type="button" class="btn btn-secondary btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=dividi"
+                                            hx-confirm="Vuoi davvero divdere la linea {{linea.n_riga}}?">Dividi</button>
+                                        {% endif %}
+                                    {% endif %}
+                                {% else %}
+                                    {%if linea.emessa_bolla %}
+                                        Linea Evasa
+                                    {% else %}
+                                        Linea in Spedizione
+                                    {% endif %}
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    
+
+    </div>
+
+{% endif %}
