@@ -1,0 +1,70 @@
+<div id="manageContents">
+
+    {% if action == 'dividiForm' %}
+    <form id="fromSplit">
+        {% csrf_token %}
+    <div class="row">
+        <div class="col-2 mb-3 form-floating">
+            <input type="number" class="form-control" id="dividiQta" name="dividiQta">
+            <label for="dividiQta" class="form-label ms-2">Quantità da dividere</label>
+        </div>
+        <div class="col-2 mb-3 form-floating">
+            <button type="submit" class="btn btn-primary" 
+            hx-post="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{idLinea}}&a=dividi&manage=1"
+            hx-target="#manageContents"
+            hx-confirm="Vuoi davvero divdere la linea?"
+            >Dividi</button>
+        </div>
+    </div>
+    </form>
+    {% endif %}
+
+
+    {% if action == 'results' %}
+    <div class="row border-2 border-bottom">
+        <div class="col">Ordine</div>
+        <div class="col">Articolo</div>
+        <div class="col">Variante</div>
+        <div class="col">Quantità</div>
+        <div class="col">Riga</div>
+    </div>
+
+    Linea Modificata: 
+    <div class="row border border-1 border-danger">
+        <div class="col">{{oldLinea.serie}}.{{oldLinea.rif_ordine}}-{{oldLinea.appendice}}-{{oldLinea.anno}}</div>
+        <div class="col">{{oldLinea.articolo}}</div>
+        <div class="col">{{oldLinea.variante}}</div>
+        <div class="col">{{oldLinea.qta}}</div>
+        <div class="col">{{oldLinea.n_riga}}</div>
+    </div>
+
+    Linea Creata: 
+    <div class="row border border-1 border-primary">
+        <div class="col">{{newLinea.serie}}.{{newLinea.rif_ordine}}-{{newLinea.appendice}}-{{newLinea.anno}}</div>
+        <div class="col">{{newLinea.articolo}}</div>
+        <div class="col">{{newLinea.variante}}</div>
+        <div class="col">{{newLinea.qta}}</div>
+        <div class="col">{{newLinea.n_riga}}</div>
+    </div>
+
+    <h5>Aggionare la pagina.</h5>
+    {% endif %}
+<div>
+<script>
+    function delay(time) {
+        return new Promise(resolve => setTimeout(resolve, time));
+      }
+
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#fromSplit"));
+    });
+
+    $('#fromSplit').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#fromSplit"));
+    });
+
+    $('#fromSplit').on('page-change.bs.table', function (number, size) {
+        htmx.process(htmx.find("#fromSplit"));
+    });
+
+</script>

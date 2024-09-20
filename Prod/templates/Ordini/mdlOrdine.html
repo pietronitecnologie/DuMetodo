@@ -18,6 +18,11 @@
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
                         <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
                         <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
+                        {% if request.user|has_group:"Geko Admin" %}
+                        <tr class="small"><td>    
+                        <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?manage=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Gestisci</a>
+                        </td></tr>
+                        {% endif %}
                     </table>
                 </div>
                 <div class="col">
@@ -112,9 +117,14 @@
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
                                                 hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
                                             {% endif %}
+                                            {% if request.user|has_group:"Geko Admin" %}
                                             <button type="button" class="btn btn-secondary btn-sm m-1"
                                             hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
                                             hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
+                                            <button type="button" class="btn btn-secondary btn-sm m-1"
+                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&annulla=1"
+                                            hx-confirm="Vuoi davvero annullare la linea {{linea.articolo}}?">Annulla</button>
+                                            {% endif %}
                                         {% endif %}
                                     {% endif %}
                                 {% else %}
@@ -222,6 +232,6 @@
   <div class="modal-footer">
     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
     <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?print=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Stampa</a>
-     <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?manage=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Gestisci</a>
+    
   </div>
 </div>

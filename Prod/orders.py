@@ -277,7 +277,7 @@ def vwOrdine(request):
         return render(request, template_name='tplPrint.html', context=context)
     elif manage:
         context['action'] = 'ordine'
-        return render(request, template_name='tplManageOrder.html', context=context)
+        return render(request, template_name='Ordini/tplManageOrder.html', context=context)
     else:
         return render(request, template_name='Ordini/mdlOrdine.html', context=context)
 
@@ -318,8 +318,12 @@ def setOrdine(request):
     idLinea = request.GET.get('idLinea', False)
     blocca = request.GET.get('blocca', False)
     evadi = request.GET.get('evadi', False)
+    annulla = request.GET.get('annulla', False)
     duplica = request.GET.get('duplica', False)
+    dividiQta = request.POST.get('dividiQta', False)
+
     ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+    
 
     #CAMBIO STATO LINEE
     if action == 'stato':
@@ -338,17 +342,12 @@ def setOrdine(request):
 
             if duplica:
                 linea.duplicata = True
+            
+            if annulla:
+                linea.annullata = True
 
 
             linea.save()
-
-    #DIVISIONE DELLE LINEE PER MODIFICA QUANTITA
-    if action == 'dividi':
-        if idLinea:
-            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
-            (oldLinea, newLinea) = dividiLinea(linea=linea)
-            #oldLinea.save()
-            #newLinea.save()
 
         # se stato in spedizione (SPE) ed esiste una linea bloccata, allora lo sato diventa spedizione parziale. (SPP)
         if stato == 'SPE':
@@ -363,6 +362,30 @@ def setOrdine(request):
 
         ordine.stato = stato
         ordine.save()
+
+        #DIVISIONE DELLE LINEE PER MODIFICA QUANTITA
+    if action == 'dividi':
+        if idLinea:
+            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            #é stata inviata anche la quantita da dividere?
+            if dividiQta:
+                (oldLinea, newLinea) = dividiLinea(linea=linea, qta=dividiQta)
+                oldLinea.save()
+                newLinea.save()
+                context = {
+                    'action': 'results',
+                    'oldLinea': oldLinea,
+                    'newLinea': newLinea,
+                }
+                return render(request, template_name='Ordini/uxManageOrder.html', context=context)
+
+            else:
+                context = {
+                    'idLinea':idLinea,
+                    'linea':linea,
+                    'action': 'dividiForm',
+                }
+                return render(request, template_name='Ordini/uxManageOrder.html', context=context)
 
     context = {
         'site': 'METODO',
@@ -757,6 +780,7 @@ def vwConsegna(request):
         c41 = request.GET.get('c41', False)
         c42 = request.GET.get('c42', False)
         c43 = request.GET.get('c43', False)
+        c01 = request.GET.get('c01', False)
 
         suffix = ""
         if cAll: 
@@ -774,11 +798,13 @@ def vwConsegna(request):
         if c43: 
             oo = oo.filter(serie__contains = '43')
             suffix += "43"
-               
+        if c01: 
+            oo = oo.filter(serie__contains = '01')
+            suffix += "01"       
 
         filename = f"consegna{suffix}.txt"
 
-        if cAll or c41 or c42 or c43 or c40:         
+        if cAll or c41 or c42 or c43 or c40 or c01:         
             #genero file consegna per ReadyPro
             content = ""
             for o in oo:
@@ -945,8 +971,18 @@ def vwInserimentoManuale(request):
     return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
 
 
-def dividiLinea(linea:Linea):
-    print(linea)
+def dividiLinea(linea:Linea, qta):
+    fQta = float(qta)
+    if fQta < linea.qta:
+        linea.qta = linea.qta - float(qta)
+        oldLinea = linea
+    if linea.n_riga:
+        n_rigaNew = "D" + linea.n_riga
+
+    newLinea = Linea(rif_ordine=linea.rif_ordine,data_scadenza=linea.data_scadenza, anno=linea.anno, appendice=linea.appendice, articolo=linea.articolo, 
+                     qta = fQta, prezzo_ea=linea.prezzo_ea, variante = linea.variante, sconto_uni = linea.sconto_uni, magazzino = linea.magazzino, 
+                     cliente = linea.cliente, serie=linea.serie, n_riga=n_rigaNew)
+            
     
-    return (linea,linea)
+    return (oldLinea,newLinea)
 
