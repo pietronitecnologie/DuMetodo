@@ -101,7 +101,7 @@ def vwListaOrdini(request):
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
             ordini = ordini.filter(rif_ordine__in = ordList)
 
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
         ordini = ordini.order_by("rif_ordine")
@@ -457,12 +457,12 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
             ol.save()
         
         #capisco se la linea esiste, escludo qta dalla ricerca.
-        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
-        #lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).filter(~Q(annullata=True)).exists()
+        #lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
+        lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).filter(~Q(annullata=True)).exists()
         
-        #determino se esiste gia un linea con lo stesso numero di riga ma articolo o variante diverso e la marco come duplicata (linee cancellate o modificate)
+        #determino se esiste gia un linea con lo stesso numero di riga ma articolo o variante diverso e la marco come duplicata
         if not lineaExists:
-            duplicated = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga).exists()
+            duplicated = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga).filter(~Q(annullata=True)).exists()
             if duplicated:
                 dupLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie, n_riga=n_riga)
                 for d in dupLines:
