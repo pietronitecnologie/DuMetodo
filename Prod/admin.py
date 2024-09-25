@@ -33,7 +33,7 @@ class FileOrdiniAdmin(ImportExportModelAdmin):
     
 @admin.register(Linea)
 class LineaAdmin(ImportExportModelAdmin):
-    list_display = ["rif_ordine", "anno", "serie", "appendice", "articolo", "variante", "qta", "prezzo_ea", "evasione_parziale" ,"emessa_bolla","blocca_linea","duplicata", "annullata", "data_inserimento"]
+    list_display = ["rif_ordine", "anno", "serie", "appendice", "n_riga", "articolo", "variante", "qta", "prezzo_ea", "evasione_parziale" ,"emessa_bolla","blocca_linea","duplicata", "annullata", "data_inserimento"]
     search_fields =  ["rif_ordine", "anno", "serie", "articolo", "variante"]
     list_editable = ('evasione_parziale',"emessa_bolla", "blocca_linea", "duplicata", "annullata",)
 
