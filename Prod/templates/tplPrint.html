@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load custom_filters %}
 <html lang="en">
 <head>
 <title>{% block title %}{% endblock  %}</title>
@@ -82,63 +83,39 @@
                         <th>Articolo</th>
                         <th>Variante</th>
                         <th>Quantità</th>
-                        <th>Magazzino</th>
+                        <th>Data Inserimento</th>
+                        <th>Riga</th>
                         <th>Cliente</th>
                         <th>Comandi</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for linea in linee%}
+                    {% if not linea.annullata %}
                     {% if linea.evasione_parziale %}
                         {%if linea.emessa_bolla %}
                             <tr class="bg-success">
                         {% else %}
                             <tr class="bg-warning">
                         {% endif %}
+                    {% elif linea.blocca_linea%}
+                        <tr class="bg-danger">
                     {% else %}
                         <tr class="">
                     {% endif %}
                         <td>{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
-                        <td>{{linea.magazzino}}</td>
-                        <td>{{linea.cliente}}</td>     
+                        <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                            {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
+                        </td>
+                        <td>{{linea.cliente}}</td>
                         <td>
+                          
                         </td>
                     </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div class="container mt-5">
-            <h6 class="small mb-0">Tracciabilità</h6>
-            <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Oggetto</td>
-                        <td>Codice Materia Prima</td>
-                        <td>Ordine</td>
-                        <td>Data Inserimento</td>
-                        <td>Data Riferimento</td>
-                        <td>Chiave</td>
-                        <td>Valore</td>
-                        <td>Reparto</td>
-                        <td>Asset</td>
-                    </tr>
-                    {% for t in tracce %}
-                    <tr class="small">
-                        <td>{{t.stored_item}}</td>
-                        <td>{{t.stored_item.codice.rawMaterialCode}}</td>
-                        <td>{{t.rif_ordine}}</td>
-                        <td>{{t.data_inserimento|date:"d-m-Y h:i:s"}} </td>
-                        <td>{{t.data|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{t.chiave}}</td>
-                        <td>{{t.valore}}</td>
-                        <td>{{t.location}}</td>
-                        <td>{{t.asset}}</td>
-                    </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>

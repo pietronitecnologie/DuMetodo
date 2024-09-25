@@ -138,7 +138,7 @@ def vwListaArticoli(request):
 
     linee = Linea.objects
         
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini)
+    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True))
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
 
 
@@ -231,7 +231,7 @@ def vwOrdine(request):
     appendice = request.GET.get('appendice', None)
     serie = request.GET.get('serie', None)
     anno = request.GET.get('anno', None)
-    #TODO: filtro le linee con n_riga uguale, prendendo la piu recente.
+
     if rif:
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
@@ -240,7 +240,9 @@ def vwOrdine(request):
         #SOLO ULTIME LINEE INSERITE.
         #linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, data_inserimento__date = maxLinee['data']).order_by('n_riga','-data_inserimento')
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by('n_riga','-data_inserimento')
-        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'[^1-9]{zif}$')
+        #TODO: Inserire serie, anno e appendice su controllo qualita
+        zerie = serie.lstrip('0')
+        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.*{zif}$')
         lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
 
         if appendice == "0":
@@ -448,10 +450,11 @@ def insertLinea(ordine, data_consegna, data_scadenza, anno, articolo, qta, prezz
     #IMPORTO LINEEE
     if not ordineGiaConsegnato:
         #marco linee vecchie come annullate.
-        #oldLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(data_inserimento__lt = datetime.datetime.today().date())
-        #for ol in oldLines:
-        #    ol.annullata = True
-        #    ol.save()
+        oldLines = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(data_inserimento__lt = datetime.datetime.today().date())
+        for ol in oldLines:
+            loggerOrdini.warning(f"Linea annullata: {ol.rif_ordine}-{ol.appendice}-{ol.anno} riga: {ol.n_riga}")
+            ol.annullata = True
+            ol.save()
         
         #capisco se la linea esiste, escludo qta dalla ricerca.
         lineaExists = Linea.objects.filter(rif_ordine=ordine, anno=anno, appendice=appendice, articolo=articolo, variante = variante, serie=serie, n_riga=n_riga).exists()
