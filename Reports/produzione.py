@@ -198,6 +198,8 @@ def vwPianificazione(request):
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
 
             linee = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+                .filter(~Q(annullata=True)) \
+                .filter(~Q(duplicata=True)) \
                 .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
                 .values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
