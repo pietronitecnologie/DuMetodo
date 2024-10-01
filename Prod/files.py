@@ -59,18 +59,18 @@ def vwListaPhoto(request):
     if request.POST:
         #filter the search
         rif = request.POST.get('order', None)
-        date = request.POST.get('date', None)
         serie = request.POST.get('serie', None)
         anno = request.POST.get('anno', None)
         appendice = request.POST.get('appendice', None)
-
+        dtFrom = request.POST.get('dataInserimentoFrom', None)
+        dtTo = request.POST.get('dataInserimentoTo', None)
 
         files = FileOrdini.objects
 
         if rif:
             files = files.filter(rif_ordine__contains = rif)
-        if date:
-            files = files.filter(data_inserimento = date)
+        if dtFrom and dtTo:
+            files = files.filter(data_inserimento__range = [dtFrom,dtTo])
         if serie:
             files = files.filter(serie__contains = serie)
         if anno:

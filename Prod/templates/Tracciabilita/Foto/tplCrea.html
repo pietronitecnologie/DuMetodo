@@ -98,8 +98,8 @@
             const img1 = new Image();
             img1.onload = function() {
                 const maxDimension = 1024; // Maximum width/height for the resized image
-                let width = img.width;
-                let height = img.height;
+                let width = img1.width;
+                let height = img1.height;
                 
                 if (width > height) {
                     if (width > maxDimension) {
@@ -115,15 +115,15 @@
                 
                 canvas.width = width;
                 canvas.height = height;
-                ctx.drawImage(img, 0, 0, width, height);
+                ctx.drawImage(img1, 0, 0, width, height);
                 
                 canvas.toBlob(function(blob) {
-                    const formData = new FormData(document.getElementById('uploadForm'));
-                    formData.set('file', blob, file2.name);
+                    const formData1 = new FormData(document.getElementById('uploadForm'));
+                    formData1.set('file', blob, file2.name);
                     
                     fetch('', {
                         method: 'POST',
-                        body: formData,
+                        body: formData1,
                     }).then(response => {
                         if (response.ok) {
                            window.location.href = '{% url "ListaFoto" %}';

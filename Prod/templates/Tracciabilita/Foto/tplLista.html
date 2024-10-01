@@ -11,10 +11,14 @@
   <form method="POST">
   {% csrf_token %}
   <div class="row">
-      <div class="col mb-3 form-floating">
-          <input type="date" class="form-control" id="date" name="date">
-          <label for="date" class="form-label ms-2">Data</label>
-      </div>
+    <div class="col mb-3 form-floating">
+      <input type="date" class="form-control" id="dataInserimentoFrom" name="dataInserimentoFrom" {% if dataInserimentoFrom %} value="{{dataInserimentoFrom}}"{%endif%}>
+      <label for="dataInserimentoFrom" class="form-label ms-2">Data Inserimento da</label>
+    </div>
+    <div class="col mb-3 form-floating">
+      <input type="date" class="form-control" id="dataInserimentoTo" name="dataInserimentoTo" {% if dataInserimentoTo %} value="{{dataInserimentoTo}}"{%endif%}>
+      <label for="dataInserimentoTo" class="form-label ms-2">Data Inserimento a</label>
+    </div>
     </div>
       <div class="col mb-3 form-floating">
           <input type="text" class="form-control" id="order" name="order">
