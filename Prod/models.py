@@ -275,7 +275,8 @@ class Anagrafica(models.Model):
     location = models.ForeignKey("Plan.Location", verbose_name=_("Reparto di Competenza"), on_delete=models.DO_NOTHING, null=True, blank=True)
     um = models.CharField(_("Unita di Misura"), max_length=3, choices=LIST_UM, default="EA")
     prezzo = models.FloatField(_("Prezzo"), null=True, blank=True)
-    
+    resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Personale"), null=True, blank=True)
+
     def __str__(self):
         return self.articolo
     

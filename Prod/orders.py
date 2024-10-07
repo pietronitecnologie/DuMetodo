@@ -40,7 +40,7 @@ def vwListaOrdini(request):
         ordini = Ordine.objects.filter(serie__contains = serie)
 
         if statoNot:
-            ordini = ordini.filter(~Q(stato = statoNot))
+            ordini = ordini.filter(~Q(stato = statoNot)).filter(~Q(stato = "ANN"))
 
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
