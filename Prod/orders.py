@@ -42,7 +42,7 @@ def vwListaOrdini(request):
         if statoNot:
             ordini = ordini.filter(~Q(stato = statoNot)).filter(~Q(stato = "ANN"))
 
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
 
@@ -238,8 +238,7 @@ def vwOrdine(request):
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
         #SOLO ULTIME LINEE INSERITE.
-        #linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, data_inserimento__date = maxLinee['data']).order_by('n_riga','-data_inserimento')
-        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).order_by('n_riga','-data_inserimento')
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).order_by('n_riga','-data_inserimento')
         #TODO: Inserire serie, anno e appendice su controllo qualita
         zerie = serie.lstrip('0')
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.*{zif}$')
@@ -812,7 +811,7 @@ def vwConsegna(request):
             content = ""
             for o in oo:
                 
-                linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+                linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice).filter(~Q(annullata=True)).filter(~Q(duplicata=True))
                 
                 #se ci sono linee da spedire scrivo l'intestazione.
                 ordineDaInserire = False
@@ -876,7 +875,7 @@ def vwConsegna(request):
                         
                 #evasione parziale
                 if o.stato == "SPP":
-                    linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice)
+                    linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice).filter(~Q(annullata=True)).filter(~Q(duplicata=True))
                     close = True
                     for l in linee:
                         if not l.evasione_parziale:
@@ -894,7 +893,7 @@ def vwConsegna(request):
 
         oo = Ordine.objects.filter(Q(stato = "SPE") | Q(stato = 'SPP'))
 
-    lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+    lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
     oo = oo.annotate(totale = Subquery(lineeSum))
 
     context = {

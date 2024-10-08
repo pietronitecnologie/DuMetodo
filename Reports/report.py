@@ -220,7 +220,8 @@ def reportListati(workbook, dF, dT, export):
     for l in listati['Ord']:
         worksheet.write(f'A{n}',l.rif_ordine,fDati)
         worksheet.write_datetime(f'B{n}',l.data_scadenza,fDate)
-        worksheet.write_datetime(f'C{n}',l.data_consegna,fDate)
+        if l.data_consegna:
+            worksheet.write_datetime(f'C{n}',l.data_consegna,fDate)
         worksheet.write(f'D{n}',l.anno,fDati)
         worksheet.write(f'E{n}',l.serie,fDati)
         worksheet.write(f'F{n}',l.appendice,fDati)
@@ -273,8 +274,8 @@ def getTotalizzatori(dtF,dtT):
     ordList = ord.values_list('rif_ordine',flat=True)
     anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
     anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
-    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).aggregate(Sum('qta'))
-    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).aggregate(Count('qta'))
+    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
+    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
     
     tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
     tplStats['noOre']=nOre 
@@ -299,7 +300,7 @@ def getAree(dtF,dtT):
     
     orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
     nArea = (
-            Linea.objects
+            Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
             .filter(rif_ordine__in=orderList)
             .annotate(location = Subquery(anag))
             .values('location')
@@ -351,7 +352,7 @@ def getListati(dtF,dtT):
 
     # tutti gli articoli
     ordList = ord.values_list('rif_ordine',flat=True)
-    art = Linea.objects.filter(rif_ordine__in = ordList).values('articolo', 'variante').annotate(totale=Sum('qta'))
+    art = Linea.objects.filter(rif_ordine__in = ordList).values('articolo', 'variante').filter(~Q(annullata=True)).filter(~Q(duplicata=True)).annotate(totale=Sum('qta'))
 
     return {'Qlta':ctr,'Ord':ord,'Art':art}
 

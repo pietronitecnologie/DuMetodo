@@ -50,8 +50,8 @@ def vwTotalizzatori(request):
     ordList = ord.values_list('rif_ordine',flat=True)
     anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
     anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
-    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).aggregate(Sum('qta'))
-    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).aggregate(Count('qta'))
+    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
+    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
     
 
 
@@ -92,7 +92,7 @@ def vwAree(request):
     
     orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
     nArea = (
-            Linea.objects
+            Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
             .filter(rif_ordine__in=orderList)
             .annotate(location = Subquery(anag))
             .values('location')
@@ -153,7 +153,7 @@ def vwChart(request):
                                     rif_ordine=OuterRef('rif_ordine'), \
                                     appendice=OuterRef('appendice')).values('data_consegna')
 
-    dataChart = (Linea.objects
+    dataChart = (Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
             .filter(rif_ordine__in = ordList)
             .annotate(data_consegna=Subquery(ordCons))
             .values("articolo")

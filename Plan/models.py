@@ -286,3 +286,19 @@ class Annunci(models.Model):
     date = models.DateField(_("Data Annuncio"), auto_now=False, auto_now_add=False)
     description = models.TextField(_("Descrizione"))
     active = models.BooleanField(_("Attiva"))
+
+class AllocazionePersonale(models.Model):
+    resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Risorse"))
+    location = models.ForeignKey("Plan.Location", verbose_name=_("Area"), on_delete=models.DO_NOTHING)
+    dataFrom = models.DateField(_("Data Da"), auto_now=False, auto_now_add=False)
+    dataTo = models.DateField(_("Data A"), auto_now=False, auto_now_add=False)
+
+    class Meta:
+        verbose_name = _("AllocazionePersonale")
+        verbose_name_plural = _("AllocazionePersonales")
+
+    def __str__(self):
+        return f"{self.location}"
+
+    def get_absolute_url(self):
+        return reverse("AllocazionePersonale_detail", kwargs={"pk": self.pk})
