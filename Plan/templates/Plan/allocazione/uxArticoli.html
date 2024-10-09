@@ -89,3 +89,33 @@
         </tbody>
     </table>
 </div>
+
+<hr class="border-top border-2 border-primary">
+<div class="container-fluid mt-2">
+    <h6 class="small mt-2">NON ASSEGNATI</h6>
+
+    <table class="text-start table table-striped">
+        <thead>
+            <tr class="small ">
+                <th>Reparto</th>
+                <th>Articolo</th>
+                <th>Variante</th>
+                <th>Scadenza</th>
+                <th>Qta</th>
+                <th>Tempo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in articoli.none %}
+            <tr class="small text-start">
+                <td>{{a.location}}</td>
+                <td>{{a.articolo}}</td>
+                <td>{{a.variante}}</td>
+                <td>{{a.data_scadenza}}</td>
+                <td>{{a.qtaSum}}</td>
+                <td>{{a.tempo}}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

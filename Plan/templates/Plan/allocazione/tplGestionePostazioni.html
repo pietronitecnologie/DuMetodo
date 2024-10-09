@@ -19,7 +19,7 @@
               <td>{{a.location}}</td>
               <td>
                 {% for r in a.resources.all %}
-                  <a class="btn btn-sm btn-primary" hx-get="/PLAN/gestionePostazioni?articoli={{r.id}}" hx-target="#lista">{{r}}</a>
+                  <a class="btn btn-sm btn-primary" hx-get="/PLAN/gestionePostazioni?articoli={{r.id}}&location={{a.location.id}}" hx-target="#lista">{{r}}</a>
                 {% endfor %}
               </td>
           </tr>
