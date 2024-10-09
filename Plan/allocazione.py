@@ -1,12 +1,13 @@
 import resource
 from django.shortcuts import render, redirect
 from .models import AllocazionePersonale, Resource, Location
-from Prod.models import Anagrafica, Ordine, Linea
+from Prod.models import Anagrafica, Ordine, Linea, Configuration
 import xlsxwriter
 from django.http import HttpResponse
 import datetime
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Q, Subquery, OuterRef, Sum
+from django.db.models import Q, Subquery, OuterRef, Sum, Value, FloatField, F
+from django.db.models.functions import  Cast, Replace
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -20,7 +21,6 @@ def vwGestionePostazioni(request):
     if idRisorsa_listaArticoli:
         resource = Resource.objects.get(id=idRisorsa_listaArticoli)
         articoli = Anagrafica.objects.filter(Q(risorsa_1= idRisorsa_listaArticoli) | Q(risorsa_2= idRisorsa_listaArticoli) | Q(risorsa_3= idRisorsa_listaArticoli) )
-        #TODO selezione articoli dalle commesse di questa settimana e la prossima per tutte le risorse e divisione del carico del lavoro
 
         #seleziono settimane corrente
         dtsFrom = datetime.date.today()
@@ -46,29 +46,72 @@ def vwGestionePostazioni(request):
         .values_list("rif_ordine", flat=True)
 
         listArticoli_1 = Anagrafica.objects.filter(risorsa_1 = idRisorsa_listaArticoli).values_list("articolo", flat=True)
-        listArticoli_1_2 = Anagrafica.objects.filter(Q(risorsa_1 = idRisorsa_listaArticoli) | Q(risorsa_2 = idRisorsa_listaArticoli)).values_list("articolo", flat=True)
-        listArticoli_1_2_3 = Anagrafica.objects.filter(Q(risorsa_1 = idRisorsa_listaArticoli) | Q(risorsa_2 = idRisorsa_listaArticoli) | Q(risorsa_3 = idRisorsa_listaArticoli)).values_list("articolo", flat=True)
+        listArticoli_2 = Anagrafica.objects.filter(risorsa_2 = idRisorsa_listaArticoli).values_list("articolo", flat=True)
+        listArticoli_3 = Anagrafica.objects.filter(risorsa_3 = idRisorsa_listaArticoli).values_list("articolo", flat=True)
 
         anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
 
-        articoli = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+        resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
+        fResa = float(resa_oraria.valore)
+
+        articoli_1 = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+                .filter(~Q(annullata=True)) \
+                .filter(~Q(duplicata=True)) \
+                .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
+                .filter(articolo__in = listArticoli_1) \
+                .values("articolo","variante","data_scadenza", "prezzo_ea", "qta") \
+                .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
+                .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
+                .annotate(location = Subquery(anag)) \
+                .values('location', 'articolo', 'variante', 'qta') \
+                .annotate(qtaSum = Sum('qta')) \
+                .annotate(sumPrezzo= Sum('prezzoLinea')) \
+                .annotate(tempo = F('sumPrezzo')/fResa) 
+
+
+        articoli_2 = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
             .filter(~Q(annullata=True)) \
             .filter(~Q(duplicata=True)) \
             .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
-            .filter(articolo__in = listArticoli_1) \
+            .filter(articolo__in = listArticoli_2) \
             .values("articolo","variante","data_scadenza", "prezzo_ea", "qta") \
+            .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
+            .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
             .annotate(location = Subquery(anag)) \
-            .values('location', 'articolo', 'variante',"data_scadenza") \
-            .annotate(qta = Sum('qta'))
-
+            .values('location', 'articolo', 'variante', 'qta') \
+            .annotate(qtaSum = Sum('qta')) \
+            .annotate(sumPrezzo= Sum('prezzoLinea')) \
+            .annotate(tempo = F('sumPrezzo')/fResa) 
+        
+        articoli_3 = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
+            .filter(~Q(annullata=True)) \
+            .filter(~Q(duplicata=True)) \
+            .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
+            .filter(articolo__in = listArticoli_3) \
+            .values("articolo","variante","data_scadenza", "prezzo_ea", "qta") \
+            .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
+            .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
+            .annotate(location = Subquery(anag)) \
+            .values('location', 'articolo', 'variante', 'qta') \
+            .annotate(qtaSum = Sum('qta')) \
+            .annotate(sumPrezzo= Sum('prezzoLinea')) \
+            .annotate(tempo = F('sumPrezzo')/fResa) 
+        
+        #articoli 
+        articoli = {}
+        articoli['1'] = articoli_1
+        articoli['2'] = articoli_2
+        articoli['3'] = articoli_3
 
         #calcolo somma delle ore
+        oreTotali = {}
+        oreTotali['1'] = articoli_1.values('tempo').aggregate(ore=Sum('tempo'))
+        oreTotali['2'] = articoli_2.values('tempo').aggregate(ore=Sum('tempo'))
+        oreTotali['3'] = articoli_3.values('tempo').aggregate(ore=Sum('tempo'))
+    
+        #TODO: aggiungere tutti gli articoli non assegnati alle risorse della location sotto la risorsa None.
 
-        #se ore < di soglia impostata assegno anche gli articoli di livello 2 o 3 
-
-
-
-        return render(request, "Plan/allocazione/uxArticoli.html", {"articoli":articoli,"resource":resource})
+        return render(request, "Plan/allocazione/uxArticoli.html", {"articoli":articoli,"resource":resource, "oreTotali":oreTotali})
 
 
     allocazioni = AllocazionePersonale.objects.all()
