@@ -53,7 +53,7 @@ class Resource(models.Model):
         app_label = "Plan"
 
     def __str__(self):
-        return self.name or ''
+        return f"{self.name} {self.lastname}" or ''
 
     def get_absolute_url(self):
         return reverse("Resource_detail", kwargs={"pk": self.pk})
@@ -289,9 +289,7 @@ class Annunci(models.Model):
 
 class AllocazionePersonale(models.Model):
     resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Risorse"))
-    location = models.ForeignKey("Plan.Location", verbose_name=_("Area"), on_delete=models.DO_NOTHING)
-    dataFrom = models.DateField(_("Data Da"), auto_now=False, auto_now_add=False)
-    dataTo = models.DateField(_("Data A"), auto_now=False, auto_now_add=False)
+    location = models.ForeignKey("Plan.Location", verbose_name=_("Area"), on_delete=models.DO_NOTHING, unique=True)
 
     class Meta:
         verbose_name = _("AllocazionePersonale")

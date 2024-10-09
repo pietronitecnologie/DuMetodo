@@ -63,6 +63,13 @@ class WorkIstructionAdmin(ImportExportModelAdmin):
 class locPathAdmin(ImportExportModelAdmin):
     list_display = ["code"]
 
+@admin.register(AllocazionePersonale)
+class AllocazionePersonaleAdmin(ImportExportModelAdmin):
+    list_display = ["location", 'get_resources']
+    
+    def get_resources(self, obj):
+        return "\n".join([f"[{p.name}{p.lastname}]" for p in obj.resources.all()])
+    
 class UserResource(resources.ModelResource):
     class Meta:
         model = User

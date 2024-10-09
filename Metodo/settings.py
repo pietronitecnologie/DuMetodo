@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "Prod",
     "bootstrap5",
     "import_export",
+    'widget_tweaks',
 ]
 
 MIDDLEWARE = [

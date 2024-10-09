@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from . import allocazione
 
 urlpatterns = [
     path('', views.index, name="index"),
@@ -11,5 +12,6 @@ urlpatterns = [
     path('task', views.tasksOperations, name="taskOperation"),
     path('develop', views.develop, name = "develop"),
     path('asset', views.assetMain, name="asset"),
+    path('gestionePostazioni', allocazione.vwGestionePostazioni, name="gestionePostazioni"),
     
 ]

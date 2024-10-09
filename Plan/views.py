@@ -6,6 +6,7 @@ import datetime
 from .wo import createPM
 from django.contrib.auth.decorators import login_required, user_passes_test
 from Prod.models import WorkOrderTraccia
+
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
