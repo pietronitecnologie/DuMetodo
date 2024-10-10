@@ -32,7 +32,14 @@
                             <div class="container border w-100 small">
                                 <b class="small">{{nota.user.username}} - {{nota.data|date:"d-m-Y h:i"}}</b><br>{{nota.testo}}
                             </div>
-                        </td></tr>
+                        </td>
+                        {% if request.user|has_group:"Geko Admin" %}
+                        <td><a class="btn btn-sm btn-danger" 
+                            hx-get="/PRODUZIONE/vwDeleteNote?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&nota={{nota.id}}">
+                            X</a>
+                        </td>
+                        {% endif %}
+                    </tr>
                         {% endfor %}
                         <tr><td>
                             <form method="POST">

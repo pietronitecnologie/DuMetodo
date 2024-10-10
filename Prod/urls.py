@@ -40,4 +40,5 @@ urlpatterns = [
     path('vwInserimentoManuale/', vwInserimentoManuale, name='InserimentoManuale'),
     path('vwInventario/', vwInventario, name='Inventario'),
     path('vwAddInventario/', vwAddInventario, name='AddInventario'),
+    path('vwDeleteNote/', vwDeleteNote, name="Cancella Nota"),
 ]

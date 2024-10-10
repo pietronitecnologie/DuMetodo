@@ -988,3 +988,26 @@ def dividiLinea(linea:Linea, qta):
     
     return (oldLinea,newLinea)
 
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwDeleteNote(request):
+    rif = request.GET.get('order', None)
+    appendice = request.GET.get('appendice', None)
+    serie = request.GET.get('serie', None)
+    anno = request.GET.get('anno', None)
+    notaId = request.GET.get('nota', None)
+
+    ordine = Ordine.objects.get(rif_ordine = rif, appendice = appendice, serie= serie, anno = anno)
+    nota = Note.objects.get(id = notaId)
+
+    ordine.note.remove(nota)
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Cancella Nota',
+        'action':'deleteNote',
+        'ordine': ordine,
+        'nota': nota
+    }
+    return render(request, template_name='Ordini/uxReply.html', context=context)
