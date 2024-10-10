@@ -16,10 +16,12 @@
       <tbody>
           {% for a in allocazioni %}
           <tr class="small">
-              <td>{{a.location}}</td>
-              <td>
+              <td class="pe-3">
+                <a class="small btn btn-sm btn-primary" hx-get="/PLAN/gestionePostazioni?articoli=1&location={{a.location.id}}" hx-target="#lista">{{a.location}}</a>
+              </td>
+              <td class="text-start">
                 {% for r in a.resources.all %}
-                  <a class="btn btn-sm btn-primary" hx-get="/PLAN/gestionePostazioni?articoli={{r.id}}&location={{a.location.id}}" hx-target="#lista">{{r}}</a>
+                  <span class="badge bg-success">{{r}}</span>
                 {% endfor %}
               </td>
           </tr>

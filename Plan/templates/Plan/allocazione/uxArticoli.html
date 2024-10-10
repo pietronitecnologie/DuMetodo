@@ -1,117 +1,30 @@
 
 <div class="container-fluid mt-2 border-top border-1 center">
-    <h6 class="small mt-2">Articoli in produzione per la risorsa {{resource.name}} {{resource.lastname}} </h6>
-    <h6 class="small mt-2">Totale Ore: {{oreTotali.1.ore}} </h6>
-
+    <div class="row">
+        <div class='col'>
+            <h6 class="small mt-2">Articoli in produzione per l'area {{iLocation.area}} </h6>
+            <h6 class="small mt-2">Totale Ore: {{oreTotali.ore}} </h6>
+        </div>
+        <div class='col'>
+            <a class="btn btn-sm btn-success m-1" target="_blank" href="/PLAN/gestionePostazioni?articoli=1&location={{location.id}}&print=1"> Stampa </a>
+        </div>
+    </div>
     <table class="text-start table table-striped">
         <thead>
             <tr class="small ">
                 <th>Reparto</th>
                 <th>Articolo</th>
                 <th>Variante</th>
-                <th>Scadenza</th>
                 <th>Qta</th>
                 <th>Tempo</th>
             </tr>
         </thead>
         <tbody>
-            {% for a in articoli.1 %}
+            {% for a in articoli %}
             <tr class="small text-start">
                 <td>{{a.location}}</td>
                 <td>{{a.articolo}}</td>
                 <td>{{a.variante}}</td>
-                <td>{{a.data_scadenza}}</td>
-                <td>{{a.qtaSum}}</td>
-                <td>{{a.tempo}}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<hr class="border-top border-2 border-danger">
-<div class="container-fluid mt-2">
-    <h6 class="small mt-2">BACKUP</h6>
-
-    <table class="text-start table table-striped">
-        <thead>
-            <tr class="small ">
-                <th>Reparto</th>
-                <th>Articolo</th>
-                <th>Variante</th>
-                <th>Scadenza</th>
-                <th>Qta</th>
-                <th>Tempo</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in articoli.2 %}
-            <tr class="small text-start">
-                <td>{{a.location}}</td>
-                <td>{{a.articolo}}</td>
-                <td>{{a.variante}}</td>
-                <td>{{a.data_scadenza}}</td>
-                <td>{{a.qtaSum}}</td>
-                <td>{{a.tempo}}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-
-<hr class="border-top border-2 border-warning">
-<div class="container-fluid mt-2">
-    <h6 class="small mt-2">BACKUP 2</h6>
-
-    <table class="text-start table table-striped">
-        <thead>
-            <tr class="small ">
-                <th>Reparto</th>
-                <th>Articolo</th>
-                <th>Variante</th>
-                <th>Scadenza</th>
-                <th>Qta</th>
-                <th>Tempo</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in articoli.3 %}
-            <tr class="small text-start">
-                <td>{{a.location}}</td>
-                <td>{{a.articolo}}</td>
-                <td>{{a.variante}}</td>
-                <td>{{a.data_scadenza}}</td>
-                <td>{{a.qtaSum}}</td>
-                <td>{{a.tempo}}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<hr class="border-top border-2 border-primary">
-<div class="container-fluid mt-2">
-    <h6 class="small mt-2">NON ASSEGNATI</h6>
-
-    <table class="text-start table table-striped">
-        <thead>
-            <tr class="small ">
-                <th>Reparto</th>
-                <th>Articolo</th>
-                <th>Variante</th>
-                <th>Scadenza</th>
-                <th>Qta</th>
-                <th>Tempo</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in articoli.none %}
-            <tr class="small text-start">
-                <td>{{a.location}}</td>
-                <td>{{a.articolo}}</td>
-                <td>{{a.variante}}</td>
-                <td>{{a.data_scadenza}}</td>
                 <td>{{a.qtaSum}}</td>
                 <td>{{a.tempo}}</td>
             </tr>
