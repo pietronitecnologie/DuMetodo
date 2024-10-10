@@ -239,9 +239,8 @@ def vwOrdine(request):
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
         #SOLO ULTIME LINEE INSERITE.
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).order_by('n_riga','-data_inserimento')
-        #TODO: Inserire serie, anno e appendice su controllo qualita
         zerie = serie.lstrip('0')
-        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.*{zif}$')
+        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.{zif}$')
         lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
 
         if appendice == "0":
