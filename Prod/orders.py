@@ -803,7 +803,8 @@ def vwConsegna(request):
             oo = oo.filter(serie__contains = '01')
             suffix += "01"       
 
-        filename = f"consegna{suffix}.txt"
+        data = datetime.date.today().strftime("%Y%m%d")
+        filename = f"consegna{suffix}-{data}.txt"
 
         if cAll or c41 or c42 or c43 or c40 or c01:         
             #genero file consegna per ReadyPro
@@ -970,7 +971,6 @@ def vwInserimentoManuale(request):
         'lineeDict': linee,
     }
     return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
-
 
 def dividiLinea(linea:Linea, qta):
     fQta = float(qta)
