@@ -356,8 +356,9 @@ def setOrdine(request):
                 linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
                 for l in linee:
                     if not l.blocca_linea:
-                        l.evasione_parziale = True
-                        l.save()
+                        if not l.emessa_bolla:
+                            l.evasione_parziale = True
+                            l.save()
                 stato = 'SPP' 
 
         ordine.stato = stato
