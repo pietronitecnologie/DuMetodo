@@ -50,6 +50,13 @@ class registrazioniTempForm(ModelForm):
         }
 
 class registrazioniTable(ExportMixin, tables.Table):
+    export_formats = ["xls", "csv"]
+    
+    data_inizio = tables.DateTimeColumn(format="Y-m-d H:i:s")
+    data_fine = tables.DateTimeColumn(format="Y-m-d H:i:s")
+    data_registrazione = tables.DateTimeColumn(format="Y-m-d H:i:s")
+    data_esportazione = tables.DateTimeColumn(format="Y-m-d H:i:s")
+
     class Meta:
         model = registrazioni
         exclude = ("id", )
