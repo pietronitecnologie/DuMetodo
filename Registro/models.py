@@ -103,7 +103,7 @@ class ordini(models.Model):
         app_label = 'Registro'
 
     def __str__(self):
-        return f"{self.numero}/{self.work}0"
+        return f"{self.numero}/{self.activity}"
 
     def get_absolute_url(self):
         return reverse("ordini_detail", kwargs={"pk": self.pk})

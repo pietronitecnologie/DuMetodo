@@ -61,11 +61,13 @@ class registrazioniTable(ExportMixin, tables.Table):
         model = registrazioni
         exclude = ("id", )
         attrs = {"class": "table table-striped small table-sm"}
-        fields = ("workorder_ref",
+        fields = ("workorder_ref__numero",
+                  "workorder_ref__activity",
                 "confirmation_ref",
                 "operatore__codice",
                 "operatore__nome",
                 "operatore__Cognome",
+                "operatore__ditta__nome",
                 "ore_ordinarie",
                 "ore_straordinarie",
                 "ore_festive",
