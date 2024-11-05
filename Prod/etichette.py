@@ -71,6 +71,8 @@ def vwEtichette(request):
             suffix += "_T_"
         suffix += "43"   
     
+    oo = oo.order_by("rif_ordine")
+
     filename = f"Etichette{suffix}.xlsx"
 
     if exportE40 or exportE41 or exportE42 or exportE43 or exportTutto:

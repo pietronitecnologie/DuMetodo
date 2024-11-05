@@ -23,7 +23,7 @@ def vwProduzione(request):
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
 
-    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).filter(~Q(stato="CON")).values_list("rif_ordine", flat=True)
+    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).filter(~Q(stato="CON")).filter(~Q(stato="SPE")).filter(~Q(stato="SPP")).values_list("rif_ordine", flat=True)
 
     getStato = Ordine.objects.filter(rif_ordine =OuterRef('rif_ordine'), serie = OuterRef('serie'), appendice = OuterRef('appendice'), anno = OuterRef('anno')).values('stato')
 
@@ -170,7 +170,7 @@ def vwPianificazione(request):
     resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
     fResa = float(resa_oraria.valore)
 
-    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()))
+    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()-datetime.timedelta(days=30)))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=30)))
     
     showWeek = request.GET.get('showWeek', False)
@@ -196,6 +196,7 @@ def vwPianificazione(request):
             .filter(~Q(appendice='0')) \
             .filter(~Q(stato = "CON")) \
             .filter(~Q(stato = "ANN")) \
+            .filter(~Q(stato="SPE")).filter(~Q(stato="SPP")) \
             .values_list("rif_ordine", flat=True)
 
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
