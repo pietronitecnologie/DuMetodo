@@ -184,7 +184,7 @@ def vwPianificazione(request):
         if w not in weeks:
             weeks.append(w)
             isocal[w] = dt.isocalendar()
-    print(isocal)
+    
 
     if showWeek:
         linee = []
@@ -209,8 +209,9 @@ def vwPianificazione(request):
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
                 .annotate(prezzoLinea= F('qta') * F('prezzoFloat') ) \
                 .annotate(location = Subquery(anag)) \
-                .values('location', 'articolo', 'variante', 'qta') \
+                .values('location', 'articolo', 'variante') \
                 .annotate(sumPrezzo= Sum('prezzoLinea')) \
+                .annotate(sumQta = Sum('qta') ) \
                 .annotate(tempo = F('sumPrezzo')/fResa) 
     
         if showTotal:
