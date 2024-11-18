@@ -217,8 +217,10 @@ def vwPianificazione(request):
         if showTotal:
             ordini = Ordine.objects.filter(data_scadenza__range = [startDay, stopDay]) \
             .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
+            .filter(~Q(appendice='0')) \
             .filter(~Q(stato = "CON")) \
             .filter(~Q(stato = "ANN")) \
+            .filter(~Q(stato="SPE")).filter(~Q(stato="SPP")) \
             .values_list("rif_ordine", flat=True)
 
             anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
