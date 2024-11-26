@@ -58,6 +58,7 @@ def vwGestionePostazioni(request):
         articoli = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
             .filter(~Q(annullata=True)) \
             .filter(~Q(duplicata=True)) \
+            .filter(~Q(emessa_bolla=True)) \
             .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
             .filter(articolo__in = listArticoli) \
             .values("articolo","variante","data_scadenza", "prezzo_ea", "qta") \
