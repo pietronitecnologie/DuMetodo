@@ -32,7 +32,8 @@ def vwProduzione(request):
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini) \
             .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
             .filter(~Q(annullata=True)) \
-        .filter(~Q(duplicata=True)) 
+            .filter(~Q(duplicata=True)) \
+            .filter(~Q(emessa_bolla=True))
     
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
     .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
@@ -107,7 +108,7 @@ def vwControlloPrezzi(request):
 
     linee = Linea.objects
         
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True)).filter(~Q(duplicata=True))
+    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).filter(~Q(emessa_bolla=True))
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
         .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) ) \
         .annotate(prezzoAnagrafica = Subquery(anagrafica)) \
@@ -204,6 +205,7 @@ def vwPianificazione(request):
             linee = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
                 .filter(~Q(annullata=True)) \
                 .filter(~Q(duplicata=True)) \
+                .filter(~Q(emessa_bolla=True)) \
                 .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
                 .values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
@@ -229,6 +231,7 @@ def vwPianificazione(request):
             linee = Linea.objects.filter(data_scadenza__range = [startDay, stopDay], rif_ordine__in = ordini) \
                 .filter(~Q(annullata=True)) \
                 .filter(~Q(duplicata=True)) \
+                .filter(~Q(emessa_bolla=True)) \
                 .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
                 .values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
                 .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
