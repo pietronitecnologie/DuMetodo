@@ -10,3 +10,4 @@ class gekoSAS_ordersAdmin(ImportExportModelAdmin):
 @admin.register(ListinoPrezzi)
 class gekoSAS_ordersAdmin(ImportExportModelAdmin):
     list_display = ["codice","descrizione", "prezzo", "data_aggiornamento"]
+    search_fields =  ["codice","descrizione", "prezzo", "data_aggiornamento"]

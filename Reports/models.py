@@ -53,7 +53,7 @@ class gekoSAS_orders(models.Model):
 
 class ListinoPrezzi(models.Model):
     codice = models.CharField(_("Codice"), max_length=50, null=True, blank=True)
-    descrizione = models.CharField(_("Descrzione"), max_length=100, null=True, blank=True)
+    descrizione = models.CharField(_("Descrzione"), max_length=255, null=True, blank=True)
     listino = models.CharField(_("Listino"), max_length=50, null=True, blank=True)
     sconto = models.CharField(_("Sconto"), max_length=50, null=True, blank=True)
     prezzo_base = models.CharField(_("Prezzo Base"), max_length=50, null=True, blank=True)
