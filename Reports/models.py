@@ -49,3 +49,24 @@ class gekoSAS_orders(models.Model):
 
     def get_absolute_url(self):
         return reverse("gekoSAS_orders_details", kwargs={"pk": self.pk})
+
+
+class ListinoPrezzi(models.Model):
+    codice = models.CharField(_("Codice"), max_length=50)
+    descrizione = models.CharField(_("Descrzione"), max_length=50)
+    listino = models.CharField(_("Listino"), max_length=50)
+    sconto = models.CharField(_("Sconto"), max_length=50)
+    prezzo_base = models.CharField(_("Prezzo Base"), max_length=50)
+    ricarico = models.CharField(_("Ricarico"), max_length=50)
+    prezzo = models.CharField(_("Prezzo"), max_length=50)
+    data_aggiornamento = models.CharField(_("Data Aggiornamento"), max_length=50)
+
+    class Meta:
+        verbose_name = _("ListinoPrezzi")
+        verbose_name_plural = _("ListinoPrezzis")
+
+    def __str__(self):
+        return self.codice
+
+    def get_absolute_url(self):
+        return reverse("ListinoPrezzi_detail", kwargs={"pk": self.pk})

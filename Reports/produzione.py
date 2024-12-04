@@ -9,7 +9,6 @@ from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, 
 import datetime
 from Prod.models import Anagrafica, Ordine, Linea, Configuration
 
-
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
@@ -322,7 +321,19 @@ def vwPianificazione(request):
     else:
         return render(request, "Reports/produzione/tplPianificazione.html", context)
 
-
 def rangeofdates(startdate, enddate):
     for n in range(int ((enddate - startdate).days)+1):
         yield startdate + datetime.timedelta(n)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwListinoPrezzi(request):
+
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle':'Listino Prezzi',
+        }
+
+    return render(request, "Reports/produzione/listinoPrezzi.html", context)
