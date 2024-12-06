@@ -62,11 +62,11 @@ def vwConsole(request):
 
         #strippo le stringe e comparo i prezzi
         anaAll = Anagrafica.objects.all()
-        for a in anaAll:
-            a.articolo = a.articolo.strip()
-            l = Linea.objects.filter(articolo = a.articolo).aggregate( prezzo_max = Max(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) )
-            a.prezzo = l['prezzo_max']
-            a.save()
+        #for a in anaAll:
+        #    a.articolo = a.articolo.strip()
+        #    l = Linea.objects.filter(articolo = a.articolo).aggregate( prezzo_max = Max(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) )
+        #    a.prezzo = l['prezzo_max']
+        #    a.save()
 
         # se articolo non esiste
         ana = Anagrafica.objects.values_list('articolo',flat=True)

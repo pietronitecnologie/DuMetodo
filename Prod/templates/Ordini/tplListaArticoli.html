@@ -27,6 +27,12 @@
             </label>
           </div>
           <div class="form-check">
+            <input class="form-check-input" type="radio" name="stato" id="Consegnati" value="con" checked>
+            <label class="form-check-label" for="Consegnati">
+              Consegnati
+            </label>
+        </div>
+          <div class="form-check">
             <input class="form-check-input" type="radio" name="stato" id="Tutti" value="all" checked>
             <label class="form-check-label" for="Tutti">
               Tutti
@@ -40,6 +46,7 @@
         <br class="m-0 p-0"/>
         <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta Tutti</a>
         <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato=notCon">Esporta Non Consegnati</a>
+        <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato=con">Consegnati</a>
     </div> 
     </form>
 </div>

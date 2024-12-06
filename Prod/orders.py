@@ -132,12 +132,18 @@ def vwListaArticoli(request):
 
     if stato == "notCon":
         ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).values_list("rif_ordine", flat=True)
+    elif stato == 'con':
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).values_list("rif_ordine", flat=True)
     else:
         ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).values_list("rif_ordine", flat=True)
 
     linee = Linea.objects
-        
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True), ~Q(emessa_bolla=True))
+    if stato == "notCon":
+        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True), ~Q(emessa_bolla=True))
+    elif stato == 'con':
+        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True), Q(emessa_bolla=True))
+    else:
+        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True))
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
 
 
