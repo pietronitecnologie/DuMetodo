@@ -40,7 +40,7 @@
           Ordini Consegnati in Tempo
           <span class="badge bg-primary me-1 p-1">{{tplStats.inTimeOrd}}</span>
         </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini consegnati nelle settimane successive a quella della consegna">
           Ordini In Ritardo
           <span class="badge bg-primary me-1 p-1">{{tplStats.outTimeOrd}}</span>
         </li>
@@ -48,11 +48,11 @@
           Ordini in Ritardo con Note di Mancanza Materiale
           <span class="badge bg-primary me-1 p-1">{{tplStats.outTimeNote}}</span>
         </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
           Ordini Inseriti in ritardo dal cliente e consegnati in ritardo.
           <span class="badge bg-primary me-1 p-1">{{tplStats.ordInsRit}}</span>
         </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
           Ordini Inseriti in ritardo dal cliente e consegnati in tempo.
           <span class="badge bg-primary me-1 p-1">{{tplStats.ordInsCon}}</span>
         </li>

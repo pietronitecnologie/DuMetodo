@@ -304,9 +304,37 @@ def getTotalizzatori(dtF,dtT):
     nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
     nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
     
-    ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
-    ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'))
-    ordConNotInTimeWithNote = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'),note__isnull=False, note__testo__icontains='manca').distinct()
+       #ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
+    ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    .annotate(
+        scadenza_settimana=ExtractWeek('data_scadenza'),
+        consegna_settimana=ExtractWeek('data_consegna')) \
+    .filter(
+        Q(data_consegna__isnull=False), 
+        Q(consegna_settimana__lte=F('scadenza_settimana')) 
+    )
+    #ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'))
+    ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    .annotate(
+        scadenza_settimana=ExtractWeek('data_scadenza'),
+        consegna_settimana=ExtractWeek('data_consegna')) \
+    .filter(
+        Q(data_consegna__isnull=False), 
+        Q(consegna_settimana__gt=F('scadenza_settimana')) 
+    )
+
+    ordConNotInTimeWithNote = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    .annotate(
+        scadenza_settimana=ExtractWeek('data_scadenza'),
+        consegna_settimana=ExtractWeek('data_consegna')) \
+    .filter(
+        Q(data_consegna__isnull=False), 
+        Q(consegna_settimana__gt=F('scadenza_settimana')),
+        note__isnull=False) \
+    .filter(
+        Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca')
+    ).distinct()
+    
     ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
