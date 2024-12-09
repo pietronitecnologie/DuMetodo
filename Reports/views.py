@@ -19,7 +19,10 @@ def isGeko(user):
 def isGekoAdmin(user):
     return user.groups.filter(name='Geko Admin').exists()
 
-@user_passes_test(isGeko)
+def isCustomer(user):
+    return user.groups.filter(name='Customer').exists()
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def index(request):
     strDtf = datetime.datetime.today() - datetime.timedelta(days=30)

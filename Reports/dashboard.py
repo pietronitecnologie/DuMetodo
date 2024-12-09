@@ -5,14 +5,20 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import F, Subquery, OuterRef, Sum, Q, Count
+from django.db.models import F, Subquery, OuterRef, Sum, Q, Count, ExpressionWrapper, DurationField, Avg
 from django.db.models.functions import ExtractWeek
 import datetime
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
-@user_passes_test(isGeko)
+def isGekoAdmin(user):
+    return user.groups.filter(name='Geko Admin').exists()
+
+def isCustomer(user):
+    return user.groups.filter(name='Customer').exists()
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwTotalizzatori(request):
     tplStats = {}
@@ -53,11 +59,25 @@ def vwTotalizzatori(request):
     nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
     nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
     
+    #Consegne
+    ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
+    ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'))
+    ordConNotInTimeWithNote = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'),note__isnull=False, note__testo__icontains='manca').distinct()
+    ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
+    ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
+    media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
 
 
     tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
     tplStats['noOre']=nOre 
     tplStats['noOrd']=ord.count()
+    tplStats['inTimeOrd']=ordConInTime.count() 
+    tplStats['outTimeOrd']=ordConNotInTime.count()
+    tplStats['outTimeNote']=ordConNotInTimeWithNote.count()
+    tplStats['ordInsRit']=ordInsRit.count()
+    tplStats['ordInsCon']=ordInsCon.count()
+    tplStats['delayAvg']=media_ritardo
+
 
     context = {
             "site": "Metodo",
@@ -69,7 +89,7 @@ def vwTotalizzatori(request):
 
     return render(request, "Reports/dashboard/uxTotalizzatori.html", context)
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwAree(request):
     tplStats = {}
@@ -132,92 +152,3 @@ def vwAree(request):
         }
 
     return render(request, "Reports/dashboard/uxAree.html", context)
-
-@user_passes_test(isGeko)
-@login_required
-def vwChart(request):
-    dtF = request.GET.get("dtFrom", datetime.datetime.today() - datetime.timedelta(days=30))
-    dtT = request.GET.get("dtTo", datetime.datetime.today())
-    
-    # Articoli per ogni area
-    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
-
-
-    # oggetti giornalieri
-    anaPrice = ( Anagrafica.objects.filter(articolo = OuterRef('articolo')).values('prezzo'))
-
-    ordList = Ordine.objects.filter(data_consegna__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
-    ordCons = Ordine.objects.filter(data_consegna__range = [dtF,dtT], \
-                                    anno=OuterRef('anno'), \
-                                    serie=OuterRef('serie'), \
-                                    rif_ordine=OuterRef('rif_ordine'), \
-                                    appendice=OuterRef('appendice')).values('data_consegna')
-
-    dataChart = (Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
-            .filter(rif_ordine__in = ordList)
-            .annotate(data_consegna=Subquery(ordCons))
-            .values("articolo")
-            .annotate(
-                location = Subquery(anag),
-                week = ExtractWeek('data_consegna'),
-                )
-            .values("location", "week")
-            .annotate(totale = Sum(Subquery(anaPrice) * F('qta')))
-            .values('location', 'week', 'totale')
-            
-    )
-
-    lenXAxis = {}
-    nyAxis = {}
-    data = []
-
-    for d in dataChart:
-        #popolo le assi x di tutte le aree
-        if d['location'] not in lenXAxis:
-            lenXAxis[d['location']] = []
-
-        if d['week']: 
-            lenXAxis[d['location']].append(d['week'])
-    
-    
-    #trovo l'asse x piu lungo
-    max = 0
-    maxKey = '' 
-    for key,val in lenXAxis.items():
-        if len(val) > max:
-            max = len(val)
-            maxKey = key
-
-    xAxis = lenXAxis[maxKey]
-        
-#popolo nyAxis con le liste giuste.
-    nyAxis['Other'] = []
-    for d in dataChart:
-        area = d['location']
-        if area == None:
-            area = 'Other'
-        if area not in nyAxis:
-            nyAxis[area] = [0 * len(xAxis) for x in xAxis]
-        
-    for d in dataChart:
-        area = d['location']
-        if area == None:
-            area = 'Other'
-        try:
-            idx = xAxis.index(d['week'])
-            nyAxis[area][idx] = d['totale']
-        except:
-            pass
-    
-
-    context = {
-            "site": "Metodo",
-            "app": "REPORTS",
-            "dateIn": request.GET.get("dateIn"),
-            "dateOut": request.GET.get("dateOut"),            
-            "dataChart":dataChart,
-            "xAxis":xAxis,
-            "nyAxis":nyAxis
-        }
-
-    return render(request, "Reports/dashboard/uxChart.html", context)

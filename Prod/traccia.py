@@ -35,7 +35,7 @@ def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
 
 
-@user_passes_test(isGeko)
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwListaQlta(request):
 
