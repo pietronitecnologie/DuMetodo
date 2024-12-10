@@ -22,7 +22,7 @@
         <td>{{area.locationN}}</td>
         <td>
           {% with hours=area.locationT|toHours %}
-          {{area.locationN|divide:hours}}
+          {{area.locationN|div:hours}}
           {% endwith %}
         </td>
       </tr>

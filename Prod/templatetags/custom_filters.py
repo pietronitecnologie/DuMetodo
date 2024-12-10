@@ -31,13 +31,29 @@ def toHours(td):
         return 0
     
 @register.filter
-def divide(value, arg):
+def div(value, arg):
     try:
         val = float(value) / float(arg)
         return '{:.2f}'.format( val )
     except (ValueError, ZeroDivisionError):
         return None
     
+@register.filter  
+def mul(value, arg):
+    try:
+        val = float(value) * float(arg)
+        return '{:.2f}'.format( val )
+    except (ValueError):
+        return None
+
+@register.filter
+def sub(value, arg):
+    try:
+        val = float(value) - float(arg)
+        return '{:.2f}'.format( val )
+    except (ValueError):
+        return None
+
 @register.filter
 def get(mapping, key):
     return mapping.get(key, [])

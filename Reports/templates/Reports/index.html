@@ -29,9 +29,10 @@
    </div>
   </form>
   <div class="container-fluid d-flex" id="reportsStats">
-
-    <div class="" hx-get="uxTotalizzatori?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
-    <div class="" hx-get="uxAree?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
+    <div class="row">
+      <div class="col" hx-get="uxTotalizzatori?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
+      <div class="col" hx-get="uxAree?dtFrom={{dtF}}&dtTo={{dtT}}" hx-trigger="load delay:1s"></div>
+    </div>
   </div>
 
 {% endblock %}

@@ -1,66 +1,99 @@
 {% load custom_filters %}
-
-<div class="card shadow m-2" style="width: 18rem;">
+<div class="row">
+  <div class="card shadow m-2" style="width: 18rem;">
     <div class="card-header">
-      <h6 class="card-title ps-2 ">Totalizzatori</h6>
+        <h6 class="card-title ps-2 ">Totalizzatori</h6>
+    </div>
+    <div class="card-body">
+        <ul class="list-group small">
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+          Workorders
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noWO }}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            WO Pianificati/Eseguiti
+            <span class="badge bg-primary me-1 p-1">{{tplStats.rWO|percentage}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Controlli Qualita
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noQlta}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Tracciature
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noTrcc}}</span>
+          </li>
+          {% if request.user|has_group:"Geko" %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Ore
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noOre}}</span>
+          </li>
+          {% endif %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Articoli
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Ordini
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Ordini Consegnati in Tempo
+            <span class="badge bg-success me-1 p-1">{{tplStats.inTimeOrd}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini consegnati nelle settimane successive a quella della consegna">
+            Ordini In Ritardo
+            <span class="badge bg-danger me-1 p-1">{{tplStats.outTimeOrd}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Ordini in Ritardo con Note di Mancanza Materiale
+            <span class="badge bg-secondary me-1 p-1">{{tplStats.outTimeNote}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
+            Ordini Inseriti in ritardo dal cliente e consegnati in ritardo.
+            <span class="badge bg-secondary me-1 p-1">{{tplStats.ordInsRit}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
+            Ordini Inseriti in ritardo dal cliente e consegnati in tempo.
+            <span class="badge bg-success me-1 p-1">{{tplStats.ordInsCon}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Ritardo medio
+            <span class="badge bg-primary me-1 p-1">{{tplStats.delayAvg}}</span>
+          </li>
+        </ul>
+    </div>
+  </div>
+
+
+  <div class="card shadow m-2" style="width: 18rem;">
+    <div class="card-header">
+      <h6 class="card-title ps-2 ">Anlisi Ritardi</h6>
     </div>
     <div class="card-body">
       <ul class="list-group small">
+        
         <li class="list-group-item d-flex justify-content-between align-items-center">
-        Workorders
-          <span class="badge bg-primary me-1 p-1">{{tplStats.noWO }}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          WO Pianificati/Eseguiti
-          <span class="badge bg-primary me-1 p-1">{{tplStats.rWO|percentage}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Controlli Qualita
-          <span class="badge bg-primary me-1 p-1">{{tplStats.noQlta}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Tracciature
-          <span class="badge bg-primary me-1 p-1">{{tplStats.noTrcc}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Numero Commesse
+          Numero Ordini
           <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
         </li>
-        {% if request.user|has_group:"Geko" %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Numero Ore
-          <span class="badge bg-primary me-1 p-1">{{tplStats.noOre}}</span>
+        
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini consegnati nelle settimane successive a quella della consegna.">
+          Ordini In Ritardo.
+          <span class="badge bg-danger me-1 p-1">{{tplStats.outTimeOrd|div:tplStats.noOrd|mul:100}}%</span>
         </li>
-        {% endif %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Numero Articoli
-          <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini bloccati a causa di mancanza materiale.">
+          Ordini in Ritardo con Note di Mancanza Materiale.
+          <span class="badge bg-secondary me-1 p-1">{{tplStats.outTimeNote|div:tplStats.noOrd|mul:100}}%</span>
         </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Ordini Consegnati in Tempo
-          <span class="badge bg-primary me-1 p-1">{{tplStats.inTimeOrd}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini consegnati nelle settimane successive a quella della consegna">
-          Ordini In Ritardo
-          <span class="badge bg-primary me-1 p-1">{{tplStats.outTimeOrd}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Ordini in Ritardo con Note di Mancanza Materiale
-          <span class="badge bg-primary me-1 p-1">{{tplStats.outTimeNote}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h.">
           Ordini Inseriti in ritardo dal cliente e consegnati in ritardo.
-          <span class="badge bg-primary me-1 p-1">{{tplStats.ordInsRit}}</span>
+          <span class="badge bg-secondary me-1 p-1">{{tplStats.ordInsRit|div:tplStats.noOrd|mul:100}}%</span>
         </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini inseriti la sera dal giorno prima della consegna < 24h">
-          Ordini Inseriti in ritardo dal cliente e consegnati in tempo.
-          <span class="badge bg-primary me-1 p-1">{{tplStats.ordInsCon}}</span>
-        </li>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          Ritardo medio
-          <span class="badge bg-primary me-1 p-1">{{tplStats.delayAvg}}</span>
+        <li class="list-group-item d-flex justify-content-between align-items-center" title="Ordini evasi in ritardo a per cause interne alla prduzione Geko.">
+          Numero Ordini in Ritardo dovuti a produzione
+          <span class="badge bg-warning me-1 p-1">{{tplStats.outTimeOrd|sub:tplStats.outTimeNote|sub:tplStats.ordInsRit}}</span>
         </li>
       </ul>
     </div>
   </div>
-  
+</div>
