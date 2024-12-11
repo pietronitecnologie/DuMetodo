@@ -9,7 +9,11 @@
 {% block contents %}
 
 <div class="container-fluid mt-2">
-    <form>
+    <form   
+    hx-post="/PRODUZIONE/vwAddInventario/"
+    hx-target="#list" 
+    hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+
     <div class="row">
         
         {% csrf_token %}
@@ -19,7 +23,7 @@
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="variante" name="variante" required>
+            <input type="text" class="form-control" id="variante" name="variante">
             <label for="variante" class="form-label ms-2">Variante</label>
         </div>
 
@@ -30,13 +34,7 @@
 
    </div>
 
-   <a class="btn btn-sm btn-primary" 
-   hx-post="/PRODUZIONE/vwAddInventario/"
-   hx-trigget="click"
-   hx-target="#list" 
-   hx-indicator="#console"
-   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-  >Inserisci</a>
+   <button class="btn btn-sm btn-primary" type="submit">Inserisci</button>
    </form>
    <div class="container-fluid" id="console"></div>
    <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
