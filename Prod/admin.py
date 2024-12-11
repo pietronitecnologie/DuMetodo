@@ -102,3 +102,9 @@ class ErroriAdmin(ImportExportModelAdmin):
 class InventarioAdmin(ImportExportModelAdmin):
     list_display = ["articolo","variante", 'qta','data']
     search_fields =  ["articolo","variante", 'qta','data']
+
+@admin.register(RichiesteMateriali)
+class RichiestaMaterialiAdmin(ImportExportModelAdmin):
+    list_display = ['data_richiesta',"codice","variante",'data_ricezione', 'numero_richieste', 'mail_inviata', 'materiale_ricevuto']
+    search_fields =  ["codice","variante", 'data_richiesta','data_ricezione', 'numero_richieste', 'mail_inviata', 'materiale_ricevuto']
+    list_editable = ( "codice","variante", 'mail_inviata', 'materiale_ricevuto',)

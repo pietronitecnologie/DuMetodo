@@ -1,0 +1,46 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-2">
+    <form>
+    <div class="row">
+        
+        {% csrf_token %}
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="codice" name="codice" required>
+            <label for="codice" class="form-label ms-2">Codice</label>
+        </div>
+
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="variante" name="variante" required>
+            <label for="variante" class="form-label ms-2">Variante</label>
+        </div>
+
+   </div>
+
+   <a class="btn btn-sm btn-primary" 
+   hx-post="/PRODUZIONE/vwRichiestaMateriale/"
+   hx-trigget="click"
+   hx-target="#list" 
+   hx-indicator="#console"
+   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+  >Inserisci Richiesta</a>
+   </form>
+
+   <div class="container-fluid" id="console"></div>
+   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1" hx-trigger='load, refresh from:body'></div>
+
+</div>
+
+{% endblock %}
+
+{% block script %}
+
+{% endblock %}

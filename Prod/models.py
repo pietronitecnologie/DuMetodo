@@ -120,7 +120,6 @@ class Configuration(models.Model):
     def get_absolute_url(self):
         return reverse("Configuration_detail", kwargs={"pk": self.pk})
 
-
 class Stored_Item(models.Model):
     codice = models.ForeignKey("Plan.Coding", verbose_name=_("Codice"), on_delete=models.DO_NOTHING, null=True, blank=True)
     linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.DO_NOTHING,  null=True, blank=True)
@@ -315,7 +314,6 @@ class Errori(models.Model):
     def get_absolute_url(self):
         return reverse("Errori_detail", kwargs={"pk": self.pk})
 
-
 class Inventario(models.Model):
     articolo =models.CharField(_("Articolo"), max_length=50)
     variante = models.CharField(_("Variante"), max_length=50, null=True, blank=True)
@@ -331,3 +329,23 @@ class Inventario(models.Model):
 
     def get_absolute_url(self):
         return reverse("Inventario_detail", kwargs={"pk": self.pk})
+
+class RichiesteMateriali(models.Model):
+
+    codice = models.CharField(_("Codice"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=50, null=True, blank=True)
+    data_richiesta = models.DateField(_("Data Richuesta"), auto_now=False, auto_now_add=False)
+    data_ricezione = models.DateField(_("Data Ricezione"), auto_now=False, auto_now_add=False, null=True, blank=True)
+    numero_richieste = models.IntegerField(_("Numero Richieste"), null=True, blank=True)
+    mail_inviata = models.BooleanField(_("Mail Inviata"))
+    materiale_ricevuto = models.BooleanField(_("Materiale Ricevuto"))
+
+    class Meta:
+        verbose_name = _("RichiesteMateriali")
+        verbose_name_plural = _("RichiesteMaterialis")
+
+    def __str__(self):
+        return f"{self.codice} - {self.data_richiesta}"
+
+    def get_absolute_url(self):
+        return reverse("RichiesteMateriali_detail", kwargs={"pk": self.pk})

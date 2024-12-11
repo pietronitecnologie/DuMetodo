@@ -1,0 +1,37 @@
+{% load custom_filters %}
+<div class="container-fluid mt-2">
+    <div class="row  border-2 border-secondary border-bottom">
+        <div class="col fw-bold">Codice</div>
+        <div class="col fw-bold">Variante</div>
+        <div class="col fw-bold">Data Richiesta</div>
+        <div class="col fw-bold">Numero Richieste</div>
+        <div class="col fw-bold">Comandi</div>
+    </div>
+    {% for d in dati %}
+    <div class="row border-1 border-secondary border-top">
+        <div class="col">{{d.codice}}</div>
+        <div class="col">{{d.variante}}</div>
+        <div class="col">{{d.data_richiesta}}</div>
+        <div class="col">{{d.numero_richieste}}</div>
+        <div class="col">
+            {% if d.mail_inviata %}
+                <span class="small">Email Inviata</span>
+            {% else %}
+                {% if request.user|has_group:"Geko Admin" %}
+                    <button type="button" class="btn btn-warning btn-sm m-1" 
+                    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}"
+                    hx-confirm="Vuoi davvero inviare l'email di richiesta materiale?"
+                    >Manda Mail</button>
+                {% endif %}
+            {% endif %}
+                {% if request.user|has_group:"Geko Admin" %}
+                    <button type="button" class="btn btn-danger btn-sm m-1" 
+                    hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
+                    hx-confirm="Hai veramente ricevuto il materiale?"
+                    >Ricevi Materiale</button>
+                {% endif %}
+
+        </div>
+    </div>
+    {% endfor %}
+</div>

@@ -8,7 +8,7 @@
 
 {% block contents %}
 
-<div class="container-fluid">
+<div class="container-fluid mt-2">
     <form>
     <div class="row">
         
@@ -39,7 +39,7 @@
   >Inserisci</a>
    </form>
    <div class="container-fluid" id="console"></div>
-   <div class="container-fluid" id="list"></div>
+   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
 
 </div>
 

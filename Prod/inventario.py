@@ -30,7 +30,7 @@ def vwInventario(request):
         qta = request.POST.get('qta', False)
         data = datetime.datetime.now()
 
-        dati = [articolo, variante, qta, data]
+        dati = Inventario.objects.all().order_by('-data')
 
         context = {
         'site': 'METODO',
@@ -39,16 +39,21 @@ def vwInventario(request):
         'dati': dati,
         }
 
-        return render(request, template_name='Inventario/uixLista.html', context=context)
+        return render(request, template_name='Inventario/uixListaInventario.html', context=context)
 
+    dati = Inventario.objects.all().order_by('-data')
 
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Inventario',
+        'dati': dati,
     }
 
-    return render(request, template_name='Inventario/tplInventario.html', context=context)
+    if request.GET.get('uixList', False):
+        return render(request, template_name='Inventario/uixListaInventario.html', context=context)
+    else:
+        return render(request, template_name='Inventario/tplInventario.html', context=context)
 
 @user_passes_test(lambda u: isGeko(u))
 @login_required
@@ -73,3 +78,83 @@ def vwAddInventario(request):
 
     return render(request, template_name='Inventario/uixLista.html', context=context)
 
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwRichiestaMateriale(request):
+    
+    if request.POST:
+        codice = request.POST.get('codice', False)
+        variante = request.POST.get('variante', False)
+        data = datetime.datetime.now()
+        try:
+            itm = RichiesteMateriali.objects.get(codice=codice, variante=variante, materiale_ricevuto=False)
+            itm.mail_inviata = False
+            if itm.numero_richieste:
+                itm.numero_richieste = itm.numero_richieste + 1
+            else:
+                itm.numero_richieste
+            itm.save()
+        except:
+            itm = RichiesteMateriali(codice = codice, variante= variante, data_richiesta = data, mail_inviata=False, materiale_ricevuto = False, numero_richieste=1)
+            itm.save()
+
+        dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False)
+        
+        context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Richiesta Materiale',
+        'dati': dati,
+        }
+
+        return render(request, template_name='Inventario/uixListaMateriale.html', context=context)
+
+
+    ricezione  = request.GET.get('ricezione', False)
+    mail = request.GET.get('mail', False)
+
+    if ricezione:
+        id = request.GET.get('id', False)
+        if id:
+            itm = RichiesteMateriali.objects.get(id=id)
+            itm.materiale_ricevuto = True
+            itm.save()
+            response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
+            response.write("Ricevuto")
+            return response
+        else:
+            print('No ID') 
+
+    if mail:
+        metodoMail = Configuration.objects.get(chiave="EMAIL_METODO_ADDRESS").valore
+        gekoMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_GEKO").valore
+        dmgMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG").valore
+        id = request.GET.get('id', False)
+        if id:
+            itm = RichiesteMateriali.objects.get(id=id)
+
+            subject = f"Richiesta Materiale Mancante - {itm.codice} {itm.variante}"
+            testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+            sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
+
+            itm.mail_inviata = True
+            itm.save()
+            response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
+            response.write("Mail inviata")
+        return response
+    else:
+        print('No ID') 
+
+
+    dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False)
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle':'Richiesta Materiale',
+        'dati': dati,
+    }
+    if request.GET.get('uixList', False):
+        return render(request, template_name='Inventario/uixListaMateriale.html', context=context)
+    else:
+        return render(request, template_name='Inventario/tplRichiestaMateriali.html', context=context)

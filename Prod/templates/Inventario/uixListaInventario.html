@@ -1,14 +1,16 @@
-<div class="row">
+<div class="container-fluid mt-2">
+<div class="row fw-bold border-2 border-secondary border-bottom">
     <div class="col">Articolo</div>
     <div class="col">Variante</div>
     <div class="col">Quantità</div>
     <div class="col">Data</div>
 </div>
 {% for d in dati %}
-<div class="row">
+<div class="row border-1 border-secondary border-top">
     <div class="col">{{d.articolo}}</div>
     <div class="col">{{d.variante}}</div>
     <div class="col">{{d.qta}}</div>
     <div class="col">{{d.data}}</div>
 </div>
 {% endfor %}
+</div>
