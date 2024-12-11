@@ -18,16 +18,20 @@
                 <span class="small">Email Inviata</span>
             {% else %}
                 {% if request.user|has_group:"Geko Admin" %}
-                    <button type="button" class="btn btn-warning btn-sm m-1" 
+                    <button id="btnMail-{{d.id}}" type="button" class="btn btn-warning btn-sm m-1" 
                     hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}"
                     hx-confirm="Vuoi davvero inviare l'email di richiesta materiale?"
+                    hx-target="#btnMail-{{d.id}}"
+                    hx-swap="outerHTML"
                     >Manda Mail</button>
                 {% endif %}
             {% endif %}
                 {% if request.user|has_group:"Geko Admin" %}
-                    <button type="button" class="btn btn-danger btn-sm m-1" 
+                    <button id="btnRic-{{d.id}}" type="button" class="btn btn-danger btn-sm m-1" 
                     hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
                     hx-confirm="Hai veramente ricevuto il materiale?"
+                    hx-target="#btnRic-{{d.id}}"
+                    hx-swap="outerHTML"
                     >Ricevi Materiale</button>
                 {% endif %}
 

@@ -119,7 +119,7 @@ def vwRichiestaMateriale(request):
             itm = RichiesteMateriali.objects.get(id=id)
             itm.materiale_ricevuto = True
             itm.save()
-            response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
+            response = HttpResponse(headers={"HX-Refresh": "false"}) #refresh page on response
             response.write("Ricevuto")
             return response
         else:
@@ -139,7 +139,7 @@ def vwRichiestaMateriale(request):
 
             itm.mail_inviata = True
             itm.save()
-            response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
+            response = HttpResponse(headers={"HX-Refresh": "false"}) #refresh page on response
             response.write("Mail inviata")
         return response
     else:
