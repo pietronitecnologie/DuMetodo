@@ -85,20 +85,26 @@ def vwRichiestaMateriale(request):
     if request.POST:
         codice = request.POST.get('codice', False)
         variante = request.POST.get('variante', False)
+        reparto_code = request.POST.get('reparto',False)
         data = datetime.datetime.now()
         try:
-            itm = RichiesteMateriali.objects.get(codice=codice, variante=variante, materiale_ricevuto=False)
-            itm.mail_inviata = False
+            reparto =Location.objects.get(path__code = reparto_code)
+            itm = RichiesteMateriali.objects.get(codice=codice, variante=variante, materiale_ricevuto=False, reparto=reparto)
+            itm.mail_inviata_1 = False
+            itm.mail_inviata_2 = False
+            itm.mail_inviata_3 = False
             if itm.numero_richieste:
                 itm.numero_richieste = itm.numero_richieste + 1
             else:
                 itm.numero_richieste
             itm.save()
         except:
-            itm = RichiesteMateriali(codice = codice, variante= variante, data_richiesta = data, mail_inviata=False, materiale_ricevuto = False, numero_richieste=1)
+            reparto =Location.objects.get(path__code = reparto_code)
+            itm = RichiesteMateriali(codice = codice, variante= variante, data_richiesta = data, mail_inviata_1=False, mail_inviata_2=False, mail_inviata_3=False, materiale_ricevuto = False, numero_richieste=1, reparto=reparto)
             itm.save()
 
-        dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False)
+
+        dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto=reparto).order_by("-id")
         
         context = {
         'site': 'METODO',
@@ -130,23 +136,41 @@ def vwRichiestaMateriale(request):
         gekoMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_GEKO").valore
         dmgMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG").valore
         id = request.GET.get('id', False)
-        if id:
+        type = request.GET.get('type', False)
+
+        if id and type:
             itm = RichiesteMateriali.objects.get(id=id)
 
-            subject = f"Richiesta Materiale Mancante - {itm.codice} {itm.variante}"
-            testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
-            sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
+            if type == "Mancante":
+                subject = f"Richiesta Materiale Mancante - {itm.codice} {itm.variante}"
+                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
+                itm.mail_inviata_1 = True
+                itm.save()
 
-            itm.mail_inviata = True
-            itm.save()
-            response = HttpResponse(headers={"HX-Refresh": "false"}) #refresh page on response
-            response.write("Mail inviata")
+            if type == "Urgente":
+                subject = f"Richiesta Materiale Urgente - {itm.codice} {itm.variante}"
+                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
+                itm.mail_inviata_2 = True
+                itm.save()
+
+            if type == "Sollecito":
+                subject = f"Sollecito di richiesta Materiale - {itm.codice} {itm.variante}"
+                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
+                itm.mail_inviata_3 = True
+                itm.save()
+
+        response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
+        response.write("Mail inviata")
         return response
     else:
         print('No ID') 
 
-
-    dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False)
+    page = request.GET.get('page',"GK01-PLS")
+    reparto =Location.objects.get(path__code = page)
+    dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto = reparto).order_by("-id")
 
     context = {
         'site': 'METODO',
@@ -157,4 +181,7 @@ def vwRichiestaMateriale(request):
     if request.GET.get('uixList', False):
         return render(request, template_name='Inventario/uixListaMateriale.html', context=context)
     else:
-        return render(request, template_name='Inventario/tplRichiestaMateriali.html', context=context)
+        if page == "GK01-PLS": 
+            return render(request, template_name='Inventario/tplRichiestaMaterialiPls.html', context=context)
+        else:
+            return render(request, template_name='Inventario/tplRichiestaMaterialiElett.html', context=context)

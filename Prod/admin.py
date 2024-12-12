@@ -105,6 +105,7 @@ class InventarioAdmin(ImportExportModelAdmin):
 
 @admin.register(RichiesteMateriali)
 class RichiestaMaterialiAdmin(ImportExportModelAdmin):
-    list_display = ['data_richiesta',"codice","variante",'data_ricezione', 'numero_richieste', 'mail_inviata', 'materiale_ricevuto']
-    search_fields =  ["codice","variante", 'data_richiesta','data_ricezione', 'numero_richieste', 'mail_inviata', 'materiale_ricevuto']
-    list_editable = ( "codice","variante", 'mail_inviata', 'materiale_ricevuto',)
+    list_display = ['data_richiesta',"codice","variante",'data_ricezione', 'numero_richieste', 'mail_inviata_1', 'mail_inviata_2', 'mail_inviata_3', 'materiale_ricevuto', 'reparto']
+    search_fields =  ["codice","variante", 'data_richiesta','data_ricezione']
+    list_editable = ( "codice","variante", 'mail_inviata_1', 'mail_inviata_2', 'mail_inviata_3', 'materiale_ricevuto','reparto')
+

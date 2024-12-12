@@ -23,6 +23,10 @@
             <label for="variante" class="form-label ms-2">Variante</label>
         </div>
 
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="reparto" name="reparto" value="GK01-ETT" readonly required>
+            <label for="variante" class="form-label ms-2">Reparto</label>
+        </div>
    </div>
 
     <button class="btn btn-sm btn-primary" type="submit"
@@ -30,7 +34,7 @@
    </form>
 
    <div class="container-fluid" id="console"></div>
-   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1" hx-trigger='load, refresh from:body'></div>
+   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1&page=GK01-ETT" hx-trigger='load, refresh from:body'></div>
 
 </div>
 

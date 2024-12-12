@@ -337,8 +337,11 @@ class RichiesteMateriali(models.Model):
     data_richiesta = models.DateField(_("Data Richuesta"), auto_now=False, auto_now_add=False)
     data_ricezione = models.DateField(_("Data Ricezione"), auto_now=False, auto_now_add=False, null=True, blank=True)
     numero_richieste = models.IntegerField(_("Numero Richieste"), null=True, blank=True)
-    mail_inviata = models.BooleanField(_("Mail Inviata"))
+    mail_inviata_1 = models.BooleanField(_("Mail Inviata 1"))
+    mail_inviata_2 = models.BooleanField(_("Mail Inviata 2"))
+    mail_inviata_3 = models.BooleanField(_("Mail Inviata 3"))
     materiale_ricevuto = models.BooleanField(_("Materiale Ricevuto"))
+    reparto = models.ForeignKey("Plan.Location", verbose_name=_("Reparto"), on_delete=models.DO_NOTHING)
 
     class Meta:
         verbose_name = _("RichiesteMateriali")
@@ -349,3 +352,4 @@ class RichiesteMateriali(models.Model):
 
     def get_absolute_url(self):
         return reverse("RichiesteMateriali_detail", kwargs={"pk": self.pk})
+

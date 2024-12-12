@@ -1,31 +1,72 @@
 {% load custom_filters %}
 <div class="container-fluid mt-2">
-    <div class="row  border-2 border-secondary border-bottom">
-        <div class="col fw-bold">Codice</div>
-        <div class="col fw-bold">Variante</div>
-        <div class="col fw-bold">Data Richiesta</div>
-        <div class="col fw-bold">Numero Richieste</div>
-        <div class="col fw-bold">Comandi</div>
-    </div>
-    {% for d in dati %}
-    <div class="row border-1 border-secondary border-top">
-        <div class="col">{{d.codice}}</div>
-        <div class="col">{{d.variante}}</div>
-        <div class="col">{{d.data_richiesta}}</div>
-        <div class="col">{{d.numero_richieste}}</div>
-        <div class="col">
-            {% if d.mail_inviata %}
-                <span class="small">Email Inviata</span>
-            {% else %}
+    <table id="filterTable" class="table table-striped mt-2">
+        <tr class="">
+            <th class="fw-bold">Codice</th>
+            <th class="fw-bold">Variante</th>
+            <th class="fw-bold">Data Richiesta</th>
+            <th class="fw-bold">Numero Richieste</th>
+            <th class="fw-bold">Comunicazioni</th>
+            <th class="fw-bold">Comandi</th>
+        </tr>
+        <tr class="">
+            <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
+            <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
+            <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
+            <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
+            <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
+        </tr>
+        {% for d in dati %}
+        <tr class="">
+            <td class="">{{d.codice}}</td>
+            <td class="">{{d.variante}}</td>
+            <td class="">{{d.data_richiesta}}</td>
+            <td class="">{{d.numero_richieste}}</td>
+            <td class=" small">
+                {% if d.mail_inviata_1%}<span class="text-success">Mancante</span>{% endif %}
+                {% if d.mail_inviata_2%}<span class="text-warning">Urgente</span>{% endif %}
+                {% if d.mail_inviata_3%}<span class="text-danger">Sollecito</span>{% endif %}
+            </td>
+            <td class="">
                 {% if request.user|has_group:"Geko Admin" %}
+                    <!-- Manda Mail Button to open modal -->
                     <button id="btnMail-{{d.id}}" type="button" class="btn btn-warning btn-sm m-1" 
-                    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}"
-                    hx-confirm="Vuoi davvero inviare l'email di richiesta materiale?"
-                    hx-target="#btnMail-{{d.id}}"
-                    hx-swap="outerHTML"
-                    >Manda Mail</button>
+                    data-bs-toggle="modal" data-bs-target="#modalMail-{{d.id}}">
+                    Manda Mail
+                    </button>
+                    
+                    <!-- Modal Structure -->
+                    <div class="modal fade" id="modalMail-{{d.id}}" tabindex="-1" aria-labelledby="modalMailLabel-{{d.id}}" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="modalMailLabel-{{d.id}}">Invia Email</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>Seleziona il tipo di email da inviare:</p>
+                                    <div class="d-flex justify-content-around">
+                                        <button class="btn btn-primary" 
+                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Mancante" 
+                                            hx-target="#modalMail-{{d.id}}" 
+                                            hx-confirm="Vuoi veramente mandare la Mail?"
+                                            hx-swap="none">Mancante</button>
+                                        <button class="btn btn-success" 
+                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Urgente" 
+                                            hx-target="#modalMail-{{d.id}}" 
+                                            hx-confirm="Vuoi veramente mandare la Mail?"
+                                            hx-swap="none">Urgente</button>
+                                        <button class="btn btn-warning" 
+                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Sollecito"
+                                            hx-confirm="Vuoi veramente mandare la Mail?"
+                                            hx-target="#modalMail-{{d.id}}" 
+                                            hx-swap="none">Sollecito</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 {% endif %}
-            {% endif %}
                 {% if request.user|has_group:"Geko Admin" %}
                     <button id="btnRic-{{d.id}}" type="button" class="btn btn-danger btn-sm m-1" 
                     hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
@@ -34,8 +75,32 @@
                     hx-swap="outerHTML"
                     >Ricevi Materiale</button>
                 {% endif %}
-
-        </div>
-    </div>
-    {% endfor %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
 </div>
+
+<script>
+    function table_filter(id) {
+        // Declare variables
+        var input, filter, table, tr, td, i, txtValue;
+        input = document.getElementById("filterInput_"+id.toString());
+        filter = input.value.toUpperCase();
+        table = document.getElementById("filterTable");
+        tr = table.getElementsByTagName("tr");
+      
+        // Loop through all table rows, and hide those who don't match the search query
+        for (i = 0; i < tr.length; i++) {
+          td = tr[i].getElementsByTagName("td")[id];
+          if (td) {
+            txtValue = td.textContent || td.innerText;
+            if (txtValue.toUpperCase().indexOf(filter) > -1) {
+              tr[i].style.display = "";
+            } else {
+              tr[i].style.display = "none";
+            }
+          }
+        }
+      }
+</script>
