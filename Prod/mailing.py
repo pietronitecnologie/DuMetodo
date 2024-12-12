@@ -34,7 +34,7 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment
     msg['To'] = recipient_email
     msg['Subject'] = subject
     msg.add_header('reply-to', reply_to_email)
-    msg.attach(MIMEText(message, 'plain'))
+    msg.attach(MIMEText(message, 'html'))
 
     # Attach a file, if provided
     if attachment_path:

@@ -9,7 +9,7 @@
 {% block contents %}
 
 <div class="container-fluid mt-2">
-    <form>
+    <form id="formRichiesta" hx-post="/PRODUZIONE/vwRichiestaMateriale/" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-target="#list">
     <div class="row">
         
         {% csrf_token %}
@@ -19,7 +19,7 @@
         </div>
 
         <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="variante" name="variante" required>
+            <input type="text" class="form-control" id="variante" name="variante">
             <label for="variante" class="form-label ms-2">Variante</label>
         </div>
 
@@ -29,17 +29,12 @@
         </div>
    </div>
 
-   <a class="btn btn-sm btn-primary" 
-   hx-post="/PRODUZIONE/vwRichiestaMateriale/"
-   hx-trigget="click"
-   hx-target="#list" 
-   hx-indicator="#console"
-   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-  >Inserisci Richiesta</a>
+   <button class="btn btn-sm btn-primary" type="submit"
+   >Inserisci Richiesta</button>
    </form>
 
    <div class="container-fluid" id="console"></div>
-   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1&page=GK01-PLS"" hx-trigger='load, refresh from:body'></div>
+   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1&page=GK01-PLS" hx-trigger='load, refresh from:body'></div>
 
 </div>
 
