@@ -21,7 +21,9 @@
             <td class="">{{d.codice}}</td>
             <td class="">{{d.variante}}</td>
             <td class="">{{d.data_richiesta}}</td>
-            <td class="">{{d.numero_richieste}}</td>
+            <td class="">{{d.numero_richieste}} - 
+                {% if d.materiale_urgente%} <span class="text-danger fw-bold">Urgente</span> {% endif %}
+            </td>
             <td class=" small">
                 {% if d.mail_inviata_1%}<span class="text-success">Mancante</span>{% endif %}
                 {% if d.mail_inviata_2%}<span class="text-warning">Urgente</span>{% endif %}
