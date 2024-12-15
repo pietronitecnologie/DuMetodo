@@ -342,7 +342,8 @@ class RichiesteMateriali(models.Model):
     mail_inviata_3 = models.BooleanField(_("Mail Inviata 3"))
     materiale_ricevuto = models.BooleanField(_("Materiale Ricevuto"))
     reparto = models.ForeignKey("Plan.Location", verbose_name=_("Reparto"), on_delete=models.DO_NOTHING)
-
+    materiale_urgente = models.BooleanField(_("Materiale Urgente"))
+    
     class Meta:
         verbose_name = _("RichiesteMateriali")
         verbose_name_plural = _("RichiesteMaterialis")

@@ -89,18 +89,27 @@ def vwRichiestaMateriale(request):
         data = datetime.datetime.now()
         try:
             reparto =Location.objects.get(path__code = reparto_code)
+            urgente = request.POST.get('urgente', 'off')
             itm = RichiesteMateriali.objects.get(codice=codice, variante=variante, materiale_ricevuto=False, reparto=reparto)
             itm.mail_inviata_1 = False
             itm.mail_inviata_2 = False
             itm.mail_inviata_3 = False
+            if urgente == 'on':
+                itm.materiale_urgente = True
+
             if itm.numero_richieste:
                 itm.numero_richieste = itm.numero_richieste + 1
             else:
                 itm.numero_richieste
             itm.save()
         except:
+            urgente = request.POST.get('urgente', 'off')
+            if urgente == 'on':
+                bUrgente =  True
+            else:
+                bUrgente = False
             reparto =Location.objects.get(path__code = reparto_code)
-            itm = RichiesteMateriali(codice = codice, variante= variante, data_richiesta = data, mail_inviata_1=False, mail_inviata_2=False, mail_inviata_3=False, materiale_ricevuto = False, numero_richieste=1, reparto=reparto)
+            itm = RichiesteMateriali(codice = codice, variante= variante, data_richiesta = data, mail_inviata_1=False, mail_inviata_2=False, mail_inviata_3=False, materiale_ricevuto = False, numero_richieste=1, reparto=reparto, materiale_urgente=bUrgente)
             itm.save()
 
 
@@ -142,22 +151,22 @@ def vwRichiestaMateriale(request):
             itm = RichiesteMateriali.objects.get(id=id)
 
             if type == "Mancante":
-                subject = f"Richiesta Materiale Mancante - {itm.codice} {itm.variante}"
-                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                subject = f"Richiesta Materiale - {itm.codice} {itm.variante}"
+                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}. \n Materiale in esaurimento. \n"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_1 = True
                 itm.save()
 
             if type == "Urgente":
                 subject = f"Richiesta Materiale Urgente - {itm.codice} {itm.variante}"
-                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}. \n Materiale Urgente per commessa. \n"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_2 = True
                 itm.save()
 
             if type == "Sollecito":
                 subject = f"Sollecito di richiesta Materiale - {itm.codice} {itm.variante}"
-                testo =  f"L'articolo {itm.codice} {itm.variante} risulta in esaurimento. Si prega di ..."
+                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}.\n Sollecito Materiale. \n"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_3 = True
                 itm.save()
