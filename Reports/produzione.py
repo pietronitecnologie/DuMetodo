@@ -185,6 +185,7 @@ def vwPianificazione(request):
             weeks.append(w)
             isocal[w] = dt.isocalendar()
     
+    thisWeek = str(datetime.date.today().isocalendar()[1])
 
     if showWeek:
         linee = []
@@ -304,6 +305,7 @@ def vwPianificazione(request):
         'dtT': dtsTo.strftime("%Y-%m-%d"),
         'startDay': startDay,
         'stopDay': stopDay,
+        'thisWeek': thisWeek,
         'weeks': weeks,
         'showWeek': showWeek,
         'showTotal': showTotal,

@@ -12,10 +12,26 @@
     <div class="row">
         <div class="col">
             {% for week in weeks%}
-            <a class='btn btn-sm btn-success ml-2 mt-2' 
-                hx-trigger='click' 
-                hx-get="/REPORTS/produzione/pianificazione?showWeek={{week}}"
-                hx-target="#ShowMenu">Settimana {{week}}</a>
+                {% if week|toInt == thisWeek|toInt %}
+                    <a class='btn btn-sm btn-success ml-2 mt-2'
+                    hx-trigger='click' 
+                    hx-get="/REPORTS/produzione/pianificazione?showWeek={{week}}"
+                    hx-target="#ShowMenu">Settimana {{week}}</a>
+                {% endif %}
+                
+                {% if week|toInt < thisWeek|toInt%}
+                    <a class='btn btn-sm btn-secondary ml-2 mt-2'
+                    hx-trigger='click' 
+                    hx-get="/REPORTS/produzione/pianificazione?showWeek={{week}}"
+                    hx-target="#ShowMenu">Settimana {{week}}</a>
+                {% endif %}
+
+                {% if week|toInt > thisWeek|toInt %}
+                    <a class='btn btn-sm btn-primary ml-2 mt-2'
+                    hx-trigger='click' 
+                    hx-get="/REPORTS/produzione/pianificazione?showWeek={{week}}"
+                    hx-target="#ShowMenu">Settimana {{week}}</a>
+                {% endif %}
             {% endfor %}
         </div>
     </div>

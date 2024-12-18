@@ -62,3 +62,7 @@ def get(mapping, key):
 @register.filter
 def lstrip(value):
     return value.strip('0')
+
+@register.filter()
+def toInt(value):
+    return int(value)
