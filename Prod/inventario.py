@@ -41,6 +41,57 @@ def vwInventario(request):
 
         return render(request, template_name='Inventario/uixListaInventario.html', context=context)
 
+     #DOWNLOAD REPORT
+    if request.GET.get("export"):
+        export = request.GET.get("export")
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=Inventario.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        if export == '1':
+            articoli = Inventario.objects.values('articolo', 'variante').annotate(tot=Sum('qta'))
+        else:
+            articoli = Inventario.objects.values('articolo','variante', 'qta', 'data')
+
+        row = 1
+        ws.write(0,0,"Articolo")
+        ws.write(0,1,"Variante")
+        ws.write(0,2,"Quantita")
+        if export =="2":
+            ws.write(0,3,"Data")
+
+        for instance in articoli:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            try:
+                ws.write(row,0,instance['articolo'])
+            except:
+                pass
+            try:
+                ws.write(row,1,instance['variante'])
+            except:
+                pass
+            try:
+                if export == '1':
+                    ws.write(row,2,instance['tot'])
+                else:
+                    ws.write(row,2,instance['qta'])
+            except:
+                pass
+            if export =="2":
+                try:
+                    ws.write(row,3,instance['data'],format2)
+                except:
+                    pass
+                
+            row = row +1
+
+        
+        wb.close()
+        return response
+
     dati = Inventario.objects.all().order_by('-data')
 
     context = {

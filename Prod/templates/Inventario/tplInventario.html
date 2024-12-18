@@ -32,11 +32,13 @@
             <label for="qta" class="form-label ms-2">Quantitá</label>
         </div>
 
+        
    </div>
-
    <button class="btn btn-sm btn-primary" type="submit">Inserisci</button>
    </form>
    <div class="container-fluid" id="console"></div>
+   <a class='btn btn-sm btn-success ml-2 mt-2 mb-2' href="{% url 'Inventario' %}?export=1">Esporta Somma</a>
+   <a class='btn btn-sm btn-success ml-2 mt-2 mb-2' href="{% url 'Inventario' %}?export=2">Esporta</a>
    <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
 
 </div>
