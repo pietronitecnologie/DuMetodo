@@ -94,12 +94,12 @@ def reportTotalizzatori(workbook, dF, dT, export):
     stats = getTotalizzatori(dtF=dF, dtT=dT)
 
     n = 10
-    worksheet.write(f'A{n}','Ordini di Lavoro',fDati)
-    worksheet.write_number(f'E{n}',float(stats['noWO']),fNumeri)
-    n += 1
-    worksheet.write(f'A{n}','OdL Eseguiti/Pianificati',fDati)
-    worksheet.write_number(f'E{n}',float(stats['rWO']),fNumeri)
-    n += 1
+    #worksheet.write(f'A{n}','Ordini di Lavoro',fDati)
+    #worksheet.write_number(f'E{n}',float(stats['noWO']),fNumeri)
+    #n += 1
+    #worksheet.write(f'A{n}','OdL Eseguiti/Pianificati',fDati)
+    #worksheet.write_number(f'E{n}',float(stats['rWO']),fNumeri)
+    #n += 1
     worksheet.write(f'A{n}','Controlli Qualita',fDati)
     worksheet.write_number(f'E{n}',float(stats['noQlta']),fNumeri)
     n += 1
