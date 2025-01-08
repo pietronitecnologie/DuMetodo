@@ -366,7 +366,7 @@ def SAPImport(request):
                 obj.activity=dbframe.Activity
                 obj.text=dbframe._7
                 obj.location=dbframe._8
-                obj.description=dbframe._19
+                obj.description=dbframe._18
                 obj.workcenter=dbframe._3
                 obj.system=dbframe._10
                 obj.notification=dbframe.Notification
@@ -381,7 +381,7 @@ def SAPImport(request):
                                         activity=dbframe.Activity, 
                                         text=dbframe._7,
                                         location=dbframe._8,
-                                        description=dbframe._19, 
+                                        description=dbframe._18, 
                                         workcenter=dbframe._3, 
                                         system=dbframe._10,
                                         notification=dbframe.Notification, 

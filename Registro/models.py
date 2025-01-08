@@ -20,7 +20,7 @@ TIPO_PRESTAZIONE = [
 
 LIST_ACTTYPE = [
         ('MI0001', "Manutenzione Interna"),
-        ("ME0001", "Manutenzione Esterna"),
+        ("MEX001", "Manutenzione Esterna"),
     ]
 
 class qualifiche(models.Model):
@@ -186,7 +186,7 @@ class registrazioni(models.Model):
                     "Pers": "",
                     "Plnt": "",
                     "PostingDate": self.data_registrazione.date().strftime("%d.%m.%Y"), 
-                    "ActType": self.operatore.ditta.actType, 
+                    "ActType": getActType(self.tipo_prestazione), # self.operatore.ditta.actType, 
                     "WorkCenter": self.operatore.ditta.codiceSAP,
                     "Rem": self.lavoro_concluso,
                     "Alnd": "",
@@ -209,7 +209,7 @@ class registrazioni(models.Model):
                     "Pers. No.": "",
                     "Plnt": "",
                     "PostingDate": self.data_registrazione.date().strftime("%d.%m.%Y"), 
-                    "ActType": self.operatore.ditta.actType, 
+                    "ActType": getActType(self.tipo_prestazione), # self.operatore.ditta.actType, 
                     "WorkCenter": self.operatore.ditta.codiceSAP,
                     "Rem. Work": "",
                     "Alnd": "",
@@ -222,3 +222,9 @@ class registrazioni(models.Model):
                     "Reper": self.ore_reperibili
                     }
     
+
+def getActType(tipo_prestazione):
+    if tipo_prestazione == 'EC':
+        return "MEX001"
+    else:
+        return "MEX002"
