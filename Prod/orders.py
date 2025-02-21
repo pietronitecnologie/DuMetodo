@@ -61,7 +61,7 @@ def vwListaOrdini(request):
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
 
-        print(multistati)
+        
         ordini = Ordine.objects
 
         if multistati == 'lavorazione':
@@ -69,6 +69,8 @@ def vwListaOrdini(request):
 
         if stato and not multistati:
             ordini = ordini.filter(stato = stato)
+        else:
+            ordini = ordini.filter(~Q(stato="ANN"))
         
         if urgenza: 
             ordini = ordini.filter(urgenza = urgenza)
@@ -131,11 +133,11 @@ def vwListaArticoli(request):
     stato = request.GET.get('stato', False)
 
     if stato == "notCon":
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).values_list("rif_ordine", flat=True)
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
     elif stato == 'con':
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).values_list("rif_ordine", flat=True)
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
     else:
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).values_list("rif_ordine", flat=True)
+        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
 
     linee = Linea.objects
     if stato == "notCon":
