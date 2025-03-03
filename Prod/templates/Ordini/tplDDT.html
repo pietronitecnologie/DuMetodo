@@ -20,7 +20,11 @@
                         <th>Variante</th>
                         <th>Qta</th>
                         <th>Appendice</th>
-                        <th>Genera</th>
+                        <th>Genera 
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="checkAll" value="1" id="selectAll" checked>
+                            </div>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -54,11 +58,25 @@
 </body>
 </html>
 
-
+<script>
+    $('#selectAll').click(function(event) {   
+        if(this.checked) {
+            // Iterate each checkbox
+            $(':checkbox').each(function() {
+                this.checked = true;                        
+            });
+        } else {
+            $(':checkbox').each(function() {
+                this.checked = false;                       
+            });
+        }
+    });
+</script>
 
 {% endblock  %}
 
 {% block script %}
+
 
 {% endblock  %}
   
