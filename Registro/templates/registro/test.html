@@ -1,0 +1,105 @@
+{% extends "registro/base.html" %}
+{% load render_table from django_tables2 %}
+{% load bootstrap5 %}
+
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+
+{% block content %}
+PAGINA DI TEST
+<div class="container-fluid">
+<form method="post" enctype="multipart/form-data" class="">
+    {% csrf_token %}
+
+    <div class="m-2 border border-dark rounded p-2 row">
+        <div class="col">
+                <table class="table table-striped small table-sm">
+                <tr><td>{{ form.workorder_ref.label }}</td><td> {{ form.workorder_ref }}  <small>Inserire: <b>workorder/opeartion</b></small></td></tr>
+                <tr><td>{{ form.confirmation_ref.label }}</td><td> {{ form.confirmation_ref }}</td></tr>
+                <tr><td>{{ form.tipo_prestazione.label }}</td><td> {{ form.tipo_prestazione }}</td></tr>
+                <tr><td>{{ form.data_inizio.label }}</td><td> {{ form.data_inizio }}</td></tr>
+                <tr><td>{{ form.data_fine.label }}</td><td> {{ form.data_fine }}</td></tr>
+                <tr><td>{{ form.data_registrazione.label }}</td><td> {{ form.data_registrazione }}</td></tr>
+                <tr><td>{{ form.lavoro_concluso.label }}</td><td> {{ form.lavoro_concluso }}</td></tr>
+                </table>
+            </div>
+            <div class="col">
+                <table class="table table-striped small table-sm">
+                    <tr><td class="tdSpace">Activity</td><td id="id_order_activity"></td></tr>
+                    <tr><td class="tdSpace">Testo</td><td id="id_order_text"></td></tr>
+                    <tr><td class="tdSpace">Location</td><td id="id_order_location"></td></tr>
+                    <tr><td class="tdSpace">Descrizione</td><td id="id_order_description"></td></tr>
+                    <tr><td class="tdSpace">WorkCenter</td><td id="id_order_workcenter"></td></tr>
+                    <tr><td class="tdSpace">Notification</td><td id="id_order_notification"></td></tr>
+                    <tr><td class="tdSpace">Priority</td><td id="id_order_priority"></td></tr>
+                </table>        
+            </div>
+    </div>
+</div>
+{%if error %}
+<div class="container-fluid ">
+    <div class="border rounded p-2 m-2 bg-danger text-white" >
+        {{error}}
+    </div>
+</div>
+{% endif %}
+<div class="container-fluid ">
+    <div class="border border-dark rounded p-2 m-2" >
+        <table class="table table-striped small table-sm" >
+            <tr><td>{{ form.operatore.label }}</td><td> {{ form.operatore }}</td></tr>
+            <tr><td>{{ form.ore_ordinarie.label }}</td><td> {{ form.ore_ordinarie }}</td></tr>
+            <tr><td>{{ form.ore_straordinarie.label }}</td><td> {{ form.ore_straordinarie }}</td></tr>
+            <tr><td>{{ form.ore_festive.label }}</td><td> {{ form.ore_festive }}</td></tr>
+            <tr><td>{{ form.ore_reperibili.label }}</td><td> {{ form.ore_reperibili }}</td></tr>
+        </table>
+        <button class="btn btn-primary" id="submitButton" type="submit">Submit</button>
+    </div>
+        
+</form>
+</div>
+
+<div class="container-fluid">
+
+    <div class="border border-dark rounded p-2 m-2" id="TabellaRegistrazioni">
+    {% render_table table  %}
+    <button class="btn btn-primary my-1" onclick="location.href='/RemoveLast'" type="button">Rimuovi Ultimo Inserimento</button></td></tr>
+    <button class="btn btn-primary my-1" onclick="location.href='/SaveAll'" type="button">Salva Tutto</button></td></tr>
+
+    </div>
+
+</div>
+
+
+<script>
+
+    
+
+    $(document).ready(function(){
+
+        $("#id_workorder_ref").change(function(){
+            var values=$("#id_workorder_ref")[0].value;
+            $.ajax({
+                url: '/orderOperation',
+                data: {
+                  'order': values
+                },
+                dataType: 'json',
+                success: function (data) {
+                    
+                    try{
+                        jqxhr = jQuery.parseJSON( data);
+                        $("#id_confirmation_ref").val(jqxhr[0]['fields']['confirmation_ref']);
+                        $("#id_confirmation_ref").prop('readonly', false);
+                        $("#submitButton").prop('disabled', false);
+                    } catch(error){
+                        $("#id_confirmation_ref").val("");
+                        $("#id_confirmation_ref").prop('readonly', true);
+                        $("#submitButton").prop('disabled', true);
+                    }
+                }
+            });
+        });
+    });
+    </script>
+{% endblock %}
+

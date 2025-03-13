@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core import serializers
 from django.db.models import  Sum, Count, F, Q
 from django.utils import timezone
+import re
 
 def isDitta(user):
     return user.groups.filter(name='LXSDitta').exists()
@@ -178,6 +179,35 @@ def getOrder(request):
     data = serializers.serialize('json',obj)
     return JsonResponse(data, safe=False)
 
+@user_passes_test(isInserimento)
+@login_required
+def getOrderOperation(request):
+    ordernumber = request.GET.get('order', None)
+    lIdx = ordernumber.find("/")
+    if lIdx >= 0:
+        odr = ordernumber[0:lIdx]
+        act = ordernumber[lIdx+1:]
+
+        actOk = re.search(".{2,5}",act)
+        if not actOk:
+            act = False
+        
+        odrOk = re.search("^600|700|900.{6,9}",odr)
+        if not odr:
+            odr = False
+
+    else:
+        odr = ordernumber
+        act = False
+
+    if odr and act:
+        obj = ordini.objects.filter(numero = odr, activity=act)
+        data = serializers.serialize('json',obj)
+    elif odr and not act:
+        data = {"error":"Inserire Operation."}
+    
+    return JsonResponse(data, safe=False)
+
 
 @login_required
 @user_passes_test(isInserimento)
@@ -301,13 +331,24 @@ def consultazione(request):
 def SAP(request):
     
     data =[]
-    for q in registrazioni.objects.filter(esportata=False).filter(workorder_ref__isnull = False):
+    dataE=[]
+    
+    for q in registrazioni.objects.filter(esportata=False):
+        try:
+            obj = ordini.objects.get(confirmation_ref = q.confirmation_ref)
+        except ordini.DoesNotExist:
+            dataE.append(q.getSAP())
+            continue
+
+        if not q.workorder_ref and obj:
+            q.workorder_ref = obj
+            q.save()
+
         data.append(q.getSAP())
+        
+
     table = SAPTable(data=data)
 
-    dataE=[]
-    for q in registrazioni.objects.filter(esportata=False).filter(workorder_ref__isnull = True):
-        dataE.append(q.getSAP())
     inError = SAPErrorTable(data=dataE)
 
     annotate = registrazioni.objects.filter(esportata=False).values("operatore__ditta__nome","data_registrazione__date", "operatore__ditta__codiceSAP").annotate(ore=Sum('ore_ordinarie')+Sum('ore_straordinarie')).annotate(persone=Count('ore_ordinarie')).order_by()
@@ -445,3 +486,145 @@ def controlloOre(request):
             "app": "Ore",
         }
         return render(request, "registro/controllo.html", context)
+
+
+@user_passes_test(isInserimento)
+@login_required
+def test(request):
+
+    now = datetime.now()
+    dataInizio = now.replace(hour=8, minute=00, second=00)
+    dataFine_str = timezone.localtime(timezone.now()).strftime("%d/%m/%Y %H:%M")
+    dataFine = datetime.strptime(dataFine_str,"%d/%m/%Y %H:%M")
+    init={'data_registrazione': timezone.localtime(timezone.now()), 'data_inizio':dataInizio, 'data_fine':dataFine}
+    strError = False
+
+    if request.method == "POST":
+        
+
+        payload = request.POST.copy() # to make it mutable
+        ordernumber = payload['workorder_ref']
+        odr = ordernumber[0:ordernumber.find("/")]
+        
+        payload['workorder_ref'] = odr
+
+        error_oper = False
+        no_wo = False
+
+        try:
+                operatori.objects.get(codice = payload['operatore'])
+        except:
+            print("Errore Operatore")
+            error_oper = True
+
+
+        try:
+            ordini.objects.get(numero = payload['workorder_ref'], confirmation_ref = payload['confirmation_ref'])
+        except:
+            no_wo = True
+    
+        try: 
+            concluso = payload['lavoro_concluso']
+            concluso = True
+        except:
+            concluso = False   
+
+        #test delle date
+        data_inizio =datetime.strptime(payload['data_inizio'] ,"%Y-%m-%dT%H:%M")
+        data_fine =datetime.strptime(payload['data_fine'] ,"%Y-%m-%dT%H:%M")
+        data_registrazione =datetime.strptime(payload['data_registrazione'] ,"%Y-%m-%dT%H:%M:%S")
+        if data_inizio <= data_fine <= data_registrazione:
+            coeranza_date = True
+        else:
+            coeranza_date = False
+
+        #test ore
+        coerenza_ore = True
+        ore_ordinarie = payload['ore_ordinarie']
+        ore_straordinarie = payload['ore_straordinarie']
+        ore_festive = payload['ore_festive']
+        #ore_reperibili = payload['ore_reperibili']
+        ore_totali = float(ore_straordinarie) + float(ore_festive) + float(ore_ordinarie)
+
+        dateDiff = data_fine - data_inizio
+        ore_lavoro = dateDiff.total_seconds() / 3600
+        print(ore_totali, ore_lavoro)
+
+        if float(ore_totali) > ore_lavoro+8:
+            coerenza_ore = False
+        else:
+            coerenza_ore = True
+
+        
+        if not no_wo and not error_oper and coeranza_date and coerenza_ore:
+            wo = ordini.objects.get(numero = payload['workorder_ref'], confirmation_ref = payload['confirmation_ref'])
+            op = operatori.objects.get(codice = payload['operatore'])
+
+            item = registrazioniTemp(
+                workorder_ref = wo,
+                confirmation_ref = payload['confirmation_ref'],
+                operatore = op,
+                ore_ordinarie = payload['ore_ordinarie'],
+                ore_straordinarie = payload['ore_straordinarie'],
+                ore_festive = payload['ore_festive'],
+                ore_reperibili = payload['ore_reperibili'],
+                data_inizio = payload['data_inizio'],
+                data_fine =payload['data_fine'],
+                data_registrazione =payload['data_registrazione'],
+                lavoro_concluso = concluso,   
+                tipo_prestazione = payload['tipo_prestazione'],
+            )
+            item.save()
+        
+        elif no_wo and not error_oper and coeranza_date:
+            op = operatori.objects.get(codice = payload['operatore'])
+
+            item = registrazioniTemp(
+                confirmation_ref = payload['confirmation_ref'],
+                operatore = op,
+                ore_ordinarie = payload['ore_ordinarie'],
+                ore_straordinarie = payload['ore_straordinarie'],
+                ore_festive = payload['ore_festive'],
+                ore_reperibili = payload['ore_reperibili'],
+                data_inizio = payload['data_inizio'],
+                data_fine =payload['data_fine'],
+                data_registrazione =payload['data_registrazione'],
+                lavoro_concluso = concluso,   
+                tipo_prestazione = payload['tipo_prestazione'],
+            )
+            item.save()
+        elif not coeranza_date:
+            strError = "Errore nelle Date"
+            print("Errore Date")
+        elif not coerenza_ore:
+            strError = "Errore: Ore segnate superiori a quelle del lavoro."
+            print("Errore Ore")
+        elif error_oper:
+            strError = "Errore: Operatore Sconosciuto"
+            print("Errore Operatore")
+        else:
+            strError = "Errore: Generico"
+            print("Errore")
+            
+
+        wo_ref = request.POST['workorder_ref']
+        conf_ref = request.POST['confirmation_ref']
+        init['workorder_ref'] = wo_ref
+
+        init['confirmation_ref'] = conf_ref
+        init['data_inizio'] = request.POST.get('data_inizio', None)
+        init['data_fine'] = request.POST.get('data_fine', None)
+        init['lavoro_concluso'] = request.POST.get('lavoro_concluso',None)
+
+    form = registrazioniTempForm(initial=init)
+
+    table = registrazioniTempTable(registrazioniTemp.objects.all())
+
+    context = {
+        "site": "Lanxess",
+        "app": "Ore",
+        "form": form,
+        "table": table,
+        "error": strError
+    }
+    return render(request, "registro/test.html", context)

@@ -12,6 +12,9 @@ urlpatterns = [
     path('importaSAP', views.SAPImport, name="Import_Excel_pandas"), 
     path('Clean', views.delete_everything, name="Rimuobi Ordini"),
     path("order", views.getOrder, name="order"),
+
     path("controlloOre", views.controlloOre, name="Controllo Ore"),
+    path("test", views.test, name="test"),
+    path("orderOperation", views.getOrderOperation, name="orderOperation"),
 ]
 
