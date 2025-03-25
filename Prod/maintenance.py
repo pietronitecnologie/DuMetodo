@@ -19,20 +19,19 @@ def scMaintenance():
 
     #strippo le stringe e comparo i prezzi
     anaAll = Anagrafica.objects.all()
-    for a in anaAll:
-        a.articolo = a.articolo.strip()
-        l = Linea.objects.filter(articolo = a.articolo).aggregate( prezzo_max = Max(Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField())) )
-        a.prezzo = l['prezzo_max']
-        a.save()
 
     # se articolo non esiste
     ana = Anagrafica.objects.values_list('articolo',flat=True)
     ll = Linea.objects.filter(~Q(articolo__in=ana)).values('articolo','prezzo_ea').distinct()
     
+    uloc = Location.objects.get(path__code = "GK01-UDEF")
 
     for l in ll:
         a = Anagrafica(articolo=l['articolo'], prezzo = float(l['prezzo_ea'].replace(",",".")))
         a.save()
+        if uloc:
+            a.location = uloc
+            a.save()
     
     #remove duplicates
     

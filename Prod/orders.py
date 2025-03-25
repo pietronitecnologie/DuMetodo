@@ -257,6 +257,8 @@ def vwOrdine(request):
         files = FileOrdini.objects.filter(rif_ordine__contains = zif, anno__contains=anno, serie__contains=serie.lstrip('0'), appendice__iregex=re_appendice)
         
 
+        
+
     else:
         ordine = {}
         tracce = []
