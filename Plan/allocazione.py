@@ -72,7 +72,15 @@ def vwGestionePostazioni(request):
 
         #calcolo somma delle ore
         oreTotali = articoli.values('tempo').aggregate(ore=Sum('tempo'))
-    
+
+        #richiesto da PROD
+        if request.GET.get('app')=="prod":
+            if request.GET.get('print',False):
+                return render(request, "allocazioneProd/printArticoli.html", {"articoli":articoli, "oreTotali":oreTotali, "location": iLocation} )
+
+            return render(request, "allocazioneProd/uxArticoli.html", {"articoli":articoli, "oreTotali":oreTotali, "location": iLocation} )
+
+        #Richiesto da PLAN
         if request.GET.get('print',False):
             return render(request, "Plan/allocazione/printArticoli.html", {"articoli":articoli, "oreTotali":oreTotali, "location": iLocation} )
 
@@ -83,10 +91,18 @@ def vwGestionePostazioni(request):
 
     context = {
         "site": "Metodo",
-        "app": "PLAN",
+        "app": "PROD",
         'allocazioni': allocazioni,
     }
 
+    if request.GET.get('app')=="prod":
+        return render(request, "allocazioneProd/tplGestionePostazioni.html", context)
+    
+    context = {
+        "site": "Metodo",
+        "app": "PLAN",
+        'allocazioni': allocazioni,
+    }
     return render(request, "Plan/allocazione/tplGestionePostazioni.html", context)
 
 def rangeofdates(startdate, enddate):

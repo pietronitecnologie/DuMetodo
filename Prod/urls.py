@@ -8,6 +8,8 @@ from Prod.traccia import *
 from Prod.orders import *
 from Prod.console import *
 from Prod.etichette import *
+from Prod.ia import *
+from Plan import allocazione
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
@@ -42,4 +44,7 @@ urlpatterns = [
     path('vwAddInventario/', vwAddInventario, name='AddInventario'),
     path('vwDeleteNote/', vwDeleteNote, name="Cancella Nota"),
     path('vwRichiestaMateriale/', vwRichiestaMateriale, name='Richiesta Materiale'),
+    path('gestionePostazioni/', allocazione.vwGestionePostazioni, name="gestionePostazioni"),
+    path('ia/', vwIA, name="Prod IA"),
+    path('analyzeData/', vwAnalyzeData, name="AnalyzeData"),
 ]
