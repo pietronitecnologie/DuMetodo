@@ -1,0 +1,51 @@
+{% extends "tplCore.html" %}
+
+{% block title %}{{site}}@{{app}}{% endblock %}
+
+
+{% block contents %}
+
+  <div class="container-fluid mt-2 border-top border-1 center">
+    <div class="row">
+        <div class='col'>
+            <h6 class="small mt-2">Articoli in produzione per l'area {{location.area}} solo commesse conn meno di 60 pezzi.</h6>
+            <h6 class="small mt-2">Totale Ore: {{oreTotali.ore}} </h6>
+        </div>
+        <div class='col'>
+            <div class="input-group input-group-sm mt-1">
+                <a class="btn btn-outline-secondary" type="button" href="/PRODUZIONE/tabulatiScorte?articoli=1&location={{location.id}}&week={{ previous_week_start|date:'Y-m-d' }}">Precedente</a>
+                <input type="text" class="form-control text-center small" aria-label="Recipient's username with two button addons" readonly value="{{current_week_start|date:"d/m/Y"}} a {{current_week_end|date:"d/m/Y"}}">
+                <a class="btn btn-outline-secondary" type="button" href="/PRODUZIONE/tabulatiScorte?articoli=1&location={{location.id}}&week={{ next_week_start|date:'Y-m-d' }}">Successivo</a>
+              </div>
+        </div>
+        <div class='col'>
+            <a class="btn btn-sm btn-success m-1" target="_blank" href="/PRODUZIONE/tabulatiScorte?articoli=1&location={{location.id}}&print=1&week={{ current_week_start|date:'Y-m-d' }}"> Stampa </a>
+        </div>
+    </div>
+    <table class="text-start table table-striped">
+        <thead>
+            <tr class="small ">
+                <th>Reparto</th>
+                <th>Articolo</th>
+                <th>Variante</th>
+                <th>Ordine</th>
+                <th>Qta</th>
+                <th>Tempo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in articoli %}
+            <tr class="small text-start">
+                <td>{{a.location}}</td>
+                <td>{{a.articolo}}</td>
+                <td>{{a.variante}}</td>
+                <td>{{a.rif_ordine_filtered}}</td>
+                <td>{{a.qtaSum}}</td>
+                <td>{{a.tempo}}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}
