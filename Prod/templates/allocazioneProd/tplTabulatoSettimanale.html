@@ -21,7 +21,7 @@
               </td>
               <td class="text-start">
                 {% for r in a.resources.all %}
-                  <span class="badge bg-success">{{r}}</span>
+                <span class="badge" style="background-color: {{ r.color }};">{{ r }}</span>
                 {% endfor %}
               </td>
           </tr>

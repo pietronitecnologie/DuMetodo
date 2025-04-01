@@ -37,6 +37,20 @@ LIST_STATUS =[
     ("PL", "Planned"),
 ]
 
+CSS_COLORS = [
+    ("blue", "Blue"),
+    ("lightblue", "Light Blue"),
+    ("green", "Green"),
+    ("lightgreen", "Light Green"),
+    ("orange", "Orange"),
+    ("lightcoral", "Light Orange"),
+    ("yellow", "Yellow"),
+    ("lightyellow", "Light Yellow"),
+    ("pink", "Pink"),
+    ("lightpink", "Light Pink"),
+    ("purple", "Purple"),
+    ("plum", "Light Purple"),
+]
 
 class Resource(models.Model):
     name = models.CharField(_("Name"), max_length=50)
@@ -45,7 +59,7 @@ class Resource(models.Model):
     code = models.CharField(_("Code"), max_length=50, unique=True)
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING, verbose_name=_("User"), null=True)
     active = models.BooleanField(_("Resource Active"), default=True)
-
+    color = models.CharField(_("Color"), max_length=20, choices=CSS_COLORS, default="blue")
 
     class Meta:
         verbose_name = _("Resource")
