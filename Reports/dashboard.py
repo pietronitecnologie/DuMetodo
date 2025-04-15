@@ -88,7 +88,7 @@ def vwTotalizzatori(request):
         Q(consegna_settimana__gt=F('scadenza_settimana')),
         note__isnull=False) \
     .filter(
-        Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca')
+        Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='attesa') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='annullato')
     ).distinct()
 
     ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
