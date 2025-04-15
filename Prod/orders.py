@@ -246,6 +246,17 @@ def vwOrdine(request):
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
         #SOLO ULTIME LINEE INSERITE.
         linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).order_by('n_riga','-data_inserimento')
+        #Coloro le righe in base all'alternanza dell'articolo.
+        for i, linea in enumerate(linee):
+            if i == 0:
+                colore = nextColor()
+            elif linea.articolo != linee[i-1].articolo:
+                colore = nextColor()
+            else:
+                colore = colore
+            
+            linea.colore = colore
+
         zerie = serie.lstrip('0')
         ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.{zif}$')
         lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
@@ -1020,3 +1031,12 @@ def vwDeleteNote(request):
         'nota': nota
     }
     return render(request, template_name='Ordini/uxReply.html', context=context)
+
+
+def nextColor():
+    colors = ['#89A6FB', '#BA5C12', '#1A535C ', '#B48B7D', '#2B0504', '#3E2F5B']
+    color = colors[nextColor.counter % len(colors)]
+    nextColor.counter += 1
+    return color
+
+nextColor.counter = 0
