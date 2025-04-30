@@ -858,10 +858,18 @@ def vwConsegna(request):
                         except:
                             variante = l.variante
                         
+                        #TODO: SCARICARE LA MODIFICA SU SERVER
+                        prezzoLinea = 0
+                        try:
+                            prezzoLinea = l.prezzo_ea
+                            prezzoLinea = Anagrafica.objects.get(articolo=l.articolo).prezzo
+                        except:
+                            prezzoLinea = l.prezzo_ea
+
                         if variante == "" or variante == None:
-                            content += f"{l.articolo}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n"
+                            content += f"{l.articolo}||{int(l.qta)}|PZ|{prezzoLinea}\r\n"
                         else:
-                            content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{l.prezzo_ea}\r\n" 
+                            content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{prezzoLinea}\r\n" 
 
                         #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
                         dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 

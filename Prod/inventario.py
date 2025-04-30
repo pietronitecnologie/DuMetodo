@@ -179,6 +179,7 @@ def vwRichiestaMateriale(request):
     ricezione  = request.GET.get('ricezione', False)
     mail = request.GET.get('mail', False)
 
+
     if ricezione:
         id = request.GET.get('id', False)
         if id:
@@ -194,33 +195,70 @@ def vwRichiestaMateriale(request):
     if mail:
         metodoMail = Configuration.objects.get(chiave="EMAIL_METODO_ADDRESS").valore
         gekoMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_GEKO").valore
-        dmgMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG").valore
+        dmgMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG_1").valore
+        dmgMail += ","+Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG_2").valore
         id = request.GET.get('id', False)
+        all = request.GET.get('all', False)
         type = request.GET.get('type', False)
 
+        #invia singla richiesta
         if id and type:
             itm = RichiesteMateriali.objects.get(id=id)
+            if itm.variante:
+                code= f"{itm.codice}.{itm.variante}"
+            else:
+                code= f"{itm.codice}"
 
             if type == "Mancante":
-                subject = f"Richiesta Materiale - {itm.codice} {itm.variante}"
-                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}. \n Materiale in esaurimento. \n"
+                subject = f"Richiesta Materiale - {code}"
+                testo =  f"Con la presente si richiede {code} - Materiale in esaurimento. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_1 = True
                 itm.save()
 
             if type == "Urgente":
-                subject = f"Richiesta Materiale Urgente - {itm.codice} {itm.variante}"
-                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}. \n Materiale Urgente per commessa. \n"
+                subject = f"Richiesta Materiale Urgente - {code}"
+                testo =  f"Con la presente si richiede {code} - Materiale Urgente per commessa. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_2 = True
                 itm.save()
 
             if type == "Sollecito":
-                subject = f"Sollecito di richiesta Materiale - {itm.codice} {itm.variante}"
-                testo =  f"Con la presente si richiede {itm.codice} {itm.variante}.\n Sollecito Materiale. \n"
+                subject = f"Sollecito di richiesta Materiale - {code}"
+                testo =  f"Con la presente si richiede {code} - Sollecito Materiale. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_3 = True
                 itm.save()
+
+        #invia tutte le richieste
+        if all and type:
+            reparto = request.GET.get('reparto', False)
+            itms = RichiesteMateriali.objects.filter(materiale_ricevuto=False, mail_inviata_1=False, mail_inviata_2=False, mail_inviata_3=False, reparto__path__code=reparto)
+            subject = f"Richiesta Materiale"
+            testo =  f"Salve, <br> Con la presente si richiedono i codici: <br><br>"
+            for itm in itms:
+                if itm.variante:
+                    code= f"{itm.codice}.{itm.variante}"
+                else:
+                    code= f"{itm.codice}"
+
+                if type == "Mancante":
+                    testo +=  f"{code} - Materiale in esaurimento. <br>"
+                    itm.mail_inviata_1 = True
+                    itm.save()
+
+                if type == "Urgente":
+                    testo +=  f"{code} - Materiale Urgente per commessa. <br>"
+                    itm.mail_inviata_2 = True
+                    itm.save()
+
+                if type == "Sollecito":
+                    testo +=  f"{code} - Sollecito Materiale. <br>"
+                    itm.mail_inviata_3 = True
+                    itm.save()
+
+            testo +=  f"<br>Saluti<br>"
+            sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
 
         response = HttpResponse(headers={"HX-Refresh": "true"}) #refresh page on response
         response.write("Mail inviata")
@@ -237,6 +275,7 @@ def vwRichiestaMateriale(request):
         'app': 'Production',
         'pageTitle':'Richiesta Materiale',
         'dati': dati,
+        'reparto': reparto.path.code,
     }
     if request.GET.get('uixList', False):
         return render(request, template_name='Inventario/uixListaMateriale.html', context=context)

@@ -1,6 +1,22 @@
 {% load custom_filters %}
-<div class="container-fluid mt-2">
-    <table id="filterTable" class="table table-striped mt-2">
+<div class="container-fluid mt-2 pt-2">
+    {% if request.user|has_group:"Geko Admin" %}
+    <h6>Invia tutte le richieste</h6>
+    <button class="btn btn-primary btn-sm" 
+    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Mancante&reparto={{reparto}}" 
+    hx-confirm="Vuoi veramente mandare la Mail?"
+    hx-swap="none">Mancante</button>
+<button class="btn btn-success btn-sm" 
+    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Urgente&reparto={{reparto}}" 
+    hx-confirm="Vuoi veramente mandare la Mail?"
+    hx-swap="none">Urgente</button>
+<button class="btn btn-warning btn-sm" 
+    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Sollecito&reparto={{reparto}}"
+    hx-confirm="Vuoi veramente mandare la Mail?"
+    hx-swap="none">Sollecito</button>
+    {% endif %}
+
+    <table id="filterTable" class="table table-striped mt-5">
         <tr class="">
             <th class="fw-bold">Codice</th>
             <th class="fw-bold">Variante</th>
