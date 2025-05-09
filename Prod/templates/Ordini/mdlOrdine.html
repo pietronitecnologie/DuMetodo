@@ -87,6 +87,9 @@
                         <th>Data Inserimento</th>
                         <th>Riga</th>
                         <th>Cliente</th>
+                        {% if request.user|has_group:"Geko Admin" %}
+                        <th>Prezzo DMG</th>
+                        {% endif %}
                         <th>Comandi</th>
                     </tr>
                 </thead>
@@ -112,6 +115,9 @@
                             {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
                         </td>
                         <td>{{linea.cliente}}</td>
+                        {% if request.user|has_group:"Geko Admin" %}
+                        <td>{{linea.prezzo_ea}}</td>
+                        {% endif %}
                         <td>
                             {% if not ordine.stato == 'SPE'%}
                                 {% if not linea.evasione_parziale %} 
