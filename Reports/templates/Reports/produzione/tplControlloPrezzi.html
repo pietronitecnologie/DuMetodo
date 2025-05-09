@@ -31,11 +31,9 @@
     </form>
 </div>
     <div class="container mt-3">
-        <table class="text-center" id="ordersList" 
+        <table class="text-center" id="filterTable" 
         data-toggle="table"
-        data-sortable="false" 
-        data-search="true"
-        data-searchable="true">
+        data-sortable="false"> 
             <thead>
                 <tr class="small">
                     <th data-field="ordine" data-sortable="true">Ordine</th>
@@ -45,8 +43,17 @@
                     <th data-field="prezzo" data-sortable="true">Prezzo in DDT</th>
                     <th data-field="prezzoT" data-sortable="true">Prezzo Anagrafica</th>
                     </tr>
+                    <tr class="">
+                        <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
+                        <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
+                        <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
+                        <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
+                        <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
+                        <th class="fw-bold"><input type="text" id="filterInput_5" onkeyup="table_filter(5)" placeholder="Search...">  </th>
+                    </tr>
             </thead>
             <tbody>
+
                 {% for l in linee %}
                 {% if l.prezzoFloat != l.prezzoAnagrafica %}
                     <tr class="bg-warning">
@@ -99,6 +106,30 @@
     $('#ordersList').on('page-change.bs.table', function (number, size) {
         htmx.process(htmx.find("#ordersList"));
     });
+</script>
+
+<script>
+    function table_filter(id) {
+        // Declare variables
+        var input, filter, table, tr, td, i, txtValue;
+        input = document.getElementById("filterInput_"+id.toString());
+        filter = input.value.toUpperCase();
+        table = document.getElementById("filterTable");
+        tr = table.getElementsByTagName("tr");
+      
+        // Loop through all table rows, and hide those who don't match the search query
+        for (i = 0; i < tr.length; i++) {
+          td = tr[i].getElementsByTagName("td")[id];
+          if (td) {
+            txtValue = td.textContent || td.innerText;
+            if (txtValue.toUpperCase().indexOf(filter) > -1) {
+              tr[i].style.display = "";
+            } else {
+              tr[i].style.display = "none";
+            }
+          }
+        }
+      }
 </script>
 
 {% endblock  %}
