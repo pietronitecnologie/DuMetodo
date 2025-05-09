@@ -859,12 +859,12 @@ def vwConsegna(request):
                             variante = l.variante
                         
                         #TODO: SCARICARE LA MODIFICA SU SERVER
-                        prezzoLinea = 0
-                        try:
-                            prezzoLinea = l.prezzo_ea
-                            prezzoLinea = Anagrafica.objects.get(articolo=l.articolo).prezzo
-                        except:
-                            prezzoLinea = l.prezzo_ea
+                        prezzoLinea = l.prezzo_ea
+                       # try:
+                       #     prezzoLinea = l.prezzo_ea
+                       #     prezzoLinea = Anagrafica.objects.get(articolo=l.articolo).prezzo
+                       # except:
+                       #     prezzoLinea = l.prezzo_ea
 
                         if variante == "" or variante == None:
                             content += f"{l.articolo}||{int(l.qta)}|PZ|{prezzoLinea}\r\n"

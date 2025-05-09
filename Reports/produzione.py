@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import datetime
-from Prod.models import Anagrafica, Ordine, Linea, Configuration
+from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -98,22 +98,63 @@ def vwProduzione(request):
 @login_required
 def vwControlloPrezzi(request):
 
-    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
-    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
+    # Range date con fallback
+    today = datetime.date.today()
+    default_from = (today - datetime.timedelta(days=14)).strftime("%Y-%m-%d")
+    default_to = today.strftime("%Y-%m-%d")
+    dtsFrom = request.GET.get('dtSFrom', default_from)
+    dtsTo = request.GET.get('dtSTo', default_to)
 
-    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+    # Filtro base su DocumentiTrasporto
+    ordiniDdt = DocumentiTrasporto.objects.filter(
+        data_ddt__range=[dtsFrom, dtsTo]
+    ).values_list("rif_ordine", flat=True)
 
-    anagrafica = Anagrafica.objects.filter(articolo = OuterRef('articolo')).values('prezzo')
+    # 1. Carica tutti i prezzi Anagrafica in un dizionario
+    prezzi_map = dict(
+        Anagrafica.objects.values_list('articolo', 'prezzo')
+    )
+    # 2. Carica tutti i no_ddt in un dizionario
+    ddt_map = {
+        (d['serie'], d['anno'], d['appendice'], d['rif_ordine'], d['n_riga']): d['no_ddt']
+        for d in DocumentiTrasporto.objects.values(
+            'serie', 'anno', 'appendice', 'rif_ordine', 'n_riga', 'no_ddt'
+        )
+    }
 
-    linee = Linea.objects
-        
-    linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).filter(~Q(emessa_bolla=True))
-    linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea") \
-        .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) ) \
-        .annotate(prezzoAnagrafica = Subquery(anagrafica)) \
-        .filter(~Q(prezzoFloat = F('prezzoAnagrafica')))
+    # 3. Estrai le linee filtrate
+    anno_richiesto = datetime.datetime.strptime(dtsFrom, "%Y-%m-%d").year
 
-    
+    linee_raw = Linea.objects.filter(
+        data_scadenza__year=anno_richiesto,
+        rif_ordine__in=ordiniDdt,
+        emessa_bolla=True
+    ).filter(~Q(annullata=True)) \
+    .filter(~Q(duplicata=True)) \
+    .values(
+        "rif_ordine", "serie", "anno", "appendice",
+        "articolo", "variante", "data_scadenza",
+        "prezzo_ea", "n_riga"
+    )
+
+    # 4. Annotazioni manuali
+    def to_float(prezzo_str):
+        try:
+            return float(prezzo_str.replace(",", "."))
+        except:
+            return None
+
+    linee_final = []
+    for l in linee_raw:
+        prezzo_db = prezzi_map.get(l['articolo'])
+        prezzo_l = to_float(l['prezzo_ea'])
+        if prezzo_db is not None and prezzo_l != prezzo_db:
+            key = (l['serie'], l['anno'], l['appendice'], l['rif_ordine'], l['n_riga'])
+            l['no_ddt'] = ddt_map.get(key)
+            l['prezzoFloat'] = prezzo_l
+            l['prezzoAnagrafica'] = prezzo_db
+            linee_final.append(l)
+
 
     if request.GET.get("export"):
 
@@ -155,7 +196,7 @@ def vwControlloPrezzi(request):
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Controllo Prezzi',
-        'linee': linee,
+        'linee': linee_final,
         'dtF': dtsFrom,
         'dtT': dtsTo,
         }

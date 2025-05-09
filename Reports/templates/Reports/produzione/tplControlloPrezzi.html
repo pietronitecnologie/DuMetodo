@@ -20,7 +20,6 @@
             <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
             <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
         </div>
-        </div>
      </div>
      <div class="form-floating">
         <button type="submit" class="btn btn-primary">Ricerca</button>
@@ -40,9 +39,10 @@
             <thead>
                 <tr class="small">
                     <th data-field="ordine" data-sortable="true">Ordine</th>
+                    <th data-field="ddt" data-sortable="true">DDT</th>
                     <th data-field="articolo" data-sortable="true">Articolo</th>
                     <th data-field="variante" data-sortable="true">Variante</th>
-                    <th data-field="prezzo" data-sortable="true">Prezzo Ordine</th>
+                    <th data-field="prezzo" data-sortable="true">Prezzo in DDT</th>
                     <th data-field="prezzoT" data-sortable="true">Prezzo Anagrafica</th>
                     </tr>
             </thead>
@@ -54,8 +54,9 @@
                     <tr class="">
                 {% endif %}
                         <td>{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
-                        <td>{{l.articolo}}</td>
-                        <td>{{l.variante}}
+                        <td>{{l.no_ddt}}</td>
+                        <td><a href="https://metodo.gekotecnologie.com/admin/Prod/anagrafica/?q={{l.articolo}}">{{l.articolo}}</a></td>
+                        <td>{{l.variante}}</td>
                         <td>{{l.prezzoFloat}}</td>
                         <td>{{l.prezzoAnagrafica}}</td>
                     </tr>
