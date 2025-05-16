@@ -210,22 +210,22 @@ def vwRichiestaMateriale(request):
                 code= f"{itm.codice}"
 
             if type == "Mancante":
-                subject = f"Richiesta Materiale - {code}"
+                subject = f"Richiesta Materiale - {code} - Materiale in esaurimento"
                 testo =  f"Con la presente si richiede {code} - Materiale in esaurimento. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_1 = True
                 itm.save()
 
             if type == "Urgente":
-                subject = f"Richiesta Materiale Urgente - {code}"
+                subject = f"Richiesta Materiale Urgente - {code} - Per Commessa"
                 testo =  f"Con la presente si richiede {code} - Materiale Urgente per commessa. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_2 = True
                 itm.save()
 
             if type == "Sollecito":
-                subject = f"Sollecito di richiesta Materiale - {code}"
-                testo =  f"Con la presente si richiede {code} - Sollecito Materiale. <br>"
+                subject = f"Sollecito di richiesta Materiale - {code} - Materiale Esaurito"
+                testo =  f"Con la presente si richiede {code} - Materiale Esaurito. <br>"
                 sendEmail(subject,testo,metodoMail,dmgMail,gekoMail)
                 itm.mail_inviata_3 = True
                 itm.save()
