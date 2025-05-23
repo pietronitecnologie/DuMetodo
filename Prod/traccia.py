@@ -14,6 +14,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 import datetime
 import logging
 import re
+from django.template.loader import render_to_string
 
 loggerScheduler = logging.getLogger('schedule')
 loggerError = logging.getLogger('metodo')
@@ -723,3 +724,46 @@ def vwListaReclamo(request):
         }
     
     return render(request, template_name='Tracciabilita/Reclamo/tplLista.html', context=context)
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwCreaLottoCommessa(request):
+    if request.method == "POST":
+        state = True
+        tr = ''
+        data = request.POST
+        ordine = data.get('ordine').zfill(7)
+        serie = data.get('serie')
+        appendice = data.get('appendice')
+        anno = data.get('anno')
+        lotto = data.get('lotto')
+        busta = data.get('busta')
+
+        #retrieve order
+        try:
+            rOrdine = Ordine.objects.get(rif_ordine__contains = ordine, serie = serie, appendice = appendice, anno=anno)
+        except: 
+            rOrdine = False
+
+        location = Location.objects.get(path__code ="GK01-PLS")
+                    
+
+        #create traccia
+        if rOrdine:
+            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "LOTTO", valore =lotto, location=location)
+            tr.save()
+            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "BUSTA", valore =busta, location=location)
+            tr.save()
+        else:
+            tr = False
+            
+
+        context = {
+            'traccia': tr,
+            'now': datetime.datetime.now(),
+        }
+        
+
+    return render(request, template_name='Tracciabilita/Lotti/uxReply.html', context=context)    
+

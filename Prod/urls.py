@@ -33,6 +33,7 @@ urlpatterns = [
     path('vwLog/', vwLog, name="Log"),
     path('creaReclamo', vwCreaReclamo, name="CreaReclamo"),
     path('listaReclamo', vwListaReclamo, name="ListaReclamo"),
+    path('creaLottoCommessa', vwCreaLottoCommessa, name="CreaLottoCommessa"),
     path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),
     path('consegna', vwConsegna, name="Consegna"),
     path('vwddt', vwDDT, name="DDT"),
@@ -46,4 +47,5 @@ urlpatterns = [
     path('vwRichiestaMateriale/', vwRichiestaMateriale, name='Richiesta Materiale'),
     path('tabulatiSettimanali/', vwTabulatiSettimanali, name="tabulatiSettimanali"),
     path('tabulatiScorte/', vwTabulatiScorte, name="tabulatiScorte"),
+
 ]

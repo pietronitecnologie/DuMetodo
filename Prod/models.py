@@ -187,8 +187,8 @@ class Tracciabilita(models.Model):
     asset = models.ForeignKey(Asset, verbose_name=_("Asset"), on_delete=models.DO_NOTHING, null=True, blank=True)
     
     def __str__(self):
-        return self.stored_item.codice.internalCode or self.rif_ordine.rif_ordine or self.chiave
-
+        return  self.rif_ordine.rif_ordine or self.chiave
+    
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
 
