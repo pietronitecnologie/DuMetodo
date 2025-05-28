@@ -258,7 +258,7 @@ def vwOrdine(request):
             linea.colore = colore
 
         zerie = serie.lstrip('0')
-        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.{zif}$')
+        ctrQta = ControlloQlta.objects.filter(ordine__iregex = rf'{zerie}.{zif}$',data_inserimento__year__gte =anno)
         lineeSum = linee.values('rif_ordine').aggregate(Sum('qta'))
 
         if appendice == "0":
