@@ -851,8 +851,8 @@ def vwConsegna(request):
                     pass
                 
                 for l in linee:
-                    #evasione parziale, non bloccata, non annullata, non duplicata
-                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata and not l.annullata:
+                    #evasione parziale, non bloccata, non annullata, non duplicata, non bolla gia emessa
+                    if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata and not l.annullata and not l.emessa_bolla:
                         try:
                             variante = l.variante.replace("_","")
                         except:
