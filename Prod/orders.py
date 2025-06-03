@@ -32,7 +32,8 @@ def vwListaOrdini(request):
     stati = LIST_STATUS
     urgenze = LIST_URGENZA
     reparti = Location.objects.all()
-
+    dtsFrom = None
+    dtsTo = None
     if request.GET.get('serie',False):
         serie = request.GET.get('serie', False)
         statoNot = request.GET.get('statenot',None)
@@ -61,11 +62,6 @@ def vwListaOrdini(request):
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
 
-        if not dtsFrom:
-            dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
-        if not dtsTo:
-            dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
-
         ordini = Ordine.objects
 
         if multistati == 'lavorazione':
@@ -87,6 +83,11 @@ def vwListaOrdini(request):
             ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
 
         if articolo:
+            if not dtsFrom:
+                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
+            if not dtsTo:
+                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
+
             linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
             keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
             q_filter = Q()
@@ -128,6 +129,8 @@ def vwListaOrdini(request):
         'ordini': ordini,
         'reparti': reparti,
         'urgenze': urgenze,
+        'dtsFrom':dtsFrom,
+        'dtsTo':dtsTo,
     }
 
     return render(request, template_name='Ordini/tplLista.html', context=context)

@@ -102,6 +102,11 @@
     </form>
 </div>
     <div class="container-fluid mt-3">
+        {% if dtsFrom %}
+        <span class="small fw-bold">Ricerca da {{dtsFrom}} a {{dtsTo}}</span>
+        {% else %}
+        {% endif %}
+        
         <table class="text-center" id="ordersList" 
         data-toggle="table"
         data-sortable="false" 
