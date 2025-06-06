@@ -95,6 +95,7 @@ def vwTotalizzatori(request):
     ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
 
+    #production_trend = getProductionTrend(dtF, dtT)
 
     tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
     tplStats['noOre']=nOre 
@@ -105,6 +106,7 @@ def vwTotalizzatori(request):
     tplStats['ordInsRit']=ordInsRit.count()
     tplStats['ordInsCon']=ordInsCon.count()
     tplStats['delayAvg']=media_ritardo
+    #tplStats['production_trend'] = production_trend
 
 
     context = {
@@ -185,6 +187,49 @@ def vwAree(request):
 def get_work_week_bounds(date):
     # Calcola il lunedì della settimana lavorativa
     start_of_week = date - datetime.timedelta(days=date.weekday())
-    # Calcola il venerdì della settimana lavorativa
-    end_of_week = start_of_week + datetime.timedelta(days=4)
+    # Calcola la domenica della settimana lavorativa
+    end_of_week = start_of_week + datetime.timedelta(days=6)
     return start_of_week, end_of_week
+
+def getProductionTrend(dateStart, dateStop):
+    if isinstance(dateStart, str):
+        try:
+            dateStart = datetime.datetime.strptime(dateStart, "%Y-%m-%d").date()
+        except Exception:
+            dateStart = datetime.datetime.today().date()
+    elif isinstance(dateStart, datetime.datetime):
+        dateStart = dateStart.date()
+
+    if isinstance(dateStop, str):
+        try:
+            dateStop = datetime.datetime.strptime(dateStop, "%Y-%m-%d").date()
+        except Exception:
+            dateStop = datetime.datetime.today().date()
+    elif isinstance(dateStop, datetime.datetime):
+        dateStop = dateStop.date()
+    
+    production_data = []
+    current_date = dateStart
+    
+    while current_date <= dateStop:
+        week_start = current_date - datetime.timedelta(days=current_date.weekday())
+        week_end = week_start + datetime.timedelta(days=6)
+        ord = Ordine.objects.filter(data_scadenza__range = [week_start,week_end], stato = "CON")
+        ordList = ord.values_list('rif_ordine',flat=True)
+        anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
+        anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
+        nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
+        nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
+    
+        weekly_production = nArtEA['qta__sum'] + nArtM['qta__count']
+
+        production_data.append({
+            'week_start': week_start,
+            'week_end': week_end,
+            'week_number': week_start.isocalendar()[1],
+            'year': week_start.year,
+            'total_production': weekly_production or 0
+        })
+        current_date = week_end + datetime.timedelta(days=1)
+
+    return production_data
