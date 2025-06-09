@@ -2,7 +2,7 @@ from http.client import TEMPORARY_REDIRECT
 from pickletools import TAKEN_FROM_ARGUMENT4
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum, Q, Count, OuterRef, Subquery, Max
+from django.db.models import Sum, Q, Count, OuterRef, Subquery, Case, When, Value, CharField, F, IntegerField, Max
 import zipfile
 import os
 import datetime
@@ -14,6 +14,7 @@ from .models import *
 from .mailing import sendEmail
 from django.http import HttpResponse
 import xlsxwriter
+
 
 loggerScheduler = logging.getLogger('schedule')
 loggerMetodo = logging.getLogger('metodo')
@@ -152,12 +153,47 @@ def vwListaArticoli(request):
 
     linee = Linea.objects
     if stato == "notCon":
-        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True), ~Q(emessa_bolla=True))
+        linee = linee.filter(
+            data_scadenza__range=[dtsFrom, dtsTo],
+            rif_ordine__in=ordini
+        ).filter(
+            ~Q(annullata=True), ~Q(duplicata=True), ~Q(emessa_bolla=True)
+        )
     elif stato == 'con':
-        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True), Q(emessa_bolla=True))
+        linee = linee.filter(
+            data_scadenza__range=[dtsFrom, dtsTo],
+            rif_ordine__in=ordini
+        ).filter(
+            ~Q(annullata=True), ~Q(duplicata=True), Q(emessa_bolla=True)
+        )
     else:
-        linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini).filter(~Q(annullata=True) , ~Q(duplicata=True))
-    linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza").annotate(totale = Sum("qta"))
+        linee = linee.filter(
+            data_scadenza__range=[dtsFrom, dtsTo],
+            rif_ordine__in=ordini
+        ).filter(
+            ~Q(annullata=True), ~Q(duplicata=True)
+        )
+
+    # Annotazione per aggiungere l'area di appartenenza dell'articolo
+    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")[:1]
+    um_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
+
+    linee = linee.values(
+        "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
+    ).annotate(
+    um=Subquery(um_subquery),
+    area=Subquery(anag),
+    ).values(
+        'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
+    ).annotate(
+        totale=Sum(
+            Case(
+            When(um="M", then=Value(1)),
+            default=F('qta'),
+            output_field=IntegerField()
+        )
+        ),
+    )
 
 
     if request.GET.get("export"):
@@ -178,6 +214,7 @@ def vwListaArticoli(request):
         ws.write(0,5,"Variante")
         ws.write(0,6,"Data Scadenza")
         ws.write(0,7,"Quantita")
+        ws.write(0,8,"Area")
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
@@ -189,6 +226,7 @@ def vwListaArticoli(request):
             ws.write(row,5,instance['variante'])
             ws.write(row,6,instance['data_scadenza'], format2)
             ws.write(row,7,instance['totale'])
+            ws.write(row,8,instance['area'])
             row = row +1
 
         

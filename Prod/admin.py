@@ -109,3 +109,7 @@ class RichiestaMaterialiAdmin(ImportExportModelAdmin):
     search_fields =  ["codice","variante", 'data_richiesta','data_ricezione']
     list_editable = ( "codice","variante", 'mail_inviata_1', 'mail_inviata_2', 'mail_inviata_3', 'materiale_ricevuto','reparto', 'materiale_urgente')
 
+@admin.register(SentEmail)
+class SentEmailAdmin(ImportExportModelAdmin):
+    list_display = ["subject","to_address", 'sent_at']
+    search_fields =  ["subject","to_address", 'sent_at']

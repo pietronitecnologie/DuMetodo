@@ -354,3 +354,18 @@ class RichiesteMateriali(models.Model):
     def get_absolute_url(self):
         return reverse("RichiesteMateriali_detail", kwargs={"pk": self.pk})
 
+
+class SentEmail(models.Model):
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    from_address = models.EmailField()
+    to_address = models.EmailField()
+    reply_address = models.EmailField(blank=True, null=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    attachment_path = models.CharField(max_length=512, blank=True, null=True)
+    attachment_name = models.CharField(max_length=255, blank=True, null=True)
+    success = models.BooleanField(default=False)
+    error_message = models.TextField(blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.subject} to {self.to_address} at {self.sent_at}"

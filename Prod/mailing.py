@@ -4,6 +4,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
 from email import encoders
 from Prod.models import Configuration
+from Prod.models import SentEmail
 
 def extractBodyText(email_message):
     body_text = ""
@@ -50,5 +51,17 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment
         server.login(smtp_username, smtp_password)
         server.send_message(msg)
         server.quit()
+    
+
+    email_record = SentEmail(
+        subject=subject,
+        body=message,
+        from_address=fromAddress,
+        to_address=toAddress,
+        reply_address=replyAddress,
+        attachment_path=attachment_path,
+        attachment_name=filename,
+    )
+    email_record.save()
     
     return
