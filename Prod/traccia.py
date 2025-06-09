@@ -751,9 +751,9 @@ def vwCreaLottoCommessa(request):
 
         #create traccia
         if rOrdine:
-            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "LOTTO", valore =lotto, location=location)
+            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "LOTTO", valore =lotto, location=location, data = datetime.datetime.now())
             tr.save()
-            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "BUSTA", valore =busta, location=location)
+            tr = Tracciabilita(rif_ordine=rOrdine,  chiave = "BUSTA", valore =busta, location=location, data = datetime.datetime.now())
             tr.save()
         else:
             tr = False
