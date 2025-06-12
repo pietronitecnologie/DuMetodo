@@ -345,7 +345,7 @@ def vwListaTracce(request):
     if request.GET.get("export", False):
         # create the HttpResponse object ...
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = "attachment; filename=ListaBatterie.xlsx"
+        response['Content-Disposition'] = "attachment; filename=ListaTracce.xlsx"
         
         wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
         ws = wb.add_worksheet()
@@ -357,13 +357,16 @@ def vwListaTracce(request):
         ws.write(0,3,"Data Inserimento")
         ws.write(0,4,"Data")
         ws.write(0,5,"Chiave")
-        ws.write(0,5,"Valore")
-        ws.write(0,6,"Area")
+        ws.write(0,6,"Valore")
+        ws.write(0,7,"Area")
 
         for instance in traces:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,row)
-            ws.write(row,1,instance.stored_item.codice.internalCode)
+            try:
+                ws.write(row,1,instance.stored_item.codice.internalCode)
+            except:
+                ws.write(row,1,"None")
             if instance.rif_ordine:
                 ws.write(row,2,instance.rif_ordine.rif_ordine)
             else:
