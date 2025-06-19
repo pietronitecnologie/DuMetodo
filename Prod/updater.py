@@ -4,6 +4,7 @@ from .traccia import scCreateWorkOrders
 from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
 from .migrateDb import scLoadOrderFromGeko
 from .maintenance import scMaintenance
+from .console import scAddDescriptionFromOrders
 
 scheduler = BackgroundScheduler()
 
@@ -12,6 +13,7 @@ def StartScheduler():
     scheduler.add_job(scCreateWorkOrders, 'interval', hours=1, name='CreateWorkOrder')
     scheduler.add_job(scFetchOrderByMail, 'interval', minutes=30, name='FetchOrderByMail')
     scheduler.add_job(scImporthOrderByMail, 'interval', hours=1, name='ImporthOrderByMail')
+    scheduler.add_job(scAddDescriptionFromOrders, 'interval', hours=20, name='ImporthOrderByMail')
     scheduler.add_job(scMaintenance, 'interval', hours=10, name='Maintenance')
     scheduler.start()
 

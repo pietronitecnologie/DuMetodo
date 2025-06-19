@@ -9,6 +9,7 @@ from django.db.models import Q,F, Value, FloatField, Max
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
 import os, re
 import logging
+import datetime
 
 loggerMetodo = logging.getLogger('metodo')
 
@@ -69,6 +70,7 @@ def vwConsole(request):
         
         uloc = Location.objects.get(path__code = "GK01-UDEF")
 
+        #agggiorno articoli e i prezzi non esistenti in anagrafica con quelli negli oridini.
         for l in ll:
             a = Anagrafica(articolo=l['articolo'], prezzo = float(l['prezzo_ea'].replace(",",".")))
             a.save()
@@ -77,28 +79,12 @@ def vwConsole(request):
                 a.location = uloc
                 a.save()
 
+            
+
         #remove duplicates
-        
         for a in anaAll.reverse():
             if Anagrafica.objects.filter(articolo = a.articolo).count() > 1:
                 a.delete()
-
-        #Reparto
-  #      for a in anaAll:
-  #          try:
-  #              articolo = a.articolo.strip()
-  #              l = Linea.objects.filter(articolo__contains = articolo).latest('data_inserimento')
-  #          except:
-  #              continue
-#
-#            if l.appendice:
-#                if 'R' in l.appendice:
-#                    reparto = Location.objects.get(path__code = "GK01-ETT")
-#                    a.location = reparto
-#                if 'T' in l.appendice:
-#                    reparto = Location.objects.get(path__code = "GK01-PLS")
-#                    a.location = reparto            
-#            a.save()
 
         console = f"Anagrafica aggioranata con {len(ll)} nuovi oggetti." 
         uxReply = True
@@ -195,9 +181,60 @@ def deleteAttachment(filename):
     os.remove(attachmentPath)
     return True
 
-
 def ordiniConsegnatiDoppi():
-    ordCon = Ordine.objects.filter(stato="CON").values_list('rif_ordine', flat=True)
-    ordAperti = Ordine.objects.filter(~Q(stato="CON"), rif_ordine__in=ordCon).filter(~Q(stato="ANN"))
 
-    return ordAperti
+    # Trova tutte le chiavi identificative degli ordini consegnati nell'anno corrente
+    ordCon = Ordine.objects.filter(
+        stato="CON",
+        anno=datetime.date.today().year
+    ).values_list('anno', 'serie', 'appendice', 'rif_ordine')
+
+    # Costruisci un set di tuple per ricerca veloce
+    ordCon_keys = set(ordCon)
+
+    # Trova ordini aperti (non consegnati e non annullati) che hanno stessa chiave anno/serie/appendice/rif_ordine
+    ordAperti = Ordine.objects.filter(
+        ~Q(stato="CON"),
+        ~Q(stato="ANN"),
+        anno=datetime.date.today().year
+    ).values('anno', 'serie', 'appendice', 'rif_ordine', 'id')
+
+    # Filtra solo quelli che hanno la chiave tra quelle consegnate
+    ordAperti_ids = [
+        o['id'] for o in ordAperti
+        if (o['anno'], o['serie'], o['appendice'], o['rif_ordine']) in ordCon_keys
+    ]
+
+    return Ordine.objects.filter(id__in=ordAperti_ids)
+
+def scAddDescriptionFromOrders():
+    #inserisco le descrizioni degli articoli dai file ordine
+    extract_dir = 'Metodo/media/attachmentExtract/'
+    for file_name in os.listdir(extract_dir):
+        if file_name.lower().endswith('.txt'):
+            file_path = os.path.join(extract_dir, file_name)
+            try:
+                #Parse txt file
+                with open(file_path, 'rb') as file:
+                    lines = file.readlines()
+                    if lines:
+                        #Parse Header
+                        headers = lines[0].decode('utf-8').strip().split('@')
+                        #Parse order lines
+                        for line in lines[1:]:
+                            d = {}
+                            values = line.decode('latin-1').strip().split('@')
+                            for i in range(len(headers)):
+                                d[headers[i]] = values[i]
+                            
+                            if d.get('articolo', False):
+                                try:
+                                    a = Anagrafica.objects.get(articolo=d['articolo'])
+                                    if d.get('descrizione', False):
+                                        a.description = d['descrizione']
+                                    a.save()
+                                    
+                                except Exception as e:
+                                    loggerMetodo.error(f"Errore durante l'elaborazione del file {file_name}: {e}")
+            except Exception as e:
+                loggerMetodo.error(f"Errore durante l'apertura del file {file_name}: {e}")

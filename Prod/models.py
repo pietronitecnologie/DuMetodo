@@ -278,7 +278,7 @@ class Anagrafica(models.Model):
     risorsa_1 = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa Principale"), related_name="risorsa_1", on_delete=models.DO_NOTHING, null=True, blank=True)
     risorsa_2 = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa Backup"), related_name="risorsa_2", on_delete=models.DO_NOTHING, null=True, blank=True)
     risorsa_3 = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa Backup 2"), related_name="risorsa_3", on_delete=models.DO_NOTHING, null=True, blank=True)
-
+    description = models.TextField(_("Descrizione"), null=True, blank=True)
     def __str__(self):
         return self.articolo
     
