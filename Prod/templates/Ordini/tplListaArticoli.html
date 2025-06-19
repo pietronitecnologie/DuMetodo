@@ -63,6 +63,7 @@
                     <th data-field="variante" data-sortable="true">Variante</th>
                     <th data-field="dataS" data-sortable="true">Data Scadenza</th>
                     <th data-field="qta" data-sortable="true">Quantita</th>
+                    <th data-field="metri" data-sortable="true">Metri</th>
                     <th data-field="location" data-sortable="true">Area</th>
                     </tr>
             </thead>
@@ -74,6 +75,7 @@
                     <td>{{l.variante}}</td>
                     <td>{{l.data_scadenza|date:"d-m-Y"}}</td>
                     <td>{{l.totale}}</td>
+                    <td>{{l.metraggio}}</td>
                     <td>{{l.area}}</td>
                     </tr>
                 {% endfor %}

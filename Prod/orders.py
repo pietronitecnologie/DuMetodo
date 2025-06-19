@@ -193,6 +193,12 @@ def vwListaArticoli(request):
             output_field=IntegerField()
         )
         ),
+        metraggio = Sum(
+            Case(
+            When(um="M", then=F('qta')),
+            default=Value(0),
+            output_field=IntegerField()
+        ))
     )
 
 
@@ -236,7 +242,7 @@ def vwListaArticoli(request):
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Lista Ordini',
+        'pageTitle':'Lista Articoli',
         'linee': linee,
         'dtF': dtsFrom,
         'dtT': dtsTo,
