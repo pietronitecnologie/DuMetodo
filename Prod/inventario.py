@@ -142,9 +142,7 @@ def vwRichiestaMateriale(request):
             reparto =Location.objects.get(path__code = reparto_code)
             urgente = request.POST.get('urgente', 'off')
             itm = RichiesteMateriali.objects.get(codice=codice, variante=variante, materiale_ricevuto=False, reparto=reparto)
-            itm.mail_inviata_1 = False
-            itm.mail_inviata_2 = False
-            itm.mail_inviata_3 = False
+            
             if urgente == 'on':
                 itm.materiale_urgente = True
 
@@ -152,6 +150,8 @@ def vwRichiestaMateriale(request):
                 itm.numero_richieste = itm.numero_richieste + 1
             else:
                 itm.numero_richieste
+
+            itm.data_richiesta = data
             itm.save()
         except:
             urgente = request.POST.get('urgente', 'off')
@@ -164,7 +164,7 @@ def vwRichiestaMateriale(request):
             itm.save()
 
 
-        dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto=reparto).order_by("-id")
+        dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto=reparto).order_by("-data_richiesta")
         
         context = {
         'site': 'METODO',
@@ -268,7 +268,7 @@ def vwRichiestaMateriale(request):
 
     page = request.GET.get('page',"GK01-PLS")
     reparto =Location.objects.get(path__code = page)
-    dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto = reparto).order_by("-id")
+    dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto = reparto).order_by("-data_richiesta")
 
     context = {
         'site': 'METODO',
