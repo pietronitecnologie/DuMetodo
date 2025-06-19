@@ -92,6 +92,13 @@
                     hx-target="#btnRic-{{d.id}}"
                     hx-swap="outerHTML"
                     >Ricevi Materiale</button>
+
+                    <button id="btnRic-{{d.id}}" type="button" class="btn btn-danger btn-sm m-1" 
+                    hx-get="/PRODUZIONE/vwRichiestaMateriale?delete=1&id={{d.id}}"
+                    hx-confirm="Vuoi eliminare la Richiesta?"
+                    hx-target="#btnRic-{{d.id}}"
+                    hx-swap="outerHTML"
+                    >Cancella</button>
                 {% endif %}
             </td>
         </tr>

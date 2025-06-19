@@ -178,7 +178,21 @@ def vwRichiestaMateriale(request):
 
     ricezione  = request.GET.get('ricezione', False)
     mail = request.GET.get('mail', False)
+    delete  = request.GET.get('delete', False)
 
+    if delete:
+        id = request.GET.get('id', False)
+        if id:
+            itm = RichiesteMateriali.objects.get(id=id)
+            itm.delete()
+            response = HttpResponse(headers={"HX-Refresh": "true"})
+            response.write("Richiesta eliminata")  
+            return response
+        else:
+            print('No ID') 
+            response = HttpResponse(headers={"HX-Refresh": "false"})
+            response.write("No ID provided for deletion")
+            
 
     if ricezione:
         id = request.GET.get('id', False)
