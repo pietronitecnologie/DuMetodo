@@ -220,7 +220,8 @@ def vwListaArticoli(request):
         ws.write(0,5,"Variante")
         ws.write(0,6,"Data Scadenza")
         ws.write(0,7,"Quantita")
-        ws.write(0,8,"Area")
+        ws.write(0,8,"Metri")
+        ws.write(0,9,"Area")
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
@@ -232,7 +233,8 @@ def vwListaArticoli(request):
             ws.write(row,5,instance['variante'])
             ws.write(row,6,instance['data_scadenza'], format2)
             ws.write(row,7,instance['totale'])
-            ws.write(row,8,instance['area'])
+            ws.write(row,8,instance['metraggio'])
+            ws.write(row,9,instance['area'])
             row = row +1
 
         
