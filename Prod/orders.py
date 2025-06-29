@@ -66,7 +66,7 @@ def vwListaOrdini(request):
         ordini = Ordine.objects
 
         if multistati == 'lavorazione':
-            ordini = ordini.filter(Q(stato="LAV") | Q(stato="INS") | Q(stato="SPP"))
+            ordini = ordini.filter( Q(stato="INS") | Q(stato="SPP"))
 
         if stato and not multistati:
             ordini = ordini.filter(stato = stato)

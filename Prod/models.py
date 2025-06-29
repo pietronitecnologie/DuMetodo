@@ -9,7 +9,7 @@ import datetime
 
 LIST_STATUS = (
     ("INS", "Inserito"),
-    ("LAV", "In lavorazione"),
+    ("LAV", "Lavorato con Mancanze"),
     ("CON", "Consegnato"),
     ("SPE", "In spedizione"),
     ('SPP', "Evasione Parziale"),
