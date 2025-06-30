@@ -79,3 +79,41 @@
 {% endfor %}
 </div>
 {% endif %}
+
+
+<div class="card shadow m-2" style="width: 18rem;">
+  <div class="card-header text-center">
+    <h5>{{ last_month }}</h5>
+  </div>
+    <div class="card-body">
+        <ul class="list-group small">
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Articoli
+            <span class="badge bg-primary me-1 p-1">{{lastStats.noArt}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Ordini
+            <span class="badge bg-primary me-1 p-1">{{lastStats.noOrd}}</span>
+          </li>
+        </ul>
+    </div>
+  </div>
+
+<div class="card shadow m-2" style="width: 18rem;">
+  <div class="card-header text-center">
+    <h5>{{ current_month }}</h5>
+  </div>
+    <div class="card-body">
+        <ul class="list-group small">
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Articoli
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noArt}}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            Numero Ordini
+            <span class="badge bg-primary me-1 p-1">{{tplStats.noOrd}}</span>
+          </li>
+        </ul>
+    </div>
+  </div>
+

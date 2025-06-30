@@ -5,7 +5,7 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import F, Subquery, OuterRef, Sum, Q, Count, ExpressionWrapper, DurationField, Avg, DateField
+from django.db.models import F, Subquery, OuterRef, Sum, Q, Count, ExpressionWrapper, DurationField, Avg, Value, FloatField, F, Case, When, CharField
 from django.db.models.functions import ExtractWeek, ExtractWeekDay
 import datetime
 
@@ -38,27 +38,7 @@ def vwTotalizzatori(request):
 
     # Tracciabilita
     trcc = Tracciabilita.objects.filter(data_inserimento__range = [dtF,dtT])
-
-
-    tplStats['noQlta']=qlta.count() 
-    tplStats['noTrcc']=trcc.count()
-
-    # ordini consegnati
-    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
-       
-    # tutte le ore
-    nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
-                    .aggregate(time_spent = Sum('duration'))
-        )
-    nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
-
-    # tutti gli articoli
-    ordList = ord.values_list('rif_ordine',flat=True)
-    anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
-    anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
-    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
-    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
-    
+     
     #Consegne
     #ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
     ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
@@ -96,18 +76,18 @@ def vwTotalizzatori(request):
     media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
 
     #production_trend = getProductionTrend(dtF, dtT)
-
-    tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
-    tplStats['noOre']=nOre 
-    tplStats['noOrd']=ord.count()
+    tplStats['noQlta']=qlta.count() 
+    tplStats['noTrcc']=trcc.count()
+    tplStats['noArt']=NumeroArticoliConsegnati(dtF, dtT)
+    tplStats['noOre']=NumeroOreLavorate(dtF, dtT) 
+    tplStats['noOrd']=NumeroOrdiniConsegnati(dtF, dtT)
     tplStats['inTimeOrd']=ordConInTime.count() 
     tplStats['outTimeOrd']=ordConNotInTime.count()
     tplStats['outTimeNote']=ordConNotInTimeWithNote.count()
     tplStats['ordInsRit']=ordInsRit.count()
     tplStats['ordInsCon']=ordInsCon.count()
     tplStats['delayAvg']=media_ritardo
-    #tplStats['production_trend'] = production_trend
-
+    
 
     context = {
             "site": "Metodo",
@@ -183,7 +163,6 @@ def vwAree(request):
 
     return render(request, "Reports/dashboard/uxAree.html", context)
 
-
 def get_work_week_bounds(date):
     # Calcola il lunedì della settimana lavorativa
     start_of_week = date - datetime.timedelta(days=date.weekday())
@@ -191,45 +170,57 @@ def get_work_week_bounds(date):
     end_of_week = start_of_week + datetime.timedelta(days=6)
     return start_of_week, end_of_week
 
-def getProductionTrend(dateStart, dateStop):
-    if isinstance(dateStart, str):
-        try:
-            dateStart = datetime.datetime.strptime(dateStart, "%Y-%m-%d").date()
-        except Exception:
-            dateStart = datetime.datetime.today().date()
-    elif isinstance(dateStart, datetime.datetime):
-        dateStart = dateStart.date()
+def NumeroArticoliConsegnati(dtF,dtT):
 
-    if isinstance(dateStop, str):
-        try:
-            dateStop = datetime.datetime.strptime(dateStop, "%Y-%m-%d").date()
-        except Exception:
-            dateStop = datetime.datetime.today().date()
-    elif isinstance(dateStop, datetime.datetime):
-        dateStop = dateStop.date()
-    
-    production_data = []
-    current_date = dateStart
-    
-    while current_date <= dateStop:
-        week_start = current_date - datetime.timedelta(days=current_date.weekday())
-        week_end = week_start + datetime.timedelta(days=6)
-        ord = Ordine.objects.filter(data_scadenza__range = [week_start,week_end], stato = "CON")
-        ordList = ord.values_list('rif_ordine',flat=True)
-        anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
-        anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
-        nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
-        nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
-    
-        weekly_production = nArtEA['qta__sum'] + nArtM['qta__count']
+       # tutti gli articoli Consegnati
+    # Ordini consegnati
+    ordini = Ordine.objects.filter(data_scadenza__range=[dtF, dtT]) \
+        .filter(~Q(appendice='0')) \
+        .filter(Q(stato="CON")) \
+        .filter(~Q(stato="ANN")) \
+        .filter(~Q(stato="LAV")) \
+        .filter(~Q(stato="SPE")) \
+        .filter(~Q(stato="SPP")) \
+        .values_list("rif_ordine", flat=True)
 
-        production_data.append({
-            'week_start': week_start,
-            'week_end': week_end,
-            'week_number': week_start.isocalendar()[1],
-            'year': week_start.year,
-            'total_production': weekly_production or 0
-        })
-        current_date = week_end + datetime.timedelta(days=1)
+    # Articoli con UM = "EA"
+    articoli_ea = Linea.objects.filter(
+        data_scadenza__range=[dtF, dtT],
+        rif_ordine__in=ordini
+    ).filter(
+        ~Q(annullata=True),
+        ~Q(duplicata=True),
+        articolo__in=Anagrafica.objects.filter(um="EA").values_list("articolo", flat=True)
+    ).aggregate(qta_sum=Sum('qta'))['qta_sum'] or 0
 
-    return production_data
+    # Articoli con UM = "M"
+    articoli_m = Linea.objects.filter(
+        data_scadenza__range=[dtF, dtT],
+        rif_ordine__in=ordini,
+    ).filter(
+        ~Q(annullata=True),
+        ~Q(duplicata=True),
+        articolo__in=Anagrafica.objects.filter(um="M").values_list("articolo", flat=True)
+    ).count()
+
+    articoli = articoli_ea + articoli_m
+
+    return articoli
+
+def NumeroOreLavorate(dtF, dtT):
+    """
+    Calcola il numero di ore lavorate tra due date.
+    """
+    nOre = (Timbratura.objects.filter(date__range=[dtF, dtT])
+                    .aggregate(time_spent=Sum('duration'))
+        )
+    if nOre['time_spent'] is not None:
+        return '{:.2f}'.format(nOre['time_spent'].total_seconds() / 3600)
+    return 0
+
+def NumeroOrdiniConsegnati(dtF, dtT):
+    """
+    Calcola il numero di ordini consegnati tra due date.
+    """
+    ordini = Ordine.objects.filter(data_scadenza__range=[dtF, dtT], stato="CON")
+    return ordini.count()

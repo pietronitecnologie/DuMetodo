@@ -6,6 +6,7 @@ import datetime
 from .wo import createPM
 from django.contrib.auth.decorators import login_required, user_passes_test
 from Prod.models import WorkOrderTraccia
+from Reports.dashboard import NumeroArticoliConsegnati, NumeroOrdiniConsegnati
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -28,6 +29,28 @@ def index(request):
     except:
         annunci = []
 
+    tplStats = {}
+    now = datetime.datetime.now()
+    dtF = datetime.datetime(now.year, now.month, 1)
+    if now.month == 12:
+        dtT = datetime.datetime(now.year + 1, 1, 1) - datetime.timedelta(days=1)
+    else:
+        dtT = datetime.datetime(now.year, now.month + 1, 1) - datetime.timedelta(days=1)
+
+    tplStats['noArt']=NumeroArticoliConsegnati(dtF, dtT)
+    tplStats['noOrd']=NumeroOrdiniConsegnati(dtF, dtT) 
+
+    last_month = now - datetime.timedelta(days=30)
+    dtF_last = datetime.datetime(last_month.year, last_month.month, 1)
+    if last_month.month == 12:
+        dtT_last = datetime.datetime(last_month.year + 1, 1, 1) - datetime.timedelta(days=1)
+    else:
+        dtT_last = datetime.datetime(last_month.year, last_month.month + 1, 1) - datetime.timedelta(days=1)
+
+    lastStats = {}
+    lastStats['noArt'] = NumeroArticoliConsegnati(dtF_last, dtT_last)
+    lastStats['noOrd'] = NumeroOrdiniConsegnati(dtF_last, dtT_last)
+
     context = {
         "site": "Metodo",
         "app": "PLAN",
@@ -37,7 +60,11 @@ def index(request):
         "wopl": wopl,
         "compl": compl,
         "wot": wot,
-        "annunci":annunci
+        "annunci":annunci,
+        "tplStats":tplStats,
+        "lastStats": lastStats,
+        'current_month': now.strftime("%B %Y"),
+        'last_month': (now - datetime.timedelta(days=30)).strftime("%B %Y"),
     }
 
     if request.GET.get("mode") == "clean":
