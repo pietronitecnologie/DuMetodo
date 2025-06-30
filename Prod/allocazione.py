@@ -52,6 +52,7 @@ def vwTabulatiSettimanali(request):
         .filter(~Q(appendice='0')) \
         .filter(~Q(stato="CON")) \
         .filter(~Q(stato="ANN")) \
+        .filter(~Q(stato="LAV")) \
         .filter(~Q(stato="SPE")).filter(~Q(stato="SPP")) \
         .values_list("rif_ordine", flat=True)
 
