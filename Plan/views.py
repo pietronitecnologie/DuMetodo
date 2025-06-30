@@ -29,27 +29,29 @@ def index(request):
     except:
         annunci = []
 
-    tplStats = {}
+    currentStats = {}
     now = datetime.datetime.now()
-    dtF = datetime.datetime(now.year, now.month, 1)
-    if now.month == 12:
-        dtT = datetime.datetime(now.year + 1, 1, 1) - datetime.timedelta(days=1)
-    else:
-        dtT = datetime.datetime(now.year, now.month + 1, 1) - datetime.timedelta(days=1)
 
-    tplStats['noArt']=NumeroArticoliConsegnati(dtF, dtT)
-    tplStats['noOrd']=NumeroOrdiniConsegnati(dtF, dtT) 
+    # Calcola l'inizio della settimana corrente (lunedì)
+    start_of_week = now - datetime.timedelta(days=now.weekday())
+    end_of_week = start_of_week + datetime.timedelta(days=6)
 
-    last_month = now - datetime.timedelta(days=30)
-    dtF_last = datetime.datetime(last_month.year, last_month.month, 1)
-    if last_month.month == 12:
-        dtT_last = datetime.datetime(last_month.year + 1, 1, 1) - datetime.timedelta(days=1)
-    else:
-        dtT_last = datetime.datetime(last_month.year, last_month.month + 1, 1) - datetime.timedelta(days=1)
+    # Statistiche per la settimana corrente e le 5 precedenti (totale 6 settimane)
+    weeks = []
+    for i in range(6):
+        week_start = start_of_week - datetime.timedelta(weeks=i)
+        week_end = week_start + datetime.timedelta(days=6)
+        weeks.append((week_start, week_end))
 
-    lastStats = {}
-    lastStats['noArt'] = NumeroArticoliConsegnati(dtF_last, dtT_last)
-    lastStats['noOrd'] = NumeroOrdiniConsegnati(dtF_last, dtT_last)
+    weeklyStats = []
+    for week_start, week_end in weeks:
+        stats = {
+            'start': week_start.strftime("%d/%m/%Y"),
+            'end': week_end.strftime("%d/%m/%Y"),
+            'noArt': NumeroArticoliConsegnati(week_start, week_end),
+            'noOrd': NumeroOrdiniConsegnati(week_start, week_end),
+        }
+        weeklyStats.append(stats)
 
     context = {
         "site": "Metodo",
@@ -60,11 +62,16 @@ def index(request):
         "wopl": wopl,
         "compl": compl,
         "wot": wot,
-        "annunci":annunci,
-        "tplStats":tplStats,
-        "lastStats": lastStats,
-        'current_month': now.strftime("%B %Y"),
-        'last_month': (now - datetime.timedelta(days=30)).strftime("%B %Y"),
+        "annunci": annunci,
+        "weeklyStats": weeklyStats,
+        'current_week': weeks[0][0].strftime("%d/%m/%Y") + " - " + weeks[0][1].strftime("%d/%m/%Y"),
+        'previous_weeks': [
+            weeks[1][0].strftime("%d/%m/%Y") + " - " + weeks[1][1].strftime("%d/%m/%Y"),
+            weeks[2][0].strftime("%d/%m/%Y") + " - " + weeks[2][1].strftime("%d/%m/%Y"),
+            weeks[3][0].strftime("%d/%m/%Y") + " - " + weeks[3][1].strftime("%d/%m/%Y"),
+            weeks[4][0].strftime("%d/%m/%Y") + " - " + weeks[4][1].strftime("%d/%m/%Y"),
+            weeks[5][0].strftime("%d/%m/%Y") + " - " + weeks[5][1].strftime("%d/%m/%Y"),
+        ],
     }
 
     if request.GET.get("mode") == "clean":
