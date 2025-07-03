@@ -37,16 +37,18 @@ class registrazioniTempFilter(FilterSet):
 
 class registrazioniTempForm(ModelForm):
     operatore = forms.ModelChoiceField(queryset=operatori.objects.all(), widget=forms.TextInput, to_field_name="codice")
-    workorder_ref = forms.ModelChoiceField(queryset=ordini.objects.all(), widget=ListTextWidget(data_list=ordini.objects.all(),name="workoder_ref"), to_field_name="numero", required=False)
+    workorder_ref = forms.ModelChoiceField(queryset=ordini.objects.all(), widget=ListTextWidget(data_list=ordini.objects.all(), name="workoder_ref"), to_field_name="numero", required=False)
+    confirmation_ref = forms.CharField(widget=forms.TextInput(attrs={'readonly': 'readonly'}), required=False)
+
     class Meta:
         model = registrazioniTemp
         fields = '__all__'
-        exclude =["esportata", "data_esportazione"]
+        exclude = ["esportata", "data_esportazione"]
         widgets = {
             'operatore': widgets.Select(),
             'data_inizio': widgets.DateTimeInput(attrs={'type': 'datetime-local'}),
             'data_fine': widgets.DateTimeInput(attrs={'type': 'datetime-local'}),
-            'data_registrazione': widgets.DateTimeInput(attrs={'type': 'datetime-local', 'readonly':'readonly'}),
+            'data_registrazione': widgets.DateTimeInput(attrs={'type': 'datetime-local', 'readonly': 'readonly'}),
         }
 
 class registrazioniTable(ExportMixin, tables.Table):
