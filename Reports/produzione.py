@@ -22,23 +22,22 @@ def vwProduzione(request):
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
 
-    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).filter(~Q(stato="CON")).filter(~Q(stato="SPE")).filter(~Q(stato="SPP")).values_list("rif_ordine", flat=True)
-
-    getStato = Ordine.objects.filter(rif_ordine =OuterRef('rif_ordine'), serie = OuterRef('serie'), appendice = OuterRef('appendice'), anno = OuterRef('anno')).values('stato')
+    ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+    fResa = float(Configuration.objects.get(chiave="PREZZO_RESA_ORARIA").valore)
 
     linee = Linea.objects
         
     linee = linee.filter(data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini) \
             .filter(Q(appendice__contains='T') | Q(appendice__contains='R')) \
             .filter(~Q(annullata=True)) \
-            .filter(~Q(duplicata=True)) \
-            .filter(~Q(emessa_bolla=True))
+            .filter(~Q(duplicata=True))
     
     linee = linee.values("rif_ordine","serie", "anno", "appendice", "articolo","variante","data_scadenza", "prezzo_ea", "qta") \
+    .annotate(week=ExtractWeek('data_scadenza')) \
     .annotate(prezzoFloat = Cast(Replace(F('prezzo_ea'),Value(","),Value(".")), FloatField()) )  \
     .annotate(prezzoLinea = F('qta') * F('prezzoFloat')) \
     .annotate(prezzoTotale= Sum('prezzoLinea') ) \
-    .annotate(stato = Subquery(getStato))
+    .annotate(tempo=F('prezzoTotale') / fResa)
 
 
     if request.GET.get("export"):
@@ -59,8 +58,8 @@ def vwProduzione(request):
         ws.write(0,5,"Variante")
         ws.write(0,6,"Data Scadenza")
         ws.write(0,7,"Quantita")
-        ws.write(0,8,"Prezzo Singolo")
-        ws.write(0,9,"Prezzo Totale")
+        ws.write(0,8,"Tempo")
+        ws.write(0,9,"Settimana")
 
 
         for instance in linee:
@@ -73,8 +72,8 @@ def vwProduzione(request):
             ws.write(row,5,instance['variante'])
             ws.write(row,6,instance['data_scadenza'], format2)
             ws.write(row,7,instance['qta'])
-            ws.write(row,8,instance['prezzoFloat'])
-            ws.write(row,9,instance['prezzoTotale'])
+            ws.write(row,8,instance['tempo'])
+            ws.write(row,9,instance['week'])
             row = row +1
 
         
