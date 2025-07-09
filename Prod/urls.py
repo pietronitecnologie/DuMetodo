@@ -36,6 +36,7 @@ urlpatterns = [
     path('creaLottoCommessa', vwCreaLottoCommessa, name="CreaLottoCommessa"),
     path('attivaProduzione', vwAttivaProduzione, name="AttivaProduzione"),
     path('consegna', vwConsegna, name="Consegna"),
+    path('consegnaSingolo', vwConsegnaSingolo, name="ConsegnaSingolo"),
     path('vwddt', vwDDT, name="DDT"),
     path('vwCreaFoto/', vwCreaPhoto, name='CreaFoto'),
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),

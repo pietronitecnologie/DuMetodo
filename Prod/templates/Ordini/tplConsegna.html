@@ -89,6 +89,8 @@
                     hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
                     hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
                     >Lavora</button>
+
+                <a class="btn btn-success btn-sm" href="/PRODUZIONE/consegnaSingolo?order={{o.id}}">Consegna</a>
                 </td>
             </tr>
             {% endfor %}

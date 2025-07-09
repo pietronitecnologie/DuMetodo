@@ -1105,3 +1105,97 @@ def nextColor():
     return color
 
 nextColor.counter = 0
+
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwConsegnaSingolo(request):
+    orderID = request.GET.get('order', None)
+    o = Ordine.objects.get(id = orderID)
+
+    suffix = f"{o.serie}"
+
+    data = datetime.date.today().strftime("%Y%m%d")
+    filename = f"consegna{suffix}-{data}.txt"
+
+    content = ""
+    linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice).filter(~Q(annullata=True)).filter(~Q(duplicata=True))
+        
+    #se ci sono linee da spedire scrivo l'intestazione.
+    ordineDaInserire = False
+    if o.stato == 'SPP':
+        #ordine in evasione parziale, esiste una lina in evasione con bolla non emessa.
+        for l in linee: 
+            if l.evasione_parziale and not l.emessa_bolla:
+                ordineDaInserire = True
+                break
+    else:
+        ordineDaInserire = True
+                
+    if ordineDaInserire:
+        content += f"Riferimento |ordine {o.serie}.{o.rif_ordine}\r\n"
+    else:
+        pass
+    
+    for l in linee:
+        #evasione parziale, non bloccata, non annullata, non duplicata, non bolla gia emessa
+        if ((o.stato == 'SPP' and l.evasione_parziale and not l.emessa_bolla) or o.stato == "SPE") and not l.blocca_linea and not l.duplicata and not l.annullata and not l.emessa_bolla:
+            try:
+                variante = l.variante.replace("_","")
+            except:
+                variante = l.variante
+
+            prezzoLinea = l.prezzo_ea
+            
+            if variante == "" or variante == None:
+                content += f"{l.articolo}||{int(l.qta)}|PZ|{prezzoLinea}\r\n"
+            else:
+                content += f"{l.articolo}.{variante}||{int(l.qta)}|PZ|{prezzoLinea}\r\n" 
+
+            #inserisco linea in documento di trasporto per fare la generazione del documento tecnico.
+            dtLinea = DocumentiTrasporto(rif_ordine = l.rif_ordine, 
+                                        anno = l.anno,
+                                        appendice = l.appendice,
+                                        articolo = l.articolo,
+                                        qta = l.qta,
+                                        variante = l.variante,
+                                        cliente = l.cliente,
+                                        serie = l.serie,
+                                        n_riga = l.n_riga)
+            dtLinea.save()
+            
+            #se in evasione parziale segnare che la bolla 'e stata creata 
+            
+            l.emessa_bolla = True
+            l.save()
+
+    response = HttpResponse(content, content_type='text/plain')
+    response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
+    
+
+    if o.stato == "SPE":
+        try:
+            o.data_consegna = datetime.date.today()
+            o.stato = "CON"
+            o.save()
+        except:
+            o.stato = "CON"
+            o.save()
+            
+    #evasione parziale
+    if o.stato == "SPP":
+        linee = Linea.objects.filter(rif_ordine = o.rif_ordine, anno = o.anno, serie = o.serie, appendice=o.appendice).filter(~Q(annullata=True)).filter(~Q(duplicata=True))
+        close = True
+        for l in linee:
+            if not l.evasione_parziale:
+                close = False
+        if close:
+            try:
+                o.data_consegna = datetime.date.today()
+                o.stato = "CON"
+                o.save()
+            except:
+                o.stato = "CON"
+                o.save()
+
+    return response
