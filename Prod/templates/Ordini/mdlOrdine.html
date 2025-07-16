@@ -128,7 +128,7 @@
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
                         <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{linea.data_consegna|date:"d-m-Y h:i:s"}}</td>
+                        <td>{{linea.data_consegna|date:"d-m-Y"}}</td>
                         <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
                             {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
                         </td>
