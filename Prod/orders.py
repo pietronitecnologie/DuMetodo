@@ -100,7 +100,7 @@ def vwListaOrdini(request):
             ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
 
         if dtcFrom and dtcTo:
-            ordini = ordini.filter(data_scadenza__range = [dtcFrom, dtcTo])
+            ordini = ordini.filter(data_consegna__range = [dtcFrom, dtcTo])
         
         if serie:
             ordini = ordini.filter(serie__contains = serie)
@@ -915,14 +915,8 @@ def vwConsegna(request):
                         except:
                             variante = l.variante
                         
-                        #TODO: SCARICARE LA MODIFICA SU SERVER
+                       
                         prezzoLinea = l.prezzo_ea
-                       # try:
-                       #     prezzoLinea = l.prezzo_ea
-                       #     prezzoLinea = Anagrafica.objects.get(articolo=l.articolo).prezzo
-                       # except:
-                       #     prezzoLinea = l.prezzo_ea
-
                         if variante == "" or variante == None:
                             content += f"{l.articolo}||{int(l.qta)}|PZ|{prezzoLinea}\r\n"
                         else:
@@ -943,6 +937,7 @@ def vwConsegna(request):
                         #se in evasione parziale segnare che la bolla 'e stata creata 
                         
                         l.emessa_bolla = True
+                        l.data_consegna = datetime.date.today()
                         l.save()
 
             response = HttpResponse(content, content_type='text/plain')
