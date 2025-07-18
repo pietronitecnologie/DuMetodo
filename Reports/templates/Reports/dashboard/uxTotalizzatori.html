@@ -50,8 +50,12 @@
             <span class="badge bg-success me-1 p-1">{{tplStats.ordInsCon}}</span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center">
-            Ritardo medio
-            <span class="badge bg-primary me-1 p-1">{{tplStats.delayAvg}}</span>
+            OnTime Delivery %
+            <span class="badge bg-primary me-1 p-1">{{tplStats.OTD|floatformat:2}}%</span>
+          </li>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+            Tempo medio di Ritardo
+            <span class="badge bg-warning me-1 p-1">{{tplStats.delayAvg}}</span>
           </li>
         </ul>
     </div>

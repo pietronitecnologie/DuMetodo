@@ -87,7 +87,7 @@ def vwTotalizzatori(request):
     tplStats['ordInsRit']=ordInsRit.count()
     tplStats['ordInsCon']=ordInsCon.count()
     tplStats['delayAvg']=media_ritardo
-    
+    tplStats['OTD']=tplStats['inTimeOrd'] / tplStats['noOrd'] * 100
 
     context = {
             "site": "Metodo",

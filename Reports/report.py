@@ -11,6 +11,7 @@ from django.db.models import Max, FloatField, IntegerField
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import F, Subquery, OuterRef, Sum, Count, Q, ExpressionWrapper, DurationField, Avg
 from django.db.models.functions import ExtractWeek, Cast
+from .dashboard import NumeroArticoliConsegnati, NumeroOreLavorate, NumeroOrdiniConsegnati
 import datetime
 
 
@@ -94,48 +95,62 @@ def reportTotalizzatori(workbook, dF, dT, export):
     stats = getTotalizzatori(dtF=dF, dtT=dT)
 
     n = 10
-    #worksheet.write(f'A{n}','Ordini di Lavoro',fDati)
-    #worksheet.write_number(f'E{n}',float(stats['noWO']),fNumeri)
+    #worksheet.write(f'A{n}','Controlli Qualita',fDati)
+    #worksheet.write_number(f'E{n}',float(stats['noQlta']),fNumeri)
     #n += 1
-    #worksheet.write(f'A{n}','OdL Eseguiti/Pianificati',fDati)
-    #worksheet.write_number(f'E{n}',float(stats['rWO']),fNumeri)
-    #n += 1
-    worksheet.write(f'A{n}','Controlli Qualita',fDati)
-    worksheet.write_number(f'E{n}',float(stats['noQlta']),fNumeri)
-    n += 1
     worksheet.write(f'A{n}','Tracciature',fDati)
     worksheet.write_number(f'E{n}',float(stats['noTrcc']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
     n += 1
     worksheet.write(f'A{n}','Articoli',fDati)
     worksheet.write_number(f'E{n}',float(stats['noArt']),fNumeri)
+    worksheet.write(f'F{n}',f"Pezzi",fDati)
     n += 1
     if export == "produzione":
         worksheet.write(f'A{n}','Ore',fDati)
         worksheet.write_number(f'E{n}',float(stats['noOre']),fNumeri)
+        worksheet.write(f'F{n}',f"ore",fDati)
         n += 1
 
     worksheet.write(f'A{n}','Commesse',fDati)
     worksheet.write_number(f'E{n}',float(stats['noOrd']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
     n += 3
     
     worksheet.write(f'A{n}','Ordini Consegnati in Tempo',fDati)
     worksheet.write_number(f'E{n}',float(stats['inTimeOrd']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
+    n += 1
+
+    worksheet.write(f'A{n}','On Time Delivery',fDati)
+    worksheet.write_number(f'E{n}',float(stats['OTD']),fNumeri)
+    worksheet.write(f'F{n}',f"%",fDati)
     n += 1
 
     worksheet.write(f'A{n}','Ordini Conseganti in Ritardo',fDati)
     worksheet.write_number(f'E{n}',float(stats['outTimeOrd']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
+    worksheet.write_number(f'G{n}',float(stats['outTimeOrd'])/float(stats['noOrd'])*100,fNumeri)
+    worksheet.write(f'H{n}',f"%",fDati)
     n += 1
 
     worksheet.write(f'A{n}','Ordini in Ritardo dovuti a mancanza materiale',fDati)
     worksheet.write_number(f'E{n}',float(stats['outTimeNote']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
+    worksheet.write_number(f'G{n}',float(stats['outTimeNote'])/float(stats['noOrd'])*100,fNumeri)
+    worksheet.write(f'H{n}',f"%",fDati)
     n += 1
 
     worksheet.write(f'A{n}','Ordini Inseriti in Ritardo dal cliente e consegnati in ritardo',fDati)
     worksheet.write_number(f'E{n}',float(stats['ordInsRit']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
+    worksheet.write_number(f'G{n}',float(stats['ordInsRit'])/float(stats['noOrd'])*100,fNumeri)
+    worksheet.write(f'H{n}',f"%",fDati)
     n += 1
 
     worksheet.write(f'A{n}','Ordini Inseriti in Ritardo dal cliente e consegnati in tempo',fDati)
     worksheet.write_number(f'E{n}',float(stats['ordInsCon']),fNumeri)
+    worksheet.write(f'F{n}',f"EA",fDati)
     n += 1
 
     worksheet.write(f'A{n}','Tempo medio di ritardo',fDati)
@@ -283,28 +298,9 @@ def getTotalizzatori(dtF,dtT):
 
     # Tracciabilita
     trcc = Tracciabilita.objects.filter(data_inserimento__range = [dtF,dtT])
-
-
-    tplStats['noQlta']=qlta.count() 
-    tplStats['noTrcc']=trcc.count()
-
-     # ordini consegnati
-    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") 
-
-    # tutte le ore
-    nOre = (Timbratura.objects.filter(date__range = [dtF,dtT])
-                    .aggregate(time_spent = Sum('duration'))
-        )
-    nOre = '{:.2f}'.format( nOre['time_spent'].total_seconds()/3600 )
-
-    # tutti gli articoli
-    ordList = ord.values_list('rif_ordine',flat=True)
-    anagEA = Anagrafica.objects.filter(um = "EA").values_list('articolo', flat=True)
-    anagM = Anagrafica.objects.filter(um = "M").values_list('articolo', flat=True)
-    nArtEA = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagEA).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Sum('qta'))
-    nArtM = Linea.objects.filter(rif_ordine__in = ordList).filter(articolo__in = anagM).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).aggregate(Count('qta'))
-    
-       #ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
+     
+    #Consegne
+    #ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
     ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
     .annotate(
         scadenza_settimana=ExtractWeek('data_scadenza'),
@@ -332,22 +328,26 @@ def getTotalizzatori(dtF,dtT):
         Q(consegna_settimana__gt=F('scadenza_settimana')),
         note__isnull=False) \
     .filter(
-        Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca')
+        Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='attesa') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='annullato')
     ).distinct()
-    
+
     ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
 
-    tplStats['noArt']=nArtEA['qta__sum'] + nArtM['qta__count']
-    tplStats['noOre']=nOre 
-    tplStats['noOrd']=ord.count()
+    #production_trend = getProductionTrend(dtF, dtT)
+    tplStats['noQlta']=qlta.count() 
+    tplStats['noTrcc']=trcc.count()
+    tplStats['noArt']=NumeroArticoliConsegnati(dtF, dtT)
+    tplStats['noOre']=NumeroOreLavorate(dtF, dtT) 
+    tplStats['noOrd']=NumeroOrdiniConsegnati(dtF, dtT)
     tplStats['inTimeOrd']=ordConInTime.count() 
     tplStats['outTimeOrd']=ordConNotInTime.count()
     tplStats['outTimeNote']=ordConNotInTimeWithNote.count()
     tplStats['ordInsRit']=ordInsRit.count()
     tplStats['ordInsCon']=ordInsCon.count()
     tplStats['delayAvg']=media_ritardo
+    tplStats['OTD']=tplStats['inTimeOrd'] / tplStats['noOrd'] * 100
     
 
     return tplStats
