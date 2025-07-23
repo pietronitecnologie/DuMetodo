@@ -108,37 +108,43 @@ def vwAree(request):
     dtT = request.GET.get("dtTo", datetime.datetime.today())
 
     
-    # timbratura per ogni area
-    tArea = (Timbratura.objects
-                    .filter(date__range = [dtF,dtT])
-                    .values('location__area')
-                    .annotate(time_spent = Sum('duration'))
-                    .values('location__area', 'time_spent')
-                    .order_by('location__area')
-        )
+    # Aree Produttive
+    locations = Anagrafica.objects.values_list('location__area', flat=True).distinct()
 
     # Articoli per ogni area
     anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
     
     orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
     nArea = (
-            Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
-            .filter(rif_ordine__in=orderList)
-            .annotate(location = Subquery(anag))
-            .values('location')
-            .annotate(totale = Sum('qta'))
+        Linea.objects.filter(~Q(annullata=True), ~Q(duplicata=True))
+        .filter(rif_ordine__in=orderList, data_scadenza__range=[dtF, dtT])
+        .annotate(
+            location=Subquery(anag),
+            um=Subquery(
+                Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
+            )
+        )
+        .values('location')
+        .annotate(
+            totale=Sum(
+                Case(
+                    When(um='M', then=Value(1)),
+                    default=F('qta'),
+                    output_field=FloatField()
+                )
+            )
+        )
     )
     combined_data = []
 
     # Processing Areas
-    for t_entry in tArea:
-        area_name = t_entry['location__area']
-        time_spent = t_entry['time_spent']
+    for t_entry in locations:
+        area_name = t_entry
         combined_entry = {
             'location': area_name,
-            'locationT': time_spent,
             'locationN': 0
         }
+
         # Find corresponding nArea entry
         for n_entry in nArea:
             if n_entry['location'] == area_name:
@@ -149,7 +155,7 @@ def vwAree(request):
         
 
     
-    tplStats['tArea']=tArea
+    tplStats['tArea']=locations
     tplStats['Areas']=combined_data
     
 

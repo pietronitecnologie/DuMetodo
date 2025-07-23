@@ -10,21 +10,14 @@
     <table class="table small">
       <thead>
         <th>Reparto</th>
-        <th>Ore</th>
         <th>Pezzi</th>
-        <th>Pezzi Ora</th>
       </thead>
 
       {% for area in tplStats.Areas%}
       <tr>
         <td>{{area.location}}</td>
-        <td>{{area.locationT|toHours}}</td>
+
         <td>{{area.locationN}}</td>
-        <td>
-          {% with hours=area.locationT|toHours %}
-          {{area.locationN|div:hours}}
-          {% endwith %}
-        </td>
       </tr>
       {% endfor %}
     </table>

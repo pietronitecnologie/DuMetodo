@@ -9,7 +9,7 @@ from Timbratura.models import Timbratura
 from Prod.models import Ordine, Anagrafica, ControlloQlta, Tracciabilita, Linea
 from django.db.models import Max, FloatField, IntegerField
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import F, Subquery, OuterRef, Sum, Count, Q, ExpressionWrapper, DurationField, Avg
+from django.db.models import F, Subquery, OuterRef, Sum, Count, Q, ExpressionWrapper, DurationField, Avg, Case, When, CharField
 from django.db.models.functions import ExtractWeek, Cast
 from .dashboard import NumeroArticoliConsegnati, NumeroOreLavorate, NumeroOrdiniConsegnati
 import datetime
@@ -275,12 +275,20 @@ def reportListati(workbook, dF, dT, export):
 
     worksheet.write(f'A1',"Articolo",fHeader)
     worksheet.write(f'B1',"Variante",fHeader)
-    worksheet.write(f'C1',"Quantita",fHeader)
+    worksheet.write(f'C1',"Quantita-Metraggio",fHeader)
+    worksheet.write(f'D1',"UM",fHeader)
+    worksheet.write(f'E1',"Oggetti [EA]",fHeader)
+    worksheet.write(f'F1',"Settimana",fHeader)
+    worksheet.write(f'G1',"Reparto",fHeader)
     n=2
     for l in listati['Art']:
         worksheet.write(f'A{n}',l['articolo'],fDati)
         worksheet.write(f'B{n}',l['variante'],fDati)
         worksheet.write_number(f'C{n}',float(l['totale']),fNumeri)
+        worksheet.write(f'D{n}',l['um'],fDati)
+        worksheet.write_number(f'E{n}',float(l['oggetti']),fNumeri)
+        worksheet.write(f'F{n}',l['settimana'],fDati)
+        worksheet.write(f'G{n}',l['reparto'],fDati)
         n += 1
 
 def getTotalizzatori(dtF,dtT):
@@ -301,7 +309,7 @@ def getTotalizzatori(dtF,dtT):
      
     #Consegne
     #ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza')))
-    ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    ordConInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(~Q(appendice='0')) \
     .annotate(
         scadenza_settimana=ExtractWeek('data_scadenza'),
         consegna_settimana=ExtractWeek('data_consegna')) \
@@ -310,7 +318,7 @@ def getTotalizzatori(dtF,dtT):
         Q(consegna_settimana__lte=F('scadenza_settimana')) 
     )
     #ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza'))
-    ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    ordConNotInTime = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(~Q(appendice='0')) \
     .annotate(
         scadenza_settimana=ExtractWeek('data_scadenza'),
         consegna_settimana=ExtractWeek('data_consegna')) \
@@ -319,7 +327,7 @@ def getTotalizzatori(dtF,dtT):
         Q(consegna_settimana__gt=F('scadenza_settimana')) 
     )
 
-    ordConNotInTimeWithNote = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") \
+    ordConNotInTimeWithNote = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(~Q(appendice='0')) \
     .annotate(
         scadenza_settimana=ExtractWeek('data_scadenza'),
         consegna_settimana=ExtractWeek('data_consegna')) \
@@ -331,8 +339,8 @@ def getTotalizzatori(dtF,dtT):
         Q(note__testo__icontains='manca') | Q(note__testo__icontains='blocca') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='attesa') | Q(note__testo__icontains='oropress') | Q(note__testo__icontains='annullato')
     ).distinct()
 
-    ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
-    ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
+    ordInsRit = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(~Q(appendice='0')).filter(data_consegna__gt=F('data_scadenza')).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
+    ordInsCon = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON").filter(~Q(appendice='0')).filter(Q(data_consegna__lte=F('data_scadenza'))).filter(data_inserimento__gte=F('data_scadenza') - datetime.timedelta(days=1))
     media_ritardo = ordConNotInTime.annotate(ritardo=ExpressionWrapper(F('data_consegna') - F('data_scadenza'), output_field=DurationField())).aggregate(media=Avg('ritardo'))['media']
 
     #production_trend = getProductionTrend(dtF, dtT)
@@ -367,7 +375,7 @@ def getAree(dtF,dtT):
      # Articoli per ogni area
     anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")
     
-    orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").values_list('rif_ordine',flat=True)
+    orderList = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato="CON").filter(~Q(appendice='0')).values_list('rif_ordine',flat=True)
     nArea = (
             Linea.objects.filter(~Q(annullata=True)).filter(~Q(duplicata=True))
             .filter(rif_ordine__in=orderList)
@@ -416,12 +424,52 @@ def getListati(dtF,dtT):
     # controlli qualita
     ctr = ControlloQlta.objects.filter(data_inserimento__range=[dtF,dtT])
 
-     # ordini consegnati
-    ord = Ordine.objects.filter(data_scadenza__range = [dtF,dtT], stato = "CON") 
+    # ordini consegnati
+    ord = Ordine.objects.filter(data_scadenza__range=[dtF, dtT], stato="CON").filter(~Q(appendice='0'))
 
     # tutti gli articoli
-    ordList = ord.values_list('rif_ordine',flat=True)
-    art = Linea.objects.filter(rif_ordine__in = ordList).values('articolo', 'variante').filter(~Q(annullata=True)).filter(~Q(duplicata=True)).annotate(totale=Sum('qta'))
+    ordList = ord.values_list('rif_ordine', flat=True)
 
+    # Query unica per articoli, varianti, totale, oggetti, settimana e reparto
+    art = (
+        Linea.objects
+        .filter(
+            rif_ordine__in=ordList,
+            data_scadenza__range=[dtF, dtT])
+        .filter(
+            ~Q(annullata=True),
+            ~Q(duplicata=True)
+        )
+        .annotate(
+            um=Subquery(
+                Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
+            ),
+            reparto=Subquery(
+                Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('location__area')[:1]
+            ),
+            settimana=ExtractWeek('data_scadenza')
+        )
+        .values('articolo', 'variante', 'um', 'reparto', 'settimana')
+        .annotate(
+            totale=Sum('qta'),
+            oggetti=Count('id')
+        )
+        .annotate(
+            oggetti_final=Case(
+                When(um='M', then=F('oggetti')),
+                default=F('totale'),
+                output_field=FloatField()
+            )
+        )
+        .values(
+            'um',
+            'articolo',
+            'variante',
+            'totale',
+            'reparto',
+            'settimana',
+            oggetti=F('oggetti_final'),
+         )
+    )
     return {'Qlta':ctr,'Ord':ord,'Art':art}
 
