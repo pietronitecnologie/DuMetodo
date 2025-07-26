@@ -16,5 +16,6 @@ urlpatterns = [
     path('uxAree', dashboard.vwAree, name="Aree"),
     path('produzione/listaOrdini', produzione.vwProduzione, name="ReportProduzione"),
     path('produzione/controlloPrezzi', produzione.vwControlloPrezzi, name="ControlloPrezzi"),
+    path('produzione/controlloPrezziOrdiniInseriti', produzione.vwControlloPrezziOrdiniInseriti, name="ControlloPrezziOrdiniInseriti"),
     path('produzione/pianificazione', produzione.vwPianificazione, name="Pianificazione")
 ]

@@ -1,3 +1,4 @@
+import stat
 from django.shortcuts import render, redirect
 import xlsxwriter
 from django.http import HttpResponse
@@ -196,7 +197,107 @@ def vwControlloPrezzi(request):
         'dtT': dtsTo,
         }
   
+    return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
 
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwControlloPrezziOrdiniInseriti(request):
+
+    # Range date con fallback
+    today = datetime.date.today()
+    default_from = (today - datetime.timedelta(days=14)).strftime("%Y-%m-%d")
+    default_to = today.strftime("%Y-%m-%d")
+    dtsFrom = request.GET.get('dtSFrom', default_from)
+    dtsTo = request.GET.get('dtSTo', default_to)
+
+    prezzi_map = dict(
+        Anagrafica.objects.values_list('articolo', 'prezzo')
+    )
+
+    ordini = Ordine.objects.filter(
+        stato__in=["INS", "LAV", "SPP", "SPE"],
+        data_scadenza__range=[dtsFrom, dtsTo]
+    ).values_list("rif_ordine", flat=True)
+
+    linee_raw = Linea.objects.filter(
+        data_scadenza__range=[dtsFrom, dtsTo],
+        rif_ordine__in=ordini
+    ).filter(~Q(emessa_bolla=True)) \
+        .filter(~Q(annullata=True)) \
+        .filter(~Q(duplicata=True)) \
+    .values(
+        "rif_ordine", "serie", "anno", "appendice",
+        "articolo", "variante", "data_scadenza",
+        "prezzo_ea", "n_riga", "qta"
+    )
+
+
+    def to_float(prezzo_str):
+        try:
+            return float(prezzo_str.replace(",", "."))
+        except:
+            return None
+
+    linee_final = []
+    for l in linee_raw:
+        prezzo_db = prezzi_map.get(l['articolo'])
+        prezzo_l = to_float(l['prezzo_ea'])
+        if prezzo_db is not None and prezzo_l != prezzo_db:
+            l['prezzoFloat'] = prezzo_l
+            l['prezzoAnagrafica'] = prezzo_db
+            l['qta'] = l.get('qta', 0)
+            linee_final.append(l)
+
+
+    if request.GET.get("export"):
+
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=ControlloPrezzi.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"Serie")
+        ws.write(0,1,"Ordine")
+        ws.write(0,2,"Appendice")
+        ws.write(0,3,"Anno")
+        ws.write(0,4,"Articolo")
+        ws.write(0,5,"Variante")
+        ws.write(0,6,"Prezzo DMG")
+        ws.write(0,7,"Prezzo Anagrafica")
+        ws.write(0,8,"No DDT")
+        ws.write(0,9,"Quantita")
+
+
+        for instance in linee_final:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,instance['serie'])
+            ws.write(row,1,instance['rif_ordine'])
+            ws.write(row,2,instance['appendice'])
+            ws.write(row,3,instance['anno'])
+            ws.write(row,4,instance['articolo'])
+            ws.write(row,5,instance['variante'])
+            ws.write(row,6,instance['prezzoFloat'])
+            ws.write(row,7,instance['prezzoAnagrafica'])
+            ws.write(row,8,instance.get('no_ddt', ''))
+            ws.write(row,9,instance['qta'])
+            row = row +1
+
+        
+        wb.close()
+        return response
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle':'Controllo Prezzi',
+        'linee': linee_final,
+        'dtF': dtsFrom,
+        'dtT': dtsTo,
+        }
 
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
 
