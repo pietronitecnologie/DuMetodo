@@ -104,11 +104,6 @@ def vwControlloPrezzi(request):
     dtsFrom = request.GET.get('dtSFrom', default_from)
     dtsTo = request.GET.get('dtSTo', default_to)
 
-    # Filtro base su DocumentiTrasporto
-    ordiniDdt = DocumentiTrasporto.objects.filter(
-        data_ddt__range=[dtsFrom, dtsTo]
-    ).values_list("rif_ordine", flat=True)
-
     # 1. Carica tutti i prezzi Anagrafica in un dizionario
     prezzi_map = dict(
         Anagrafica.objects.values_list('articolo', 'prezzo')
@@ -120,20 +115,16 @@ def vwControlloPrezzi(request):
             'serie', 'anno', 'appendice', 'rif_ordine', 'n_riga', 'no_ddt'
         )
     }
-
-    # 3. Estrai le linee filtrate
-    anno_richiesto = datetime.datetime.strptime(dtsFrom, "%Y-%m-%d").year
-
+    # 3. Filtra le linee di produzione
     linee_raw = Linea.objects.filter(
-        data_scadenza__year=anno_richiesto,
-        rif_ordine__in=ordiniDdt,
+        data_scadenza__range=[dtsFrom, dtsTo],
         emessa_bolla=True
     ).filter(~Q(annullata=True)) \
     .filter(~Q(duplicata=True)) \
     .values(
         "rif_ordine", "serie", "anno", "appendice",
         "articolo", "variante", "data_scadenza",
-        "prezzo_ea", "n_riga"
+        "prezzo_ea", "n_riga", "qta"
     )
 
     # 4. Annotazioni manuali
@@ -152,6 +143,7 @@ def vwControlloPrezzi(request):
             l['no_ddt'] = ddt_map.get(key)
             l['prezzoFloat'] = prezzo_l
             l['prezzoAnagrafica'] = prezzo_db
+            l['qta'] = l.get('qta', 0)
             linee_final.append(l)
 
 
@@ -171,11 +163,13 @@ def vwControlloPrezzi(request):
         ws.write(0,3,"Anno")
         ws.write(0,4,"Articolo")
         ws.write(0,5,"Variante")
-        ws.write(0,6,"Prezzo Singolo")
-        ws.write(0,7,"Prezzo Totale")
+        ws.write(0,6,"Prezzo DMG")
+        ws.write(0,7,"Prezzo Anagrafica")
+        ws.write(0,8,"No DDT")
+        ws.write(0,9,"Quantita")
 
 
-        for instance in linee:
+        for instance in linee_final:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,instance['serie'])
             ws.write(row,1,instance['rif_ordine'])
@@ -185,6 +179,8 @@ def vwControlloPrezzi(request):
             ws.write(row,5,instance['variante'])
             ws.write(row,6,instance['prezzoFloat'])
             ws.write(row,7,instance['prezzoAnagrafica'])
+            ws.write(row,8,instance.get('no_ddt', ''))
+            ws.write(row,9,instance['qta'])
             row = row +1
 
         
