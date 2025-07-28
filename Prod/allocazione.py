@@ -48,13 +48,16 @@ def vwTabulatiSettimanali(request):
         iLocation = Location.objects.get(id=idLocation) if idLocation else None
 
     # Filtra gli ordini per la settimana selezionata
-        ordini = Ordine.objects.filter(data_scadenza__range=[week_start, week_end]) \
-        .filter(~Q(appendice='0')) \
-        .filter(~Q(stato="CON")) \
-        .filter(~Q(stato="ANN")) \
-        .filter(~Q(stato="LAV")) \
-        .filter(~Q(stato="SPE")).filter(~Q(stato="SPP")) \
-        .values_list("rif_ordine", flat=True)
+        ordini_qs = Ordine.objects.filter(
+            data_scadenza__range=[week_start, week_end]
+        ).filter(
+            ~Q(appendice='0'),
+            ~Q(stato="CON"),
+            ~Q(stato="ANN"),
+            ~Q(stato="LAV"),
+            ~Q(stato="SPE"),
+            ~Q(stato="SPP")
+        ).values("rif_ordine", "serie", "appendice", "anno")
 
         # Articoli dell'area
         listArticoli = Anagrafica.objects.filter(location=iLocation).values_list("articolo", flat=True)
@@ -64,10 +67,20 @@ def vwTabulatiSettimanali(request):
 
         fResa = float(Configuration.objects.get(chiave="PREZZO_RESA_ORARIA").valore)
 
+        # Costruisci una Q per filtrare Linea con la combinazione di chiavi degli ordini
+        ordini_filter = Q()
+        for ordine in ordini_qs:
+            ordini_filter |= (
+            Q(rif_ordine=ordine["rif_ordine"]) &
+            Q(serie=ordine["serie"]) &
+            Q(appendice=ordine["appendice"]) &
+            Q(anno=ordine["anno"])
+            )
+
         articoli = Linea.objects.filter(
             data_scadenza__range=[week_start, week_end],
-            rif_ordine__in=ordini
         ).filter(
+            ordini_filter,
             ~Q(annullata=True),
             ~Q(duplicata=True),
             ~Q(emessa_bolla=True),
