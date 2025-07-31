@@ -55,8 +55,8 @@ def vwTabulatiSettimanali(request):
             ~Q(stato="CON"),
             ~Q(stato="ANN"),
             ~Q(stato="LAV"),
-            ~Q(stato="SPE"),
-            ~Q(stato="SPP")
+            ~Q(stato="SPE")
+            #~Q(stato="SPP")
         ).values("rif_ordine", "serie", "appendice", "anno")
 
         # Articoli dell'area
