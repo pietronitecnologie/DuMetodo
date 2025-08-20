@@ -107,25 +107,33 @@
 </div>
 
 <script>
-    function table_filter(id) {
-        // Declare variables
-        var input, filter, table, tr, td, i, txtValue;
-        input = document.getElementById("filterInput_"+id.toString());
-        filter = input.value.toUpperCase();
-        table = document.getElementById("filterTable");
-        tr = table.getElementsByTagName("tr");
-      
-        // Loop through all table rows, and hide those who don't match the search query
-        for (i = 0; i < tr.length; i++) {
-          td = tr[i].getElementsByTagName("td")[id];
-          if (td) {
-            txtValue = td.textContent || td.innerText;
-            if (txtValue.toUpperCase().indexOf(filter) > -1) {
-              tr[i].style.display = "";
-            } else {
-              tr[i].style.display = "none";
-            }
-          }
+    function table_filter() {
+        var table = document.getElementById("filterTable");
+        var tr = table.getElementsByTagName("tr");
+        var filters = [];
+        // Raccogli tutti i valori dei filtri
+        for (var c = 0; c < 5; c++) {
+            var input = document.getElementById("filterInput_"+c);
+            filters[c] = input.value.toUpperCase();
         }
-      }
+        // Loop su tutte le righe
+        for (var i = 2; i < tr.length; i++) { // salta header e input
+            var show = true;
+            var tds = tr[i].getElementsByTagName("td");
+            for (var c = 0; c < filters.length; c++) {
+                if (filters[c] !== "" && tds[c]) {
+                    var txtValue = tds[c].textContent || tds[c].innerText;
+                    if (txtValue.toUpperCase().indexOf(filters[c]) === -1) {
+                        show = false;
+                        break;
+                    }
+                }
+            }
+            tr[i].style.display = show ? "" : "none";
+        }
+    }
+    // Associa la funzione a tutti gli input
+    for (var c = 0; c < 5; c++) {
+        document.getElementById("filterInput_"+c).onkeyup = table_filter;
+    }
 </script>
