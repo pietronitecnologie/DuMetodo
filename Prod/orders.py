@@ -115,7 +115,7 @@ def vwListaOrdini(request):
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
         ordini = ordini.annotate(totale = Subquery(lineeSum))
-        ordini = ordini.order_by("rif_ordine")
+        ordini = ordini.order_by("data_scadenza", "rif_ordine")
 
     else:
         ordini = []
