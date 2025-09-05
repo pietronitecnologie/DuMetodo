@@ -48,5 +48,6 @@ urlpatterns = [
     path('vwRichiestaMateriale/', vwRichiestaMateriale, name='Richiesta Materiale'),
     path('tabulatiSettimanali/', vwTabulatiSettimanali, name="tabulatiSettimanali"),
     path('tabulatiScorte/', vwTabulatiScorte, name="tabulatiScorte"),
+    path('tabulatiAnagrafica/', vwCommessePerTabulati, name="tabulatiAnagrafica"),
 
 ]

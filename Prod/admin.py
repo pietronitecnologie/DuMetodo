@@ -66,9 +66,9 @@ class EmailAdmin(ImportExportModelAdmin):
 
 @admin.register(Anagrafica)
 class AnagraficaAdmin(ImportExportModelAdmin):
-    list_display = ["articolo", 'location','prezzo', 'um','risorsa_1','risorsa_2','risorsa_3']
-    search_fields =  ["articolo"]
-    list_editable = ( 'prezzo', 'location', 'um','risorsa_1','risorsa_2','risorsa_3')
+    list_display = ["articolo", 'location','prezzo', 'um','tabulato']
+    search_fields =  ["articolo","tabulato"]
+    list_editable = ( 'prezzo', 'location', 'um','tabulato')
     
 
 

@@ -257,3 +257,80 @@ def vwTabulatiScorte(request):
         "next_week_end": next_week_end,
     }
     return render(request, template, context)
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwCommessePerTabulati(request):
+    # Intervallo di tempo dai parametri GET
+    start_date = request.GET.get("start_date")
+    end_date = request.GET.get("end_date")
+    tabulato_num = request.GET.get("tabulato")
+
+    # Lista tabulati per la select
+    tabulati_list = list(Anagrafica.objects.values_list('tabulato', flat=True).distinct().order_by('tabulato'))
+    articoli_tabulato = []
+    if tabulato_num:
+        articoli_tabulato = list(Anagrafica.objects.filter(tabulato=tabulato_num).values_list("articolo", flat=True))
+
+    if not start_date or not end_date or not tabulato_num:
+        # Se mancano i parametri, usa tabulato=0 e la settimana corrente
+        tabulato_num = 0
+        today = datetime.date.today()
+        start_date = today - timedelta(days=today.weekday())
+        end_date = start_date + timedelta(days=6)
+    else:
+        start_date = datetime.date.fromisoformat(start_date)
+        end_date = datetime.date.fromisoformat(end_date)
+
+    # Recupera tutte le commesse (Ordine) nell'intervallo di tempo che contengono articoli associati al tabulato
+    commesse = Ordine.objects.filter(
+        data_scadenza__range=[start_date, end_date]
+    ).filter(
+        ~Q(appendice='0'),
+        ~Q(stato__in=["CON", "ANN", "SPE", "SPP"])
+    )
+
+    # Ottieni le tuple chiave delle commesse
+    commesse_keys = commesse.values_list("rif_ordine", "anno", "appendice", "serie")
+
+    # Filtra le commesse che hanno almeno una linea con articolo associato al tabulato
+    linee_qs = Linea.objects.filter(
+        articolo__in=articoli_tabulato
+    )
+
+    # Costruisci una Q per tutte le chiavi delle commesse
+    commesse_filter = Q()
+    for rif_ordine, anno, appendice, serie in commesse_keys:
+        commesse_filter |= (
+            Q(rif_ordine=rif_ordine) &
+            Q(anno=anno) &
+            Q(appendice=appendice) &
+            Q(serie=serie)
+        )
+
+    linee_matched = linee_qs.filter(commesse_filter).values_list(
+        "rif_ordine", "anno", "appendice", "serie"
+    ).distinct()
+
+    # Filtra le commesse usando tutte le chiavi
+    if linee_matched:
+        q_filter = Q()
+        for ro, a, ap, s in linee_matched:
+            q_filter |= Q(rif_ordine=ro, anno=a, appendice=ap, serie=s)
+        commesse_filtrate = commesse.filter(q_filter)
+    else:
+        commesse_filtrate = commesse.none()
+
+    context = {
+        "site": "METODO",
+        "app": "Production",
+        "pageTitle": "Commesse per Tabulati",
+        "commesse": commesse_filtrate,
+        "start_date": start_date,
+        "end_date": end_date,
+        "tabulato": tabulato_num,
+        "tabulati_list": tabulati_list,
+        "articoli_tabulato": articoli_tabulato,
+    }
+    return render(request, "allocazioneProd/tplCommessePerTabulati.html", context)

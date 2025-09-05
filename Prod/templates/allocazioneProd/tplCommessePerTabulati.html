@@ -1,0 +1,100 @@
+{% extends "tplCore.html" %}
+{% block contents %}
+<div class="container mt-4">
+    <h2>{{ pageTitle }}</h2>
+    <form method="get" class="mb-4">
+        <div class="row">
+            <div class="col-md-3">
+                <label for="tabulato">Tabulato</label>
+                <select class="form-control" id="tabulato" name="tabulato" required>
+                    <option value="">Seleziona...</option>
+                    {% for tab in tabulati_list %}
+                        <option value="{{ tab }}" {% if tab == tabulato %}selected{% endif %}>{{ tab }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="start_date">Data Inizio</label>
+                <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date|date:'Y-m-d' }}" required>
+            </div>
+            <div class="col-md-3">
+                <label for="end_date">Data Fine</label>
+                <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date|date:'Y-m-d' }}" required>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">Filtra</button>
+            </div>
+        </div>
+    </form>
+    <p>Tabulato: <strong>{{ tabulato }}</strong></p>
+    <p>Periodo: <strong>{{ start_date }}</strong> - <strong>{{ end_date }}</strong></p>
+
+    <button class="btn btn-secondary mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseArticoliTabulato" aria-expanded="false" aria-controls="collapseArticoliTabulato">
+        Visualizza Articoli del Tabulato
+    </button>
+    <div class="collapse" id="collapseArticoliTabulato">
+        <div class="card card-body">
+            <h5>Articoli nel Tabulato</h5>
+            {% if articoli_tabulato %}
+                <ul class="list-group">
+                    {% for articolo in articoli_tabulato %}
+                        <li class="list-group-item">{{ articolo }}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="alert alert-info">Nessun articolo associato al tabulato.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if commesse %}
+        <table class="table table-striped table-bordered mt-3">
+            <thead>
+                <tr>
+                    <th>Rif. Ordine</th>
+                    <th>Serie</th>
+                    <th>Appendice</th>
+                    <th>Anno</th>
+                    <th>Data Scadenza</th>
+                    <th>Stato</th>
+                    <th>Azioni</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ordine in commesse %}
+                <tr>
+                    <td>{{ ordine.rif_ordine }}</td>
+                    <td>{{ ordine.serie }}</td>
+                    <td>{{ ordine.appendice }}</td>
+                    <td>{{ ordine.anno }}</td>
+                    <td>{{ ordine.data_scadenza }}</td>
+                    <td>{{ ordine.stato }}</td>
+                    <td>
+                        <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#modalOrdine{{ forloop.counter }}" 
+                            hx-get="{% url 'ModalOrdine' %}?order={{ ordine.rif_ordine }}&appendice={{ ordine.appendice }}&serie={{ ordine.serie }}&anno={{ ordine.anno }}" 
+                            hx-target="#modalOrdineContent{{ forloop.counter }}" hx-trigger="click">
+                            Visualizza
+                        </button>
+                        <div class="modal fade" id="modalOrdine{{ forloop.counter }}" tabindex="-1" aria-labelledby="modalOrdineLabel{{ forloop.counter }}" aria-hidden="true">
+                          <div class="modal-dialog modal-xl">
+                            <div class="modal-content">
+                              <div class="modal-header">
+                                <h5 class="modal-title" id="modalOrdineLabel{{ forloop.counter }}">Dettaglio Commessa</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                              </div>
+                              <div class="modal-body" id="modalOrdineContent{{ forloop.counter }}">
+                                <!-- Il contenuto della commessa sarà caricato qui tramite HTMX -->
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="alert alert-info">Nessuna commessa trovata per il tabulato e periodo selezionati.</div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "tplCore.html" %}
+{% block content %}
+<div class="container mt-4">
+    <div class="alert alert-danger">
+        <h4>Errore</h4>
+        <p>{{ error }}</p>
+    </div>
+    <a href="javascript:history.back()" class="btn btn-secondary">Torna indietro</a>
+</div>
+{% endblock %}

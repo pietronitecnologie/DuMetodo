@@ -69,8 +69,6 @@ class DocumentiTrasporto (models.Model):
     def get_absolute_url(self):
         return reverse("ddt_detail", kwargs={"pk": self.pk})
 
-
-
 class Linea(models.Model):
     data_scadenza = models.DateField(_("Data Scadenza"), auto_now=False, auto_now_add=False, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now=False, auto_now_add=True)
@@ -231,7 +229,6 @@ class WorkOrderTraccia(models.Model):
     def get_absolute_url(self):
         return reverse("WorkOrderTraccia_detail", kwargs={"pk": self.pk})
 
-
 class ProcessedEmail(models.Model):
     message_id = models.IntegerField(_("MessageId"), unique=True)
     subject  =  models.CharField(_("Oggetto"), max_length=250, null=True)
@@ -240,7 +237,6 @@ class ProcessedEmail(models.Model):
     def __str__(self):
         return self.subject
     
-
 class Email(models.Model):
     message_id = models.CharField(max_length=255, unique=True)
     subject = models.CharField(max_length=255)
@@ -280,9 +276,23 @@ class Anagrafica(models.Model):
     risorsa_2 = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa Backup"), related_name="risorsa_2", on_delete=models.DO_NOTHING, null=True, blank=True)
     risorsa_3 = models.ForeignKey("Plan.Resource", verbose_name=_("Risorsa Backup 2"), related_name="risorsa_3", on_delete=models.DO_NOTHING, null=True, blank=True)
     description = models.TextField(_("Descrizione"), null=True, blank=True)
+    tabulato = models.CharField(
+        _("Tabulato"),
+        max_length=10,
+        choices=[
+            ("0", "Nessun Tabulato"),
+            ("1", "Tabulato 1"),
+            ("2", "Tabulato 2"),
+            ("3", "Tabulato 3"),
+            ("4", "Tabulato 4"),
+            ("5", "Tabulato 5"),
+        ],
+        default="0",
+        blank=True,
+        null=True
+    )
     def __str__(self):
         return self.articolo
-    
 
 class FileOrdini(models.Model):
     file = models.FileField(upload_to='file/')
