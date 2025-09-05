@@ -288,7 +288,7 @@ def vwCommessePerTabulati(request):
         data_scadenza__range=[start_date, end_date]
     ).filter(
         ~Q(appendice='0'),
-        ~Q(stato__in=["CON", "ANN", "SPE", "SPP"])
+        ~Q(stato__in=["CON", "ANN", "SPE"])
     )
 
     # Ottieni le tuple chiave delle commesse
