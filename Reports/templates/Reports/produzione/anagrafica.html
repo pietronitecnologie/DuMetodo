@@ -1,0 +1,84 @@
+{% extends "Reports/base.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} Anagrafica {% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="container p-2" id="filters">
+</div>
+    <div class="container mt-3">
+        <table class="text-center" id="filterTable" 
+        data-toggle="table"
+        data-sortable="false"> 
+            <thead>
+                <tr class="small">
+                    <th data-field="articolo" data-sortable="true">Articolo</th>
+                    <th data-field="variante" data-sortable="true">Reparto</th>
+                    <th data-field="descrizione" data-sortable="true">Descrizione</th>
+                    <th data-field="prezzo" data-sortable="true">Prezzo</th>
+                    <th data-field="unita" data-sortable="true">Unità</th>
+                </tr>
+                <tr class="">
+                    <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in anagrafiche %}
+                    <tr>
+                        <td>{{a.articolo}}</td>
+                        <td>{{a.location}}</td>
+                        <td>{{a.description}}</td>
+                        <td>{{a.prezzo}}</td>
+                        <td>{{a.um}}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock  %}
+
+{% block script %}
+<script>
+    // Filtro combinato AND su tutte le colonne
+    function table_filter() {
+        var numCols = 5; // Numero colonne da filtrare
+        var filters = [];
+        for (var c = 0; c < numCols; c++) {
+            var input = document.getElementById("filterInput_"+c);
+            filters[c] = input ? input.value.toUpperCase() : "";
+        }
+        var table = document.getElementById("filterTable");
+        var tr = table.getElementsByTagName("tr");
+        for (var i = 0; i < tr.length; i++) {
+            var show = true;
+            for (var c = 0; c < numCols; c++) {
+                var td = tr[i].getElementsByTagName("td")[c];
+                if (td) {
+                    var txt = td.textContent || td.innerText;
+                    if (filters[c] && txt.toUpperCase().indexOf(filters[c]) === -1) {
+                        show = false;
+                        break;
+                    }
+                }
+            }
+            tr[i].style.display = show ? "" : "none";
+        }
+    }
+    // Associa il filtro combinato a tutti gli input delle colonne
+    document.addEventListener('DOMContentLoaded', function() {
+        for (var c = 0; c < 5; c++) {
+            var input = document.getElementById('filterInput_' + c);
+            if (input) input.onkeyup = table_filter;
+        }
+    });
+</script>
+{% endblock  %}

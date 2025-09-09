@@ -466,13 +466,14 @@ def rangeofdates(startdate, enddate):
 
 @user_passes_test(isGekoAdmin)
 @login_required
-def vwListinoPrezzi(request):
-
+def vwAnagrafica(request):
+    anagrafiche = Anagrafica.objects.all()
 
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
-        'pageTitle':'Listino Prezzi',
+        'pageTitle':'Anagrafica',
+        'anagrafiche': anagrafiche,
         }
 
-    return render(request, "Reports/produzione/listinoPrezzi.html", context)
+    return render(request, "Reports/produzione/anagrafica.html", context)
