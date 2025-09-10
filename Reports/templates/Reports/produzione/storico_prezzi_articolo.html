@@ -1,0 +1,103 @@
+{% extends "Reports/base.html" %}
+
+{% block title %}{{pageTitle}}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="container p-2" id="filters">
+        <form method="GET">
+            <div class="row">
+                <div class="col mb-3 form-floating">
+                    <input type="text" class="form-control" id="articolo" name="articolo" value="{{articolo}}" list="articoli_list">
+                    <datalist id="articoli_list">
+                        {% for a in anagrafiche %}
+                        <option value="{{a.articolo}}">{{a.articolo}} - {{a.description}}</option>
+                        {% endfor %}
+                    </datalist>
+                    <label for="articolo" class="form-label ms-2">Seleziona Articolo</label>
+                </div>
+                <div class="col mb-3 form-floating">
+                    <input type="date" class="form-control" id="dtFrom" name="dtFrom" value="{{dtFrom}}">
+                    <label for="dtFrom" class="form-label ms-2">Data da</label>
+                </div>
+                <div class="col mb-3 form-floating">
+                    <input type="date" class="form-control" id="dtTo" name="dtTo" value="{{dtTo}}">
+                    <label for="dtTo" class="form-label ms-2">Data a</label>
+                </div>
+            </div>
+            <div class="form-floating">
+                <button type="submit" class="btn btn-primary">Visualizza Storico</button>
+                <button type="submit" name="show_changed" value="1" class="btn btn-success ms-2">Mostra Articoli con Cambi Prezzo</button>
+            </div>
+        </form>
+    </div>
+    
+    {% if show_changed %}
+    <h3>Articoli con cambi prezzo nel periodo</h3>
+    <table class="table table-striped mt-3">
+        <thead>
+            <tr>
+                <th>Articolo</th>
+                <th>Descrizione</th>
+                <th>Data Cambio</th>
+                <th>Prezzo Prima</th>
+                <th>Prezzo Dopo</th>
+                <th>Diff %</th>
+                <th>Prezzo Anagrafica</th>
+                <th>Azioni</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in articoli_cambiati %}
+            {% for cambio in a.cambi %}
+            <tr>
+                {% if forloop.first %}
+                <td rowspan="{{a.cambi|length}}">{{a.articolo}}</td>
+                <td rowspan="{{a.cambi|length}}">{{a.description}}</td>
+                {% endif %}
+                <td>{{cambio.data_cambio|date:'d/m/Y'}}</td>
+                <td>{{cambio.prezzo_prima}}</td>
+                <td>{{cambio.prezzo_dopo}}</td>
+                <td>{{cambio.diff_percentuale}}%</td>
+                {% if forloop.first %}
+                <td rowspan="{{a.cambi|length}}">{{a.prezzo_anagrafica}}</td>
+                <td rowspan="{{a.cambi|length}}"><a href="?articolo={{a.articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" class="btn btn-sm btn-primary">Vedi Storico</a></td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+            {% empty %}
+            <tr><td colspan="8" class="text-center">Nessun articolo con cambi prezzo superiori al 5% nel periodo selezionato.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    
+    {% if articolo %}
+    <h3>Storico prezzi per articolo: <span class="text-primary">{{articolo}}</span></h3>
+    <table class="table table-striped mt-3">
+        <thead>
+            <tr>
+                <th>Ordine</th>
+                <th>Data Scadenza</th>
+                <th>Variante</th>
+                <th>Quantità</th>
+                <th>Prezzo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in storico %}
+            <tr>
+                <td>{{r.ordine}}</td>
+                <td>{{r.data_scadenza|date:'d/m/Y'}}</td>
+                <td>{{r.variante}}</td>
+                <td>{{r.qta}}</td>
+                <td>{{r.prezzo_ea}}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center">Nessun dato disponibile per questo articolo.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</div>
+{% endblock %}

@@ -491,3 +491,110 @@ def vwAnagrafica(request):
         'anagrafiche': anagrafiche,
     }
     return render(request, "Reports/produzione/anagrafica.html", context)
+
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwStoricoPrezziArticolo(request):
+    articolo = request.GET.get('articolo', None)
+    show_changed = request.GET.get('show_changed', None)
+    dtFrom = request.GET.get('dtFrom', (datetime.date.today() - datetime.timedelta(days=30)).strftime("%Y-%m-%d"))
+    dtTo = request.GET.get('dtTo', datetime.date.today().strftime("%Y-%m-%d"))
+    
+    anagrafiche = Anagrafica.objects.all()
+    storico = []
+    articoli_cambiati = []
+    
+    if show_changed:
+        # Trova articoli con cambi prezzo nel periodo
+        from django.db.models import Count, Min, Max
+        
+        # Query per trovare articoli con prezzi diversi nel periodo
+        linee_periodo = Linea.objects.filter(
+            data_scadenza__range=[dtFrom, dtTo]
+        ).exclude(prezzo_ea__isnull=True).exclude(prezzo_ea='')
+        
+        # Raggruppa per articolo e conta i prezzi distinti
+        articoli_con_cambi = linee_periodo.values('articolo').annotate(
+            prezzi_diversi=Count('prezzo_ea', distinct=True)
+        ).filter(prezzi_diversi__gt=1)
+        
+        for ac in articoli_con_cambi:
+            # Per ogni articolo, trova i cambi di prezzo
+            linee_articolo = linee_periodo.filter(articolo=ac['articolo']).order_by('data_scadenza')
+            
+            cambi = []
+            prezzo_precedente = None
+            
+            for linea in linee_articolo:
+                if prezzo_precedente is not None and prezzo_precedente != linea.prezzo_ea:
+                    # Converti i prezzi in float per il calcolo della percentuale
+                    try:
+                        prezzo_prima_str = str(prezzo_precedente) if prezzo_precedente else "0"
+                        prezzo_dopo_str = str(linea.prezzo_ea) if linea.prezzo_ea else "0"
+                        
+                        prezzo_prima_float = float(prezzo_prima_str.replace(",", "."))
+                        prezzo_dopo_float = float(prezzo_dopo_str.replace(",", "."))
+                        
+                        # Calcola la differenza percentuale
+                        if prezzo_prima_float > 0:
+                            diff_percentuale = abs(prezzo_dopo_float - prezzo_prima_float) / prezzo_prima_float * 100
+                            
+                            # Mostra solo se la differenza è superiore al 5%
+                            if diff_percentuale > 5:
+                                cambi.append({
+                                    'data_cambio': linea.data_scadenza,
+                                    'prezzo_prima': prezzo_precedente,
+                                    'prezzo_dopo': linea.prezzo_ea,
+                                    'diff_percentuale': round(diff_percentuale, 2)
+                                })
+                    except (ValueError, AttributeError):
+                        # Se non riesco a convertire i prezzi, ignoro il cambio
+                        pass
+                prezzo_precedente = linea.prezzo_ea
+            
+            if cambi:  # Solo se ci sono effettivamente cambi
+                try:
+                    anagrafica = Anagrafica.objects.get(articolo=ac['articolo'])
+                    description = anagrafica.description or ''
+                    prezzo_anagrafica = anagrafica.prezzo
+                except Anagrafica.DoesNotExist:
+                    description = 'N/A'
+                    prezzo_anagrafica = 'N/A'
+                
+                articoli_cambiati.append({
+                    'articolo': ac['articolo'],
+                    'description': description,
+                    'prezzo_anagrafica': prezzo_anagrafica,
+                    'cambi': cambi
+                })
+    
+    if articolo:
+        # Prendi tutte le linee per l'articolo ordinando per data_scadenza
+        linee = Linea.objects.filter(articolo=articolo)
+        if dtFrom and dtTo:
+            linee = linee.filter(data_scadenza__range=[dtFrom, dtTo])
+        linee = linee.order_by('data_scadenza')
+        
+        for l in linee:
+            storico.append({
+                'ordine': f"{l.serie}.{l.rif_ordine}.{l.appendice}-{l.anno}",
+                'data_scadenza': l.data_scadenza,
+                'prezzo_ea': l.prezzo_ea,
+                'variante': l.variante,
+                'qta': l.qta,
+            })
+    
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle': f'Storico Prezzi Articolo {articolo}' if articolo else 'Storico Prezzi Articolo',
+        'articolo': articolo,
+        'anagrafiche': anagrafiche,
+        'storico': storico,
+        'show_changed': show_changed,
+        'articoli_cambiati': articoli_cambiati,
+        'dtFrom': dtFrom,
+        'dtTo': dtTo,
+    }
+    return render(request, "Reports/produzione/storico_prezzi_articolo.html", context)
