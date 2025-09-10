@@ -291,6 +291,9 @@ class Anagrafica(models.Model):
         blank=True,
         null=True
     )
+    prezzo_ricalcolato = models.FloatField(_("Prezzo Ricalcolato"), null=True, blank=True)
+    data_prezzo = models.DateField(_("Data Prezzo"), auto_now=False, auto_now_add=False, null=True, blank=True)
+    
     def __str__(self):
         return self.articolo
 

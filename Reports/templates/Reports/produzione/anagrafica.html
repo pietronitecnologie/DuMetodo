@@ -7,10 +7,10 @@
 {% block title %} Anagrafica {% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="container p-2" id="filters">
+<div class="container-fluid">
+    <div class="container-fluid p-2" id="filters">
 </div>
-    <div class="container mt-3">
+    <div class="container-fluid mt-3">
         <table class="text-center" id="filterTable" 
         data-toggle="table"
         data-sortable="false"> 
@@ -21,6 +21,9 @@
                     <th data-field="descrizione" data-sortable="true">Descrizione</th>
                     <th data-field="prezzo" data-sortable="true">Prezzo</th>
                     <th data-field="unita" data-sortable="true">Unità</th>
+                    <th data-field="prezzo_ricalcolato" data-sortable="true">Prezzo Ricalcolato</th>
+                    <th data-field="data_prezzo" data-sortable="true">Data Prezzo</th>
+                    <th>Azioni</th>
                 </tr>
                 <tr class="">
                     <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
@@ -28,6 +31,9 @@
                     <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
                     <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
                     <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_5" onkeyup="table_filter(5)" placeholder="Search...">  </th>
+                    <th class="fw-bold"><input type="text" id="filterInput_6" onkeyup="table_filter(6)" placeholder="Search...">  </th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -38,6 +44,9 @@
                         <td>{{a.description}}</td>
                         <td>{{a.prezzo}}</td>
                         <td>{{a.um}}</td>
+                        <td><input type="number" step="0.01" class="form-control" name="prezzo_ricalcolato" value="{{a.prezzo_ricalcolato}}" id="prezzo_ricalcolato_{{forloop.counter}}"></td>
+                        <td><input type="date" class="form-control" name="data_prezzo" value="{{a.data_prezzo}}" id="data_prezzo_{{forloop.counter}}"></td>
+                        <td><button class="btn btn-success btn-sm" onclick="salvaRiga({{forloop.counter}}, '{{a.articolo}}')">Salva</button></td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -50,7 +59,7 @@
 <script>
     // Filtro combinato AND su tutte le colonne
     function table_filter() {
-        var numCols = 5; // Numero colonne da filtrare
+        var numCols = 7; // Numero colonne da filtrare
         var filters = [];
         for (var c = 0; c < numCols; c++) {
             var input = document.getElementById("filterInput_"+c);
@@ -64,6 +73,10 @@
                 var td = tr[i].getElementsByTagName("td")[c];
                 if (td) {
                     var txt = td.textContent || td.innerText;
+                    // Per i campi input, prendi il valore
+                    if (td.querySelector('input')) {
+                        txt = td.querySelector('input').value;
+                    }
                     if (filters[c] && txt.toUpperCase().indexOf(filters[c]) === -1) {
                         show = false;
                         break;
@@ -75,10 +88,55 @@
     }
     // Associa il filtro combinato a tutti gli input delle colonne
     document.addEventListener('DOMContentLoaded', function() {
-        for (var c = 0; c < 5; c++) {
+        for (var c = 0; c < 7; c++) {
             var input = document.getElementById('filterInput_' + c);
             if (input) input.onkeyup = table_filter;
         }
     });
+
+    // Funzione per salvare prezzo ricalcolato e data prezzo per una riga
+    function salvaRiga(idx, articolo) {
+        var prezzo = document.getElementById('prezzo_ricalcolato_' + idx).value;
+        var data = document.getElementById('data_prezzo_' + idx).value;
+        fetch(window.location.pathname, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                articolo: articolo,
+                prezzo_ricalcolato: prezzo,
+                data_prezzo: data
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'ok') {
+                alert('Salvato!');
+            } else {
+                alert('Errore: ' + (data.msg || '')); 
+            }
+        })
+        .catch(error => {
+            alert('Errore nel salvataggio');
+        });
+    }
+
+    // Funzione per ottenere il CSRF token dai cookie
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
 </script>
 {% endblock  %}

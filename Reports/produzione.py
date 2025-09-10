@@ -467,13 +467,27 @@ def rangeofdates(startdate, enddate):
 @user_passes_test(isGekoAdmin)
 @login_required
 def vwAnagrafica(request):
-    anagrafiche = Anagrafica.objects.all()
+    if request.method == "POST":
+        import json
+        data = json.loads(request.body)
+        articolo = data.get('articolo')
+        prezzo_ricalcolato = data.get('prezzo_ricalcolato')
+        data_prezzo = data.get('data_prezzo')
+        # Aggiorna l'anagrafica corrispondente
+        try:
+            a = Anagrafica.objects.get(articolo=articolo)
+            a.prezzo_ricalcolato = prezzo_ricalcolato
+            a.data_prezzo = data_prezzo
+            a.save()
+            return HttpResponse('{"status": "ok"}', content_type="application/json")
+        except Anagrafica.DoesNotExist:
+            return HttpResponse('{"status": "error", "msg": "Articolo non trovato"}', content_type="application/json", status=404)
 
+    anagrafiche = Anagrafica.objects.all()
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Anagrafica',
         'anagrafiche': anagrafiche,
-        }
-
+    }
     return render(request, "Reports/produzione/anagrafica.html", context)
