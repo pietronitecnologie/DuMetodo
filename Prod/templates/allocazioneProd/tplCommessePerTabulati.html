@@ -48,6 +48,13 @@
     </div>
 
     {% if commesse %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3>Commesse Trovate</h3>
+            <a href="?tabulato={{ tabulato }}&start_date={{ start_date|date:'Y-m-d' }}&end_date={{ end_date|date:'Y-m-d' }}&export=excel" 
+               class="btn btn-success">
+                <i class="fas fa-file-excel"></i> Esporta Excel
+            </a>
+        </div>
         <table class="table table-striped table-bordered mt-3">
             <thead>
                 <tr>

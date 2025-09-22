@@ -1,7 +1,9 @@
 from django.shortcuts import render
+from django.http import HttpResponse
 from Plan.models import AllocazionePersonale, Location
 from Prod.models import Anagrafica, Ordine, Linea, Configuration
 import datetime
+import xlsxwriter
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Q, Subquery, OuterRef, Sum, Value, FloatField, F, Case, When, CharField
 from django.db.models.functions import  Cast, Replace
@@ -113,6 +115,32 @@ def vwTabulatiSettimanali(request):
 
 
         oreTotali = articoli.aggregate(ore=Sum('tempo'))
+
+        # Gestione esportazione Excel
+        if request.GET.get('export') == 'excel':
+            # Crea il file Excel
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = f'attachment; filename=Articoli_{iLocation.area if iLocation else "Area"}_{week_start}_{week_end}.xlsx'
+            
+            wb = xlsxwriter.Workbook(response, {'in_memory': True})
+            ws = wb.add_worksheet('Articoli')
+            
+            # Header
+            headers = ['Reparto', 'Articolo', 'Variante', 'Ordine', 'Qta', 'Tempo (ore)']
+            for col, header in enumerate(headers):
+                ws.write(0, col, header)
+            
+            # Dati
+            for row, articolo in enumerate(articoli, 1):
+                ws.write(row, 0, str(articolo['location']) if articolo['location'] else '')
+                ws.write(row, 1, str(articolo['articolo']))
+                ws.write(row, 2, str(articolo['variante']) if articolo['variante'] else '')
+                ws.write(row, 3, str(articolo['rif_ordine_filtered']) if articolo['rif_ordine_filtered'] else '')
+                ws.write(row, 4, articolo['qtaSum'])
+                ws.write(row, 5, round(float(articolo['tempo']), 2) if articolo['tempo'] else 0)
+            
+            wb.close()
+            return response
 
         template = f"allocazioneProd/{'printArticoli.html' if request.GET.get('print', False) else 'uxArticoli.html'}"
 
@@ -321,6 +349,32 @@ def vwCommessePerTabulati(request):
         commesse_filtrate = commesse.filter(q_filter)
     else:
         commesse_filtrate = commesse.none()
+
+    # Gestione esportazione Excel
+    if request.GET.get('export') == 'excel':
+        # Crea il file Excel
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename=CommesseTabulato_{tabulato_num}_{start_date}_{end_date}.xlsx'
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True})
+        ws = wb.add_worksheet('Commesse')
+        
+        # Header
+        headers = ['Rif. Ordine', 'Serie', 'Appendice', 'Anno', 'Data Scadenza', 'Stato']
+        for col, header in enumerate(headers):
+            ws.write(0, col, header)
+        
+        # Dati
+        for row, ordine in enumerate(commesse_filtrate, 1):
+            ws.write(row, 0, ordine.rif_ordine)
+            ws.write(row, 1, ordine.serie)
+            ws.write(row, 2, ordine.appendice)
+            ws.write(row, 3, ordine.anno)
+            ws.write(row, 4, ordine.data_scadenza.strftime('%d/%m/%Y') if ordine.data_scadenza else '')
+            ws.write(row, 5, ordine.stato)
+        
+        wb.close()
+        return response
 
     context = {
         "site": "METODO",
