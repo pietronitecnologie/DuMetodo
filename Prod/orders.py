@@ -301,8 +301,14 @@ def vwOrdine(request):
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
+        
+        # Subquery per ottenere la descrizione dall'anagrafica
+        description_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('description')[:1]
+        
         #SOLO ULTIME LINEE INSERITE.
-        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).order_by('n_riga','-data_inserimento')
+        linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).annotate(
+            description=Subquery(description_subquery)
+        ).order_by('n_riga','-data_inserimento')
         #Coloro le righe in base all'alternanza dell'articolo.
         for i, linea in enumerate(linee):
             if i == 0:

@@ -82,6 +82,9 @@
                     <h6 class="small m-0 pt-3">Lista Articoli</h6>
                 </div>
                 <div class="col">
+                    <button type="button" class="btn btn-outline-secondary btn-sm me-2" id="toggleColumns" onclick="toggleCollapsedColumns()">
+                        <span id="toggleText">Mostra Dettagli</span>
+                    </button>
                     {% if request.user|has_group:"Geko" %}
                     {% if not ordine.stato == 'SPE'%}
                     {% if not ordine.stato == 'CON'%}
@@ -100,12 +103,13 @@
                         <th>Articolo</th>
                         <th>Variante</th>
                         <th>Quantità</th>
-                        <th>Data Inserimento</th>
-                        <th>Data Consegna</th>
-                        <th>Riga</th>
-                        <th>Cliente</th>
+                        <th>Descrizione</th>
+                        <th class="collapsible-column d-none">Data Inserimento</th>
+                        <th class="collapsible-column d-none">Data Consegna</th>
+                        <th class="collapsible-column d-none">Riga</th>
+                        <th class="collapsible-column d-none">Cliente</th>
                         {% if request.user|has_group:"Geko Admin" %}
-                        <th>Prezzo DMG</th>
+                        <th class="collapsible-column d-none">Prezzo DMG</th>
                         {% endif %}
                         <th>Comandi</th>
                     </tr>
@@ -124,17 +128,18 @@
                     {% else %}
                         <tr class="">
                     {% endif %}
-                        <td style="color:{{linea.colore}};">{{linea.articolo}}</td>
+                        <td style="color:{{linea.colore}};" data-bs-toggle="tooltip" data-bs-placement="top" title="{{linea.description|default:'Nessuna descrizione disponibile'}}">{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
-                        <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{linea.data_consegna|date:"d-m-Y"}}</td>
-                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                        <td class="small">{{linea.description|default:""|truncatechars:50}}</td>
+                        <td class="collapsible-column d-none">{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                        <td class="collapsible-column d-none">{{linea.data_consegna|date:"d-m-Y"}}</td>
+                        <td class="collapsible-column d-none" {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
                             {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
                         </td>
-                        <td>{{linea.cliente}}</td>
+                        <td class="collapsible-column d-none">{{linea.cliente}}</td>
                         {% if request.user|has_group:"Geko Admin" %}
-                        <td>{{linea.prezzo_ea}}</td>
+                        <td class="collapsible-column d-none">{{linea.prezzo_ea}}</td>
                         {% endif %}
                         <td>
                             {% if not ordine.stato == 'SPE'%}
@@ -267,3 +272,29 @@
     
   </div>
 </div>
+
+<script>
+// Initialize Bootstrap tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
+// Toggle collapsed columns
+function toggleCollapsedColumns() {
+    const collapsibleColumns = document.querySelectorAll('.collapsible-column');
+    const toggleButton = document.getElementById('toggleText');
+    
+    collapsibleColumns.forEach(function(column) {
+        if (column.classList.contains('d-none')) {
+            column.classList.remove('d-none');
+            toggleButton.textContent = 'Nascondi Dettagli';
+        } else {
+            column.classList.add('d-none');
+            toggleButton.textContent = 'Mostra Dettagli';
+        }
+    });
+}
+</script>
