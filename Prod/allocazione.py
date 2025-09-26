@@ -360,18 +360,31 @@ def vwCommessePerTabulati(request):
         ws = wb.add_worksheet('Commesse')
         
         # Header
-        headers = ['Rif. Ordine', 'Serie', 'Appendice', 'Anno', 'Data Scadenza', 'Stato']
+        headers = ['Commessa', 'Articolo', 'Variante', 'Quantità', 'Stato', 'Data Scadenza']
         for col, header in enumerate(headers):
             ws.write(0, col, header)
         
-        # Dati
-        for row, ordine in enumerate(commesse_filtrate, 1):
-            ws.write(row, 0, ordine.rif_ordine)
-            ws.write(row, 1, ordine.serie)
-            ws.write(row, 2, ordine.appendice)
-            ws.write(row, 3, ordine.anno)
-            ws.write(row, 4, ordine.data_scadenza.strftime('%d/%m/%Y') if ordine.data_scadenza else '')
-            ws.write(row, 5, ordine.stato)
+        # Dati - per ogni commessa, ottieni le relative linee
+        row = 1
+        for ordine in commesse_filtrate:
+            # Ottieni le linee della commessa che contengono articoli del tabulato
+            linee_ordine = Linea.objects.filter(
+                rif_ordine=ordine.rif_ordine,
+                anno=ordine.anno,
+                appendice=ordine.appendice,
+                serie=ordine.serie,
+            ).exclude(annullata=True).exclude(duplicata=True)
+            
+            for linea in linee_ordine:
+                # Formato: serie.rif_ordine.appendice-anno
+                commessa_str = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}-{ordine.anno}"
+                ws.write(row, 0, commessa_str)
+                ws.write(row, 1, linea.articolo)
+                ws.write(row, 2, linea.variante or '')
+                ws.write(row, 3, linea.qta)
+                ws.write(row, 4, ordine.stato)
+                ws.write(row, 5, ordine.data_scadenza.strftime('%d/%m/%Y') if ordine.data_scadenza else '')
+                row += 1
         
         wb.close()
         return response
