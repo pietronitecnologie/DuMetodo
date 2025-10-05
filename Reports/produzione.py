@@ -483,12 +483,22 @@ def vwAnagrafica(request):
         except Anagrafica.DoesNotExist:
             return HttpResponse('{"status": "error", "msg": "Articolo non trovato"}', content_type="application/json", status=404)
 
+    # Filtro per codici nuovi
+    solo_nuovi = request.GET.get('solo_nuovi', False)
+    
     anagrafiche = Anagrafica.objects.all()
+    
+    if solo_nuovi:
+        # Filtra solo articoli senza prezzo ricalcolato o data prezzo
+        anagrafiche = anagrafiche.filter(
+            Q(nuovo_articolo=True) 
+        )
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Anagrafica',
         'anagrafiche': anagrafiche,
+        'solo_nuovi': solo_nuovi,
     }
     return render(request, "Reports/produzione/anagrafica.html", context)
 

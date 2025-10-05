@@ -1,6 +1,6 @@
 from enum import unique
 from django.db import models
-from django.forms import CharField
+from django.forms import BooleanField, CharField
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.models import User
 from Plan.models import Location, Asset
@@ -293,6 +293,7 @@ class Anagrafica(models.Model):
     )
     prezzo_ricalcolato = models.FloatField(_("Prezzo Ricalcolato"), null=True, blank=True)
     data_prezzo = models.DateField(_("Data Prezzo"), auto_now=False, auto_now_add=False, null=True, blank=True)
+    nuovo_articolo = models.BooleanField(_("Codice Nuovo"), default=True)
     
     def __str__(self):
         return self.articolo

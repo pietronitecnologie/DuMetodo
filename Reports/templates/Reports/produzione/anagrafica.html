@@ -9,7 +9,13 @@
 {% block content %}
 <div class="container-fluid">
     <div class="container-fluid p-2" id="filters">
-</div>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="checkbox" id="soloNuovi" onchange="toggleFiltroNuovi()" {% if solo_nuovi %}checked{% endif %}>
+            <label class="form-check-label" for="soloNuovi">
+                Mostra solo codici nuovi
+            </label>
+        </div>
+    </div>
     <div class="container-fluid mt-3">
         <table class="text-center" id="filterTable" 
         data-toggle="table"
@@ -137,6 +143,20 @@
             }
         }
         return cookieValue;
+    }
+
+    // Funzione per gestire il filtro codici nuovi
+    function toggleFiltroNuovi() {
+        const checkbox = document.getElementById('soloNuovi');
+        const url = new URL(window.location);
+        
+        if (checkbox.checked) {
+            url.searchParams.set('solo_nuovi', 'true');
+        } else {
+            url.searchParams.delete('solo_nuovi');
+        }
+        
+        window.location.href = url.toString();
     }
 </script>
 {% endblock  %}
