@@ -117,6 +117,21 @@ def vwConsole(request):
             e.save()
         except:
             pass
+    
+    if request.GET.get('AckAllErrors', False):
+        loggerMetodo.info('AVVIO MANUALE: ACCETTAZIONE TUTTI GLI ERRORI')
+        errori_count = Errori.objects.filter(
+            data_errore__gte=(datetime.datetime.today() - datetime.timedelta(days=30)),
+            accettato=False
+        ).count()
+        
+        Errori.objects.filter(
+            data_errore__gte=(datetime.datetime.today() - datetime.timedelta(days=30)),
+            accettato=False
+        ).update(accettato=True)
+        
+        console = f"Accettati {errori_count} errori."
+        uxReply = True
 
     ordersStuck = checkOrderStucks()
     errori = Errori.objects.filter(data_errore__gte = (datetime.datetime.today() - datetime.timedelta(days=30)) ).filter(accettato = False)

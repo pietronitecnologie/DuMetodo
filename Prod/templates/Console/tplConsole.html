@@ -46,6 +46,10 @@
     {% endif %}
 
     {% if errori %}
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6>Errori ({{errori|length}})</h6>
+        <a class="btn btn-success btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?AckAllErrors=1" hx-target="#console" hx-indicator="#indicator" hx-confirm="Sei sicuro di voler accettare tutti gli errori?">Accetta Tutti</a>
+    </div>
     <table class="table table-striped table-hover table-warning mt-3 mb-5 table-sm small">
         {% for e in errori%}
         <tr class="small">
