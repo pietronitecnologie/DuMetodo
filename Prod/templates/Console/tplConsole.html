@@ -24,6 +24,62 @@
         </div>
 
     {% endif %}
+    
+    <!-- Sezione Aggiornamento Prezzi Massivo -->
+    {% if user.is_superuser %}
+    <div class="container mt-4">
+        <hr class="bg-warning border-2 border-top" />
+        <h6>Aggiornamento Prezzi Massivo</h6>
+        <form method="POST" hx-post="{% url 'vwConsole' %}" hx-target="#console" hx-indicator="#indicator">
+            {% csrf_token %}
+            <input type="hidden" name="update_prices" value="1">
+            
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="articolo" class="form-label small">Codice Articolo</label>
+                    <input list="articoli" id="articolo" name="articolo" class="form-control form-control-sm" required>
+                    <datalist id="articoli">
+                        {% for art in articoli_list %}
+                            <option value="{{art}}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+                
+                <div class="col-md-2">
+                    <label for="nuovo_prezzo" class="form-label small">Nuovo Prezzo (€)</label>
+                    <input type="number" step="0.01" id="nuovo_prezzo" name="nuovo_prezzo" class="form-control form-control-sm" required>
+                </div>
+                
+                <div class="col-md-2">
+                    <label for="data_da" class="form-label small">Data Da</label>
+                    <input type="date" id="data_da" name="data_da" class="form-control form-control-sm" 
+                           value="{{today|date:'Y-m-d'}}" required>
+                </div>
+                
+                <div class="col-md-2">
+                    <label for="data_a" class="form-label small">Data A</label>
+                    <input type="date" id="data_a" name="data_a" class="form-control form-control-sm" 
+                           value="{{today|date:'Y-m-d'}}" required>
+                </div>
+                
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-warning btn-sm" 
+                            onclick="return confirm('Sei sicuro di voler aggiornare i prezzi per questo articolo nel periodo selezionato?')">
+                        <i class="fas fa-edit"></i> Aggiorna Prezzi
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-2">
+                <small class="text-muted">
+                    <strong>Attenzione:</strong> Questa operazione aggiornerà il prezzo di tutte le linee 
+                    dell'articolo selezionato nel periodo specificato (escluse quelle annullate o duplicate).
+                </small>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+    
     <div class="container mt-3">
         <h6 id="indicator" class="htmx-indicator">Loading...</h6>
     <div class="container mt-3" id="console"></div>

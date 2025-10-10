@@ -133,10 +133,47 @@ def vwConsole(request):
         console = f"Accettati {errori_count} errori."
         uxReply = True
 
+    # Aggiornamento prezzi massivo
+    if request.method == 'POST' and request.POST.get('update_prices'):
+        articolo = request.POST.get('articolo')
+        nuovo_prezzo = request.POST.get('nuovo_prezzo')
+        data_da = request.POST.get('data_da')
+        data_a = request.POST.get('data_a')
+        
+        try:
+            # Converti il prezzo in formato corretto
+            nuovo_prezzo_str = str(nuovo_prezzo).replace('.', ',')
+            
+            # Filtra le linee nel periodo specificato per l'articolo
+            linee_filtrate = Linea.objects.filter(
+                articolo=articolo,
+                data_scadenza__range=[data_da, data_a]
+            ).exclude(Q(annullata=True) | Q(duplicata=True))
+            
+            linee_count = linee_filtrate.count()
+            
+            # Aggiorna il prezzo
+            linee_filtrate.update(prezzo_ea=nuovo_prezzo_str)
+            
+            loggerMetodo.info(f'AGGIORNAMENTO PREZZI MASSIVO: {articolo} - {linee_count} linee aggiornate al prezzo {nuovo_prezzo}')
+            console = f"Aggiornate {linee_count} linee per l'articolo {articolo} al prezzo {nuovo_prezzo}€"
+            uxReply = True
+            
+        except Exception as e:
+            loggerMetodo.error(f'ERRORE AGGIORNAMENTO PREZZI: {e}')
+            console = f"Errore nell'aggiornamento prezzi: {str(e)}"
+            uxReply = True
+
     ordersStuck = checkOrderStucks()
     errori = Errori.objects.filter(data_errore__gte = (datetime.datetime.today() - datetime.timedelta(days=30)) ).filter(accettato = False)
 
     ordiniDoppi = ordiniConsegnatiDoppi()
+    
+    # Lista articoli per datalist
+    articoli_list = Anagrafica.objects.values_list('articolo', flat=True).distinct().order_by('articolo')
+    
+    # Data di oggi per i campi data
+    today = datetime.date.today()
 
     context = {
             'site': 'METODO',
@@ -146,6 +183,8 @@ def vwConsole(request):
             'ordersStuck':ordersStuck,
             'errori': errori,
             'ordinidoppi':ordiniDoppi,
+            'articoli_list': articoli_list,
+            'today': today,
         }
 
     if uxReply:
