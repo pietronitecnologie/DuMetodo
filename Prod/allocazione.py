@@ -48,7 +48,7 @@ def vwTabulatiSettimanali(request):
 
     if listArticoli:
         iLocation = Location.objects.get(id=idLocation) if idLocation else None
-
+        
     # Filtra gli ordini per la settimana selezionata
         ordini_qs = Ordine.objects.filter(
             data_scadenza__range=[week_start, week_end]
@@ -60,7 +60,7 @@ def vwTabulatiSettimanali(request):
             ~Q(stato="SPE")
             #~Q(stato="SPP")
         ).values("rif_ordine", "serie", "appendice", "anno")
-
+        
         # Articoli dell'area
         listArticoli = Anagrafica.objects.filter(location=iLocation).values_list("articolo", flat=True)
 
@@ -86,7 +86,7 @@ def vwTabulatiSettimanali(request):
             ~Q(annullata=True),
             ~Q(duplicata=True),
             ~Q(emessa_bolla=True),
-            Q(appendice__contains='T') | Q(appendice__contains='R'),
+            ~Q(appendice='0'),
             articolo__in=listArticoli
         ).annotate(
             um=Subquery(um_subquery),  # Otteniamo l'unità di misura dell'articolo
@@ -112,7 +112,6 @@ def vwTabulatiSettimanali(request):
             sumPrezzo=Sum('prezzoLinea'),
             tempo=F('sumPrezzo') / fResa
         )
-
 
         oreTotali = articoli.aggregate(ore=Sum('tempo'))
 
@@ -235,7 +234,7 @@ def vwTabulatiScorte(request):
         ~Q(annullata=True),
         ~Q(duplicata=True),
         ~Q(emessa_bolla=True),
-        Q(appendice__contains='T') | Q(appendice__contains='R'),
+        ~Q(appendice='0'),
         articolo__in=listArticoli
     ).annotate(
         um=Subquery(um_subquery),  # Otteniamo l'unità di misura dell'articolo
