@@ -31,7 +31,10 @@ def vwTotalizzatori(request):
     woClosed = WorkOrder.objects.filter(date_close__range = [dtF,dtT])
     
     tplStats['noWO']=len(woCreated) 
-    tplStats['rWO']=len(woClosed)/len(woCreated)
+    if len(woCreated)>0:
+        tplStats['rWO']=len(woClosed)/len(woCreated)
+    else:
+        tplStats['rWO']=0
 
     # Controllo Qualita
     qlta = ControlloQlta.objects.filter(data_inserimento__range = [dtF,dtT] )

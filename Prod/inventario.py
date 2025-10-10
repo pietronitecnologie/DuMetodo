@@ -284,6 +284,40 @@ def vwRichiestaMateriale(request):
     reparto =Location.objects.get(path__code = page)
     dati = RichiesteMateriali.objects.filter(materiale_ricevuto=False, reparto = reparto).order_by("-data_richiesta")
 
+    # DOWNLOAD REPORT MATERIALI
+    if request.GET.get("export"):
+        # create the HttpResponse object ...
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f"attachment; filename=RichiesteMateriali_{reparto.path.code}.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"Codice")
+        ws.write(0,1,"Variante")
+        ws.write(0,2,"Data Richiesta")
+        ws.write(0,3,"Numero Richieste")
+        ws.write(0,4,"Materiale Urgente")
+        ws.write(0,5,"Mail Mancante")
+        ws.write(0,6,"Mail Urgente")
+        ws.write(0,7,"Mail Sollecito")
+
+        for instance in dati:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,instance.codice or '')
+            ws.write(row,1,instance.variante or '')
+            ws.write(row,2,instance.data_richiesta, format2)
+            ws.write(row,3,instance.numero_richieste or 0)
+            ws.write(row,4,"Sì" if instance.materiale_urgente else "No")
+            ws.write(row,5,"Sì" if instance.mail_inviata_1 else "No")
+            ws.write(row,6,"Sì" if instance.mail_inviata_2 else "No")
+            ws.write(row,7,"Sì" if instance.mail_inviata_3 else "No")
+            row = row + 1
+
+        wb.close()
+        return response
+
     context = {
         'site': 'METODO',
         'app': 'Production',
