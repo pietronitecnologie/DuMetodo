@@ -298,9 +298,12 @@ def getTotalizzatori(dtF,dtT):
     woCreated = WorkOrder.objects.filter(date_created__range = [dtF,dtT])
     woClosed = WorkOrder.objects.filter(date_close__range = [dtF,dtT])
     
-    tplStats['noWO']=len(woCreated) 
-    tplStats['rWO']=len(woClosed)/len(woCreated)
-
+    tplStats['noWO']=len(woCreated)
+    if len(woCreated)>0: 
+        tplStats['rWO']=len(woClosed)/len(woCreated)
+    else:
+        tplStats['rWO']=0
+        
     # Controllo Qualita
     qlta = ControlloQlta.objects.filter(data_inserimento__range = [dtF,dtT] )
 
