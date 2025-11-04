@@ -493,6 +493,39 @@ def vwAnagrafica(request):
         anagrafiche = anagrafiche.filter(
             Q(nuovo_articolo=True) 
         )
+    
+    # Export to Excel
+    if request.GET.get("export"):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=Anagrafica.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        # Header row
+        ws.write(0, 0, "Articolo")
+        ws.write(0, 1, "Reparto")
+        ws.write(0, 2, "Descrizione")
+        ws.write(0, 3, "Prezzo")
+        ws.write(0, 4, "Unità")
+        ws.write(0, 5, "Prezzo Ricalcolato")
+        ws.write(0, 6, "Data Prezzo")
+
+        # Data rows
+        row = 1
+        for anagrafica in anagrafiche:
+            ws.write(row, 0, anagrafica.articolo or "")
+            ws.write(row, 1, str(anagrafica.location) if anagrafica.location else "")
+            ws.write(row, 2, anagrafica.description or "")
+            ws.write(row, 3, anagrafica.prezzo or 0)
+            ws.write(row, 4, anagrafica.um or "")
+            ws.write(row, 5, anagrafica.prezzo_ricalcolato or 0)
+            ws.write(row, 6, anagrafica.data_prezzo.strftime("%d/%m/%Y") if anagrafica.data_prezzo else "")
+            row += 1
+
+        wb.close()
+        return response
+        
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
