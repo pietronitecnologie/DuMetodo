@@ -143,63 +143,78 @@ def vwListaArticoli(request):
     dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
     stato = request.GET.get('stato', False)
+    articolo = request.GET.get('articolo', '').strip()
+    
+    # Verifica se è stata effettuata una ricerca
+    search_executed = request.GET.get('search', False)
+    
+    linee = None
+    
+    if search_executed:
+        if stato == "notCon":
+            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+        elif stato == 'con':
+            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+        else:
+            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
 
-    if stato == "notCon":
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-    elif stato == 'con':
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-    else:
-        ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+        linee = Linea.objects
+        if stato == "notCon":
+            linee = linee.filter(
+                data_scadenza__range=[dtsFrom, dtsTo],
+                rif_ordine__in=ordini
+            ).filter(
+                ~Q(annullata=True), ~Q(duplicata=True), ~Q(emessa_bolla=True)
+            )
+        elif stato == 'con':
+            linee = linee.filter(
+                data_scadenza__range=[dtsFrom, dtsTo],
+                rif_ordine__in=ordini
+            ).filter(
+                ~Q(annullata=True), ~Q(duplicata=True), Q(emessa_bolla=True)
+            )
+        else:
+            linee = linee.filter(
+                data_scadenza__range=[dtsFrom, dtsTo],
+                rif_ordine__in=ordini
+            ).filter(
+                ~Q(annullata=True), ~Q(duplicata=True)
+            )
+        
+        # Filtro per articolo se specificato
+        if articolo:
+            linee = linee.filter(articolo__icontains=articolo)
 
-    linee = Linea.objects
-    if stato == "notCon":
-        linee = linee.filter(
-            data_scadenza__range=[dtsFrom, dtsTo],
-            rif_ordine__in=ordini
-        ).filter(
-            ~Q(annullata=True), ~Q(duplicata=True), ~Q(emessa_bolla=True)
-        )
-    elif stato == 'con':
-        linee = linee.filter(
-            data_scadenza__range=[dtsFrom, dtsTo],
-            rif_ordine__in=ordini
-        ).filter(
-            ~Q(annullata=True), ~Q(duplicata=True), Q(emessa_bolla=True)
-        )
-    else:
-        linee = linee.filter(
-            data_scadenza__range=[dtsFrom, dtsTo],
-            rif_ordine__in=ordini
-        ).filter(
-            ~Q(annullata=True), ~Q(duplicata=True)
-        )
+        # Filtro per articolo se specificato
+        if articolo:
+            linee = linee.filter(articolo__icontains=articolo)
 
-    # Annotazione per aggiungere l'area di appartenenza dell'articolo
-    anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")[:1]
-    um_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
+        # Annotazione per aggiungere l'area di appartenenza dell'articolo
+        anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")[:1]
+        um_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
 
-    linee = linee.values(
-        "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
-    ).annotate(
-    um=Subquery(um_subquery),
-    area=Subquery(anag),
-    ).values(
-        'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
-    ).annotate(
-        totale=Sum(
-            Case(
-            When(um="M", then=Value(1)),
-            default=F('qta'),
-            output_field=IntegerField()
+        linee = linee.values(
+            "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
+        ).annotate(
+        um=Subquery(um_subquery),
+        area=Subquery(anag),
+        ).values(
+            'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
+        ).annotate(
+            totale=Sum(
+                Case(
+                When(um="M", then=Value(1)),
+                default=F('qta'),
+                output_field=IntegerField()
+            )
+            ),
+            metraggio = Sum(
+                Case(
+                When(um="M", then=F('qta')),
+                default=Value(0),
+                output_field=IntegerField()
+            ))
         )
-        ),
-        metraggio = Sum(
-            Case(
-            When(um="M", then=F('qta')),
-            default=Value(0),
-            output_field=IntegerField()
-        ))
-    )
 
 
     if request.GET.get("export"):
@@ -248,6 +263,8 @@ def vwListaArticoli(request):
         'linee': linee,
         'dtF': dtsFrom,
         'dtT': dtsTo,
+        'articolo': articolo,
+        'search_executed': search_executed,
         }
 
     return render(request, template_name='Ordini/tplListaArticoli.html', context=context)

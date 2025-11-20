@@ -20,6 +20,12 @@
             <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
             <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
         </div>
+        <div class="col mb-3 form-floating">
+            <input type="text" class="form-control" id="articolo" name="articolo" value="{{articolo}}" placeholder="Codice Articolo">
+            <label for="articolo" class="form-label ms-2">Articolo</label>
+        </div>
+    </div>
+    <div class="row">
         <div class="form-check">
             <input class="form-check-input" type="radio" name="stato" id="nonConsegnati" value="notCon">
             <label class="form-check-label" for="nonConsegnati">
@@ -39,17 +45,18 @@
             </label>
         </div>
      </div>
-     <div class="form-floating">
+     <div class="form-floating mt-3">
+        <input type="hidden" name="search" value="1">
         <button type="submit" class="btn btn-primary">Ricerca</button>
-        <hr class="border-1 border-success"/>
-        <span class="small">Prima di esportare, effettuare la ricerca.</span>
-        <br class="m-0 p-0"/>
-        <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta Tutti</a>
-        <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato=notCon">Esporta Non Consegnati</a>
-        <a class='btn btn-sm btn-success ml-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato=con">Consegnati</a>
+        {% if search_executed %}
+        <a class='btn btn-success ms-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&search=1">
+            <i class="bi bi-file-earmark-excel"></i> Esporta in Excel
+        </a>
+        {% endif %}
     </div> 
     </form>
 </div>
+    {% if search_executed %}
     <div class="container mt-3">
         <table class="text-center" id="ordersList" 
         data-toggle="table"
@@ -82,6 +89,13 @@
             </tbody>
         </table>
     </div>
+    {% else %}
+    <div class="container mt-3">
+        <div class="alert alert-info" role="alert">
+            <strong>Inserisci i criteri di ricerca e clicca su "Ricerca" per visualizzare gli articoli.</strong>
+        </div>
+    </div>
+    {% endif %}
 </div>
 </body>
 </html>
