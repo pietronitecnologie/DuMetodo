@@ -21,16 +21,38 @@
             <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
         </div>
      </div>
+     <div class="row">
+        <div class="col mb-3">
+            <label for="articoli" class="form-label">Lista Codici Articolo (opzionale)</label>
+            <textarea class="form-control" id="articoli" name="articoli" placeholder="Esempio:&#10;18140070BR&#10;18150080, 18160090&#10;18170100BR" style="height: 100px; font-family: monospace;">{{codici_articoli}}</textarea>
+            <div class="form-text">
+                <i class="fas fa-info-circle"></i>
+                Inserire i codici articolo da filtrare, separati da virgole o a capo. Se vuoto, mostra tutti gli articoli.
+                {% if codici_articoli %}
+                    <br><span class="badge bg-success">Filtro attivo: {{codici_articoli|truncatewords:10}}</span>
+                {% endif %}
+            </div>
+        </div>
+     </div>
      <div class="form-floating">
         <button type="submit" class="btn btn-primary">Ricerca</button>
         <hr class="border-1 border-success"/>
         <span class="small">Prima di esportare, effettuare la ricerca.</span>
         <br class="m-0 p-0"/>
-        <a class='btn btn-sm btn-success ml-2' href="/REPORTS/produzione/controlloPrezzi?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">Esporta</a>
+        <a class='btn btn-sm btn-success ml-2' href="/REPORTS/produzione/controlloPrezzi?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}">Esporta</a>
     </div> 
     </form>
 </div>
     <div class="container mt-3">
+        {% if linee %}
+        <div class="alert alert-info">
+            <i class="fas fa-chart-bar"></i>
+            <strong>Risultati trovati:</strong> {{linee|length}} differenze di prezzo
+            {% if codici_articoli %}
+                 su {{linee|length}} articoli filtrati
+            {% endif %}
+        </div>
+        {% endif %}
         <table class="text-center" id="filterTable" 
         data-toggle="table"
         data-sortable="false"> 

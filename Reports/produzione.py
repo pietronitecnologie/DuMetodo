@@ -104,6 +104,15 @@ def vwControlloPrezzi(request):
     default_to = today.strftime("%Y-%m-%d")
     dtsFrom = request.GET.get('dtSFrom', default_from)
     dtsTo = request.GET.get('dtSTo', default_to)
+    
+    # Gestione filtro articoli
+    codici_articoli_raw = request.GET.get('articoli', '').strip()
+    codici_articoli = []
+    if codici_articoli_raw:
+        # Split per virgole e a capo, rimuove spazi vuoti e converte in maiuscolo
+        codici_raw = codici_articoli_raw.replace('\r', '').replace(',', '\n').split('\n')
+        codici_articoli = [codice.strip().upper() for codice in codici_raw if codice.strip()]
+        print(f"[DEBUG] Filtro articoli attivo: {len(codici_articoli)} codici - {codici_articoli[:5]}{'...' if len(codici_articoli) > 5 else ''}")
 
     # 1. Carica tutti i prezzi Anagrafica in un dizionario
     prezzi_map = dict(
@@ -117,12 +126,17 @@ def vwControlloPrezzi(request):
         )
     }
     # 3. Filtra le linee di produzione
-    linee_raw = Linea.objects.filter(
+    linee_query = Linea.objects.filter(
         data_scadenza__range=[dtsFrom, dtsTo],
         emessa_bolla=True
     ).filter(~Q(annullata=True)) \
-    .filter(~Q(duplicata=True)) \
-    .values(
+    .filter(~Q(duplicata=True))
+    
+    # Applica filtro articoli se specificato
+    if codici_articoli:
+        linee_query = linee_query.filter(articolo__in=codici_articoli)
+    
+    linee_raw = linee_query.values(
         "rif_ordine", "serie", "anno", "appendice",
         "articolo", "variante", "data_scadenza",
         "prezzo_ea", "n_riga", "qta"
@@ -195,6 +209,7 @@ def vwControlloPrezzi(request):
         'linee': linee_final,
         'dtF': dtsFrom,
         'dtT': dtsTo,
+        'codici_articoli': codici_articoli_raw,
         }
   
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
@@ -210,6 +225,15 @@ def vwControlloPrezziOrdiniInseriti(request):
     default_to = today.strftime("%Y-%m-%d")
     dtsFrom = request.GET.get('dtSFrom', default_from)
     dtsTo = request.GET.get('dtSTo', default_to)
+    
+    # Gestione filtro articoli
+    codici_articoli_raw = request.GET.get('articoli', '').strip()
+    codici_articoli = []
+    if codici_articoli_raw:
+        # Split per virgole e a capo, rimuove spazi vuoti e converte in maiuscolo
+        codici_raw = codici_articoli_raw.replace('\r', '').replace(',', '\n').split('\n')
+        codici_articoli = [codice.strip().upper() for codice in codici_raw if codice.strip()]
+        print(f"[DEBUG] Filtro articoli attivo (Ordini Inseriti): {len(codici_articoli)} codici - {codici_articoli[:5]}{'...' if len(codici_articoli) > 5 else ''}")
 
     prezzi_map = dict(
         Anagrafica.objects.values_list('articolo', 'prezzo')
@@ -220,13 +244,18 @@ def vwControlloPrezziOrdiniInseriti(request):
         data_scadenza__range=[dtsFrom, dtsTo]
     ).values_list("rif_ordine", flat=True)
 
-    linee_raw = Linea.objects.filter(
+    linee_query = Linea.objects.filter(
         data_scadenza__range=[dtsFrom, dtsTo],
         rif_ordine__in=ordini
     ).filter(~Q(emessa_bolla=True)) \
         .filter(~Q(annullata=True)) \
-        .filter(~Q(duplicata=True)) \
-    .values(
+        .filter(~Q(duplicata=True))
+    
+    # Applica filtro articoli se specificato
+    if codici_articoli:
+        linee_query = linee_query.filter(articolo__in=codici_articoli)
+    
+    linee_raw = linee_query.values(
         "rif_ordine", "serie", "anno", "appendice",
         "articolo", "variante", "data_scadenza",
         "prezzo_ea", "n_riga", "qta"
@@ -297,6 +326,7 @@ def vwControlloPrezziOrdiniInseriti(request):
         'linee': linee_final,
         'dtF': dtsFrom,
         'dtT': dtsTo,
+        'codici_articoli': codici_articoli_raw,
         }
 
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
