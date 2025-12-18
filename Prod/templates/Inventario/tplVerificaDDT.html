@@ -1,0 +1,183 @@
+{% extends "tplCore.html" %}
+{% block contents %}
+<div class="container mt-4">
+    <h2>{{ pageTitle }}</h2>
+    
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+    
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Dati DDT</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="numero_ddt" class="form-label">Numero DDT</label>
+                            <input type="text" class="form-control" id="numero_ddt" name="numero_ddt" 
+                                   value="{{ ddt.numero_ddt|default:'' }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="data_ddt" class="form-label">Data DDT</label>
+                            <input type="date" class="form-control" id="data_ddt" name="data_ddt" 
+                                   value="{{ ddt.data_ddt|date:'Y-m-d'|default:'' }}">
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="fornitore" class="form-label">Fornitore</label>
+                            <input type="text" class="form-control" id="fornitore" name="fornitore" 
+                                   value="{{ ddt.fornitore|default:'' }}">
+                        </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Foto DDT</h5>
+                </div>
+                <div class="card-body text-center">
+                    {% if ddt.foto_originale %}
+                        <img src="{{ ddt.foto_originale.url }}" alt="DDT" class="img-fluid" style="max-height: 300px;">
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>Materiali Estratti</h5>
+                    <button type="button" class="btn btn-sm btn-success" onclick="aggiungiMateriale()">
+                        <i class="fas fa-plus"></i> Aggiungi Materiale
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="materialiTable">
+                            <thead>
+                                <tr>
+                                    <th>Codice</th>
+                                    <th>Variante</th>
+                                    <th>Descrizione</th>
+                                    <th>Quantità</th>
+                                    <th>UM</th>
+                                    <th>Verificato</th>
+                                    <th>Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for materiale in materiali %}
+                                <tr>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm" 
+                                               name="codice_{{ materiale.id }}" value="{{ materiale.codice }}" required>
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm" 
+                                               name="variante_{{ materiale.id }}" value="{{ materiale.variante|default:'' }}">
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm" 
+                                               name="descrizione_{{ materiale.id }}" value="{{ materiale.descrizione|default:'' }}">
+                                    </td>
+                                    <td>
+                                        <input type="number" step="0.01" class="form-control form-control-sm" 
+                                               name="quantita_{{ materiale.id }}" value="{{ materiale.quantita }}" required>
+                                    </td>
+                                    <td>
+                                        <select class="form-control form-control-sm" name="um_{{ materiale.id }}">
+                                            <option value="">-</option>
+                                            <option value="PZ" {% if materiale.unita_misura == 'PZ' %}selected{% endif %}>PZ</option>
+                                            <option value="M" {% if materiale.unita_misura == 'M' %}selected{% endif %}>M</option>
+                                            <option value="KG" {% if materiale.unita_misura == 'KG' %}selected{% endif %}>KG</option>
+                                            <option value="LT" {% if materiale.unita_misura == 'LT' %}selected{% endif %}>LT</option>
+                                        </select>
+                                    </td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="form-check-input" 
+                                               name="verificato_{{ materiale.id }}" {% if materiale.verificato %}checked{% endif %}>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-danger" 
+                                                onclick="rimuoviMateriale(this)">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row mt-3">
+        <div class="col-12">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <a href="{% url 'carica_ddt' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Torna indietro
+                    </a>
+                    <a href="{% url 'debug_ocr' ddt.id %}" class="btn btn-info">
+                        🔧 Debug OCR
+                    </a>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Salva Modifiche
+                </button>
+            </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function aggiungiMateriale() {
+    const table = document.getElementById('materialiTable').querySelector('tbody');
+    const newRow = document.createElement('tr');
+    const timestamp = Date.now();
+    
+    newRow.innerHTML = `
+        <td><input type="text" class="form-control form-control-sm" name="codice_new_${timestamp}" required></td>
+        <td><input type="text" class="form-control form-control-sm" name="variante_new_${timestamp}"></td>
+        <td><input type="text" class="form-control form-control-sm" name="descrizione_new_${timestamp}"></td>
+        <td><input type="number" step="0.01" class="form-control form-control-sm" name="quantita_new_${timestamp}" required></td>
+        <td>
+            <select class="form-control form-control-sm" name="um_new_${timestamp}">
+                <option value="">-</option>
+                <option value="PZ">PZ</option>
+                <option value="M">M</option>
+                <option value="KG">KG</option>
+                <option value="LT">LT</option>
+            </select>
+        </td>
+        <td class="text-center"><input type="checkbox" class="form-check-input" name="verificato_new_${timestamp}"></td>
+        <td><button type="button" class="btn btn-sm btn-danger" onclick="rimuoviMateriale(this)"><i class="fas fa-trash"></i></button></td>
+    `;
+    
+    table.appendChild(newRow);
+}
+
+function rimuoviMateriale(button) {
+    if (confirm('Sei sicuro di voler rimuovere questo materiale?')) {
+        button.closest('tr').remove();
+    }
+}
+</script>
+{% endblock %}

@@ -384,3 +384,42 @@ class SentEmail(models.Model):
 
     def __str__(self):
         return f"{self.subject} to {self.to_address} at {self.sent_at}"
+
+
+class DDTIngresso(models.Model):
+    numero_ddt = models.CharField(_("Numero DDT"), max_length=50, blank=True, null=True)
+    data_ddt = models.DateField(_("Data DDT"), auto_now=False, auto_now_add=False, blank=True, null=True)
+    fornitore = models.CharField(_("Fornitore"), max_length=100, blank=True, null=True)
+    data_elaborazione = models.DateTimeField(_("Data Elaborazione"), auto_now_add=True)
+    foto_originale = models.ImageField(_("Foto DDT"), upload_to='ddt_ingresso/')
+    foto_binaria = models.ImageField(_("Foto Binaria (Elaborata)"), upload_to='ddt_ingresso/binarie/', blank=True, null=True)
+    elaborato = models.BooleanField(_("Elaborato"), default=False)
+    errore_elaborazione = models.TextField(_("Errore Elaborazione"), blank=True, null=True)
+    utente = models.ForeignKey(User, verbose_name=_("Utente"), on_delete=models.CASCADE)
+
+    class Meta:
+        verbose_name = _("DDT Ingresso")
+        verbose_name_plural = _("DDT Ingresso")
+
+    def __str__(self):
+        return f"DDT {self.numero_ddt or 'N/A'} - {self.fornitore or 'N/A'}"
+
+
+class MaterialeIngresso(models.Model):
+    ddt = models.ForeignKey(DDTIngresso, verbose_name=_("DDT"), on_delete=models.CASCADE, related_name='materiali')
+    codice = models.CharField(_("Codice"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=20, blank=True, null=True)
+    descrizione = models.CharField(_("Descrizione"), max_length=200, blank=True, null=True)
+    quantita = models.FloatField(_("Quantità"))
+    unita_misura = models.CharField(_("Unità di Misura"), max_length=10, blank=True, null=True)
+    prezzo_unitario = models.DecimalField(_("Prezzo Unitario"), max_digits=10, decimal_places=2, blank=True, null=True)
+    data_ingresso = models.DateField(_("Data Ingresso"), auto_now=False, auto_now_add=False)
+    verificato = models.BooleanField(_("Verificato"), default=False)
+    note = models.TextField(_("Note"), blank=True, null=True)
+
+    class Meta:
+        verbose_name = _("Materiale Ingresso")
+        verbose_name_plural = _("Materiali Ingresso")
+
+    def __str__(self):
+        return f"{self.codice} - {self.quantita} {self.unita_misura or ''}"

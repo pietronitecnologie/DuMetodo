@@ -1,0 +1,121 @@
+{% extends 'tplCore.html' %}
+{% load widget_tweaks %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Debug OCR - DDT #{{ ddt.numero_ddt|default:"N/A" }}</h3>
+                </div>
+                <div class="card-body">
+                    
+                    <!-- Informazioni DDT -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h5>Informazioni DDT</h5>
+                            <p><strong>Numero:</strong> {{ ddt.numero_ddt|default:"Non rilevato" }}</p>
+                            <p><strong>Data:</strong> {{ ddt.data_ddt|default:"Non rilevata" }}</p>
+                            <p><strong>Fornitore:</strong> {{ ddt.fornitore|default:"Non rilevato" }}</p>
+                            <p><strong>Data elaborazione:</strong> {{ ddt.data_elaborazione }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h5>Immagine Originale</h5>
+                            <img src="{{ ddt.foto_originale.url }}" class="img-fluid" style="max-height: 300px;">
+                        </div>
+                    </div>
+
+                    <!-- Materiali estratti -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5>Materiali Estratti ({{ materiali.count }})</h5>
+                            {% if materiali %}
+                                <div class="table-responsive">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Codice</th>
+                                                <th>Quantità</th>
+                                                <th>Descrizione</th>
+                                                <th>Verificato</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for materiale in materiali %}
+                                            <tr>
+                                                <td><code>{{ materiale.codice }}</code></td>
+                                                <td>{{ materiale.quantita }}</td>
+                                                <td>{{ materiale.descrizione|default:"-" }}</td>
+                                                <td>
+                                                    {% if materiale.verificato %}
+                                                        <span class="badge badge-success">✓</span>
+                                                    {% else %}
+                                                        <span class="badge badge-warning">⚠</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <p class="text-warning">Nessun materiale estratto</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Testo OCR grezzo -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5>Testo OCR Grezzo</h5>
+                            <div class="card">
+                                <div class="card-body">
+                                    <pre style="font-size: 12px; max-height: 400px; overflow-y: auto;">{{ testo_ocr }}</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Azioni -->
+                    <div class="row">
+                        <div class="col-12">
+                            <form method="post">
+                                {% csrf_token %}
+                                <button type="submit" name="rielabora" class="btn btn-primary">
+                                    🔄 Rielabora con algoritmo migliorato
+                                </button>
+                                <a href="{% url 'verifica_ddt' ddt.id %}" class="btn btn-secondary">
+                                    📝 Modifica manuale
+                                </a>
+                                <a href="{% url 'carica_ddt' %}" class="btn btn-outline-secondary">
+                                    ← Torna alla lista
+                                </a>
+                            </form>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Suggerimenti per miglioramento -->
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="alert alert-info">
+                <h6><strong>💡 Suggerimenti per migliorare l'OCR:</strong></h6>
+                <ul class="mb-0">
+                    <li>Assicurati che l'immagine sia nitida e ben illuminata</li>
+                    <li>Il testo dovrebbe essere orizzontale (non inclinato)</li>
+                    <li>Evita ombre o riflessi sul documento</li>
+                    <li>La risoluzione dovrebbe essere almeno 300 DPI</li>
+                    <li>Usa il pulsante "Rielabora" per testare l'algoritmo migliorato</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

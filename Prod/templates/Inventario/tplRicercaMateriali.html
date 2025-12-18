@@ -1,0 +1,139 @@
+{% extends "tplCore.html" %}
+{% block contents %}
+<div class="container mt-4">
+    <h2>{{ pageTitle }}</h2>
+    
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>Filtri di Ricerca</h5>
+        </div>
+        <div class="card-body">
+            <form method="get">
+                <div class="row">
+                    <div class="col-md-3">
+                        <label for="codice" class="form-label">Codice/Variante</label>
+                        <input type="text" class="form-control" id="codice" name="codice" 
+                               value="{{ request.GET.codice }}" placeholder="Cerca per codice o variante">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="data_da" class="form-label">Data da</label>
+                        <input type="date" class="form-control" id="data_da" name="data_da" 
+                               value="{{ request.GET.data_da }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="data_a" class="form-label">Data a</label>
+                        <input type="date" class="form-control" id="data_a" name="data_a" 
+                               value="{{ request.GET.data_a }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="fornitore" class="form-label">Fornitore</label>
+                        <input type="text" class="form-control" id="fornitore" name="fornitore" 
+                               value="{{ request.GET.fornitore }}" placeholder="Nome fornitore">
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-search"></i> Cerca
+                        </button>
+                    </div>
+                </div>
+                <div class="row mt-2">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="solo_verificati" 
+                                   name="solo_verificati" {% if request.GET.solo_verificati %}checked{% endif %}>
+                            <label class="form-check-label" for="solo_verificati">
+                                Solo materiali verificati
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        {% if materiali %}
+                            <a href="?{{ request.GET.urlencode }}&export=1" class="btn btn-success btn-sm">
+                                <i class="fas fa-download"></i> Esporta Excel
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    {% if materiali %}
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <h5>Risultati Ricerca ({{ materiali|length }} materiali trovati)</h5>
+                <a href="{% url 'carica_ddt' %}" class="btn btn-primary btn-sm">
+                    <i class="fas fa-plus"></i> Carica nuovo DDT
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Codice</th>
+                                <th>Variante</th>
+                                <th>Descrizione</th>
+                                <th>Quantità</th>
+                                <th>UM</th>
+                                <th>Data Ingresso</th>
+                                <th>DDT</th>
+                                <th>Fornitore</th>
+                                <th>Stato</th>
+                                <th>Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for materiale in materiali %}
+                            <tr>
+                                <td><strong>{{ materiale.codice }}</strong></td>
+                                <td>{{ materiale.variante|default:"-" }}</td>
+                                <td>{{ materiale.descrizione|default:"-" }}</td>
+                                <td class="text-end">{{ materiale.quantita }}</td>
+                                <td>{{ materiale.unita_misura|default:"-" }}</td>
+                                <td>{{ materiale.data_ingresso|date:"d/m/Y" }}</td>
+                                <td>{{ materiale.ddt.numero_ddt|default:"N/A" }}</td>
+                                <td>{{ materiale.ddt.fornitore|default:"N/A" }}</td>
+                                <td>
+                                    {% if materiale.verificato %}
+                                        <span class="badge bg-success">Verificato</span>
+                                    {% else %}
+                                        <span class="badge bg-warning">Da verificare</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'verifica_ddt' materiale.ddt.id %}" 
+                                       class="btn btn-sm btn-outline-primary" title="Modifica">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    {% if materiale.ddt.foto_originale %}
+                                        <a href="{{ materiale.ddt.foto_originale.url }}" target="_blank"
+                                           class="btn btn-sm btn-outline-info" title="Visualizza DDT">
+                                            <i class="fas fa-image"></i>
+                                        </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            {% if request.GET %}
+                Nessun materiale trovato con i criteri di ricerca specificati.
+            {% else %}
+                Usa i filtri sopra per cercare materiali in ingresso.
+            {% endif %}
+        </div>
+        
+        <div class="text-center">
+            <a href="{% url 'carica_ddt' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Carica il primo DDT
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -12,19 +12,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
-SECRET_KEY = os.getenv('SECRET_KEY')
-DEBUG = os.getenv('DEBUG') == 'True'
+# Per sviluppo locale - sovrascrivere in produzione con variabili d'ambiente
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-development-key-only-for-local-testing')
+DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = ['127.0.0.1','metodo.gekotecnologie.com','159.69.195.101', 'localhost']
 
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+# Impostazioni HTTPS per produzione - disabilitate per sviluppo locale
+# SESSION_COOKIE_SECURE = True
+# CSRF_COOKIE_SECURE = True
+# SECURE_HSTS_PRELOAD = True
+# SECURE_HSTS_SECONDS = 5
+# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+# SECURE_SSL_REDIRECT = True
 
-SECURE_HSTS_PRELOAD = True
-SECURE_HSTS_SECONDS = 5
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-
-SECURE_SSL_REDIRECT = True
+# Impostazioni per sviluppo locale
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_SSL_REDIRECT = False
 # Application definition
 
 INSTALLED_APPS = [
@@ -39,7 +44,7 @@ INSTALLED_APPS = [
     "Permission",
     "Timbratura",
     "Prod",
-    "bootstrap5",
+    "django_bootstrap5",
     "import_export",
     'widget_tweaks',
 ]
@@ -78,15 +83,25 @@ WSGI_APPLICATION = 'Metodo.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
+# Configurazione PostgreSQL originale (commentata per sviluppo)
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql_psycopg2',
+#         'NAME': 'metodo',
+#         'USER': 'pt',
+#         'PASSWORD': os.getenv("DB_KEY"),
+#         'HOST': 'localhost',
+#         'PORT': '',
+#     }
+# }
+
+# Configurazione temporanea SQLite per sviluppo
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql_psycopg2',
-        'NAME': 'metodo',
-        'USER': 'pt',
-        'PASSWORD': os.getenv("DB_KEY"),
-        'HOST': 'localhost',
-        'PORT': '',
-    }}
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db_temp.sqlite3',
+    }
+}
 
 
 
@@ -124,10 +139,12 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_ROOT = os.getenv('STATIC_ROOT')
-#STATICFILES_DIRS = [
-#    BASE_DIR / 'Metodo/static'
-#]
+# Configurazione file statici
+STATICFILES_DIRS = [
+    BASE_DIR / 'Metodo/static'
+]
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATIC_URL = '/static/'
 
 # Default primary key field type

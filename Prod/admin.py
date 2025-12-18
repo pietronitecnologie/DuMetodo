@@ -111,3 +111,34 @@ class RichiestaMaterialiAdmin(ImportExportModelAdmin):
 class SentEmailAdmin(ImportExportModelAdmin):
     list_display = ["subject","to_address", 'sent_at']
     search_fields =  ["subject","to_address", 'sent_at']
+
+
+class MaterialeIngressoInline(admin.TabularInline):
+    model = MaterialeIngresso
+    extra = 0
+    fields = ('codice', 'variante', 'descrizione', 'quantita', 'unita_misura', 'prezzo_unitario', 'data_ingresso', 'verificato', 'note')
+    readonly_fields = ('codice', 'variante', 'descrizione', 'quantita', 'unita_misura', 'prezzo_unitario', 'data_ingresso')
+
+
+@admin.register(DDTIngresso)
+class DDTIngressoAdmin(ImportExportModelAdmin):
+    list_display = ["numero_ddt", "data_ddt", "fornitore", "data_elaborazione", "elaborato", "utente"]
+    list_filter = ["elaborato", "data_elaborazione", "data_ddt", "utente"]
+    search_fields = ["numero_ddt", "fornitore", "utente__username"]
+    readonly_fields = ("data_elaborazione", "utente", "foto_binaria")
+    fields = ("numero_ddt", "data_ddt", "fornitore", "foto_originale", "foto_binaria", "elaborato", "errore_elaborazione", "data_elaborazione", "utente")
+    inlines = [MaterialeIngressoInline]
+    
+    def save_model(self, request, obj, form, change):
+        if not change:  # Solo per nuovi oggetti
+            obj.utente = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(MaterialeIngresso)
+class MaterialeIngressoAdmin(ImportExportModelAdmin):
+    list_display = ["ddt", "codice", "variante", "descrizione", "quantita", "unita_misura", "data_ingresso", "verificato","note"]
+    list_filter = ["verificato", "data_ingresso", "unita_misura"]
+    search_fields = ["codice", "variante", "descrizione", "ddt__numero_ddt", "ddt__fornitore"]
+    list_editable = ("verificato", "note")
+    date_hierarchy = "data_ingresso"

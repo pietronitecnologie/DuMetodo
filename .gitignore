@@ -26,3 +26,5 @@ Metodo/settings.py
 .VSCodeCounter/2024-09-20_12-49-20/results.json
 .gitignore
 .VSCodeCounter/
+staticfiles/
+media/
