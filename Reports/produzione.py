@@ -515,6 +515,8 @@ def vwAnagrafica(request):
 
     # Filtro per codici nuovi
     solo_nuovi = request.GET.get('solo_nuovi', False)
+    # Filtro per prezzo ricalcolato non vuoto
+    solo_con_prezzo_ricalcolato = request.GET.get('solo_con_prezzo_ricalcolato', False)
     
     anagrafiche = Anagrafica.objects.all()
     
@@ -523,6 +525,14 @@ def vwAnagrafica(request):
         anagrafiche = anagrafiche.filter(
             Q(nuovo_articolo=True) 
         )
+    
+    if solo_con_prezzo_ricalcolato:
+        # Filtra solo articoli con prezzo ricalcolato non nullo e maggiore di zero
+        anagrafiche = anagrafiche.filter(
+            prezzo_ricalcolato__isnull=False,
+            prezzo_ricalcolato__gt=0
+        )
+        print(f"[DEBUG] Filtro prezzo ricalcolato attivo - Query: {anagrafiche.query}")
     
     # Export to Excel
     if request.GET.get("export"):
@@ -562,6 +572,7 @@ def vwAnagrafica(request):
         'pageTitle':'Anagrafica',
         'anagrafiche': anagrafiche,
         'solo_nuovi': solo_nuovi,
+        'solo_con_prezzo_ricalcolato': solo_con_prezzo_ricalcolato,
     }
     return render(request, "Reports/produzione/anagrafica.html", context)
 
