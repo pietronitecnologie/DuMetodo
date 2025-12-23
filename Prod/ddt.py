@@ -31,7 +31,11 @@ def vwDDT(request):
     emailFrom = Configuration.objects.get(chiave="EMAIL_METODO_ADDRESS")
     emailReply = emailFrom
 
-    ddts = DocumentiTrasporto.objects.filter(inviato=False)
+    # Limite di 100 righe per evitare errori POST/GET
+    MAX_ROWS = 100
+    ddts = DocumentiTrasporto.objects.filter(inviato=False)[:MAX_ROWS]
+    total_count = DocumentiTrasporto.objects.filter(inviato=False).count()
+    
     ddtFile = []
     if request.POST:
         noDDT = request.POST.get('noDDT', False)
@@ -52,6 +56,8 @@ def vwDDT(request):
         'app': 'Production',
         'pageTitle':'Genera File Tecnico',
         'ddts': ddts,
+        'total_count': total_count,
+        'max_rows': MAX_ROWS,
     }
     return render(request, template_name='Ordini/tplDDT.html', context=context)
 

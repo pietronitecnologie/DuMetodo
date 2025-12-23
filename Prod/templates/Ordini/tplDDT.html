@@ -8,68 +8,133 @@
 
 {% block contents %}
 
-<div class="container mt-3">
-    <form method="POST">
-        {% csrf_token %}
-        <div class="row">
-            <table class="table table-sm text-center">
-                <thead>
-                    <tr class="small">
-                        <th>Ordine</th>
-                        <th>Articolo</th>
-                        <th>Variante</th>
-                        <th>Qta</th>
-                        <th>Appendice</th>
-                        <th>Genera 
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="checkAll" value="1" id="selectAll" checked>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con form DDT -->
+        <div class="col-lg-2 col-xl-2">
+            <div class="sticky-top" style="top: 70px;">
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-success text-white py-2 px-2">
+                        <h6 class="mb-0"><i class="bi bi-file-text me-2"></i>Genera DDT</h6>
+                    </div>
+                    <div class="card-body p-2">
+                        <form method="POST" id="ddtForm">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label for="noDDT" class="form-label small">Numero DDT</label>
+                                <input type="text" class="form-control form-control-sm" id="noDDT" name="noDDT" placeholder="Es: 12345" required/>
                             </div>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for d in ddts %}
-                    <tr class="small">
-                        <td>{%if d.serie != '0' %}{{d.serie|slice:"3:5"}}.{%endif%}{{d.rif_ordine}}.{{d.anno}}{% if d.appendice != '0' %}-{{d.appendice}}{%endif%}</td>
-                        <td>{{d.articolo}}</td>
-                        <td>{{d.variante}}</td>
-                        <td>{{d.qta}}</td>
-                        <td>{{d.appendice}}</td>
-                        <td>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="linea_{{d.pk}}" value="{{d.pk}}" id="genera_{{d.pk}}" checked>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success btn-sm">
+                                    <i class="bi bi-envelope me-1"></i>Genera e Invia
+                                </button>
                             </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        <div class="row">
-            <div class="col-6">
-                <input type="text" class="form-control" id="noDDT" name="noDDT" placeholder="Numero DDT" required/>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Info card -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-body p-2">
+                        <div class="small text-muted mb-2">
+                            <i class="bi bi-info-circle me-1"></i>Informazioni
+                        </div>
+                        <div class="small">
+                            <strong>Righe visibili:</strong> {{ddts|length}}/{{total_count}}<br>
+                            <strong>Limite:</strong> {{max_rows}} righe<br>
+                        </div>
+                        {% if total_count > max_rows %}
+                        <div class="alert alert-warning p-2 mt-2 small mb-0">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Limite raggiunto! Genera questo file per vedere le successive.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
-            <div class="col-8">
-                <button type="submit" class="btn btn-success">Genera File Tecnico</button>
+        </div>
+
+        <!-- Area principale con tabella -->
+        <div class="col-lg-10 col-xl-10">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Righe DDT da Generare</h5>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="selectAll" checked>
+                        <label class="form-check-label small" for="selectAll">
+                            Seleziona tutto
+                        </label>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0" id="ddtTable" 
+                            data-toggle="table"
+                            data-sortable="true" 
+                            data-search="true"
+                            data-searchable="true">
+                            <thead class="table-light">
+                                <tr class="small">
+                                    <th data-field="ordine" data-sortable="true">Ordine</th>
+                                    <th data-field="articolo" data-sortable="true">Articolo</th>
+                                    <th data-field="variante" data-sortable="true">Variante</th>
+                                    <th data-field="qta" data-sortable="true">Qta</th>
+                                    <th data-field="appendice" data-sortable="true">Appendice</th>
+                                    <th data-field="data" data-sortable="true">Data Inserimento</th>
+                                    <th data-field="genera" class="text-center" style="width: 100px;">Genera</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for d in ddts %}
+                                <tr class="small">
+                                    <td><strong>{%if d.serie != '0' %}{{d.serie|slice:"3:5"}}.{%endif%}{{d.rif_ordine}}.{{d.anno}}{% if d.appendice != '0' %}-{{d.appendice}}{%endif%}</strong></td>
+                                    <td>{{d.articolo}}</td>
+                                    <td>{{d.variante|default:"-"}}</td>
+                                    <td class="text-end"><strong>{{d.qta}}</strong></td>
+                                    <td class="text-center">{{d.appendice}}</td>
+                                    <td>{{d.data_inserimento|date:"d/m/Y"}}</td>
+                                    <td class="text-center">
+                                        <div class="form-check d-inline-block">
+                                            <input class="form-check-input ddt-checkbox" type="checkbox" name="linea_{{d.pk}}" value="{{d.pk}}" id="genera_{{d.pk}}" form="ddtForm" checked>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
-    </form>
+    </div>
 </div>
+
 </body>
 </html>
 
 <script>
     $('#selectAll').click(function(event) {   
         if(this.checked) {
-            // Iterate each checkbox
-            $(':checkbox').each(function() {
+            $('.ddt-checkbox').each(function() {
                 this.checked = true;                        
             });
         } else {
-            $(':checkbox').each(function() {
+            $('.ddt-checkbox').each(function() {
                 this.checked = false;                       
             });
         }
+    });
+
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#ddtTable"));
+    });
+
+    $('#ddtTable').on('search.bs.table', function (text) {
+        htmx.process(htmx.find("#ddtTable"));
+    });
+
+    $('#ddtTable').on('page-change.bs.table', function (number, size) {
+        htmx.process(htmx.find("#ddtTable"));
     });
 </script>
 
