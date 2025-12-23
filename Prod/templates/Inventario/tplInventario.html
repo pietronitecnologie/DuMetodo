@@ -9,37 +9,65 @@
 {% block contents %}
 
 <div class="container-fluid mt-2">
-    <form   
-    hx-post="/PRODUZIONE/vwAddInventario/"
-    hx-target="#list" 
-    hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-
-    <div class="row">
-        
-        {% csrf_token %}
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="articolo" name="articolo" required>
-            <label for="articolo" class="form-label ms-2">Articolo</label>
+    <!-- Form inserimento compatto -->
+    <div class="card shadow-sm mb-2">
+        <div class="card-header bg-primary text-white py-2">
+            <h6 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Aggiungi Articolo</h6>
         </div>
+        <div class="card-body py-2">
+            <form   
+                hx-post="/PRODUZIONE/vwAddInventario/"
+                hx-target="#list" 
+                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+                
+                {% csrf_token %}
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <div class="form-floating">
+                            <input type="text" class="form-control form-control-sm" id="articolo" name="articolo" placeholder="Articolo" required>
+                            <label for="articolo" class="small"><i class="bi bi-box-seam me-1"></i>Articolo</label>
+                        </div>
+                    </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="variante" name="variante">
-            <label for="variante" class="form-label ms-2">Variante</label>
+                    <div class="col-md-3">
+                        <div class="form-floating">
+                            <input type="text" class="form-control form-control-sm" id="variante" name="variante" placeholder="Variante">
+                            <label for="variante" class="small"><i class="bi bi-tag me-1"></i>Variante</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="form-floating">
+                            <input type="number" class="form-control form-control-sm" id="qta" name="qta" placeholder="Quantità" required step="0.01">
+                            <label for="qta" class="small"><i class="bi bi-123 me-1"></i>Quantità</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-2">
+                        <button class="btn btn-primary btn-sm w-100" type="submit">
+                            <i class="bi bi-plus-lg me-1"></i>Aggiungi
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
+    </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="qta" name="qta" required>
-            <label for="qta" class="form-label ms-2">Quantitá</label>
-        </div>
+    <!-- Console messaggi -->
+    <div id="console"></div>
 
-        
-   </div>
-   <button class="btn btn-sm btn-primary" type="submit">Inserisci</button>
-   </form>
-   <div class="container-fluid" id="console"></div>
-   <a class='btn btn-sm btn-success ml-2 mt-2 mb-2' href="{% url 'Inventario' %}?export=1">Esporta Somma</a>
-   <a class='btn btn-sm btn-success ml-2 mt-2 mb-2' href="{% url 'Inventario' %}?export=2">Esporta</a>
-   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
+    <!-- Pulsanti export compatti -->
+    <div class="d-flex gap-2 mb-2">
+        <a class='btn btn-success btn-sm' href="{% url 'Inventario' %}?export=1">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Somma Totale
+        </a>
+        <a class='btn btn-success btn-sm' href="{% url 'Inventario' %}?export=2">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Esporta Tutto
+        </a>
+    </div>
+
+    <!-- Lista inventario -->
+    <div id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
 
 </div>
 

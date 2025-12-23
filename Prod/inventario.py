@@ -97,50 +97,66 @@ def vwInventario(request):
      #DOWNLOAD REPORT
     if request.GET.get("export"):
         export = request.GET.get("export")
+        year = request.GET.get("year", None)
+        
         # create the HttpResponse object ...
+        filename = f"Inventario_{year}.xlsx" if year else "Inventario.xlsx"
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = "attachment; filename=Inventario.xlsx"
+        response['Content-Disposition'] = f"attachment; filename={filename}"
         
         wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
         ws = wb.add_worksheet()
 
         if export == '1':
             articoli = Inventario.objects.values('articolo', 'variante').annotate(tot=Sum('qta'))
+        elif export == '3' and year:
+            # Export per anno specifico
+            articoli = Inventario.objects.filter(data__year=year).values('articolo','variante', 'qta', 'data').order_by('-data')
         else:
             articoli = Inventario.objects.values('articolo','variante', 'qta', 'data')
 
+        # Formattazione celle
+        header_format = wb.add_format({'bold': True, 'bg_color': '#4472C4', 'font_color': 'white'})
+        date_format = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm'})
+        number_format = wb.add_format({'num_format': '#,##0'})
+
         row = 1
-        ws.write(0,0,"Articolo")
-        ws.write(0,1,"Variante")
-        ws.write(0,2,"Quantita")
-        if export =="2":
-            ws.write(0,3,"Data")
+        ws.write(0,0,"Articolo", header_format)
+        ws.write(0,1,"Variante", header_format)
+        ws.write(0,2,"Quantita", header_format)
+        if export in ["2", "3"]:
+            ws.write(0,3,"Data", header_format)
 
         for instance in articoli:
-            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             try:
                 ws.write(row,0,instance['articolo'])
             except:
                 pass
             try:
-                ws.write(row,1,instance['variante'])
+                ws.write(row,1,instance['variante'] if instance['variante'] else '')
             except:
                 pass
             try:
                 if export == '1':
-                    ws.write(row,2,instance['tot'])
+                    ws.write(row,2,instance['tot'], number_format)
                 else:
-                    ws.write(row,2,instance['qta'])
+                    ws.write(row,2,instance['qta'], number_format)
             except:
                 pass
-            if export =="2":
+            if export in ["2", "3"]:
                 try:
-                    ws.write(row,3,instance['data'],format2)
+                    ws.write(row,3,instance['data'], date_format)
                 except:
                     pass
                 
             row = row +1
 
+        # Auto-fit colonne
+        ws.set_column(0, 0, 20)
+        ws.set_column(1, 1, 20)
+        ws.set_column(2, 2, 12)
+        if export in ["2", "3"]:
+            ws.set_column(3, 3, 18)
         
         wb.close()
         return response
