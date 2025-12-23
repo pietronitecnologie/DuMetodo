@@ -8,97 +8,124 @@
 
 {% block contents %}
 
-<div class="container">
-    <div class="container p-2" id="filters">
-    <form method="GET">
-    <div class="row">
-        <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dtSFrom" name="dtSFrom" value="{{dtF}}">
-            <label for="dtSFrom" class="form-label ms-2">Data Scadenza da</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Filtri Ricerca</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <form method="GET">
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scad. Da</label>
+                                <input type="date" class="form-control form-control-sm" name="dtSFrom" value="{{dtF}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scad. A</label>
+                                <input type="date" class="form-control form-control-sm" name="dtSTo" value="{{dtT}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Articolo</label>
+                                <input type="text" class="form-control form-control-sm" name="articolo" value="{{articolo}}" placeholder="Codice">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Stato</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="stato" id="nonConsegnati" value="notCon">
+                                    <label class="form-check-label small" for="nonConsegnati">Non Consegnati</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="stato" id="Consegnati" value="con">
+                                    <label class="form-check-label small" for="Consegnati">Consegnati</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="stato" id="Tutti" value="all" checked>
+                                    <label class="form-check-label small" for="Tutti">Tutti</label>
+                                </div>
+                            </div>
+                            
+                            <input type="hidden" name="search" value="1">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Ricerca</button>
+                            
+                            {% if search_executed %}
+                            <a class='btn btn-success btn-sm w-100' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&search=1">
+                                Esporta Excel
+                            </a>
+                            {% endif %}
+                        </form>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
-            <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
-        </div>
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="articolo" name="articolo" value="{{articolo}}" placeholder="Codice Articolo">
-            <label for="articolo" class="form-label ms-2">Articolo</label>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
+            
+            {% if search_executed %}
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">Lista Articoli</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0" id="ordersList" 
+                            data-toggle="table"
+                            data-sortable="true" 
+                            data-search="true"
+                            data-searchable="true">
+                            <thead class="table-light">
+                                <tr>
+                                    <th data-field="ordine" data-sortable="true">Ordine</th>
+                                    <th data-field="articolo" data-sortable="true">Articolo</th>
+                                    <th data-field="variante" data-sortable="true">Variante</th>
+                                    <th data-field="dataS" data-sortable="true">Data Scadenza</th>
+                                    <th data-field="qta" data-sortable="true">Quantità</th>
+                                    <th data-field="metri" data-sortable="true">Metri</th>
+                                    <th data-field="location" data-sortable="true">Area</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for l in linee %}
+                                <tr>
+                                    <td class="align-middle"><strong>{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</strong></td>
+                                    <td class="align-middle">{{l.articolo}}</td>
+                                    <td class="align-middle">{{l.variante|default:"-"}}</td>
+                                    <td class="align-middle">{{l.data_scadenza|date:"d/m/Y"}}</td>
+                                    <td class="align-middle"><span class="badge bg-secondary">{{l.totale}}</span></td>
+                                    <td class="align-middle">
+                                        {% if l.metraggio > 0 %}
+                                            <span class="badge bg-info text-dark">{{l.metraggio}} m</span>
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td class="align-middle">{{l.area|default:"-"}}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info py-2" role="alert">
+                <strong>Inserisci i criteri di ricerca e clicca su "Ricerca" per visualizzare gli articoli.</strong>
+            </div>
+            {% endif %}
         </div>
     </div>
-    <div class="row">
-        <div class="form-check">
-            <input class="form-check-input" type="radio" name="stato" id="nonConsegnati" value="notCon">
-            <label class="form-check-label" for="nonConsegnati">
-              Solo Non Consegnati
-            </label>
-          </div>
-          <div class="form-check">
-            <input class="form-check-input" type="radio" name="stato" id="Consegnati" value="con" checked>
-            <label class="form-check-label" for="Consegnati">
-              Consegnati
-            </label>
-        </div>
-          <div class="form-check">
-            <input class="form-check-input" type="radio" name="stato" id="Tutti" value="all" checked>
-            <label class="form-check-label" for="Tutti">
-              Tutti
-            </label>
-        </div>
-     </div>
-     <div class="form-floating mt-3">
-        <input type="hidden" name="search" value="1">
-        <button type="submit" class="btn btn-primary">Ricerca</button>
-        {% if search_executed %}
-        <a class='btn btn-success ms-2' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&search=1">
-            <i class="bi bi-file-earmark-excel"></i> Esporta in Excel
-        </a>
-        {% endif %}
-    </div> 
-    </form>
 </div>
-    {% if search_executed %}
-    <div class="container mt-3">
-        <table class="text-center" id="ordersList" 
-        data-toggle="table"
-        data-sortable="false" 
-        data-search="true"
-        data-searchable="true">
-            <thead>
-                <tr class="small">
-                    <th data-field="ordine" data-sortable="true">Ordine</th>
-                    <th data-field="articolo" data-sortable="true">Articolo</th>
-                    <th data-field="variante" data-sortable="true">Variante</th>
-                    <th data-field="dataS" data-sortable="true">Data Scadenza</th>
-                    <th data-field="qta" data-sortable="true">Quantita</th>
-                    <th data-field="metri" data-sortable="true">Metri</th>
-                    <th data-field="location" data-sortable="true">Area</th>
-                    </tr>
-            </thead>
-            <tbody>
-                {% for l in linee %}
-                <tr>
-                    <td>{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
-                    <td>{{l.articolo}}</td>
-                    <td>{{l.variante}}</td>
-                    <td>{{l.data_scadenza|date:"d-m-Y"}}</td>
-                    <td>{{l.totale}}</td>
-                    <td>{{l.metraggio}}</td>
-                    <td>{{l.area}}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <div class="container mt-3">
-        <div class="alert alert-info" role="alert">
-            <strong>Inserisci i criteri di ricerca e clicca su "Ricerca" per visualizzare gli articoli.</strong>
-        </div>
-    </div>
-    {% endif %}
-</div>
-</body>
-</html>
 
 <!-- Modal Ordine -->
 <div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
@@ -109,8 +136,6 @@
     </div>
 </div>
 
-
-
 {% endblock  %}
 
 {% block script %}
@@ -118,7 +143,30 @@
 <script>
     function delay(time) {
         return new Promise(resolve => setTimeout(resolve, time));
-      }
+    }
+    
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.style.display === 'none') {
+            // Mostra sidebar
+            sidebar.style.display = 'block';
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            toggleIcon.textContent = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        } else {
+            // Nascondi sidebar
+            sidebar.style.display = 'none';
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.textContent = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
+        }
+    }
 
     $(document).ready(function () {     
         htmx.process(htmx.find("#ordersList"));
@@ -134,4 +182,3 @@
 </script>
 
 {% endblock  %}
-  
