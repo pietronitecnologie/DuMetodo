@@ -8,94 +8,166 @@
 
 {% block contents %}
 
-<div class="container mt-3">
-    <div class="container row">
-        <div class="col">
-            <h5>Consegna</h5>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con menu opzioni -->
+        <div class="col-lg-2 col-xl-2">
+            <div class="sticky-top" style="top: 70px;">
+                <!-- Card Consegna -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-success text-white py-1 px-2">
+                        <div class="small mb-0"><i class="bi bi-truck me-1"></i>Consegna</div>
+                    </div>
+                    <div class="card-body p-1">
+                        <div class="d-grid gap-1">
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?consegnaTutto=1">
+                                <i class="bi bi-check-all me-1"></i>Tutto
+                            </a>
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?c40=1">
+                                <i class="bi bi-1-circle me-1"></i>40
+                            </a>
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?c41=1">
+                                <i class="bi bi-2-circle me-1"></i>41
+                            </a>
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?c42=1">
+                                <i class="bi bi-3-circle me-1"></i>42
+                            </a>
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?c43=1">
+                                <i class="bi bi-4-circle me-1"></i>43
+                            </a>
+                            <a class="btn btn-outline-success btn-sm py-1 px-2 small" href="/PRODUZIONE/consegna?c01=1">
+                                <i class="bi bi-0-circle me-1"></i>01
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Etichette -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0"><i class="bi bi-tags me-1"></i>Etichette</div>
+                    </div>
+                    <div class="card-body p-1">
+                        <div class="d-grid gap-1">
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?etichetteTutto=1">
+                                <i class="bi bi-check-all me-1"></i>Tutte
+                            </a>
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e40=1">
+                                <i class="bi bi-1-circle me-1"></i>40
+                            </a>
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e41=1">
+                                <i class="bi bi-2-circle me-1"></i>41
+                            </a>
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e42=1">
+                                <i class="bi bi-3-circle me-1"></i>42
+                            </a>
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e43=1">
+                                <i class="bi bi-4-circle me-1"></i>43
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Etichette con appendice T -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-info text-white py-1 px-2">
+                        <div class="small mb-0"><i class="bi bi-tags-fill me-1"></i>Etichette - T</div>
+                    </div>
+                    <div class="card-body p-1">
+                        <div class="d-grid gap-1">
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?etichetteTutto=1&appendice=T">
+                                <i class="bi bi-check-all me-1"></i>Tutte T
+                            </a>
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e40=1&appendice=T">
+                                <i class="bi bi-1-circle me-1"></i>40 - T
+                            </a>
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e41=1&appendice=T">
+                                <i class="bi bi-2-circle me-1"></i>41 - T
+                            </a>
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e42=1&appendice=T">
+                                <i class="bi bi-3-circle me-1"></i>42 - T
+                            </a>
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e43=1&appendice=T">
+                                <i class="bi bi-4-circle me-1"></i>43 - T
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="col">
-            <h5>Etichette</h5>
-        </div>
-    <div class="row">
-        <div class="col">
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?consegnaTutto=1">Tutto</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?c40=1">Serie 40</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?c41=1">Serie 41</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?c42=1">Serie 42</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?c43=1">Serie 43</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/consegna?c01=1">Serie 01</a>
-        </div>
-        <div class="col">
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?etichetteTutto=1">Tutte</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e40=1">Serie 40</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e41=1">Serie 41</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e42=1">Serie 42</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e43=1">Serie 43</a>
+
+        <!-- Area principale con tabella -->
+        <div class="col-lg-10 col-xl-10">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Ordini da Consegnare</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0" id="ordersList" 
+                            data-toggle="table"
+                            data-sortable="true" 
+                            data-search="true"
+                            data-searchable="true">
+                            <thead class="table-light sticky-top" style="z-index: 1020;">
+                                <tr class="small">
+                                    <th data-field="ordine" data-sortable="true">Ordine</th>
+                                    <th data-field="stato" data-sortable="true">Stato</th>
+                                    <th data-field="dataS" data-sortable="true">Scadenza</th>
+                                    <th data-field="dataC" data-sortable="true">Consegna</th>
+                                    <th data-field="dataI" data-sortable="true">Inserimento</th>
+                                    <th data-field="note" data-sortable="true">Note</th>
+                                    <th data-field="articoli" data-sortable="true">Articoli</th>
+                                    <th data-field="comandi" class="text-center" style="width: 280px;">Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for o in ordini %}
+                                <tr class="small">
+                                    <td><strong>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</strong></td>
+                                    <td>
+                                        {% if o.stato == "CON" %}<span class="badge bg-success">{{o.get_stato_display}}</span>{% endif %}
+                                        {% if o.stato == "INS" %}<span class="badge bg-secondary">{{o.get_stato_display}}</span>{% endif %}
+                                        {% if o.stato == "SPE" %}<span class="badge bg-warning text-dark">{{o.get_stato_display}}</span>{% endif %}
+                                        {% if o.stato == "LAV" %}<span class="badge bg-primary">{{o.get_stato_display}}</span>{% endif %}
+                                        {% if o.stato == "SPP" %}<span class="badge bg-danger">{{o.get_stato_display}}</span>{% endif %}
+                                    </td>
+                                    <td>{{o.data_scadenza|date:"d/m/Y"}}</td>
+                                    <td>{{o.data_consegna|date:"d/m/Y"}}</td>
+                                    <td>{{o.data_inserimento|date:"d/m/Y"}}</td>
+                                    <td class="text-center">
+                                        {% if o.note.count > 0 %}
+                                        <span class="badge bg-info">{{o.note.count}}</span>
+                                        {% else %}
+                                        -
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center"><strong>{{o.totale}}</strong></td>
+                                    <td class="text-center">
+                                        <div class="d-flex gap-1 justify-content-center">
+                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
+                                                hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" hx-target="#uxModal">
+                                                <i class="bi bi-eye me-1"></i>Apri
+                                            </button>
+                                            <button type="button" class="btn btn-primary btn-sm" 
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
+                                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?">
+                                                <i class="bi bi-play-fill me-1"></i>Lavora
+                                            </button>
+                                            <a class="btn btn-success btn-sm" href="/PRODUZIONE/consegnaSingolo?order={{o.id}}">
+                                                <i class="bi bi-check-lg me-1"></i>Consegna
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="row mt-0 mb-0">
-        <div class="col">
-        </div>
-        <div class="col">
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?etichetteTutto=1&appendice=T">Tutte T</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e40=1&appendice=T">Serie 40 - T</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e41=1&appendice=T">Serie 41 - T</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e42=1&appendice=T">Serie 42 - T</a>
-            <a class="btn btn-success btn-sm mr-5 mb-5" href="/PRODUZIONE/vwEtichette?e43=1&appendice=T">Serie 43 - T</a>
-        </div>
-    </div>
-
-    <table class="text-center" id="ordersList" 
-    data-toggle="table"
-    data-sortable="false" 
-    data-search="true"
-    data-searchable="true">
-        <thead>
-            <tr class="small">
-                <th data-field="ordine" data-sortable="true">Ordine</th>
-                <th data-field="stato" data-sortable="true">Stato</th>
-                <th data-field="dataS" data-sortable="true">Data Scadenza</th>
-                <th data-field="dataC" data-sortable="true">Data Consegna</th>
-                <th data-field="dataI" data-sortable="true">Data Inserimento</th>
-                <th data-field="note" data-sortable="true">Note</th>
-                <th data-field="urgenza" data-sortable="true">Urgenza</th>
-                <th data-field="reparto" data-sortable="true">Reparto</th>
-                <th data-field="articoli" data-sortable="true">Articoli</th>
-                <th data-field="comandi"></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for o in ordini %}
-            <tr class="small">
-                <td>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</td>
-                <td>
-                    {% if o.stato == "CON" %}  <b class="text-success">{{o.get_stato_display}}</b> {% endif %}
-                    {% if o.stato == "INS" %}  <b class="text-dark">{{o.get_stato_display}}</b> {% endif %}
-                    {% if o.stato == "SPE" %}  <b class="text-warning">{{o.get_stato_display}}</b> {% endif %}
-                    {% if o.stato == "LAV" %}  <b class="text-primary">{{o.get_stato_display}}</b> {% endif %}
-                    {% if o.stato == "SPP" %}  <b class="text-danger">{{o.get_stato_display}}</b> {% endif %}
-                </td>
-                <td>{{o.data_scadenza|date:"d-m-Y"}}</td>
-                <td>{{o.data_consegna|date:"d-m-Y"}}</td>
-                <td>{{o.data_inserimento|date:"d-m-Y"}}</td>
-                <td {% if o.note.count > 0 %} class="bg-info" {% endif %} >{{o.note.count}}</td>
-                <td>{{o.get_urgenza_display}}</td>
-                <td>{{o.location.area}}</td>
-                <td>{{o.totale}}</td>
-                <td class="text-start">
-                <button type="button" class="btn btn-secondary btn-sm m-1" data-bs-toggle="modal" data-bs-target="#ModalOrder" 
-                    hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" hx-target="#uxModal">Apri</button>
-                    <button type="button" class="btn btn-primary btn-sm m-1" 
-                    hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
-                    hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?"
-                    >Lavora</button>
-
-                <a class="btn btn-success btn-sm" href="/PRODUZIONE/consegnaSingolo?order={{o.id}}">Consegna</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
 </div>
 
 </body>
