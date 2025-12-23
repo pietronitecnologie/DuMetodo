@@ -8,42 +8,67 @@
 
 {% block contents %}
 
-<div class="container-fluid mt-2">
-    <form id="formRichiesta" hx-post="/PRODUZIONE/vwRichiestaMateriale/" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-target="#list" >
-    <div class="row">
-        
-        {% csrf_token %}
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="codice" name="codice" required>
-            <label for="codice" class="form-label ms-2">Codice</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra -->
+        <div class="col-lg-2 col-xl-2">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card richiesta materiale -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-warning text-dark py-2 px-2">
+                        <h6 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Nuova Richiesta</h6>
+                    </div>
+                    <div class="card-body p-2">
+                        <form id="formRichiesta" hx-post="/PRODUZIONE/vwRichiestaMateriale/" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-target="#list">
+                            {% csrf_token %}
+                            <div class="mb-2">
+                                <label for="codice" class="form-label small">Codice</label>
+                                <input type="text" class="form-control form-control-sm" id="codice" name="codice" placeholder="Es: ABC123" required>
+                            </div>
+                            <div class="mb-2">
+                                <label for="variante" class="form-label small">Variante</label>
+                                <input type="text" class="form-control form-control-sm" id="variante" name="variante" placeholder="Opzionale">
+                            </div>
+                            <div class="mb-2">
+                                <label for="reparto" class="form-label small">Reparto</label>
+                                <input type="text" class="form-control form-control-sm" id="reparto" name="reparto" value="GK01-ETT" readonly required>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="flexSwitchCheckDefault" name='urgente'>
+                                    <label class="form-check-label small" for="flexSwitchCheckDefault">Urgente</label>
+                                </div>
+                            </div>
+                            <div class="d-grid">
+                                <button class="btn btn-warning btn-sm" type="submit">
+                                    <i class="bi bi-send me-1"></i>Invia Richiesta
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Card info -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-body p-2">
+                        <div class="small text-muted mb-2">
+                            <i class="bi bi-info-circle me-1"></i>Reparto
+                        </div>
+                        <div class="small">
+                            <strong>GK01-ETT</strong><br>
+                            Elettronica
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="variante" name="variante">
-            <label for="variante" class="form-label ms-2">Variante</label>
-        </div>
-
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="reparto" name="reparto" value="GK01-ETT" readonly required>
-            <label for="variante" class="form-label ms-2">Reparto</label>
-        </div>
-   </div>
-   <div class="row">
-    <div class="col">  
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" id="flexSwitchCheckDefault"  name='urgente'>
-            <label class="form-check-label" for="flexSwitchCheckDefault">Materiale Urgente</label>
+        <!-- Area principale -->
+        <div class="col-lg-10 col-xl-10">
+            <div id="console"></div>
+            <div id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1&page=GK01-ETT" hx-trigger='load, refresh from:body'></div>
         </div>
     </div>
-   </div>
-
-    <button class="btn btn-sm btn-primary" type="submit"
-    >Inserisci Richiesta</button>
-   </form>
-
-   <div class="container-fluid" id="console"></div>
-   <div class="container-fluid" id="list" hx-get="/PRODUZIONE/vwRichiestaMateriale?uixList=1&page=GK01-ETT" hx-trigger='load, refresh from:body'></div>
-
 </div>
 
 {% endblock %}

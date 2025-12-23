@@ -1,145 +1,128 @@
 {% load custom_filters %}
-<div class="container-fluid mt-2 pt-2">
-    {% if request.user|has_group:"Geko Admin" %}
-    <h6>Invia tutte le richieste</h6>
-    <button class="btn btn-primary btn-sm" 
-    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Mancante&reparto={{reparto}}" 
-    hx-confirm="Vuoi veramente mandare la Mail?"
-    hx-swap="none">Mancante</button>
-<button class="btn btn-success btn-sm" 
-    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Urgente&reparto={{reparto}}" 
-    hx-confirm="Vuoi veramente mandare la Mail?"
-    hx-swap="none">Urgente</button>
-<button class="btn btn-warning btn-sm" 
-    hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Sollecito&reparto={{reparto}}"
-    hx-confirm="Vuoi veramente mandare la Mail?"
-    hx-swap="none">Sollecito</button>
-    {% endif %}
-
-    <div class="mb-3 mt-2">
-        <a href="?export=1&page={{reparto}}" class="btn btn-success btn-sm">
-            <i class="fas fa-download"></i> Esporta Excel
-        </a>
-    </div>
-
-    <table id="filterTable" class="table table-striped mt-5">
-        <tr class="">
-            <th class="fw-bold">Codice</th>
-            <th class="fw-bold">Variante</th>
-            <th class="fw-bold">Data Richiesta</th>
-            <th class="fw-bold">Numero Richieste</th>
-            <th class="fw-bold">Comunicazioni</th>
-            <th class="fw-bold">Comandi</th>
-        </tr>
-        <tr class="">
-            <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
-            <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
-            <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
-            <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
-            <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
-        </tr>
-        {% for d in dati %}
-        <tr class="">
-            <td class="">{{d.codice}}</td>
-            <td class="">{{d.variante}}</td>
-            <td class="">{{d.data_richiesta}}</td>
-            <td class="">{{d.numero_richieste}} - 
-                {% if d.materiale_urgente%} <span class="text-danger fw-bold">Urgente</span> {% endif %}
-            </td>
-            <td class=" small">
-                {% if d.mail_inviata_1%}<span class="text-success">Mancante</span>{% endif %}
-                {% if d.mail_inviata_2%}<span class="text-warning">Urgente</span>{% endif %}
-                {% if d.mail_inviata_3%}<span class="text-danger">Sollecito</span>{% endif %}
-            </td>
-            <td class="">
-                {% if request.user|has_group:"Geko Admin" %}
-                    <!-- Manda Mail Button to open modal -->
-                    <button id="btnMail-{{d.id}}" type="button" class="btn btn-warning btn-sm m-1" 
-                    data-bs-toggle="modal" data-bs-target="#modalMail-{{d.id}}">
-                    Manda Mail
+<div class="container-fluid mt-2">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-2">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h5 class="mb-0">Richieste Materiali Attive</h5>
+                </div>
+                <div class="col-auto">
+                    <a href="?export=1&page={{reparto}}" class="btn btn-success btn-sm me-2">
+                        Esporta Excel
+                    </a>
+                    {% if request.user|has_group:"Geko Admin" %}
+                    <button class="btn btn-outline-primary btn-sm" 
+                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Mancante&reparto={{reparto}}" 
+                        hx-confirm="Vuoi veramente mandare la Mail?"
+                        hx-swap="none">
+                        Mail Mancante
                     </button>
-                    
-                    <!-- Modal Structure -->
-                    <div class="modal fade" id="modalMail-{{d.id}}" tabindex="-1" aria-labelledby="modalMailLabel-{{d.id}}" aria-hidden="true">
-                        <div class="modal-dialog">
-                            <div class="modal-content">
-                                <div class="modal-header">
-                                    <h5 class="modal-title" id="modalMailLabel-{{d.id}}">Invia Email</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button class="btn btn-outline-success btn-sm" 
+                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Urgente&reparto={{reparto}}" 
+                        hx-confirm="Vuoi veramente mandare la Mail?"
+                        hx-swap="none">
+                        Mail Urgente
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm" 
+                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Sollecito&reparto={{reparto}}"
+                        hx-confirm="Vuoi veramente mandare la Mail?"
+                        hx-swap="none">
+                        Mail Sollecito
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0" id="filterTable">
+                    <thead class="table-light">
+                        <tr class="small">
+                            <th>Codice</th>
+                            <th>Variante</th>
+                            <th>Data Richiesta</th>
+                            <th>Richieste</th>
+                            <th>Comunicazioni</th>
+                            <th class="text-center">Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in dati %}
+                        <tr class="small">
+                            <td><strong>{{d.codice}}</strong></td>
+                            <td>{{d.variante|default:"-"}}</td>
+                            <td>{{d.data_richiesta|date:"d/m/Y"}}</td>
+                            <td>
+                                <span class="badge bg-secondary">{{d.numero_richieste}}</span>
+                                {% if d.materiale_urgente%}<span class="badge bg-danger ms-1">Urgente</span>{% endif %}
+                            </td>
+                            <td>
+                                {% if d.mail_inviata_1%}<span class="badge bg-primary me-1">Mancante</span>{% endif %}
+                                {% if d.mail_inviata_2%}<span class="badge bg-success me-1">Urgente</span>{% endif %}
+                                {% if d.mail_inviata_3%}<span class="badge bg-warning me-1">Sollecito</span>{% endif %}
+                                {% if not d.mail_inviata_1 and not d.mail_inviata_2 and not d.mail_inviata_3 %}-{% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if request.user|has_group:"Geko Admin" %}
+                                <div class="btn-group btn-group-sm me-1">
+                                    <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Mail
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li>
+                                            <a class="dropdown-item small" href="#"
+                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Mancante" 
+                                                hx-confirm="Vuoi veramente mandare la Mail?"
+                                                hx-swap="none">
+                                                Mancante
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small" href="#"
+                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Urgente" 
+                                                hx-confirm="Vuoi veramente mandare la Mail?"
+                                                hx-swap="none">
+                                                Urgente
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item small" href="#"
+                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Sollecito"
+                                                hx-confirm="Vuoi veramente mandare la Mail?"
+                                                hx-swap="none">
+                                                Sollecito
+                                            </a>
+                                        </li>
+                                    </ul>
                                 </div>
-                                <div class="modal-body">
-                                    <p>Seleziona il tipo di email da inviare:</p>
-                                    <div class="d-flex justify-content-around">
-                                        <button class="btn btn-primary" 
-                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Mancante" 
-                                            hx-target="#modalMail-{{d.id}}" 
-                                            hx-confirm="Vuoi veramente mandare la Mail?"
-                                            hx-swap="none">Mancante</button>
-                                        <button class="btn btn-success" 
-                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Urgente" 
-                                            hx-target="#modalMail-{{d.id}}" 
-                                            hx-confirm="Vuoi veramente mandare la Mail?"
-                                            hx-swap="none">Urgente</button>
-                                        <button class="btn btn-warning" 
-                                            hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Sollecito"
-                                            hx-confirm="Vuoi veramente mandare la Mail?"
-                                            hx-target="#modalMail-{{d.id}}" 
-                                            hx-swap="none">Sollecito</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                {% endif %}
-                {% if request.user|has_group:"Geko Admin" %}
-                    <button id="btnRic-{{d.id}}" type="button" class="btn btn-danger btn-sm m-1" 
-                    hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
-                    hx-confirm="Hai veramente ricevuto il materiale?"
-                    hx-target="#btnRic-{{d.id}}"
-                    hx-swap="outerHTML"
-                    >Ricevi Materiale</button>
+                                
+                                <button id="btnRic-{{d.id}}" type="button" class="btn btn-success btn-sm me-1" 
+                                    hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
+                                    hx-confirm="Hai veramente ricevuto il materiale?"
+                                    hx-target="#btnRic-{{d.id}}"
+                                    hx-swap="outerHTML">
+                                    Ricevi
+                                </button>
 
-                    <button id="btnRic-{{d.id}}" type="button" class="btn btn-danger btn-sm m-1" 
-                    hx-get="/PRODUZIONE/vwRichiestaMateriale?delete=1&id={{d.id}}"
-                    hx-confirm="Vuoi eliminare la Richiesta?"
-                    hx-target="#btnRic-{{d.id}}"
-                    hx-swap="outerHTML"
-                    >Cancella</button>
-                {% endif %}
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
+                                <button type="button" class="btn btn-danger btn-sm" 
+                                    hx-get="/PRODUZIONE/vwRichiestaMateriale?delete=1&id={{d.id}}"
+                                    hx-confirm="Vuoi eliminare la Richiesta?"
+                                    hx-swap="none">
+                                    Elimina
+                                </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
-    function table_filter() {
-        var table = document.getElementById("filterTable");
-        var tr = table.getElementsByTagName("tr");
-        var filters = [];
-        // Raccogli tutti i valori dei filtri
-        for (var c = 0; c < 5; c++) {
-            var input = document.getElementById("filterInput_"+c);
-            filters[c] = input.value.toUpperCase();
-        }
-        // Loop su tutte le righe
-        for (var i = 2; i < tr.length; i++) { // salta header e input
-            var show = true;
-            var tds = tr[i].getElementsByTagName("td");
-            for (var c = 0; c < filters.length; c++) {
-                if (filters[c] !== "" && tds[c]) {
-                    var txtValue = tds[c].textContent || tds[c].innerText;
-                    if (txtValue.toUpperCase().indexOf(filters[c]) === -1) {
-                        show = false;
-                        break;
-                    }
-                }
-            }
-            tr[i].style.display = show ? "" : "none";
-        }
-    }
-    // Associa la funzione a tutti gli input
-    for (var c = 0; c < 5; c++) {
-        document.getElementById("filterInput_"+c).onkeyup = table_filter;
-    }
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#filterTable"));
+    });
 </script>
