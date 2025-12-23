@@ -1,35 +1,35 @@
-<div class="container-fluid mt-2">
 {% regroup dati by data.year as dati_per_anno %}
 {% for anno in dati_per_anno %}
-<div class="card mb-3 shadow-sm">
-    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <button class="btn btn-link text-white text-decoration-none p-0 flex-grow-1 text-start" type="button" data-bs-toggle="collapse" data-bs-target="#anno-{{ anno.grouper }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="anno-{{ anno.grouper }}">
-            <i class="bi bi-chevron-down me-2"></i>
-            <strong>Anno {{ anno.grouper }}</strong>
-            <span class="badge bg-light text-primary ms-2">{{ anno.list|length }} record</span>
-        </button>
-        <a href="{% url 'Inventario' %}?export=3&year={{ anno.grouper }}" class="btn btn-sm btn-success ms-2" title="Esporta anno {{ anno.grouper }}">
-            <i class="bi bi-file-earmark-spreadsheet"></i> XLS
-        </a>
+<div class="card mb-2 shadow-sm">
+    <div class="card-header bg-primary text-white py-1 px-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <button class="btn btn-link text-white text-decoration-none p-0 flex-grow-1 text-start small" type="button" data-bs-toggle="collapse" data-bs-target="#anno-{{ anno.grouper }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" aria-controls="anno-{{ anno.grouper }}">
+                Anno {{ anno.grouper }}
+                <span class="badge bg-light text-primary ms-2">{{ anno.list|length }}</span>
+            </button>
+            <a href="{% url 'Inventario' %}?export=3&year={{ anno.grouper }}" class="btn btn-sm btn-success py-0 px-2" title="Esporta anno {{ anno.grouper }}">
+                XLS
+            </a>
+        </div>
     </div>
     <div class="collapse {% if forloop.first %}show{% endif %}" id="anno-{{ anno.grouper }}">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover table-striped mb-0">
-                    <thead class="table-light sticky-top">
-                        <tr>
-                            <th class="col-3">Articolo</th>
-                            <th class="col-3">Variante</th>
-                            <th class="col-2 text-end">Quantità</th>
-                            <th class="col-4">Data</th>
+                <table class="table table-hover table-striped table-sm mb-0">
+                    <thead class="table-light">
+                        <tr class="small">
+                            <th>Articolo</th>
+                            <th>Variante</th>
+                            <th class="text-end">Quantità</th>
+                            <th>Data</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for d in anno.list %}
-                        <tr>
-                            <td>{{d.articolo}}</td>
+                        <tr class="small">
+                            <td><strong>{{d.articolo}}</strong></td>
                             <td>{{d.variante|default:"-"}}</td>
-                            <td class="text-end"><strong>{{d.qta}}</strong></td>
+                            <td class="text-end"><span class="badge bg-secondary">{{d.qta}}</span></td>
                             <td>{{d.data|date:"d/m/Y H:i"}}</td>
                         </tr>
                         {% endfor %}
@@ -40,4 +40,3 @@
     </div>
 </div>
 {% endfor %}
-</div>

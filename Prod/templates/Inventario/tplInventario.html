@@ -8,71 +8,140 @@
 
 {% block contents %}
 
-<div class="container-fluid mt-2">
-    <!-- Form inserimento compatto -->
-    <div class="card shadow-sm mb-2">
-        <div class="card-header bg-primary text-white py-2">
-            <h6 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Aggiungi Articolo</h6>
-        </div>
-        <div class="card-body py-2">
-            <form   
-                hx-post="/PRODUZIONE/vwAddInventario/"
-                hx-target="#list" 
-                hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-                
-                {% csrf_token %}
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-4">
-                        <div class="form-floating">
-                            <input type="text" class="form-control form-control-sm" id="articolo" name="articolo" placeholder="Articolo" required>
-                            <label for="articolo" class="small"><i class="bi bi-box-seam me-1"></i>Articolo</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con form e opzioni -->
+        <div class="col-lg-2 col-xl-2">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Aggiungi Articolo -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Aggiungi Articolo</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <form   
+                            hx-post="/PRODUZIONE/vwAddInventario/"
+                            hx-target="#list" 
+                            hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+                            
+                            {% csrf_token %}
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Articolo</label>
+                                <input type="text" class="form-control form-control-sm" name="articolo" required>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Variante</label>
+                                <input type="text" class="form-control form-control-sm" name="variante">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Quantità</label>
+                                <input type="number" class="form-control form-control-sm" name="qta" required step="0.01">
+                            </div>
+                            
+                            <button class="btn btn-primary btn-sm w-100" type="submit">
+                                Aggiungi
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Card Esportazioni -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-success text-white py-1 px-2">
+                        <div class="small mb-0">Esportazioni</div>
+                    </div>
+                    <div class="card-body p-1">
+                        <div class="d-grid gap-1">
+                            <a class='btn btn-outline-success btn-sm py-1 px-2 small' href="{% url 'Inventario' %}?export=1">
+                                Somma Totale
+                            </a>
+                            <a class='btn btn-outline-success btn-sm py-1 px-2 small' href="{% url 'Inventario' %}?export=2">
+                                Esporta Tutto
+                            </a>
                         </div>
                     </div>
+                </div>
 
-                    <div class="col-md-3">
-                        <div class="form-floating">
-                            <input type="text" class="form-control form-control-sm" id="variante" name="variante" placeholder="Variante">
-                            <label for="variante" class="small"><i class="bi bi-tag me-1"></i>Variante</label>
-                        </div>
+                <!-- Card Ricerca -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-info text-white py-1 px-2">
+                        <div class="small mb-0">Ricerca Articolo</div>
                     </div>
-
-                    <div class="col-md-3">
-                        <div class="form-floating">
-                            <input type="number" class="form-control form-control-sm" id="qta" name="qta" placeholder="Quantità" required step="0.01">
-                            <label for="qta" class="small"><i class="bi bi-123 me-1"></i>Quantità</label>
+                    <div class="card-body p-2">
+                        <div class="mb-2">
+                            <label class="form-label small mb-1">Codice/Variante</label>
+                            <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="Cerca...">
                         </div>
-                    </div>
-
-                    <div class="col-md-2">
-                        <button class="btn btn-primary btn-sm w-100" type="submit">
-                            <i class="bi bi-plus-lg me-1"></i>Aggiungi
+                        <button class="btn btn-info btn-sm w-100" onclick="clearSearch()">
+                            Pulisci
                         </button>
                     </div>
                 </div>
-            </form>
+            </div>
+        </div>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10">
+            <!-- Console messaggi -->
+            <div id="console"></div>
+
+            <!-- Lista inventario -->
+            <div id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
         </div>
     </div>
-
-    <!-- Console messaggi -->
-    <div id="console"></div>
-
-    <!-- Pulsanti export compatti -->
-    <div class="d-flex gap-2 mb-2">
-        <a class='btn btn-success btn-sm' href="{% url 'Inventario' %}?export=1">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Somma Totale
-        </a>
-        <a class='btn btn-success btn-sm' href="{% url 'Inventario' %}?export=2">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Esporta Tutto
-        </a>
-    </div>
-
-    <!-- Lista inventario -->
-    <div id="list" hx-get="/PRODUZIONE/vwInventario?uixList=1" hx-trigger='load'></div>
-
 </div>
 
 {% endblock %}
 
 {% block script %}
-
+<script>
+    // Funzione per inizializzare la ricerca
+    function initSearch() {
+        const searchInput = document.getElementById('searchInput');
+        if (searchInput) {
+            // Rimuovi vecchi listener per evitare duplicati
+            searchInput.replaceWith(searchInput.cloneNode(true));
+            const newSearchInput = document.getElementById('searchInput');
+            
+            newSearchInput.addEventListener('keyup', function() {
+                const filter = this.value.toLowerCase();
+                const tables = document.querySelectorAll('#list table tbody tr');
+                
+                tables.forEach(row => {
+                    const articolo = row.cells[0]?.textContent.toLowerCase() || '';
+                    const variante = row.cells[1]?.textContent.toLowerCase() || '';
+                    
+                    if (articolo.includes(filter) || variante.includes(filter)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        }
+    }
+    
+    function clearSearch() {
+        const searchInput = document.getElementById('searchInput');
+        if (searchInput) {
+            searchInput.value = '';
+            const tables = document.querySelectorAll('#list table tbody tr');
+            tables.forEach(row => {
+                row.style.display = '';
+            });
+        }
+    }
+    
+    // Inizializza al caricamento della pagina
+    document.addEventListener('DOMContentLoaded', initSearch);
+    
+    // Reinizializza dopo ogni aggiornamento HTMX
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail.target.id === 'list') {
+            initSearch();
+        }
+    });
+</script>
 {% endblock %}
