@@ -203,11 +203,17 @@ def vwControlloPrezzi(request):
         wb.close()
         return response
 
+    # Paginazione - 100 record per pagina
+    paginator = Paginator(linee_final, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Controllo Prezzi',
-        'linee': linee_final,
+        'linee': page_obj,
+        'page_obj': page_obj,
         'dtF': dtsFrom,
         'dtT': dtsTo,
         'codici_articoli': codici_articoli_raw,
@@ -320,11 +326,17 @@ def vwControlloPrezziOrdiniInseriti(request):
         wb.close()
         return response
 
+    # Paginazione - 100 record per pagina
+    paginator = Paginator(linee_final, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Controllo Prezzi',
-        'linee': linee_final,
+        'linee': page_obj,
+        'page_obj': page_obj,
         'dtF': dtsFrom,
         'dtT': dtsTo,
         'codici_articoli': codici_articoli_raw,
@@ -566,12 +578,18 @@ def vwAnagrafica(request):
 
         wb.close()
         return response
+    
+    # Paginazione - 100 record per pagina
+    paginator = Paginator(anagrafiche, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
         
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Anagrafica',
-        'anagrafiche': anagrafiche,
+        'anagrafiche': page_obj,
+        'page_obj': page_obj,
         'solo_nuovi': solo_nuovi,
         'solo_con_prezzo_ricalcolato': solo_con_prezzo_ricalcolato,
     }
@@ -670,6 +688,16 @@ def vwStoricoPrezziArticolo(request):
                 'qta': l.qta,
             })
     
+    # Paginazione per storico prezzi
+    page_storico = request.GET.get('page_storico', 1)
+    paginator_storico = Paginator(storico, 100)
+    page_obj_storico = paginator_storico.get_page(page_storico)
+    
+    # Paginazione per articoli cambiati
+    page_cambiati = request.GET.get('page_cambiati', 1)
+    paginator_cambiati = Paginator(articoli_cambiati, 100)
+    page_obj_cambiati = paginator_cambiati.get_page(page_cambiati)
+    
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
@@ -677,6 +705,8 @@ def vwStoricoPrezziArticolo(request):
         'articolo': articolo,
         'anagrafiche': anagrafiche,
         'storico': storico,
+        'page_obj_storico': page_obj_storico,
+        'page_obj_cambiati': page_obj_cambiati,
         'show_changed': show_changed,
         'articoli_cambiati': articoli_cambiati,
         'dtFrom': dtFrom,
@@ -704,6 +734,7 @@ def vwAnalisiDDT(request):
     variante = request.GET.get('variante', '').strip()
     cliente = request.GET.get('cliente', '').strip()
     n_riga = request.GET.get('n_riga', '').strip()
+    inviato = request.GET.get('inviato', '')
     
     # Query base per i Documenti di Trasporto
     ddt = DocumentiTrasporto.objects.filter(
@@ -729,6 +760,11 @@ def vwAnalisiDDT(request):
         ddt = ddt.filter(cliente__icontains=cliente)
     if n_riga:
         ddt = ddt.filter(n_riga__icontains=n_riga)
+    if inviato:
+        if inviato == 'si':
+            ddt = ddt.filter(inviato=True)
+        elif inviato == 'no':
+            ddt = ddt.filter(inviato=False)
     
     ddt = ddt.values(
         "no_ddt", "data_ddt", "data_inserimento", "serie", "anno", 
@@ -801,6 +837,7 @@ def vwAnalisiDDT(request):
         'variante': variante,
         'cliente': cliente,
         'n_riga': n_riga,
+        'inviato': inviato,
     }
 
     return render(request, "Reports/produzione/tplAnalisiDDT.html", context)

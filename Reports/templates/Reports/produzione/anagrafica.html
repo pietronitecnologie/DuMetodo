@@ -7,131 +7,231 @@
 {% block title %} Anagrafica {% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="container-fluid p-2" id="filters">
-        <div class="row">
-            <div class="col-md-6">
-                <div class="form-check form-check-inline mb-2">
-                    <input class="form-check-input" type="checkbox" id="soloNuovi" onchange="toggleFiltroNuovi()" {% if solo_nuovi %}checked{% endif %}>
-                    <label class="form-check-label" for="soloNuovi">
-                        Mostra solo codici nuovi
-                    </label>
-                </div>
-                <div class="form-check form-check-inline">
-                    <input class="form-check-input" type="checkbox" id="soloConPrezzoRicalcolato" onchange="toggleFiltroPrezzoRicalcolato()" {% if solo_con_prezzo_ricalcolato %}checked{% endif %}>
-                    <label class="form-check-label" for="soloConPrezzoRicalcolato">
-                        Mostra solo con prezzo ricalcolato
-                    </label>
+
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Filtri Ricerca</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="soloNuovi" onchange="toggleFiltroNuovi()" {% if solo_nuovi %}checked{% endif %}>
+                                <label class="form-check-label small" for="soloNuovi">
+                                    Solo codici nuovi
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="soloConPrezzoRicalcolato" onchange="toggleFiltroPrezzoRicalcolato()" {% if solo_con_prezzo_ricalcolato %}checked{% endif %}>
+                                <label class="form-check-label small" for="soloConPrezzoRicalcolato">
+                                    Con prezzo ricalcolato
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <a href="?export=1{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" class="btn btn-success btn-sm w-100">
+                            Esporta Excel
+                        </a>
+                    </div>
                 </div>
             </div>
-            <div class="col-md-6 text-end">
-                <a href="?export=1{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" class="btn btn-success btn-sm">
-                    📄 Scarica Excel
-                </a>
+        </div>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
+            
+            {% if anagrafiche %}
+            <div class="alert alert-info alert-dismissible fade show py-2 px-3 mb-2" role="alert">
+                <strong>Risultati:</strong> {{ page_obj.paginator.count }} articoli totali
+                {% if solo_nuovi %}
+                    <span class="badge bg-primary ms-2">Solo codici nuovi</span>
+                {% endif %}
+                {% if solo_con_prezzo_ricalcolato %}
+                    <span class="badge bg-success ms-2">Con prezzo ricalcolato</span>
+                {% endif %}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endif %}
+            
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">{{pageTitle}}</h5>
+                    {% if page_obj %}
+                    <small class="text-muted">Visualizzazione record {{ page_obj.start_index }} - {{ page_obj.end_index }} di {{ page_obj.paginator.count }}</small>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="cursor: pointer;">Articolo</th>
+                                    <th style="cursor: pointer;">Reparto</th>
+                                    <th style="cursor: pointer;">Descrizione</th>
+                                    <th style="cursor: pointer;">Prezzo</th>
+                                    <th style="cursor: pointer;">Unità</th>
+                                    <th style="cursor: pointer;">Prezzo Ricalcolato</th>
+                                    <th style="cursor: pointer;">Data Prezzo</th>
+                                    <th>Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in anagrafiche %}
+                                <tr {% if a.prezzo_ricalcolato and a.prezzo_ricalcolato != 0 %}class="table-success"{% endif %}>
+                                    <td class="align-middle">{{a.articolo}}</td>
+                                    <td class="align-middle">{{a.location}}</td>
+                                    <td class="align-middle">{{a.description}}</td>
+                                    <td class="align-middle">{{a.prezzo}}</td>
+                                    <td class="align-middle">{{a.um}}</td>
+                                    <td class="align-middle">
+                                        <input type="number" step="0.01" class="form-control form-control-sm {% if a.prezzo_ricalcolato and a.prezzo_ricalcolato != 0 %}bg-light{% endif %}" 
+                                               name="prezzo_ricalcolato" value="{{a.prezzo_ricalcolato}}" id="prezzo_ricalcolato_{{forloop.counter}}">
+                                    </td>
+                                    <td class="align-middle">
+                                        <input type="date" class="form-control form-control-sm {% if a.data_prezzo %}bg-light{% endif %}" 
+                                               name="data_prezzo" value="{{a.data_prezzo|date:'Y-m-d'}}" id="data_prezzo_{{forloop.counter}}">
+                                    </td>
+                                    <td class="align-middle">
+                                        <button class="btn btn-success btn-sm" onclick="salvaRiga({{forloop.counter}}, '{{a.articolo}}')">Salva</button>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-3">Nessun articolo trovato</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Paginazione -->
+                {% if page_obj.has_other_pages %}
+                <div class="card-footer bg-white">
+                    <nav aria-label="Navigazione pagine">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" aria-label="Prima">
+                                    <span aria-hidden="true">&laquo;&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" aria-label="Precedente">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;&laquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;</span>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" aria-label="Successiva">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if solo_nuovi %}&solo_nuovi=true{% endif %}{% if solo_con_prezzo_ricalcolato %}&solo_con_prezzo_ricalcolato=true{% endif %}" aria-label="Ultima">
+                                    <span aria-hidden="true">&raquo;&raquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;&raquo;</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
             </div>
         </div>
-    </div>
-    {% if anagrafiche %}
-    <div class="container-fluid">
-        <div class="alert alert-info mb-2">
-            <i class="fas fa-info-circle"></i>
-            <strong>Risultati:</strong> {{anagrafiche|length}} articoli mostrati
-            {% if solo_nuovi %}
-                <span class="badge bg-primary ms-2">Solo codici nuovi</span>
-            {% endif %}
-            {% if solo_con_prezzo_ricalcolato %}
-                <span class="badge bg-success ms-2">Solo con prezzo ricalcolato</span>
-            {% endif %}
-        </div>
-    </div>
-    {% endif %}
-    <div class="container-fluid mt-3">
-        <table class="text-center" id="filterTable" 
-        data-toggle="table"
-        data-sortable="false"> 
-            <thead>
-                <tr class="small">
-                    <th data-field="articolo" data-sortable="true">Articolo</th>
-                    <th data-field="variante" data-sortable="true">Reparto</th>
-                    <th data-field="descrizione" data-sortable="true">Descrizione</th>
-                    <th data-field="prezzo" data-sortable="true">Prezzo</th>
-                    <th data-field="unita" data-sortable="true">Unità</th>
-                    <th data-field="prezzo_ricalcolato" data-sortable="true">Prezzo Ricalcolato</th>
-                    <th data-field="data_prezzo" data-sortable="true">Data Prezzo</th>
-                    <th>Azioni</th>
-                </tr>
-                <tr class="">
-                    <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_5" onkeyup="table_filter(5)" placeholder="Search...">  </th>
-                    <th class="fw-bold"><input type="text" id="filterInput_6" onkeyup="table_filter(6)" placeholder="Search...">  </th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for a in anagrafiche %}
-                    <tr {% if a.prezzo_ricalcolato and a.prezzo_ricalcolato != 0 %}class="table-success"{% endif %}>
-                        <td>{{a.articolo}}</td>
-                        <td>{{a.location}}</td>
-                        <td>{{a.description}}</td>
-                        <td>{{a.prezzo}}</td>
-                        <td>{{a.um}}</td>
-                        <td>
-                            <input type="number" step="0.01" class="form-control {% if a.prezzo_ricalcolato and a.prezzo_ricalcolato != 0 %}bg-light{% endif %}" 
-                                   name="prezzo_ricalcolato" value="{{a.prezzo_ricalcolato}}" id="prezzo_ricalcolato_{{forloop.counter}}">
-                        </td>
-                        <td>
-                            <input type="date" class="form-control {% if a.data_prezzo %}bg-light{% endif %}" 
-                                   name="data_prezzo" value="{{a.data_prezzo}}" id="data_prezzo_{{forloop.counter}}">
-                        </td>
-                        <td><button class="btn btn-success btn-sm" onclick="salvaRiga({{forloop.counter}}, '{{a.articolo}}')">Salva</button></td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
     </div>
 </div>
+
 {% endblock  %}
 
 {% block script %}
 <script>
-    // Filtro combinato AND su tutte le colonne
-    function table_filter() {
-        var numCols = 7; // Numero colonne da filtrare
-        var filters = [];
-        for (var c = 0; c < numCols; c++) {
-            var input = document.getElementById("filterInput_"+c);
-            filters[c] = input ? input.value.toUpperCase() : "";
-        }
-        var table = document.getElementById("filterTable");
-        var tr = table.getElementsByTagName("tr");
-        for (var i = 0; i < tr.length; i++) {
-            var show = true;
-            for (var c = 0; c < numCols; c++) {
-                var td = tr[i].getElementsByTagName("td")[c];
-                if (td) {
-                    var txt = td.textContent || td.innerText;
-                    // Per i campi input, prendi il valore
-                    if (td.querySelector('input')) {
-                        txt = td.querySelector('input').value;
-                    }
-                    if (filters[c] && txt.toUpperCase().indexOf(filters[c]) === -1) {
-                        show = false;
-                        break;
-                    }
-                }
-            }
-            tr[i].style.display = show ? "" : "none";
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.style.display === 'none') {
+            // Mostra sidebar
+            sidebar.style.display = 'block';
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            toggleIcon.textContent = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        } else {
+            // Nascondi sidebar
+            sidebar.style.display = 'none';
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.textContent = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
         }
     }
-    // Associa il filtro combinato a tutti gli input delle colonne
-    document.addEventListener('DOMContentLoaded', function() {
-        for (var c = 0; c < 7; c++) {
-            var input = document.getElementById('filterInput_' + c);
-            if (input) input.onkeyup = table_filter;
+
+    // Rendi la tabella ordinabile al click delle intestazioni
+    $(document).ready(function () {
+        $('table thead th').click(function() {
+            var table = $(this).parents('table').eq(0);
+            var rows = table.find('tr:gt(0)').toArray().sort(comparer($(this).index()));
+            this.asc = !this.asc;
+            if (!this.asc) {
+                rows = rows.reverse();
+            }
+            for (var i = 0; i < rows.length; i++) {
+                table.append(rows[i]);
+            }
+        });
+        
+        function comparer(index) {
+            return function(a, b) {
+                var valA = getCellValue(a, index), valB = getCellValue(b, index);
+                return $.isNumeric(valA) && $.isNumeric(valB) ? valA - valB : valA.toString().localeCompare(valB);
+            };
+        }
+        
+        function getCellValue(row, index) {
+            return $(row).children('td').eq(index).text();
         }
     });
 
@@ -155,6 +255,7 @@
         .then(data => {
             if(data.status === 'ok') {
                 alert('Salvato!');
+                location.reload();
             } else {
                 alert('Errore: ' + (data.msg || '')); 
             }

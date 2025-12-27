@@ -12,7 +12,7 @@
     <div class="row g-2">
         <!-- Sidebar sinistra con filtri -->
         <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
-            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020; max-height: calc(100vh - 90px); overflow-y: auto;">
                 <!-- Card Filtri -->
                 <div class="card shadow-sm mb-2">
                     <div class="card-header bg-primary text-white py-1 px-2">
@@ -76,9 +76,18 @@
                                 <input type="text" class="form-control form-control-sm" name="cliente" value="{{cliente}}">
                             </div>
                             
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Inviato a DMG</label>
+                                <select class="form-select form-select-sm" name="inviato">
+                                    <option value="">Tutti</option>
+                                    <option value="si" {% if inviato == 'si' %}selected{% endif %}>Sì</option>
+                                    <option value="no" {% if inviato == 'no' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+                            
                             <button type="submit" class="btn btn-primary btn-sm w-100 mb-1">Applica Filtri</button>
                             <a href="/REPORTS/produzione/analisiDDT" class="btn btn-secondary btn-sm w-100 mb-1">Reset</a>
-                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/analisiDDT?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}">Esporta Excel</a>
+                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/analisiDDT?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}">Esporta Excel</a>
                         </form>
                     </div>
                 </div>
@@ -151,12 +160,12 @@
                         <ul class="pagination pagination-sm mb-0 justify-content-center">
                             {% if page_obj.has_previous %}
                             <li class="page-item">
-                                <a class="page-link" href="?page=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}" aria-label="Prima">
+                                <a class="page-link" href="?page=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}" aria-label="Prima">
                                     <span aria-hidden="true">&laquo;&laquo;</span>
                                 </a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}" aria-label="Precedente">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}" aria-label="Precedente">
                                     <span aria-hidden="true">&laquo;</span>
                                 </a>
                             </li>
@@ -176,19 +185,19 @@
                                 </li>
                                 {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
                                 <li class="page-item">
-                                    <a class="page-link" href="?page={{ num }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}">{{ num }}</a>
+                                    <a class="page-link" href="?page={{ num }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}">{{ num }}</a>
                                 </li>
                                 {% endif %}
                             {% endfor %}
                             
                             {% if page_obj.has_next %}
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}" aria-label="Successiva">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}" aria-label="Successiva">
                                     <span aria-hidden="true">&raquo;</span>
                                 </a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}" aria-label="Ultima">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&no_ddt={{no_ddt}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&inviato={{inviato}}" aria-label="Ultima">
                                     <span aria-hidden="true">&raquo;&raquo;</span>
                                 </a>
                             </li>

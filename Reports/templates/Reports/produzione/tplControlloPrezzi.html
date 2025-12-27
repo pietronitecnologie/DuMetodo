@@ -8,150 +8,223 @@
 
 {% block content %}
 
-<div class="container">
-    <div class="container p-2" id="filters">
-    <form method="GET">
-    <div class="row">
-        <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dtSFrom" name="dtSFrom" value="{{dtF}}">
-            <label for="dtSFrom" class="form-label ms-2">Data Scadenza da</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Filtri Ricerca</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <form method="GET">
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scadenza Da</label>
+                                <input type="date" class="form-control form-control-sm" name="dtSFrom" value="{{dtF}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scadenza A</label>
+                                <input type="date" class="form-control form-control-sm" name="dtSTo" value="{{dtT}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Lista Codici Articolo</label>
+                                <textarea class="form-control form-control-sm" name="articoli" placeholder="Esempio:&#10;18140070BR&#10;18150080" style="height: 100px; font-family: monospace;">{{codici_articoli}}</textarea>
+                                <div class="form-text small">Separati da virgole o a capo</div>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mb-1">Applica Filtri</button>
+                            <a href="/REPORTS/produzione/controlloPrezzi" class="btn btn-secondary btn-sm w-100 mb-1">Reset</a>
+                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/controlloPrezzi?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}">Esporta Excel</a>
+                        </form>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dtSTo" name="dtSTo" value="{{dtT}}">
-            <label for="dtSTo" class="form-label ms-2">Data Scadenza a</label>
-        </div>
-     </div>
-     <div class="row">
-        <div class="col mb-3">
-            <label for="articoli" class="form-label">Lista Codici Articolo (opzionale)</label>
-            <textarea class="form-control" id="articoli" name="articoli" placeholder="Esempio:&#10;18140070BR&#10;18150080, 18160090&#10;18170100BR" style="height: 100px; font-family: monospace;">{{codici_articoli}}</textarea>
-            <div class="form-text">
-                <i class="fas fa-info-circle"></i>
-                Inserire i codici articolo da filtrare, separati da virgole o a capo. Se vuoto, mostra tutti gli articoli.
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
+            
+            {% if linee %}
+            <div class="alert alert-info alert-dismissible fade show py-2 px-3 mb-2" role="alert">
+                <strong>Risultati trovati:</strong> {{linee|length}} differenze di prezzo
                 {% if codici_articoli %}
-                    <br><span class="badge bg-success">Filtro attivo: {{codici_articoli|truncatewords:10}}</span>
+                    su articoli filtrati
+                {% endif %}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endif %}
+            
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">{{pageTitle}}</h5>
+                    {% if page_obj %}
+                    <small class="text-muted">Visualizzazione record {{ page_obj.start_index }} - {{ page_obj.end_index }} di {{ page_obj.paginator.count }}</small>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="cursor: pointer;">Ordine</th>
+                                    <th style="cursor: pointer;">DDT</th>
+                                    <th style="cursor: pointer;">Articolo</th>
+                                    <th style="cursor: pointer;">Variante</th>
+                                    <th style="cursor: pointer;">Prezzo in DDT</th>
+                                    <th style="cursor: pointer;">Prezzo Anagrafica</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for l in linee %}
+                                {% if l.prezzoFloat != l.prezzoAnagrafica %}
+                                <tr class="table-warning">
+                                {% else %}
+                                <tr>
+                                {% endif %}
+                                    <td class="align-middle">{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
+                                    <td class="align-middle">{{l.no_ddt}}</td>
+                                    <td class="align-middle"><a href="https://metodo.gekotecnologie.com/admin/Prod/anagrafica/?q={{l.articolo}}">{{l.articolo}}</a></td>
+                                    <td class="align-middle">{{l.variante}}</td>
+                                    <td class="align-middle">{{l.prezzoFloat}}</td>
+                                    <td class="align-middle">{{l.prezzoAnagrafica}}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-3">Nessuna differenza di prezzo trovata</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Paginazione -->
+                {% if page_obj.has_other_pages %}
+                <div class="card-footer bg-white">
+                    <nav aria-label="Navigazione pagine">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}" aria-label="Prima">
+                                    <span aria-hidden="true">&laquo;&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}" aria-label="Precedente">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;&laquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;</span>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}" aria-label="Successiva">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}" aria-label="Ultima">
+                                    <span aria-hidden="true">&raquo;&raquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;&raquo;</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
                 {% endif %}
             </div>
         </div>
-     </div>
-     <div class="form-floating">
-        <button type="submit" class="btn btn-primary">Ricerca</button>
-        <hr class="border-1 border-success"/>
-        <span class="small">Prima di esportare, effettuare la ricerca.</span>
-        <br class="m-0 p-0"/>
-        <a class='btn btn-sm btn-success ml-2' href="/REPORTS/produzione/controlloPrezzi?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&articoli={{codici_articoli|urlencode}}">Esporta</a>
-    </div> 
-    </form>
-</div>
-    <div class="container mt-3">
-        {% if linee %}
-        <div class="alert alert-info">
-            <i class="fas fa-chart-bar"></i>
-            <strong>Risultati trovati:</strong> {{linee|length}} differenze di prezzo
-            {% if codici_articoli %}
-                 su {{linee|length}} articoli filtrati
-            {% endif %}
-        </div>
-        {% endif %}
-        <table class="text-center" id="filterTable" 
-        data-toggle="table"
-        data-sortable="false"> 
-            <thead>
-                <tr class="small">
-                    <th data-field="ordine" data-sortable="true">Ordine</th>
-                    <th data-field="ddt" data-sortable="true">DDT</th>
-                    <th data-field="articolo" data-sortable="true">Articolo</th>
-                    <th data-field="variante" data-sortable="true">Variante</th>
-                    <th data-field="prezzo" data-sortable="true">Prezzo in DDT</th>
-                    <th data-field="prezzoT" data-sortable="true">Prezzo Anagrafica</th>
-                    </tr>
-                    <tr class="">
-                        <th class="fw-bold"><input type="text" id="filterInput_0" onkeyup="table_filter(0)" placeholder="Search...">  </th>
-                        <th class="fw-bold"><input type="text" id="filterInput_1" onkeyup="table_filter(1)" placeholder="Search...">  </th>
-                        <th class="fw-bold"><input type="text" id="filterInput_2" onkeyup="table_filter(2)" placeholder="Search...">  </th>
-                        <th class="fw-bold"><input type="text" id="filterInput_3" onkeyup="table_filter(3)" placeholder="Search...">  </th>
-                        <th class="fw-bold"><input type="text" id="filterInput_4" onkeyup="table_filter(4)" placeholder="Search...">  </th>
-                        <th class="fw-bold"><input type="text" id="filterInput_5" onkeyup="table_filter(5)" placeholder="Search...">  </th>
-                    </tr>
-            </thead>
-            <tbody>
-
-                {% for l in linee %}
-                {% if l.prezzoFloat != l.prezzoAnagrafica %}
-                    <tr class="bg-warning">
-                {% else %}
-                    <tr class="">
-                {% endif %}
-                        <td>{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
-                        <td>{{l.no_ddt}}</td>
-                        <td><a href="https://metodo.gekotecnologie.com/admin/Prod/anagrafica/?q={{l.articolo}}">{{l.articolo}}</a></td>
-                        <td>{{l.variante}}</td>
-                        <td>{{l.prezzoFloat}}</td>
-                        <td>{{l.prezzoAnagrafica}}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
     </div>
 </div>
-</body>
-</html>
-
-<!-- Modal Ordine -->
-<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content" id="uxModal">
-        
-      </div>
-    </div>
-</div>
-
-
 
 {% endblock  %}
 
 {% block script %}
 
 <script>
-    function delay(time) {
-        return new Promise(resolve => setTimeout(resolve, time));
-      }
-
-    $(document).ready(function () {     
-        htmx.process(htmx.find("#ordersList"));
-    });
-
-    $('#ordersList').on('search.bs.table', function (text) {
-        htmx.process(htmx.find("#ordersList"));
-    });
-
-    $('#ordersList').on('page-change.bs.table', function (number, size) {
-        htmx.process(htmx.find("#ordersList"));
-    });
-</script>
-
-<script>
-    function table_filter(id) {
-        // Declare variables
-        var input, filter, table, tr, td, i, txtValue;
-        input = document.getElementById("filterInput_"+id.toString());
-        filter = input.value.toUpperCase();
-        table = document.getElementById("filterTable");
-        tr = table.getElementsByTagName("tr");
-      
-        // Loop through all table rows, and hide those who don't match the search query
-        for (i = 0; i < tr.length; i++) {
-          td = tr[i].getElementsByTagName("td")[id];
-          if (td) {
-            txtValue = td.textContent || td.innerText;
-            if (txtValue.toUpperCase().indexOf(filter) > -1) {
-              tr[i].style.display = "";
-            } else {
-              tr[i].style.display = "none";
-            }
-          }
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.style.display === 'none') {
+            // Mostra sidebar
+            sidebar.style.display = 'block';
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            toggleIcon.textContent = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        } else {
+            // Nascondi sidebar
+            sidebar.style.display = 'none';
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.textContent = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
         }
-      }
+    }
+
+    $(document).ready(function () {
+        // Rendi la tabella ordinabile al click delle intestazioni
+        $('table thead th').click(function() {
+            var table = $(this).parents('table').eq(0);
+            var rows = table.find('tr:gt(0)').toArray().sort(comparer($(this).index()));
+            this.asc = !this.asc;
+            if (!this.asc) {
+                rows = rows.reverse();
+            }
+            for (var i = 0; i < rows.length; i++) {
+                table.append(rows[i]);
+            }
+        });
+        
+        function comparer(index) {
+            return function(a, b) {
+                var valA = getCellValue(a, index), valB = getCellValue(b, index);
+                return $.isNumeric(valA) && $.isNumeric(valB) ? valA - valB : valA.toString().localeCompare(valB);
+            };
+        }
+        
+        function getCellValue(row, index) {
+            return $(row).children('td').eq(index).text();
+        }
+    });
 </script>
 
 {% endblock  %}

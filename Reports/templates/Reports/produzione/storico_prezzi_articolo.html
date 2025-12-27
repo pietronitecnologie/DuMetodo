@@ -3,101 +3,333 @@
 {% block title %}{{pageTitle}}{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="container p-2" id="filters">
-        <form method="GET">
-            <div class="row">
-                <div class="col mb-3 form-floating">
-                    <input type="text" class="form-control" id="articolo" name="articolo" value="{{articolo}}" list="articoli_list">
-                    <datalist id="articoli_list">
-                        {% for a in anagrafiche %}
-                        <option value="{{a.articolo}}">{{a.articolo}} - {{a.description}}</option>
-                        {% endfor %}
-                    </datalist>
-                    <label for="articolo" class="form-label ms-2">Seleziona Articolo</label>
-                </div>
-                <div class="col mb-3 form-floating">
-                    <input type="date" class="form-control" id="dtFrom" name="dtFrom" value="{{dtFrom}}">
-                    <label for="dtFrom" class="form-label ms-2">Data da</label>
-                </div>
-                <div class="col mb-3 form-floating">
-                    <input type="date" class="form-control" id="dtTo" name="dtTo" value="{{dtTo}}">
-                    <label for="dtTo" class="form-label ms-2">Data a</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Filtri Ricerca</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <form method="GET" id="filterForm">
+                            <div class="mb-2">
+                                <label for="articolo" class="form-label small mb-1">Articolo</label>
+                                <input type="text" class="form-control form-control-sm" id="articolo" name="articolo" value="{{articolo}}" list="articoli_list" placeholder="Cerca articolo...">
+                                <datalist id="articoli_list">
+                                    {% for a in anagrafiche %}
+                                    <option value="{{a.articolo}}">{{a.articolo}} - {{a.description}}</option>
+                                    {% endfor %}
+                                </datalist>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label for="dtFrom" class="form-label small mb-1">Data Da</label>
+                                <input type="date" class="form-control form-control-sm" id="dtFrom" name="dtFrom" value="{{dtFrom}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label for="dtTo" class="form-label small mb-1">Data A</label>
+                                <input type="date" class="form-control form-control-sm" id="dtTo" name="dtTo" value="{{dtTo}}">
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mb-1">
+                                Visualizza Storico
+                            </button>
+                            <button type="submit" name="show_changed" value="1" class="btn btn-success btn-sm w-100">
+                                Cambi Prezzo
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
-            <div class="form-floating">
-                <button type="submit" class="btn btn-primary">Visualizza Storico</button>
-                <button type="submit" name="show_changed" value="1" class="btn btn-success ms-2">Mostra Articoli con Cambi Prezzo</button>
+        </div>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
+            
+            <!-- Tabella Articoli con cambi prezzo -->
+            {% if show_changed %}
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">Articoli con Cambi Prezzo nel Periodo</h5>
+                    {% if page_obj_cambiati %}
+                    <small class="text-muted">Visualizzazione record {{ page_obj_cambiati.start_index }} - {{ page_obj_cambiati.end_index }} di {{ page_obj_cambiati.paginator.count }}</small>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="cursor: pointer;">Articolo</th>
+                                    <th style="cursor: pointer;">Descrizione</th>
+                                    <th style="cursor: pointer;">Data Cambio</th>
+                                    <th style="cursor: pointer;">Prezzo Prima</th>
+                                    <th style="cursor: pointer;">Prezzo Dopo</th>
+                                    <th style="cursor: pointer;">Diff %</th>
+                                    <th style="cursor: pointer;">Prezzo Anagrafica</th>
+                                    <th>Azioni</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in page_obj_cambiati %}
+                                {% for cambio in a.cambi %}
+                                <tr>
+                                    {% if forloop.first %}
+                                    <td rowspan="{{a.cambi|length}}" class="align-middle">{{a.articolo}}</td>
+                                    <td rowspan="{{a.cambi|length}}" class="align-middle">{{a.description}}</td>
+                                    {% endif %}
+                                    <td class="align-middle">{{cambio.data_cambio|date:'d/m/Y'}}</td>
+                                    <td class="align-middle">{{cambio.prezzo_prima}}</td>
+                                    <td class="align-middle">{{cambio.prezzo_dopo}}</td>
+                                    <td class="align-middle">
+                                        <span class="badge bg-warning text-dark">{{cambio.diff_percentuale}}%</span>
+                                    </td>
+                                    {% if forloop.first %}
+                                    <td rowspan="{{a.cambi|length}}" class="align-middle">{{a.prezzo_anagrafica}}</td>
+                                    <td rowspan="{{a.cambi|length}}" class="align-middle">
+                                        <a href="?articolo={{a.articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" class="btn btn-sm btn-primary">Vedi Storico</a>
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                                {% endfor %}
+                                {% empty %}
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-3">Nessun articolo con cambi prezzo superiori al 5% nel periodo selezionato.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Paginazione per articoli cambiati -->
+                {% if page_obj_cambiati.has_other_pages %}
+                <div class="card-footer bg-white">
+                    <nav aria-label="Navigazione pagine">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj_cambiati.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page_cambiati=1&show_changed=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Prima">
+                                    <span aria-hidden="true">&laquo;&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page_cambiati={{ page_obj_cambiati.previous_page_number }}&show_changed=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Precedente">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;&laquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;</span>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj_cambiati.paginator.page_range %}
+                                {% if page_obj_cambiati.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj_cambiati.number|add:'-3' and num < page_obj_cambiati.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page_cambiati={{ num }}&show_changed=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj_cambiati.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page_cambiati={{ page_obj_cambiati.next_page_number }}&show_changed=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Successiva">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page_cambiati={{ page_obj_cambiati.paginator.num_pages }}&show_changed=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Ultima">
+                                    <span aria-hidden="true">&raquo;&raquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;&raquo;</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
             </div>
-        </form>
+            {% endif %}
+            
+            <!-- Tabella Storico Prezzi Articolo -->
+            {% if articolo %}
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">Storico Prezzi per Articolo: <span class="text-primary">{{articolo}}</span></h5>
+                    {% if page_obj_storico %}
+                    <small class="text-muted">Visualizzazione record {{ page_obj_storico.start_index }} - {{ page_obj_storico.end_index }} di {{ page_obj_storico.paginator.count }}</small>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="cursor: pointer;">Ordine</th>
+                                    <th style="cursor: pointer;">Data Scadenza</th>
+                                    <th style="cursor: pointer;">Variante</th>
+                                    <th style="cursor: pointer;">Quantità</th>
+                                    <th style="cursor: pointer;">Prezzo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in page_obj_storico %}
+                                <tr>
+                                    <td class="align-middle">{{r.ordine}}</td>
+                                    <td class="align-middle">{{r.data_scadenza|date:'d/m/Y'}}</td>
+                                    <td class="align-middle">{{r.variante}}</td>
+                                    <td class="align-middle">{{r.qta}}</td>
+                                    <td class="align-middle">{{r.prezzo_ea}}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">Nessun dato disponibile per questo articolo.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Paginazione per storico -->
+                {% if page_obj_storico.has_other_pages %}
+                <div class="card-footer bg-white">
+                    <nav aria-label="Navigazione pagine">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj_storico.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page_storico=1&articolo={{articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Prima">
+                                    <span aria-hidden="true">&laquo;&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page_storico={{ page_obj_storico.previous_page_number }}&articolo={{articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Precedente">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;&laquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;</span>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj_storico.paginator.page_range %}
+                                {% if page_obj_storico.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj_storico.number|add:'-3' and num < page_obj_storico.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page_storico={{ num }}&articolo={{articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj_storico.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page_storico={{ page_obj_storico.next_page_number }}&articolo={{articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Successiva">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page_storico={{ page_obj_storico.paginator.num_pages }}&articolo={{articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" aria-label="Ultima">
+                                    <span aria-hidden="true">&raquo;&raquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;&raquo;</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
     </div>
-    
-    {% if show_changed %}
-    <h3>Articoli con cambi prezzo nel periodo</h3>
-    <table class="table table-striped mt-3">
-        <thead>
-            <tr>
-                <th>Articolo</th>
-                <th>Descrizione</th>
-                <th>Data Cambio</th>
-                <th>Prezzo Prima</th>
-                <th>Prezzo Dopo</th>
-                <th>Diff %</th>
-                <th>Prezzo Anagrafica</th>
-                <th>Azioni</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in articoli_cambiati %}
-            {% for cambio in a.cambi %}
-            <tr>
-                {% if forloop.first %}
-                <td rowspan="{{a.cambi|length}}">{{a.articolo}}</td>
-                <td rowspan="{{a.cambi|length}}">{{a.description}}</td>
-                {% endif %}
-                <td>{{cambio.data_cambio|date:'d/m/Y'}}</td>
-                <td>{{cambio.prezzo_prima}}</td>
-                <td>{{cambio.prezzo_dopo}}</td>
-                <td>{{cambio.diff_percentuale}}%</td>
-                {% if forloop.first %}
-                <td rowspan="{{a.cambi|length}}">{{a.prezzo_anagrafica}}</td>
-                <td rowspan="{{a.cambi|length}}"><a href="?articolo={{a.articolo}}&dtFrom={{dtFrom}}&dtTo={{dtTo}}" class="btn btn-sm btn-primary">Vedi Storico</a></td>
-                {% endif %}
-            </tr>
-            {% endfor %}
-            {% empty %}
-            <tr><td colspan="8" class="text-center">Nessun articolo con cambi prezzo superiori al 5% nel periodo selezionato.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% endif %}
-    
-    {% if articolo %}
-    <h3>Storico prezzi per articolo: <span class="text-primary">{{articolo}}</span></h3>
-    <table class="table table-striped mt-3">
-        <thead>
-            <tr>
-                <th>Ordine</th>
-                <th>Data Scadenza</th>
-                <th>Variante</th>
-                <th>Quantità</th>
-                <th>Prezzo</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in storico %}
-            <tr>
-                <td>{{r.ordine}}</td>
-                <td>{{r.data_scadenza|date:'d/m/Y'}}</td>
-                <td>{{r.variante}}</td>
-                <td>{{r.qta}}</td>
-                <td>{{r.prezzo_ea}}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" class="text-center">Nessun dato disponibile per questo articolo.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% endif %}
 </div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.style.display === 'none') {
+            // Mostra sidebar
+            sidebar.style.display = 'block';
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            toggleIcon.textContent = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        } else {
+            // Nascondi sidebar
+            sidebar.style.display = 'none';
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.textContent = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
+        }
+    }
+
+    // Rendi le tabelle ordinabili al click delle intestazioni
+    $(document).ready(function () {
+        $('table thead th').click(function() {
+            var table = $(this).parents('table').eq(0);
+            var rows = table.find('tr:gt(0)').toArray().sort(comparer($(this).index()));
+            this.asc = !this.asc;
+            if (!this.asc) {
+                rows = rows.reverse();
+            }
+            for (var i = 0; i < rows.length; i++) {
+                table.append(rows[i]);
+            }
+        });
+        
+        function comparer(index) {
+            return function(a, b) {
+                var valA = getCellValue(a, index), valB = getCellValue(b, index);
+                return $.isNumeric(valA) && $.isNumeric(valB) ? valA - valB : valA.toString().localeCompare(valB);
+            };
+        }
+        
+        function getCellValue(row, index) {
+            return $(row).children('td').eq(index).text();
+        }
+    });
+</script>
 {% endblock %}
