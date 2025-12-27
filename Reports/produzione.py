@@ -7,6 +7,7 @@ from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
+from django.core.paginator import Paginator
 import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
 
@@ -693,13 +694,46 @@ def vwAnalisiDDT(request):
     dtsFrom = request.GET.get('dtSFrom', default_from)
     dtsTo = request.GET.get('dtSTo', default_to)
     
-    # Query per i Documenti di Trasporto
+    # Filtri per tutti i campi
+    no_ddt = request.GET.get('no_ddt', '').strip()
+    rif_ordine = request.GET.get('rif_ordine', '').strip()
+    serie = request.GET.get('serie', '').strip()
+    anno = request.GET.get('anno', '').strip()
+    appendice = request.GET.get('appendice', '').strip()
+    articolo = request.GET.get('articolo', '').strip()
+    variante = request.GET.get('variante', '').strip()
+    cliente = request.GET.get('cliente', '').strip()
+    n_riga = request.GET.get('n_riga', '').strip()
+    
+    # Query base per i Documenti di Trasporto
     ddt = DocumentiTrasporto.objects.filter(
         data_ddt__range=[dtsFrom, dtsTo]
-    ).values(
-        "no_ddt", "data_ddt", "serie", "anno", 
+    )
+    
+    # Applica filtri se specificati
+    if no_ddt:
+        ddt = ddt.filter(no_ddt__icontains=no_ddt)
+    if rif_ordine:
+        ddt = ddt.filter(rif_ordine__icontains=rif_ordine)
+    if serie:
+        ddt = ddt.filter(serie__icontains=serie)
+    if anno:
+        ddt = ddt.filter(anno__icontains=anno)
+    if appendice:
+        ddt = ddt.filter(appendice__icontains=appendice)
+    if articolo:
+        ddt = ddt.filter(articolo__icontains=articolo)
+    if variante:
+        ddt = ddt.filter(variante__icontains=variante)
+    if cliente:
+        ddt = ddt.filter(cliente__icontains=cliente)
+    if n_riga:
+        ddt = ddt.filter(n_riga__icontains=n_riga)
+    
+    ddt = ddt.values(
+        "no_ddt", "data_ddt", "data_inserimento", "serie", "anno", 
         "appendice", "rif_ordine", "n_riga", "qta",
-        "articolo", "variante"
+        "articolo", "variante", "cliente", "inviato"
     ).order_by('-data_ddt')
 
     if request.GET.get("export"):
@@ -713,37 +747,60 @@ def vwAnalisiDDT(request):
         row = 1
         ws.write(0,0,"No DDT")
         ws.write(0,1,"Data DDT")
-        ws.write(0,2,"Serie")
-        ws.write(0,3,"Ordine")
-        ws.write(0,4,"Appendice")
-        ws.write(0,5,"Anno")
-        ws.write(0,6,"Articolo")
-        ws.write(0,7,"Variante")
-        ws.write(0,8,"Quantita")
+        ws.write(0,2,"Data Inserimento")
+        ws.write(0,3,"Serie")
+        ws.write(0,4,"Ordine")
+        ws.write(0,5,"Appendice")
+        ws.write(0,6,"Anno")
+        ws.write(0,7,"N. Riga")
+        ws.write(0,8,"Articolo")
+        ws.write(0,9,"Variante")
+        ws.write(0,10,"Quantita")
+        ws.write(0,11,"Cliente")
+        ws.write(0,12,"Inviato DMG")
 
         for instance in ddt:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,instance['no_ddt'] or '')
             ws.write(row,1,instance['data_ddt'], format2)
-            ws.write(row,2,instance['serie'])
-            ws.write(row,3,instance['rif_ordine'])
-            ws.write(row,4,instance['appendice'])
-            ws.write(row,5,instance['anno'])
-            ws.write(row,6,instance['articolo'] or '')
-            ws.write(row,7,instance['variante'] or '')
-            ws.write(row,8,instance['qta'])
+            ws.write(row,2,instance['data_inserimento'], format2)
+            ws.write(row,3,instance['serie'] or '')
+            ws.write(row,4,instance['rif_ordine'] or '')
+            ws.write(row,5,instance['appendice'] or '')
+            ws.write(row,6,instance['anno'] or '')
+            ws.write(row,7,instance['n_riga'] or '')
+            ws.write(row,8,instance['articolo'] or '')
+            ws.write(row,9,instance['variante'] or '')
+            ws.write(row,10,instance['qta'])
+            ws.write(row,11,instance['cliente'] or '')
+            ws.write(row,12,'Sì' if instance['inviato'] else 'No')
             row = row + 1
 
         wb.close()
         return response
 
+    # Paginazione - 100 record per pagina
+    paginator = Paginator(ddt, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle':'Analisi DDT',
-        'ddt': ddt,
+        'page_obj': page_obj,
+        'ddt': page_obj,
         'dtF': dtsFrom,
         'dtT': dtsTo,
+        'no_ddt': no_ddt,
+        'rif_ordine': rif_ordine,
+        'serie': serie,
+        'anno': anno,
+        'appendice': appendice,
+        'articolo': articolo,
+        'variante': variante,
+        'cliente': cliente,
+        'n_riga': n_riga,
     }
 
     return render(request, "Reports/produzione/tplAnalisiDDT.html", context)
