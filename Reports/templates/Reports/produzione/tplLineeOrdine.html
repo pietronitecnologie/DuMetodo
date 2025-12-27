@@ -1,0 +1,310 @@
+{% extends "Reports/base.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020; max-height: calc(100vh - 90px); overflow-y: auto;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Filtri Ricerca</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <form method="GET">
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scadenza Da</label>
+                                <input type="date" class="form-control form-control-sm" name="dtFrom" value="{{dtFrom}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Data Scadenza A</label>
+                                <input type="date" class="form-control form-control-sm" name="dtTo" value="{{dtTo}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Serie</label>
+                                <input type="text" class="form-control form-control-sm" name="serie" value="{{serie}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Ordine</label>
+                                <input type="text" class="form-control form-control-sm" name="rif_ordine" value="{{rif_ordine}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Appendice</label>
+                                <input type="text" class="form-control form-control-sm" name="appendice" value="{{appendice}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Anno</label>
+                                <input type="text" class="form-control form-control-sm" name="anno" value="{{anno}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">N. Riga</label>
+                                <input type="text" class="form-control form-control-sm" name="n_riga" value="{{n_riga}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Articolo</label>
+                                <input type="text" class="form-control form-control-sm" name="articolo" value="{{articolo}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Variante</label>
+                                <input type="text" class="form-control form-control-sm" name="variante" value="{{variante}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Cliente</label>
+                                <input type="text" class="form-control form-control-sm" name="cliente" value="{{cliente}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Magazzino</label>
+                                <input type="text" class="form-control form-control-sm" name="magazzino" value="{{magazzino}}">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Bolla Emessa</label>
+                                <select class="form-select form-select-sm" name="emessa_bolla">
+                                    <option value="">Tutti</option>
+                                    <option value="si" {% if emessa_bolla == 'si' %}selected{% endif %}>Sì</option>
+                                    <option value="no" {% if emessa_bolla == 'no' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Annullata</label>
+                                <select class="form-select form-select-sm" name="annullata">
+                                    <option value="">Tutti</option>
+                                    <option value="si" {% if annullata == 'si' %}selected{% endif %}>Sì</option>
+                                    <option value="no" {% if annullata == 'no' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Linea Bloccata</label>
+                                <select class="form-select form-select-sm" name="blocca_linea">
+                                    <option value="">Tutti</option>
+                                    <option value="si" {% if blocca_linea == 'si' %}selected{% endif %}>Sì</option>
+                                    <option value="no" {% if blocca_linea == 'no' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary btn-sm w-100 mb-1">Applica Filtri</button>
+                            <a href="/REPORTS/produzione/lineeOrdine" class="btn btn-secondary btn-sm w-100 mb-1">Reset</a>
+                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/lineeOrdine?export=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}">Esporta Excel</a>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
+            
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <h5 class="mb-0">{{pageTitle}}</h5>
+                    <small class="text-muted">Visualizzazione record {{ page_obj.start_index }} - {{ page_obj.end_index }} di {{ page_obj.paginator.count }}</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="cursor: pointer;">Ordine</th>
+                                    <th style="cursor: pointer;">Data Scadenza</th>
+                                    <th style="cursor: pointer;">Data Consegna</th>
+                                    <th style="cursor: pointer;">N. Riga</th>
+                                    <th style="cursor: pointer;">Articolo</th>
+                                    <th style="cursor: pointer;">Variante</th>
+                                    <th style="cursor: pointer;">Quantità</th>
+                                    <th style="cursor: pointer;">Prezzo</th>
+                                    <th style="cursor: pointer;">Cliente</th>
+                                    <th style="cursor: pointer;">Magazzino</th>
+                                    <th>Bolla</th>
+                                    <th>Annullata</th>
+                                    <th>Bloccata</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for l in linee %}
+                                <tr {% if l.annullata %}class="table-danger"{% elif l.blocca_linea %}class="table-warning"{% elif l.emessa_bolla %}class="table-success"{% endif %}>
+                                    <td class="align-middle">{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
+                                    <td class="align-middle">{{l.data_scadenza|date:'d/m/Y'}}</td>
+                                    <td class="align-middle">{{l.data_consegna|date:'d/m/Y'|default:'-'}}</td>
+                                    <td class="align-middle">{{l.n_riga}}</td>
+                                    <td class="align-middle">{{l.articolo}}</td>
+                                    <td class="align-middle">{{l.variante}}</td>
+                                    <td class="align-middle text-end">{{l.qta}}</td>
+                                    <td class="align-middle text-end">{{l.prezzo_ea}}</td>
+                                    <td class="align-middle">{{l.cliente}}</td>
+                                    <td class="align-middle">{{l.magazzino}}</td>
+                                    <td class="align-middle text-center">
+                                        {% if l.emessa_bolla %}
+                                        <span class="badge bg-success">Sì</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="align-middle text-center">
+                                        {% if l.annullata %}
+                                        <span class="badge bg-danger">Sì</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="align-middle text-center">
+                                        {% if l.blocca_linea %}
+                                        <span class="badge bg-warning text-dark">Sì</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="13" class="text-center text-muted py-3">Nessuna linea ordine trovata</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Paginazione -->
+                {% if page_obj.has_other_pages %}
+                <div class="card-footer bg-white">
+                    <nav aria-label="Navigazione pagine">
+                        <ul class="pagination pagination-sm mb-0 justify-content-center">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Prima">
+                                    <span aria-hidden="true">&laquo;&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Precedente">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;&laquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&laquo;</span>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Successiva">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Ultima">
+                                    <span aria-hidden="true">&raquo;&raquo;</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;</span>
+                            </li>
+                            <li class="page-item disabled">
+                                <span class="page-link">&raquo;&raquo;</span>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock  %}
+
+{% block script %}
+<script>
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.style.display === 'none') {
+            // Mostra sidebar
+            sidebar.style.display = 'block';
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            toggleIcon.textContent = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        } else {
+            // Nascondi sidebar
+            sidebar.style.display = 'none';
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.textContent = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
+        }
+    }
+
+    // Rendi la tabella ordinabile al click delle intestazioni
+    $(document).ready(function () {
+        $('table thead th').click(function() {
+            var table = $(this).parents('table').eq(0);
+            var rows = table.find('tr:gt(0)').toArray().sort(comparer($(this).index()));
+            this.asc = !this.asc;
+            if (!this.asc) {
+                rows = rows.reverse();
+            }
+            for (var i = 0; i < rows.length; i++) {
+                table.append(rows[i]);
+            }
+        });
+        
+        function comparer(index) {
+            return function(a, b) {
+                var valA = getCellValue(a, index), valB = getCellValue(b, index);
+                return $.isNumeric(valA) && $.isNumeric(valB) ? valA - valB : valA.toString().localeCompare(valB);
+            };
+        }
+        
+        function getCellValue(row, index) {
+            return $(row).children('td').eq(index).text();
+        }
+    });
+</script>
+{% endblock  %}

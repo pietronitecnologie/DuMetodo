@@ -841,3 +841,149 @@ def vwAnalisiDDT(request):
     }
 
     return render(request, "Reports/produzione/tplAnalisiDDT.html", context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwLineeOrdine(request):
+    # Range date con fallback
+    today = datetime.date.today()
+    default_from = (today - datetime.timedelta(days=30)).strftime("%Y-%m-%d")
+    default_to = today.strftime("%Y-%m-%d")
+    dtFrom = request.GET.get('dtFrom', default_from)
+    dtTo = request.GET.get('dtTo', default_to)
+    
+    # Filtri per tutti i campi
+    rif_ordine = request.GET.get('rif_ordine', '').strip()
+    serie = request.GET.get('serie', '').strip()
+    anno = request.GET.get('anno', '').strip()
+    appendice = request.GET.get('appendice', '').strip()
+    articolo = request.GET.get('articolo', '').strip()
+    variante = request.GET.get('variante', '').strip()
+    cliente = request.GET.get('cliente', '').strip()
+    n_riga = request.GET.get('n_riga', '').strip()
+    magazzino = request.GET.get('magazzino', '').strip()
+    emessa_bolla = request.GET.get('emessa_bolla', '')
+    annullata = request.GET.get('annullata', '')
+    blocca_linea = request.GET.get('blocca_linea', '')
+    
+    # Query base per le Linee
+    linee = Linea.objects.filter(
+        data_scadenza__range=[dtFrom, dtTo]
+    )
+    
+    # Applica filtri se specificati
+    if rif_ordine:
+        linee = linee.filter(rif_ordine__icontains=rif_ordine)
+    if serie:
+        linee = linee.filter(serie__icontains=serie)
+    if anno:
+        linee = linee.filter(anno__icontains=anno)
+    if appendice:
+        linee = linee.filter(appendice__icontains=appendice)
+    if articolo:
+        linee = linee.filter(articolo__icontains=articolo)
+    if variante:
+        linee = linee.filter(variante__icontains=variante)
+    if cliente:
+        linee = linee.filter(cliente__icontains=cliente)
+    if n_riga:
+        linee = linee.filter(n_riga__icontains=n_riga)
+    if magazzino:
+        linee = linee.filter(magazzino__icontains=magazzino)
+    if emessa_bolla:
+        if emessa_bolla == 'si':
+            linee = linee.filter(emessa_bolla=True)
+        elif emessa_bolla == 'no':
+            linee = linee.filter(emessa_bolla=False)
+    if annullata:
+        if annullata == 'si':
+            linee = linee.filter(annullata=True)
+        elif annullata == 'no':
+            linee = linee.filter(annullata=False)
+    if blocca_linea:
+        if blocca_linea == 'si':
+            linee = linee.filter(blocca_linea=True)
+        elif blocca_linea == 'no':
+            linee = linee.filter(blocca_linea=False)
+    
+    linee = linee.values(
+        "id", "data_scadenza", "data_inserimento", "data_consegna",
+        "serie", "anno", "appendice", "rif_ordine", "n_riga", 
+        "articolo", "variante", "qta", "prezzo_ea", "cliente",
+        "magazzino", "emessa_bolla", "annullata", "blocca_linea"
+    ).order_by('-data_scadenza')
+
+    if request.GET.get("export"):
+        # Export to Excel
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=LineeOrdine.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"Ordine")
+        ws.write(0,1,"Data Scadenza")
+        ws.write(0,2,"Data Inserimento")
+        ws.write(0,3,"Data Consegna")
+        ws.write(0,4,"N. Riga")
+        ws.write(0,5,"Articolo")
+        ws.write(0,6,"Variante")
+        ws.write(0,7,"Quantita")
+        ws.write(0,8,"Prezzo")
+        ws.write(0,9,"Cliente")
+        ws.write(0,10,"Magazzino")
+        ws.write(0,11,"Bolla Emessa")
+        ws.write(0,12,"Annullata")
+        ws.write(0,13,"Bloccata")
+
+        for instance in linee:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ordine = f"{instance['serie']}.{instance['rif_ordine']}.{instance['appendice']}-{instance['anno']}"
+            ws.write(row,0, ordine)
+            ws.write(row,1, instance['data_scadenza'], format2)
+            ws.write(row,2, instance['data_inserimento'], format2)
+            ws.write(row,3, instance['data_consegna'], format2)
+            ws.write(row,4, instance['n_riga'] or '')
+            ws.write(row,5, instance['articolo'] or '')
+            ws.write(row,6, instance['variante'] or '')
+            ws.write(row,7, instance['qta'])
+            ws.write(row,8, instance['prezzo_ea'] or '')
+            ws.write(row,9, instance['cliente'] or '')
+            ws.write(row,10, instance['magazzino'] or '')
+            ws.write(row,11, 'Sì' if instance['emessa_bolla'] else 'No')
+            ws.write(row,12, 'Sì' if instance['annullata'] else 'No')
+            ws.write(row,13, 'Sì' if instance['blocca_linea'] else 'No')
+            row = row + 1
+
+        wb.close()
+        return response
+
+    # Paginazione - 100 record per pagina
+    paginator = Paginator(linee, 100)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle':'Linee Ordine',
+        'page_obj': page_obj,
+        'linee': page_obj,
+        'dtFrom': dtFrom,
+        'dtTo': dtTo,
+        'rif_ordine': rif_ordine,
+        'serie': serie,
+        'anno': anno,
+        'appendice': appendice,
+        'articolo': articolo,
+        'variante': variante,
+        'cliente': cliente,
+        'n_riga': n_riga,
+        'magazzino': magazzino,
+        'emessa_bolla': emessa_bolla,
+        'annullata': annullata,
+        'blocca_linea': blocca_linea,
+    }
+
+    return render(request, "Reports/produzione/tplLineeOrdine.html", context)
