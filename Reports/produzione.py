@@ -682,3 +682,68 @@ def vwStoricoPrezziArticolo(request):
         'dtTo': dtTo,
     }
     return render(request, "Reports/produzione/storico_prezzi_articolo.html", context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwAnalisiDDT(request):
+    # Range date con fallback
+    today = datetime.date.today()
+    default_from = (today - datetime.timedelta(days=30)).strftime("%Y-%m-%d")
+    default_to = today.strftime("%Y-%m-%d")
+    dtsFrom = request.GET.get('dtSFrom', default_from)
+    dtsTo = request.GET.get('dtSTo', default_to)
+    
+    # Query per i Documenti di Trasporto
+    ddt = DocumentiTrasporto.objects.filter(
+        data_ddt__range=[dtsFrom, dtsTo]
+    ).values(
+        "no_ddt", "data_ddt", "serie", "anno", 
+        "appendice", "rif_ordine", "n_riga", "qta",
+        "articolo", "variante"
+    ).order_by('-data_ddt')
+
+    if request.GET.get("export"):
+        # Export to Excel
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=AnalisiDDT.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+
+        row = 1
+        ws.write(0,0,"No DDT")
+        ws.write(0,1,"Data DDT")
+        ws.write(0,2,"Serie")
+        ws.write(0,3,"Ordine")
+        ws.write(0,4,"Appendice")
+        ws.write(0,5,"Anno")
+        ws.write(0,6,"Articolo")
+        ws.write(0,7,"Variante")
+        ws.write(0,8,"Quantita")
+
+        for instance in ddt:
+            format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            ws.write(row,0,instance['no_ddt'] or '')
+            ws.write(row,1,instance['data_ddt'], format2)
+            ws.write(row,2,instance['serie'])
+            ws.write(row,3,instance['rif_ordine'])
+            ws.write(row,4,instance['appendice'])
+            ws.write(row,5,instance['anno'])
+            ws.write(row,6,instance['articolo'] or '')
+            ws.write(row,7,instance['variante'] or '')
+            ws.write(row,8,instance['qta'])
+            row = row + 1
+
+        wb.close()
+        return response
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle':'Analisi DDT',
+        'ddt': ddt,
+        'dtF': dtsFrom,
+        'dtT': dtsTo,
+    }
+
+    return render(request, "Reports/produzione/tplAnalisiDDT.html", context)
