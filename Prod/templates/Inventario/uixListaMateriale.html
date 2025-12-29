@@ -34,6 +34,9 @@
             </div>
         </div>
         <div class="card-body p-0">
+            <div class="px-3 pt-3 pb-2">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Cerca per codice, variante o stato...">
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-striped mb-0" id="filterTable">
                     <thead class="table-light">
@@ -124,5 +127,13 @@
 <script>
     $(document).ready(function () {     
         htmx.process(htmx.find("#filterTable"));
+
+        // Funzionalità di ricerca
+        $("#searchInput").on("keyup", function() {
+            var value = $(this).val().toLowerCase();
+            $("#filterTable tbody tr").filter(function() {
+                $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1)
+            });
+        });
     });
 </script>
