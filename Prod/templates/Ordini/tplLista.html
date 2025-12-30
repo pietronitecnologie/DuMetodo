@@ -292,6 +292,10 @@
         htmx.process(htmx.find("#ordersList"));
     });
 
+    $('#ordersList').on('post-body.bs.table', function () {
+        htmx.process(htmx.find("#ordersList"));
+    });
+
     $(document).ready(function() {
         $(".modal").on("hidden.bs.modal", function() {
           $("#uxModal").html("<h5 class='m-2'>Loading...</h5>");
