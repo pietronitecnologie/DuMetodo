@@ -126,7 +126,7 @@
                                     <th data-field="dataC" data-sortable="true">Data Consegna</th>
                                     <th data-field="dataI" data-sortable="true">Data Inserimento</th>
                                     <th data-field="note" data-sortable="true">Note</th>
-                                    <th data-field="articoli" data-sortable="true">Articoli</th>
+                                    <th data-field="articoli" data-sortable="true" data-sorter="numericSorter">Articoli</th>
                                     <th data-field="comandi">Azioni</th>
                                 </tr>
                             </thead>
@@ -245,6 +245,14 @@
 {% block script %}
 
 <script>
+    // Funzione per ordinamento numerico della colonna Articoli
+    function numericSorter(a, b) {
+        // Estrae solo i numeri dal contenuto (gestisce badge e altri HTML)
+        const numA = parseInt(a.replace(/[^0-9]/g, '')) || 0;
+        const numB = parseInt(b.replace(/[^0-9]/g, '')) || 0;
+        return numA - numB;
+    }
+    
     function delay(time) {
         return new Promise(resolve => setTimeout(resolve, time));
     }
