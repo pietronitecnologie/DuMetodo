@@ -423,3 +423,51 @@ class MaterialeIngresso(models.Model):
 
     def __str__(self):
         return f"{self.codice} - {self.quantita} {self.unita_misura or ''}"
+
+
+class DistintaBase(models.Model):
+    """Modello per gestire le distinte base dei prodotti finiti"""
+    codice_padre = models.CharField(_("Codice Prodotto Finito"), max_length=50)
+    descrizione = models.TextField(_("Descrizione"), blank=True, null=True)
+    data_creazione = models.DateTimeField(_("Data Creazione"), auto_now_add=True)
+    data_modifica = models.DateTimeField(_("Data Modifica"), auto_now=True)
+    utente_creazione = models.ForeignKey(User, verbose_name=_("Utente Creazione"), on_delete=models.SET_NULL, null=True, blank=True, related_name='distinte_create')
+    utente_modifica = models.ForeignKey(User, verbose_name=_("Utente Modifica"), on_delete=models.SET_NULL, null=True, blank=True, related_name='distinte_modificate')
+    attiva = models.BooleanField(_("Distinta Attiva"), default=True)
+    versione = models.CharField(_("Versione"), max_length=20, blank=True, null=True)
+    note = models.TextField(_("Note"), blank=True, null=True)
+
+    class Meta:
+        verbose_name = _("Distinta Base")
+        verbose_name_plural = _("Distinte Base")
+        unique_together = ['codice_padre', 'versione']
+        ordering = ['-data_creazione']
+
+    def __str__(self):
+        if self.versione:
+            return f"{self.codice_padre} (v.{self.versione})"
+        return self.codice_padre
+    
+    def get_absolute_url(self):
+        return reverse("DistintaBase_detail", kwargs={"pk": self.pk})
+
+
+class ComponenteDistinta(models.Model):
+    """Modello per i componenti di una distinta base"""
+    distinta = models.ForeignKey(DistintaBase, verbose_name=_("Distinta Base"), on_delete=models.CASCADE, related_name='componenti')
+    codice_componente = models.CharField(_("Codice Componente"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=20, blank=True, null=True)
+    quantita = models.FloatField(_("Quantità"))
+    um = models.CharField(_("Unità di Misura"), max_length=3, choices=LIST_UM, default="EA")
+    posizione = models.IntegerField(_("Posizione"), default=0, help_text="Ordine di visualizzazione")
+    note = models.TextField(_("Note"), blank=True, null=True)
+
+    class Meta:
+        verbose_name = _("Componente Distinta")
+        verbose_name_plural = _("Componenti Distinta")
+        ordering = ['distinta', 'posizione', 'codice_componente']
+
+    def __str__(self):
+        if self.variante:
+            return f"{self.codice_componente}.{self.variante} - Q.tà: {self.quantita}"
+        return f"{self.codice_componente} - Q.tà: {self.quantita}"

@@ -1,0 +1,116 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra -->
+        <div class="col-lg-3 col-xl-3">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card nuova distinta base -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-2 px-2">
+                        <h6 class="mb-0"><i class="bi bi-plus-circle me-2"></i>Nuova Distinta Base</h6>
+                    </div>
+                    <div class="card-body p-2">
+                        <form id="formDistinta" hx-post="/PRODUZIONE/vwDistinteBase/" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-target="#list">
+                            {% csrf_token %}
+                            <input type="hidden" id="distinta_id" name="distinta_id" value="">
+                            
+                            <div class="mb-2">
+                                <label for="codice_padre" class="form-label small">Codice Prodotto Finito</label>
+                                <input type="text" class="form-control form-control-sm" id="codice_padre" name="codice_padre" placeholder="Es: PROD001" required>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label for="versione" class="form-label small">Versione</label>
+                                <input type="text" class="form-control form-control-sm" id="versione" name="versione" placeholder="Es: 1.0, A, B (opzionale)">
+                            </div>
+                            
+                            <div class="mb-2">
+                                <label for="descrizione" class="form-label small">Descrizione</label>
+                                <textarea class="form-control form-control-sm" id="descrizione" name="descrizione" rows="2" placeholder="Descrizione del prodotto"></textarea>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="note" class="form-label small">Note</label>
+                                <textarea class="form-control form-control-sm" id="note" name="note" rows="2" placeholder="Note aggiuntive (opzionale)"></textarea>
+                            </div>
+                            
+                            <div class="d-grid">
+                                <button class="btn btn-primary btn-sm" type="submit">
+                                    <i class="bi bi-save me-1"></i><span id="btnText">Crea Distinta</span>
+                                </button>
+                                <button class="btn btn-secondary btn-sm mt-2" type="button" onclick="resetForm()">
+                                    <i class="bi bi-x-circle me-1"></i>Annulla
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Card info -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-info text-white py-2 px-2">
+                        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Informazioni</h6>
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="small">
+                            <p class="mb-2"><strong>Distinte Base</strong></p>
+                            <p class="mb-1">Le distinte base definiscono la composizione dei prodotti finiti.</p>
+                            <p class="mb-1">Ogni distinta contiene i componenti necessari per assemblare il prodotto.</p>
+                            <p class="mb-0 text-muted"><em>I codici componente devono corrispondere a quelli dell'inventario.</em></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Area principale -->
+        <div class="col-lg-9 col-xl-9">
+            <div id="console"></div>
+            <div id="list" hx-get="/PRODUZIONE/vwDistinteBase?uixList=1" hx-trigger='load, refresh from:body'></div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+function resetForm() {
+    document.getElementById('formDistinta').reset();
+    document.getElementById('distinta_id').value = '';
+    document.getElementById('btnText').textContent = 'Crea Distinta';
+    document.querySelector('.card-header.bg-primary').classList.remove('bg-warning');
+    document.querySelector('.card-header.bg-primary').classList.add('bg-primary');
+}
+
+function editDistinta(id, codice, versione, descrizione, note) {
+    document.getElementById('distinta_id').value = id;
+    document.getElementById('codice_padre').value = codice;
+    document.getElementById('versione').value = versione || '';
+    document.getElementById('descrizione').value = descrizione || '';
+    document.getElementById('note').value = note || '';
+    document.getElementById('btnText').textContent = 'Aggiorna Distinta';
+    
+    // Cambia colore header
+    var header = document.querySelector('.card-header.bg-primary');
+    if (header) {
+        header.classList.remove('bg-primary');
+        header.classList.add('bg-warning');
+        header.classList.remove('text-white');
+        header.classList.add('text-dark');
+    }
+    
+    // Scroll alla form
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+{% endblock %}

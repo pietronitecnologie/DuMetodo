@@ -1,0 +1,234 @@
+{% load custom_filters %}
+<div class="container-fluid mt-2">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-2">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h5 class="mb-0">Distinte Base Attive</h5>
+                </div>
+                <div class="col-auto">
+                    <a href="?export=1" class="btn btn-success btn-sm">
+                        <i class="bi bi-file-excel me-1"></i>Esporta Excel
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="px-3 pt-3 pb-2">
+                <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Cerca per codice padre, componente, descrizione...">
+            </div>
+            
+            {% if error %}
+            <div class="alert alert-danger mx-3" role="alert">
+                {{ error }}
+            </div>
+            {% endif %}
+            
+            <div class="accordion accordion-flush" id="accordionDistinte">
+                {% for distinta in distinte %}
+                <div class="accordion-item" data-search-text="{{ distinta.codice_padre }} {{ distinta.versione }} {{ distinta.descrizione }} {% for c in distinta.componenti.all %}{{ c.codice_componente }} {{ c.variante }}{% endfor %}">
+                    <h2 class="accordion-header" id="heading{{ distinta.id }}">
+                        <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ distinta.id }}" aria-expanded="false" aria-controls="collapse{{ distinta.id }}">
+                            <div class="d-flex w-100 justify-content-between align-items-center pe-3">
+                                <div>
+                                    <strong class="text-primary">{{ distinta.codice_padre }}</strong>
+                                    {% if distinta.versione %}
+                                    <span class="badge bg-info text-dark ms-2">v.{{ distinta.versione }}</span>
+                                    {% endif %}
+                                    <span class="badge bg-secondary ms-2">{{ distinta.componenti.count }} componenti</span>
+                                </div>
+                                <div class="text-end">
+                                    <small class="text-muted d-block">Creata: {{ distinta.data_creazione|date:"d/m/Y H:i" }}</small>
+                                    {% if distinta.data_modifica != distinta.data_creazione %}
+                                    <small class="text-muted d-block">Modificata: {{ distinta.data_modifica|date:"d/m/Y H:i" }}</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </button>
+                    </h2>
+                    <div id="collapse{{ distinta.id }}" class="accordion-collapse collapse" aria-labelledby="heading{{ distinta.id }}" data-bs-parent="#accordionDistinte">
+                        <div class="accordion-body p-3">
+                            <div class="row mb-3">
+                                <div class="col-md-8">
+                                    {% if distinta.descrizione %}
+                                    <div class="mb-2">
+                                        <strong>Descrizione:</strong><br>
+                                        <span class="text-muted">{{ distinta.descrizione }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if distinta.note %}
+                                    <div class="mb-2">
+                                        <strong>Note:</strong><br>
+                                        <span class="text-muted">{{ distinta.note }}</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    {% if request.user|has_group:"Geko Admin" %}
+                                    <button class="btn btn-warning btn-sm me-1" onclick="editDistinta('{{ distinta.id }}', '{{ distinta.codice_padre }}', '{{ distinta.versione|default:'' }}', '{{ distinta.descrizione|default:''|escapejs }}', '{{ distinta.note|default:''|escapejs }}')">
+                                        <i class="bi bi-pencil me-1"></i>Modifica
+                                    </button>
+                                    <button class="btn btn-danger btn-sm" 
+                                        hx-get="/PRODUZIONE/vwDistinteBase?delete=1&id={{ distinta.id }}"
+                                        hx-confirm="Vuoi eliminare questa distinta base?"
+                                        hx-swap="none">
+                                        <i class="bi bi-trash me-1"></i>Elimina
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <hr class="my-3">
+
+                            <!-- Form aggiungi componente -->
+                            {% if request.user|has_group:"Geko Admin" %}
+                            <div class="card bg-light mb-3">
+                                <div class="card-body p-2">
+                                    <h6 class="card-title mb-2">Aggiungi Componente</h6>
+                                    <form id="formComp{{ distinta.id }}" class="row g-2">
+                                        <div class="col-md-3">
+                                            <input type="text" class="form-control form-control-sm" placeholder="Codice componente" id="codice_comp{{ distinta.id }}" required>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input type="text" class="form-control form-control-sm" placeholder="Variante" id="variante_comp{{ distinta.id }}">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input type="number" step="0.01" class="form-control form-control-sm" placeholder="Quantità" id="qta_comp{{ distinta.id }}" value="1" required>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <select class="form-select form-select-sm" id="um_comp{{ distinta.id }}">
+                                                <option value="EA">Pezzi</option>
+                                                <option value="M">Metri</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <input type="text" class="form-control form-control-sm" placeholder="Note" id="note_comp{{ distinta.id }}">
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="button" class="btn btn-primary btn-sm w-100" onclick="aggiungiComponente({{ distinta.id }})">
+                                                <i class="bi bi-plus-lg"></i> Aggiungi
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <!-- Tabella componenti -->
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0">
+                                    <thead class="table-light">
+                                        <tr class="small">
+                                            <th width="5%">#</th>
+                                            <th width="25%">Codice Componente</th>
+                                            <th width="15%">Variante</th>
+                                            <th width="15%">Quantità</th>
+                                            <th width="10%">UM</th>
+                                            <th width="20%">Note</th>
+                                            {% if request.user|has_group:"Geko Admin" %}
+                                            <th width="10%" class="text-center">Azioni</th>
+                                            {% endif %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% if distinta.componenti.all %}
+                                            {% for componente in distinta.componenti.all %}
+                                            <tr class="small">
+                                                <td>{{ forloop.counter }}</td>
+                                                <td><strong>{{ componente.codice_componente }}</strong></td>
+                                                <td>{{ componente.variante|default:"-" }}</td>
+                                                <td>{{ componente.quantita }}</td>
+                                                <td>{{ componente.get_um_display }}</td>
+                                                <td class="small text-muted">{{ componente.note|default:"-" }}</td>
+                                                {% if request.user|has_group:"Geko Admin" %}
+                                                <td class="text-center">
+                                                    <button class="btn btn-danger btn-sm" 
+                                                        hx-get="/PRODUZIONE/vwDistinteBase?delete_component=1&component_id={{ componente.id }}"
+                                                        hx-confirm="Vuoi eliminare questo componente?"
+                                                        hx-swap="none">
+                                                        <i class="bi bi-trash"></i> Elimina
+                                                    </button>
+                                                </td>
+                                                {% endif %}
+                                            </tr>
+                                            {% endfor %}
+                                        {% else %}
+                                            <tr>
+                                                <td colspan="{% if request.user|has_group:'Geko Admin' %}7{% else %}6{% endif %}" class="text-center text-muted py-3">
+                                                    <i class="bi bi-inbox me-2"></i>Nessun componente ancora aggiunto
+                                                </td>
+                                            </tr>
+                                        {% endif %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-5 text-center text-muted">
+                    <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                    <p class="mt-3">Nessuna distinta base presente</p>
+                    <p class="small">Crea una nuova distinta base utilizzando il form a sinistra</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {     
+        htmx.process(htmx.find("#accordionDistinte"));
+
+        // Funzionalità di ricerca
+        $("#searchInput").on("keyup", function() {
+            var value = $(this).val().toLowerCase();
+            $(".accordion-item").each(function() {
+                var searchText = $(this).attr('data-search-text').toLowerCase();
+                if (searchText.indexOf(value) > -1) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+        });
+    });
+
+    function aggiungiComponente(distintaId) {
+        var codice = $('#codice_comp' + distintaId).val();
+        var variante = $('#variante_comp' + distintaId).val();
+        var quantita = $('#qta_comp' + distintaId).val();
+        var um = $('#um_comp' + distintaId).val();
+        var note = $('#note_comp' + distintaId).val();
+        
+        if (!codice || !quantita) {
+            alert('Codice e Quantità sono obbligatori!');
+            return;
+        }
+        
+        $.ajax({
+            url: '/PRODUZIONE/vwDistinteBase',
+            type: 'GET',
+            data: {
+                add_component: '1',
+                distinta_id: distintaId,
+                codice_componente: codice,
+                variante: variante,
+                quantita: quantita,
+                um: um,
+                note_comp: note
+            },
+            success: function(response) {
+                // Reset form
+                $('#formComp' + distintaId)[0].reset();
+                $('#qta_comp' + distintaId).val('1');
+                // Refresh pagina
+                location.reload();
+            },
+            error: function(xhr, status, error) {
+                alert('Errore nel salvataggio: ' + error);
+            }
+        });
+    }
+</script>

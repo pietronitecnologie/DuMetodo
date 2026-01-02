@@ -2,7 +2,7 @@ from django.urls import path, include
 
 from Prod.ddt import vwDDT
 from Prod.files import vwCreaPhoto, vwListaPhoto
-from Prod.inventario import vwInventario, vwAddInventario, vwRichiestaMateriale, vwCaricaDDT, vwVerificaDDT, vwRicercaMateriali, vwDebugOCR
+from Prod.inventario import vwInventario, vwAddInventario, vwRichiestaMateriale, vwCaricaDDT, vwVerificaDDT, vwRicercaMateriali, vwDebugOCR, vwDistinteBase
 from Prod.views import *
 from Prod.traccia import *
 from Prod.orders import *
@@ -46,6 +46,7 @@ urlpatterns = [
     path('vwAddInventario/', vwAddInventario, name='AddInventario'),
     path('vwDeleteNote/', vwDeleteNote, name="Cancella Nota"),
     path('vwRichiestaMateriale/', vwRichiestaMateriale, name='Richiesta Materiale'),
+    path('vwDistinteBase/', vwDistinteBase, name='Distinte Base'),
     path('tabulatiSettimanali/', vwTabulatiSettimanali, name="tabulatiSettimanali"),
     path('tabulatiScorte/', vwTabulatiScorte, name="tabulatiScorte"),
     path('tabulatiAnagrafica/', vwCommessePerTabulati, name="tabulatiAnagrafica"),

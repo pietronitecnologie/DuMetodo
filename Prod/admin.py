@@ -142,3 +142,50 @@ class MaterialeIngressoAdmin(ImportExportModelAdmin):
     search_fields = ["codice", "variante", "descrizione", "ddt__numero_ddt", "ddt__fornitore"]
     list_editable = ("verificato", "note")
     date_hierarchy = "data_ingresso"
+
+
+class ComponenteDistintaInline(admin.TabularInline):
+    model = ComponenteDistinta
+    extra = 1
+    fields = ('codice_componente', 'variante', 'quantita', 'um', 'posizione', 'note')
+    ordering = ['posizione', 'codice_componente']
+
+
+@admin.register(DistintaBase)
+class DistintaBaseAdmin(ImportExportModelAdmin):
+    list_display = ["codice_padre", "versione", "descrizione", "data_creazione", "data_modifica", "utente_creazione", "attiva"]
+    list_filter = ["attiva", "data_creazione", "data_modifica", "utente_creazione"]
+    search_fields = ["codice_padre", "versione", "descrizione", "componenti__codice_componente"]
+    list_editable = ("attiva",)
+    readonly_fields = ("data_creazione", "data_modifica")
+    date_hierarchy = "data_creazione"
+    inlines = [ComponenteDistintaInline]
+    
+    fieldsets = (
+        ('Informazioni Prodotto', {
+            'fields': ('codice_padre', 'versione', 'descrizione', 'attiva')
+        }),
+        ('Tracciamento', {
+            'fields': ('utente_creazione', 'utente_modifica', 'data_creazione', 'data_modifica'),
+            'classes': ('collapse',)
+        }),
+        ('Note', {
+            'fields': ('note',),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    def save_model(self, request, obj, form, change):
+        if not change:  # Solo per nuovi oggetti
+            obj.utente_creazione = request.user
+        obj.utente_modifica = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(ComponenteDistinta)
+class ComponenteDistintaAdmin(ImportExportModelAdmin):
+    list_display = ["distinta", "codice_componente", "variante", "quantita", "um", "posizione", "note"]
+    list_filter = ["um", "distinta__codice_padre"]
+    search_fields = ["codice_componente", "variante", "distinta__codice_padre"]
+    list_editable = ("quantita", "um", "posizione")
+    ordering = ["distinta", "posizione", "codice_componente"]

@@ -1728,3 +1728,233 @@ def vwDebugOCR(request, ddt_id):
     except DDTIngresso.DoesNotExist:
         messages.error(request, 'DDT non trovato')
         return redirect('carica_ddt')
+
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwDistinteBase(request):
+    """
+    View per gestire le distinte base dei prodotti finiti
+    Permette di visualizzare, inserire, modificare e cancellare distinte base e i loro componenti
+    """
+    
+    # Gestione POST - Creazione/Modifica distinta base
+    if request.POST:
+        distinta_id = request.POST.get('distinta_id', None)
+        codice_padre = request.POST.get('codice_padre', '').strip()
+        descrizione = request.POST.get('descrizione', '').strip()
+        versione = request.POST.get('versione', '').strip()
+        note = request.POST.get('note', '').strip()
+        
+        if not codice_padre:
+            context = {
+                'site': 'METODO',
+                'app': 'Production',
+                'pageTitle': 'Distinte Base',
+                'error': 'Il codice prodotto finito è obbligatorio',
+            }
+            return render(request, template_name='Inventario/uixListaDistinteBase.html', context=context)
+        
+        # Modifica distinta esistente
+        if distinta_id:
+            try:
+                distinta = DistintaBase.objects.get(id=distinta_id)
+                distinta.codice_padre = codice_padre
+                distinta.descrizione = descrizione
+                distinta.versione = versione if versione else None
+                distinta.note = note
+                distinta.utente_modifica = request.user
+                distinta.save()
+            except DistintaBase.DoesNotExist:
+                pass
+        # Crea nuova distinta
+        else:
+            distinta = DistintaBase(
+                codice_padre=codice_padre,
+                descrizione=descrizione,
+                versione=versione if versione else None,
+                note=note,
+                utente_creazione=request.user,
+                utente_modifica=request.user
+            )
+            distinta.save()
+        
+        # Ricarica la lista
+        distinte = DistintaBase.objects.filter(attiva=True).order_by('-data_creazione')
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle': 'Distinte Base',
+            'distinte': distinte,
+        }
+        return render(request, template_name='Inventario/uixListaDistinteBase.html', context=context)
+    
+    # Gestione GET - Visualizzazione lista e azioni
+    
+    # Azione: aggiungi componente
+    add_component = request.GET.get('add_component', False)
+    if add_component:
+        distinta_id = request.GET.get('distinta_id')
+        codice_componente = request.GET.get('codice_componente', '').strip()
+        variante = request.GET.get('variante', '').strip()
+        quantita = request.GET.get('quantita', '0')
+        um = request.GET.get('um', 'EA')
+        note_comp = request.GET.get('note_comp', '').strip()
+        
+        if distinta_id and codice_componente:
+            try:
+                distinta = DistintaBase.objects.get(id=distinta_id)
+                # Trova la posizione massima
+                max_pos = ComponenteDistinta.objects.filter(distinta=distinta).aggregate(Max('posizione'))['posizione__max']
+                next_pos = (max_pos or 0) + 1
+                
+                componente = ComponenteDistinta(
+                    distinta=distinta,
+                    codice_componente=codice_componente,
+                    variante=variante if variante else None,
+                    quantita=float(quantita),
+                    um=um,
+                    posizione=next_pos,
+                    note=note_comp
+                )
+                componente.save()
+                distinta.utente_modifica = request.user
+                distinta.save()  # Aggiorna data modifica
+            except (DistintaBase.DoesNotExist, ValueError):
+                pass
+        
+        response = HttpResponse(headers={"HX-Refresh": "true"})
+        response.write("Componente aggiunto")
+        return response
+    
+    # Azione: cancella componente
+    delete_component = request.GET.get('delete_component', False)
+    if delete_component:
+        component_id = request.GET.get('component_id')
+        if component_id:
+            try:
+                componente = ComponenteDistinta.objects.get(id=component_id)
+                distinta = componente.distinta
+                componente.delete()
+                distinta.utente_modifica = request.user
+                distinta.save()  # Aggiorna data modifica
+            except ComponenteDistinta.DoesNotExist:
+                pass
+        
+        response = HttpResponse(headers={"HX-Refresh": "true"})
+        response.write("Componente eliminato")
+        return response
+    
+    # Azione: modifica componente
+    edit_component = request.GET.get('edit_component', False)
+    if edit_component:
+        component_id = request.GET.get('component_id')
+        codice_componente = request.GET.get('codice_componente', '').strip()
+        variante = request.GET.get('variante', '').strip()
+        quantita = request.GET.get('quantita', '0')
+        um = request.GET.get('um', 'EA')
+        note_comp = request.GET.get('note_comp', '').strip()
+        
+        if component_id and codice_componente:
+            try:
+                componente = ComponenteDistinta.objects.get(id=component_id)
+                componente.codice_componente = codice_componente
+                componente.variante = variante if variante else None
+                componente.quantita = float(quantita)
+                componente.um = um
+                componente.note = note_comp
+                componente.save()
+                componente.distinta.utente_modifica = request.user
+                componente.distinta.save()  # Aggiorna data modifica
+            except (ComponenteDistinta.DoesNotExist, ValueError):
+                pass
+        
+        response = HttpResponse(headers={"HX-Refresh": "true"})
+        response.write("Componente modificato")
+        return response
+    
+    # Azione: cancella distinta
+    delete = request.GET.get('delete', False)
+    if delete:
+        distinta_id = request.GET.get('id')
+        if distinta_id:
+            try:
+                distinta = DistintaBase.objects.get(id=distinta_id)
+                distinta.attiva = False  # Soft delete
+                distinta.save()
+            except DistintaBase.DoesNotExist:
+                pass
+        
+        response = HttpResponse(headers={"HX-Refresh": "true"})
+        response.write("Distinta eliminata")
+        return response
+    
+    # Azione: mostra lista (per htmx)
+    uix_list = request.GET.get('uixList', False)
+    if uix_list:
+        distinte = DistintaBase.objects.filter(attiva=True).prefetch_related('componenti').order_by('-data_creazione')
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle': 'Distinte Base',
+            'distinte': distinte,
+        }
+        return render(request, template_name='Inventario/uixListaDistinteBase.html', context=context)
+    
+    # Export Excel
+    if request.GET.get("export"):
+        # Crea workbook Excel
+        output = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        output['Content-Disposition'] = f'attachment; filename=distinte_base_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+        
+        workbook = xlsxwriter.Workbook(output)
+        worksheet = workbook.add_worksheet('Distinte Base')
+        
+        # Formati
+        header_format = workbook.add_format({'bold': True, 'bg_color': '#D3D3D3', 'border': 1})
+        cell_format = workbook.add_format({'border': 1})
+        
+        # Intestazioni
+        headers = ['Codice Padre', 'Versione', 'Descrizione', 'Codice Componente', 'Variante', 'Quantità', 'UM', 'Note Componente']
+        for col, header in enumerate(headers):
+            worksheet.write(0, col, header, header_format)
+        
+        # Dati
+        row = 1
+        distinte = DistintaBase.objects.filter(attiva=True).prefetch_related('componenti').order_by('codice_padre')
+        for distinta in distinte:
+            componenti = distinta.componenti.all()
+            if componenti:
+                for componente in componenti:
+                    worksheet.write(row, 0, distinta.codice_padre, cell_format)
+                    worksheet.write(row, 1, distinta.versione or '', cell_format)
+                    worksheet.write(row, 2, distinta.descrizione or '', cell_format)
+                    worksheet.write(row, 3, componente.codice_componente, cell_format)
+                    worksheet.write(row, 4, componente.variante or '', cell_format)
+                    worksheet.write(row, 5, componente.quantita, cell_format)
+                    worksheet.write(row, 6, componente.um, cell_format)
+                    worksheet.write(row, 7, componente.note or '', cell_format)
+                    row += 1
+            else:
+                # Distinta senza componenti
+                worksheet.write(row, 0, distinta.codice_padre, cell_format)
+                worksheet.write(row, 1, distinta.versione or '', cell_format)
+                worksheet.write(row, 2, distinta.descrizione or '', cell_format)
+                worksheet.write(row, 3, '', cell_format)
+                worksheet.write(row, 4, '', cell_format)
+                worksheet.write(row, 5, '', cell_format)
+                worksheet.write(row, 6, '', cell_format)
+                worksheet.write(row, 7, '', cell_format)
+                row += 1
+        
+        workbook.close()
+        return output
+    
+    # Vista principale
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Gestione Distinte Base',
+    }
+    
+    return render(request, template_name='Inventario/tplDistinteBase.html', context=context)
