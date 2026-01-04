@@ -43,6 +43,7 @@
                         <tr class="small">
                             <th>Codice</th>
                             <th>Variante</th>
+                            <th>Anagrafica</th>
                             <th>Data Richiesta</th>
                             <th>Richieste</th>
                             <th>Comunicazioni</th>
@@ -54,6 +55,17 @@
                         <tr class="small">
                             <td><strong>{{d.codice}}</strong></td>
                             <td>{{d.variante|default:"-"}}</td>
+                            <td>
+                                {% if d.esiste_in_anagrafica %}
+                                    <span class="badge bg-success" title="Codice presente nell'anagrafica componenti">
+                                        <i class="bi bi-check-circle"></i> Presente
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark" title="Codice NON presente nell'anagrafica componenti">
+                                        <i class="bi bi-exclamation-triangle"></i> Non in anagrafica
+                                    </span>
+                                {% endif %}
+                            </td>
                             <td>{{d.data_richiesta|date:"d/m/Y"}}</td>
                             <td>
                                 <span class="badge bg-secondary">{{d.numero_richieste}}</span>
