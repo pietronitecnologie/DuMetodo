@@ -2,7 +2,7 @@ from django.urls import path, include
 
 from Prod.ddt import vwDDT
 from Prod.files import vwCreaPhoto, vwListaPhoto
-from Prod.inventario import vwInventario, vwAddInventario, vwRichiestaMateriale, vwCaricaDDT, vwVerificaDDT, vwRicercaMateriali, vwDebugOCR, vwDistinteBase, vwAnagraficaComponenti, vwAnagraficaFiniti
+from Prod.inventario import vwInventario, vwAddInventario, vwRichiestaMateriale, vwDistinteBase, vwAnagraficaComponenti, vwAnagraficaFiniti, vwInserimentoManualeDDT, vwMaterialiDDT
 from Prod.views import *
 from Prod.traccia import *
 from Prod.orders import *
@@ -52,9 +52,7 @@ urlpatterns = [
     path('tabulatiSettimanali/', vwTabulatiSettimanali, name="tabulatiSettimanali"),
     path('tabulatiScorte/', vwTabulatiScorte, name="tabulatiScorte"),
     path('tabulatiAnagrafica/', vwCommessePerTabulati, name="tabulatiAnagrafica"),
-    path('caricaDDT/', vwCaricaDDT, name='carica_ddt'),
-    path('verificaDDT/<int:ddt_id>/', vwVerificaDDT, name='verifica_ddt'),
-    path('ricercaMateriali/', vwRicercaMateriali, name='ricerca_materiali'),
-    path('debugOCR/<int:ddt_id>/', vwDebugOCR, name='debug_ocr'),
+    path('inserimentoManualeDDT/', vwInserimentoManualeDDT, name='inserimento_manuale_ddt'),
+    path('inserimentoManualeDDT/materiali/', vwMaterialiDDT, name='materiali_ddt'),
 
 ]

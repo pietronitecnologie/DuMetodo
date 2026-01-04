@@ -1,0 +1,335 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <!-- Form di inserimento -->
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white py-2">
+                    <h5 class="mb-0"><i class="bi bi-file-earmark-plus"></i> Inserimento Manuale DDT - Materiali in Ingresso</h5>
+                </div>
+                <div class="card-body py-3">
+                    <form method="post" action="{% url 'inserimento_manuale_ddt' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="ddt_id" id="hidden_ddt_id" value="{{ ddt_id }}">
+                        
+                        <!-- Sezione DDT -->
+                        <div class="row mb-2">
+                            <div class="col-12">
+                                <strong class="text-primary"><i class="bi bi-file-text"></i> Testata DDT</strong>
+                                <hr class="mt-1 mb-2">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-2">
+                            <div class="col-md-3">
+                                <label for="ddt_esistente" class="form-label">Seleziona DDT Esistente</label>
+                                <select class="form-select" 
+                                        id="ddt_esistente" 
+                                        name="ddt_select"
+                                        onchange="caricaDDTEsistente()"
+                                        hx-get="{% url 'materiali_ddt' %}"
+                                        hx-trigger="change"
+                                        hx-target="#materialiDDT"
+                                        hx-swap="innerHTML">
+                                    <option value="">-- Nuovo DDT --</option>
+                                    {% for ddt in ddt_disponibili %}
+                                    <option value="{{ ddt.id }}" 
+                                            data-numero="{{ ddt.numero_ddt|default:'' }}"
+                                            data-data="{{ ddt.data_ddt|date:'Y-m-d'|default:'' }}"
+                                            data-fornitore="{{ ddt.fornitore|default:'' }}"
+                                            {% if ddt.id|stringformat:'s' == ddt_id %}selected{% endif %}>
+                                        DDT {{ ddt.numero_ddt|default:ddt.id }} - {{ ddt.fornitore|default:'N/A' }} {% if ddt.data_ddt %}({{ ddt.data_ddt|date:'d/m/Y' }}){% endif %} - {{ ddt.materiali.count }} materiali
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <small class="text-muted">Seleziona per aggiungere materiali a DDT esistente</small>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="numero_ddt" class="form-label">Numero DDT</label>
+                                <input type="text" class="form-control" id="numero_ddt" name="numero_ddt" value="{{ numero_ddt }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="data_ddt" class="form-label">Data DDT</label>
+                                <input type="date" class="form-control" id="data_ddt" name="data_ddt" value="{{ data_ddt }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="fornitore" class="form-label">Fornitore</label>
+                                <input type="text" class="form-control" id="fornitore" name="fornitore" value="{{ fornitore }}">
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Sezione Materiale -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="border-bottom pb-2 text-primary"><i class="bi bi-box"></i> Dati Materiale <span class="text-danger">*</span></h6>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="codice" class="form-label">Codice <span class="text-danger">*</span></label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="codice" 
+                                       name="codice" 
+                                       list="codiciComponentiDB"
+                                       oninput="aggiornaVariantiDDT(); caricaDatiComponente()"
+                                       required>
+                                <datalist id="codiciComponentiDB">
+                                    {% for comp in codici_componente %}
+                                    <option value="{{ comp.codice }}" 
+                                            data-variante="{{ comp.variante|default:'' }}"
+                                            data-descrizione="{{ comp.descrizione|default:'' }}"
+                                            data-um="{{ comp.um }}"
+                                            data-prezzo="{{ comp.prezzo_medio|default:'' }}">
+                                        {{ comp.codice }}{% if comp.variante %}.{{ comp.variante }}{% endif %} - {{ comp.descrizione|truncatewords:5 }}
+                                    </option>
+                                    {% endfor %}
+                                </datalist>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="variante" class="form-label">Variante</label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="variante" 
+                                       name="variante"
+                                       list="variantiDDT">
+                                <datalist id="variantiDDT"></datalist>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="descrizione" class="form-label">Descrizione</label>
+                                <input type="text" class="form-control" id="descrizione" name="descrizione">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-2">
+                                <label for="quantita" class="form-label">Quantità <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" class="form-control" id="quantita" name="quantita" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="unita_misura" class="form-label">UM</label>
+                                <select class="form-select" id="unita_misura" name="unita_misura">
+                                    {% for um in list_um %}
+                                    <option value="{{ um.value }}">{{ um.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="prezzo_unitario" class="form-label">Prezzo Unit.</label>
+                                <input type="number" step="0.01" class="form-control" id="prezzo_unitario" name="prezzo_unitario">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="data_ingresso" class="form-label">Data Ingresso</label>
+                                <input type="date" class="form-control" id="data_ingresso" name="data_ingresso" value="{% now 'Y-m-d' %}">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="note" class="form-label">Note</label>
+                                <input type="text" class="form-control" id="note" name="note">
+                            </div>
+                        </div>
+
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <div class="d-flex gap-2 align-items-center">
+                                    <button type="submit" class="btn btn-success btn-sm" name="continua_inserimento" value="true">
+                                        <i class="bi bi-plus-circle"></i> Salva e Continua
+                                    </button>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-check-circle"></i> Salva e Termina
+                                    </button>
+                                    <a href="{% url 'inserimento_manuale_ddt' %}" class="btn btn-outline-secondary btn-sm">
+                                        <i class="bi bi-x-circle"></i> Annulla
+                                    </a>
+                                    <small class="text-muted ms-3">
+                                        <i class="bi bi-info-circle"></i> Usa "Salva e Continua" per inserire più materiali nello stesso DDT
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sezione Materiali già inseriti -->
+                        <div id="materialiDDT" class="mt-3">
+                            {% if ddt_id and ddt_materiali %}
+                            <div class="row mb-2">
+                                <div class="col-12">
+                                    <strong class="text-info"><i class="bi bi-list-check"></i> Materiali già inseriti ({{ ddt_materiali.count }})</strong>
+                                    <hr class="mt-1 mb-2">
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Codice</th>
+                                            <th>Variante</th>
+                                            <th>Descrizione</th>
+                                            <th>Quantità</th>
+                                            <th>UM</th>
+                                            <th>Prezzo</th>
+                                            <th>Data Ingresso</th>
+                                            <th>Verificato</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for mat in ddt_materiali %}
+                                        <tr>
+                                            <td><strong>{{ mat.codice }}</strong></td>
+                                            <td>{{ mat.variante|default:'-' }}</td>
+                                            <td>{{ mat.descrizione|truncatewords:8|default:'-' }}</td>
+                                            <td>{{ mat.quantita }}</td>
+                                            <td>{{ mat.unita_misura|default:'-' }}</td>
+                                            <td>{% if mat.prezzo_unitario %}€ {{ mat.prezzo_unitario }}{% else %}-{% endif %}</td>
+                                            <td>{{ mat.data_ingresso|date:'d/m/Y' }}</td>
+                                            <td>
+                                                {% if mat.verificato %}
+                                                <span class="badge bg-success"><i class="bi bi-check-circle"></i></span>
+                                                {% else %}
+                                                <span class="badge bg-warning"><i class="bi bi-exclamation-circle"></i></span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function caricaDDTEsistente() {
+    const select = document.getElementById('ddt_esistente');
+    const selectedOption = select.options[select.selectedIndex];
+    
+    if (selectedOption.value) {
+        // Carica i dati del DDT selezionato
+        document.getElementById('hidden_ddt_id').value = selectedOption.value;
+        document.getElementById('numero_ddt').value = selectedOption.getAttribute('data-numero');
+        document.getElementById('data_ddt').value = selectedOption.getAttribute('data-data');
+        document.getElementById('fornitore').value = selectedOption.getAttribute('data-fornitore');
+        
+        // Disabilita i campi testata (non modificabili per DDT esistente)
+        document.getElementById('numero_ddt').readOnly = true;
+        document.getElementById('data_ddt').readOnly = true;
+        document.getElementById('fornitore').readOnly = true;
+        
+        // Focus sul campo codice
+        document.getElementById('codice').focus();
+    } else {
+        // Nuovo DDT - abilita i campi
+        document.getElementById('hidden_ddt_id').value = '';
+        document.getElementById('numero_ddt').value = '';
+        document.getElementById('data_ddt').value = '';
+        document.getElementById('fornitore').value = '';
+        
+        document.getElementById('numero_ddt').readOnly = false;
+        document.getElementById('data_ddt').readOnly = false;
+        document.getElementById('fornitore').readOnly = false;
+    }
+}
+
+function aggiornaVariantiDDT() {
+    const codiceInput = document.getElementById('codice');
+    const varianteInput = document.getElementById('variante');
+    const datalistVarianti = document.getElementById('variantiDDT');
+    const codiceSelezionato = codiceInput.value.trim();
+    
+    // Pulisci il datalist delle varianti
+    datalistVarianti.innerHTML = '';
+    
+    // Trova tutte le varianti per il codice selezionato
+    const componenti = [
+        {% for comp in codici_componente %}
+        {
+            codice: "{{ comp.codice }}", 
+            variante: "{{ comp.variante|default:'' }}",
+            descrizione: "{{ comp.descrizione|default:'' }}",
+            um: "{{ comp.um }}",
+            prezzo: "{{ comp.prezzo_medio|default:'' }}"
+        },
+        {% endfor %}
+    ];
+    
+    const variantiTrovate = componenti.filter(c => c.codice === codiceSelezionato && c.variante);
+    
+    // Popola il datalist con le varianti trovate
+    variantiTrovate.forEach(comp => {
+        const option = document.createElement('option');
+        option.value = comp.variante;
+        datalistVarianti.appendChild(option);
+    });
+    
+    // Se c'è una sola variante, auto-compilala
+    if (variantiTrovate.length === 1) {
+        varianteInput.value = variantiTrovate[0].variante;
+    } else if (variantiTrovate.length === 0) {
+        varianteInput.value = '';
+    }
+}
+
+function caricaDatiComponente() {
+    const codiceInput = document.getElementById('codice');
+    const varianteInput = document.getElementById('variante');
+    const descrizioneInput = document.getElementById('descrizione');
+    const umSelect = document.getElementById('unita_misura');
+    const prezzoInput = document.getElementById('prezzo_unitario');
+    
+    const codiceSelezionato = codiceInput.value.trim();
+    const varianteSelezionata = varianteInput.value.trim();
+    
+    // Trova il componente corrispondente
+    const datalist = document.getElementById('codiciComponentiDB');
+    const options = Array.from(datalist.options);
+    
+    const componenteTrovato = options.find(opt => {
+        return opt.value === codiceSelezionato && 
+               opt.getAttribute('data-variante') === varianteSelezionata;
+    });
+    
+    if (componenteTrovato) {
+        // Auto-compila i campi
+        if (componenteTrovato.getAttribute('data-descrizione')) {
+            descrizioneInput.value = componenteTrovato.getAttribute('data-descrizione');
+        }
+        if (componenteTrovato.getAttribute('data-um')) {
+            umSelect.value = componenteTrovato.getAttribute('data-um');
+        }
+        if (componenteTrovato.getAttribute('data-prezzo')) {
+            prezzoInput.value = componenteTrovato.getAttribute('data-prezzo');
+        }
+    }
+}
+
+// Focus automatico sul campo codice al caricamento
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('codice').focus();
+});
+</script>
+
+{% endblock %}
+
+{% block footer %}{% endblock %}
