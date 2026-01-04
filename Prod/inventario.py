@@ -84,12 +84,14 @@ def vwInventario(request):
         data = datetime.datetime.now()
 
         dati = Inventario.objects.all().order_by('-data')
+        codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
 
         context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Inventario',
         'dati': dati,
+        'codici_componente': codici_componente,
         }
 
         return render(request, template_name='Inventario/uixListaInventario.html', context=context)
@@ -162,12 +164,14 @@ def vwInventario(request):
         return response
 
     dati = Inventario.objects.all().order_by('-data')
+    codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
 
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle':'Inventario',
         'dati': dati,
+        'codici_componente': codici_componente,
     }
 
     if request.GET.get('uixList', False):
@@ -184,19 +188,38 @@ def vwAddInventario(request):
     qta = request.POST.get('qta', False)
     data = datetime.datetime.now()
 
-    item = Inventario(articolo=articolo, variante = variante, qta = qta, data= data)
+    # Cerca o crea il CodiceComponente
+    codice_comp, created = CodiceComponente.objects.get_or_create(
+        codice=articolo,
+        variante=variante if variante else None,
+        defaults={
+            'descrizione': f'Aggiunto da inventario il {data.strftime("%d/%m/%Y")}',
+            'attivo': True,
+        }
+    )
+    
+    # Crea l'item inventario collegato al CodiceComponente
+    item = Inventario(
+        componente=codice_comp,
+        articolo=articolo,  # Manteniamo anche il legacy per retrocompatibilità
+        variante=variante if variante else None,
+        qta=qta,
+        data=data
+    )
     item.save()
 
     dati = Inventario.objects.all().order_by('-data')
+    codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
 
     context = {
     'site': 'METODO',
     'app': 'Production',
     'pageTitle':'Inventario',
     'dati': dati,
+    'codici_componente': codici_componente,
     }
 
-    return render(request, template_name='Inventario/uixLista.html', context=context)
+    return render(request, template_name='Inventario/uixListaInventario.html', context=context)
 
 @user_passes_test(lambda u: isGeko(u))
 @login_required
@@ -1781,11 +1804,13 @@ def vwDistinteBase(request):
         
         # Ricarica la lista
         distinte = DistintaBase.objects.filter(attiva=True).order_by('-data_creazione')
+        codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
         context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle': 'Distinte Base',
             'distinte': distinte,
+            'codici_componente': codici_componente,
         }
         return render(request, template_name='Inventario/uixListaDistinteBase.html', context=context)
     
@@ -1804,13 +1829,27 @@ def vwDistinteBase(request):
         if distinta_id and codice_componente:
             try:
                 distinta = DistintaBase.objects.get(id=distinta_id)
+                
+                # Cerca o crea il CodiceComponente
+                codice_comp, created = CodiceComponente.objects.get_or_create(
+                    codice=codice_componente,
+                    variante=variante if variante else None,
+                    defaults={
+                        'descrizione': f'Aggiunto da distinta base {distinta.codice_padre} il {datetime.datetime.now().strftime("%d/%m/%Y")}',
+                        'um': um,
+                        'attivo': True,
+                    }
+                )
+                
                 # Trova la posizione massima
                 max_pos = ComponenteDistinta.objects.filter(distinta=distinta).aggregate(Max('posizione'))['posizione__max']
                 next_pos = (max_pos or 0) + 1
                 
+                # Crea componente collegato a CodiceComponente
                 componente = ComponenteDistinta(
                     distinta=distinta,
-                    codice_componente=codice_componente,
+                    componente=codice_comp,
+                    codice_componente=codice_componente,  # Manteniamo anche il legacy
                     variante=variante if variante else None,
                     quantita=float(quantita),
                     um=um,
@@ -1858,7 +1897,21 @@ def vwDistinteBase(request):
         if component_id and codice_componente:
             try:
                 componente = ComponenteDistinta.objects.get(id=component_id)
-                componente.codice_componente = codice_componente
+                
+                # Cerca o crea il CodiceComponente
+                codice_comp, created = CodiceComponente.objects.get_or_create(
+                    codice=codice_componente,
+                    variante=variante if variante else None,
+                    defaults={
+                        'descrizione': f'Aggiornato da distinta base il {datetime.datetime.now().strftime("%d/%m/%Y")}',
+                        'um': um,
+                        'attivo': True,
+                    }
+                )
+                
+                # Aggiorna il componente
+                componente.componente = codice_comp
+                componente.codice_componente = codice_componente  # Manteniamo anche il legacy
                 componente.variante = variante if variante else None
                 componente.quantita = float(quantita)
                 componente.um = um
@@ -1893,11 +1946,13 @@ def vwDistinteBase(request):
     uix_list = request.GET.get('uixList', False)
     if uix_list:
         distinte = DistintaBase.objects.filter(attiva=True).prefetch_related('componenti').order_by('-data_creazione')
+        codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
         context = {
             'site': 'METODO',
             'app': 'Production',
             'pageTitle': 'Distinte Base',
             'distinte': distinte,
+            'codici_componente': codici_componente,
         }
         return render(request, template_name='Inventario/uixListaDistinteBase.html', context=context)
     
@@ -1951,10 +2006,12 @@ def vwDistinteBase(request):
         return output
     
     # Vista principale
+    codici_componente = CodiceComponente.objects.filter(attivo=True).order_by('codice', 'variante')
     context = {
         'site': 'METODO',
         'app': 'Production',
         'pageTitle': 'Gestione Distinte Base',
+        'codici_componente': codici_componente,
     }
     
     return render(request, template_name='Inventario/tplDistinteBase.html', context=context)

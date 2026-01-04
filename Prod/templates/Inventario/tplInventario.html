@@ -27,12 +27,16 @@
                             {% csrf_token %}
                             <div class="mb-2">
                                 <label class="form-label small mb-1">Articolo</label>
-                                <input type="text" class="form-control form-control-sm" name="articolo" required>
+                                <input type="text" class="form-control form-control-sm" name="articolo" 
+                                       list="codiciComponenti" required 
+                                       placeholder="Codice componente">
+                                <small class="text-muted">Digita per vedere suggerimenti</small>
                             </div>
                             
                             <div class="mb-2">
                                 <label class="form-label small mb-1">Variante</label>
-                                <input type="text" class="form-control form-control-sm" name="variante">
+                                <input type="text" class="form-control form-control-sm" name="variante" 
+                                       placeholder="Variante (opzionale)">
                             </div>
                             
                             <div class="mb-2">
@@ -144,4 +148,12 @@
         }
     });
 </script>
+
+<!-- Datalist per autocomplete codici componenti -->
+<datalist id="codiciComponenti">
+    {% for codice in codici_componente %}
+    <option value="{{ codice }}">{{ codice.descrizione|default:"" }}</option>
+    {% endfor %}
+</datalist>
+
 {% endblock %}

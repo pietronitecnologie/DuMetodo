@@ -329,8 +329,39 @@ class Errori(models.Model):
     def get_absolute_url(self):
         return reverse("Errori_detail", kwargs={"pk": self.pk})
 
+
+class CodiceComponente(models.Model):
+    """Anagrafica centralizzata dei codici componente"""
+    codice = models.CharField(_("Codice"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=20, blank=True, null=True)
+    descrizione = models.TextField(_("Descrizione"), blank=True, null=True)
+    um = models.CharField(_("Unità di Misura"), max_length=3, choices=LIST_UM, default="EA")
+    prezzo_medio = models.FloatField(_("Prezzo Medio"), blank=True, null=True)
+    fornitore = models.CharField(_("Fornitore Principale"), max_length=100, blank=True, null=True)
+    note = models.TextField(_("Note"), blank=True, null=True)
+    attivo = models.BooleanField(_("Attivo"), default=True)
+    data_creazione = models.DateTimeField(_("Data Creazione"), auto_now_add=True)
+    data_modifica = models.DateTimeField(_("Data Modifica"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("Codice Componente")
+        verbose_name_plural = _("Codici Componente")
+        unique_together = ['codice', 'variante']
+        ordering = ['codice', 'variante']
+
+    def __str__(self):
+        if self.variante:
+            return f"{self.codice}.{self.variante}"
+        return self.codice
+    
+    def get_absolute_url(self):
+        return reverse("CodiceComponente_detail", kwargs={"pk": self.pk})
+
+
 class Inventario(models.Model):
-    articolo =models.CharField(_("Articolo"), max_length=50)
+    componente = models.ForeignKey("Prod.CodiceComponente", verbose_name=_("Componente"), on_delete=models.CASCADE, null=True, blank=True)
+    # Campi legacy - mantenuti per compatibilità durante la migrazione
+    articolo = models.CharField(_("Articolo"), max_length=50, null=True, blank=True)
     variante = models.CharField(_("Variante"), max_length=50, null=True, blank=True)
     qta = models.FloatField(_("Quantita"))
     data = models.DateTimeField(_("Data"), auto_now=False, auto_now_add=False)
@@ -340,7 +371,9 @@ class Inventario(models.Model):
         verbose_name_plural = _("Inventarios")
 
     def __str__(self):
-        return self.articolo
+        if self.componente:
+            return str(self.componente)
+        return self.articolo or "N/A"
 
     def get_absolute_url(self):
         return reverse("Inventario_detail", kwargs={"pk": self.pk})
@@ -455,7 +488,9 @@ class DistintaBase(models.Model):
 class ComponenteDistinta(models.Model):
     """Modello per i componenti di una distinta base"""
     distinta = models.ForeignKey(DistintaBase, verbose_name=_("Distinta Base"), on_delete=models.CASCADE, related_name='componenti')
-    codice_componente = models.CharField(_("Codice Componente"), max_length=50)
+    componente = models.ForeignKey("Prod.CodiceComponente", verbose_name=_("Componente"), on_delete=models.CASCADE, null=True, blank=True)
+    # Campi legacy - mantenuti per compatibilità durante la migrazione
+    codice_componente = models.CharField(_("Codice Componente"), max_length=50, null=True, blank=True)
     variante = models.CharField(_("Variante"), max_length=20, blank=True, null=True)
     quantita = models.FloatField(_("Quantità"))
     um = models.CharField(_("Unità di Misura"), max_length=3, choices=LIST_UM, default="EA")
@@ -468,6 +503,9 @@ class ComponenteDistinta(models.Model):
         ordering = ['distinta', 'posizione', 'codice_componente']
 
     def __str__(self):
+        if self.componente:
+            return f"{self.componente} - Q.tà: {self.quantita}"
+        # Fallback per dati legacy
         if self.variante:
             return f"{self.codice_componente}.{self.variante} - Q.tà: {self.quantita}"
         return f"{self.codice_componente} - Q.tà: {self.quantita}"

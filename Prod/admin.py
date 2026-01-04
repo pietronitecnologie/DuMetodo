@@ -96,10 +96,53 @@ class ErroriAdmin(ImportExportModelAdmin):
     search_fields =  ["name","rif_ordine", 'serie','appendice', 'anno', 'testo']
     list_editable = ( 'accettato',)
 
+@admin.register(CodiceComponente)
+class CodiceComponenteAdmin(ImportExportModelAdmin):
+    list_display = ["codice_completo", "descrizione", "um", "prezzo_medio", "fornitore", "attivo", "data_creazione"]
+    list_filter = ["attivo", "um", "data_creazione"]
+    search_fields =  ["codice", "variante", "descrizione", "fornitore"]
+    list_editable = ("attivo",)
+    readonly_fields = ("data_creazione", "data_modifica")
+    
+    def codice_completo(self, obj):
+        """Visualizza il codice come codice.variante"""
+        if obj.variante:
+            return f"{obj.codice}.{obj.variante}"
+        return obj.codice
+    codice_completo.short_description = "Codice Completo"
+    codice_completo.admin_order_field = "codice"
+    
+    fieldsets = (
+        ('Identificazione', {
+            'fields': ('codice', 'variante', 'descrizione')
+        }),
+        ('Dettagli Tecnici', {
+            'fields': ('um', 'prezzo_medio', 'fornitore')
+        }),
+        ('Informazioni Aggiuntive', {
+            'fields': ('note', 'attivo'),
+        }),
+        ('Tracciamento', {
+            'fields': ('data_creazione', 'data_modifica'),
+            'classes': ('collapse',)
+        }),
+    )
+
 @admin.register(Inventario)
 class InventarioAdmin(ImportExportModelAdmin):
-    list_display = ["articolo","variante", 'qta','data']
-    search_fields =  ["articolo","variante", 'qta','data']
+    list_display = ["componente", "articolo_legacy", "variante_legacy", 'qta','data']
+    search_fields =  ["componente__codice", "componente__variante", "articolo","variante"]
+    list_filter = ["data"]
+    
+    def articolo_legacy(self, obj):
+        """Mostra articolo legacy se presente"""
+        return obj.articolo or "-"
+    articolo_legacy.short_description = "Articolo (legacy)"
+    
+    def variante_legacy(self, obj):
+        """Mostra variante legacy se presente"""
+        return obj.variante or "-"
+    variante_legacy.short_description = "Variante (legacy)"
 
 @admin.register(RichiesteMateriali)
 class RichiestaMaterialiAdmin(ImportExportModelAdmin):
@@ -192,8 +235,18 @@ class DistintaBaseAdmin(ImportExportModelAdmin):
 
 @admin.register(ComponenteDistinta)
 class ComponenteDistintaAdmin(ImportExportModelAdmin):
-    list_display = ["distinta", "codice_componente", "variante", "quantita", "um", "posizione", "note"]
+    list_display = ["distinta", "componente", "codice_legacy", "variante_legacy", "quantita", "um", "posizione"]
     list_filter = ["um", "distinta__codice_padre"]
-    search_fields = ["codice_componente", "variante", "distinta__codice_padre"]
+    search_fields = ["componente__codice", "componente__variante", "codice_componente", "variante", "distinta__codice_padre"]
     list_editable = ("quantita", "um", "posizione")
     ordering = ["distinta", "posizione", "codice_componente"]
+    
+    def codice_legacy(self, obj):
+        """Mostra codice legacy se presente"""
+        return obj.codice_componente or "-"
+    codice_legacy.short_description = "Codice (legacy)"
+    
+    def variante_legacy(self, obj):
+        """Mostra variante legacy se presente"""
+        return obj.variante or "-"
+    variante_legacy.short_description = "Variante (legacy)"

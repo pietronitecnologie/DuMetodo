@@ -26,7 +26,7 @@
             
             <div class="accordion accordion-flush" id="accordionDistinte">
                 {% for distinta in distinte %}
-                <div class="accordion-item" data-search-text="{{ distinta.codice_padre }} {{ distinta.variante }} {{ distinta.descrizione }} {% for c in distinta.componenti.all %}{{ c.codice_componente }} {{ c.variante }}{% endfor %}">
+                <div class="accordion-item" data-search-text="{{ distinta.codice_padre }} {{ distinta.variante }} {{ distinta.descrizione }} {% for c in distinta.componenti.all %}{% if c.componente %}{{ c.componente.codice }} {{ c.componente.variante }}{% else %}{{ c.codice_componente }} {{ c.variante }}{% endif %}{% endfor %}">
                     <h2 class="accordion-header" id="heading{{ distinta.id }}">
                         <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ distinta.id }}" aria-expanded="false" aria-controls="collapse{{ distinta.id }}">
                             <div class="d-flex w-100 justify-content-between align-items-center pe-3">
@@ -87,10 +87,19 @@
                                     <h6 class="card-title mb-2">Aggiungi Componente</h6>
                                     <form id="formComp{{ distinta.id }}" class="row g-2">
                                         <div class="col-md-3">
-                                            <input type="text" class="form-control form-control-sm" placeholder="Codice componente" id="codice_comp{{ distinta.id }}" required>
+                                            <input type="text" class="form-control form-control-sm" 
+                                                   placeholder="Codice componente" 
+                                                   id="codice_comp{{ distinta.id }}" 
+                                                   list="codiciComponentiDB" 
+                                                   oninput="aggiornaVarianti{{ distinta.id }}(this.value)"
+                                                   required>
+                                            <small class="text-muted">Digita per suggerimenti</small>
                                         </div>
                                         <div class="col-md-2">
-                                            <input type="text" class="form-control form-control-sm" placeholder="Variante" id="variante_comp{{ distinta.id }}">
+                                            <input type="text" class="form-control form-control-sm" 
+                                                   placeholder="Variante" 
+                                                   id="variante_comp{{ distinta.id }}"
+                                                   list="variantiComponenti{{ distinta.id }}">
                                         </div>
                                         <div class="col-md-2">
                                             <input type="number" step="0.01" class="form-control form-control-sm" placeholder="Quantità" id="qta_comp{{ distinta.id }}" value="1" required>
@@ -120,10 +129,10 @@
                                     <thead class="table-light">
                                         <tr class="small">
                                             <th width="5%">#</th>
-                                            <th width="25%">Codice Componente</th>
-                                            <th width="15%">Variante</th>
-                                            <th width="15%">Quantità</th>
-                                            <th width="10%">UM</th>
+                                            <th width="30%">Codice Componente</th>
+                                            <th width="20%">Descrizione</th>
+                                            <th width="10%">Quantità</th>
+                                            <th width="5%">UM</th>
                                             <th width="20%">Note</th>
                                             {% if request.user|has_group:"Geko Admin" %}
                                             <th width="10%" class="text-center">Azioni</th>
@@ -135,8 +144,21 @@
                                             {% for componente in distinta.componenti.all %}
                                             <tr class="small">
                                                 <td>{{ forloop.counter }}</td>
-                                                <td><strong>{{ componente.codice_componente }}</strong></td>
-                                                <td>{{ componente.variante|default:"-" }}</td>
+                                                <td>
+                                                    {% if componente.componente %}
+                                                        <strong class="text-primary">{{ componente.componente }}</strong>
+                                                    {% else %}
+                                                        <strong>{{ componente.codice_componente }}{% if componente.variante %}.{{ componente.variante }}{% endif %}</strong>
+                                                        <small class="text-muted">(legacy)</small>
+                                                    {% endif %}
+                                                </td>
+                                                <td class="small text-muted">
+                                                    {% if componente.componente %}
+                                                        {{ componente.componente.descrizione|default:"-" }}
+                                                    {% else %}
+                                                        -
+                                                    {% endif %}
+                                                </td>
                                                 <td>{{ componente.quantita }}</td>
                                                 <td>{{ componente.get_um_display }}</td>
                                                 <td class="small text-muted">{{ componente.note|default:"-" }}</td>
@@ -177,7 +199,72 @@
     </div>
 </div>
 
+<!-- Datalist per codici componenti -->
+<datalist id="codiciComponentiDB">
+    {% for codice in codici_componente %}
+    <option value="{{ codice.codice }}" data-desc="{{ codice.descrizione|default:'' }}">
+        {% if codice.descrizione %}{{ codice.codice }} - {{ codice.descrizione }}{% else %}{{ codice.codice }}{% endif %}
+    </option>
+    {% endfor %}
+</datalist>
+
+<!-- Datalist dinamici per varianti (uno per ogni distinta) -->
+{% for distinta in distinte %}
+<datalist id="variantiComponenti{{ distinta.id }}">
+    <!-- Popolato dinamicamente via JavaScript -->
+</datalist>
+{% endfor %}
+
 <script>
+    // Mappa codici -> array di varianti per autocomplete dinamico
+    var codiciVariantiMap = {};
+    {% for codice in codici_componente %}
+    if (!codiciVariantiMap["{{ codice.codice }}"]) {
+        codiciVariantiMap["{{ codice.codice }}"] = [];
+    }
+    {% if codice.variante %}
+    codiciVariantiMap["{{ codice.codice }}"].push("{{ codice.variante }}");
+    {% endif %}
+    {% endfor %}
+    
+    {% for distinta in distinte %}
+    function aggiornaVarianti{{ distinta.id }}(codiceSelezionato) {
+        var datalist = document.getElementById('variantiComponenti{{ distinta.id }}');
+        var inputVariante = document.getElementById('variante_comp{{ distinta.id }}');
+        
+        // Pulisci datalist e input variante
+        datalist.innerHTML = '';
+        
+        // Trova tutte le varianti per questo codice
+        var variantiTrovate = codiciVariantiMap[codiceSelezionato] || [];
+        
+        // Rimuovi duplicati
+        variantiTrovate = [...new Set(variantiTrovate)];
+        
+        // Aggiungi opzioni al datalist
+        variantiTrovate.forEach(function(variante) {
+            if (variante) {  // Solo se la variante non è vuota
+                var option = document.createElement('option');
+                option.value = variante;
+                datalist.appendChild(option);
+            }
+        });
+        
+        // Se c'è solo una variante, precompilala
+        if (variantiTrovate.length === 1 && variantiTrovate[0]) {
+            inputVariante.value = variantiTrovate[0];
+        } else if (variantiTrovate.length === 0) {
+            // Nessuna variante trovata, pulisci il campo
+            inputVariante.value = '';
+            inputVariante.placeholder = 'Nessuna variante disponibile';
+        } else {
+            // Più varianti disponibili
+            inputVariante.value = '';
+            inputVariante.placeholder = variantiTrovate.length + ' varianti disponibili';
+        }
+    }
+    {% endfor %}
+    
     $(document).ready(function () {     
         htmx.process(htmx.find("#accordionDistinte"));
 
