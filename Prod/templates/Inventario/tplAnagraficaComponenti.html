@@ -1,0 +1,118 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-box-seam"></i> Anagrafica Componenti</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <p class="text-muted mb-0">Gestione centralizzata dei codici componente utilizzati nell'inventario e nelle distinte base.</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuovoComponente">
+                                <i class="bi bi-plus-circle"></i> Nuovo Componente
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Barra di ricerca -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <form method="get" action="{% url 'Anagrafica Componenti' %}">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" name="search" placeholder="Cerca per codice, variante, descrizione o fornitore..." value="{{ search }}">
+                                    <button class="btn btn-outline-secondary" type="submit">
+                                        <i class="bi bi-search"></i> Cerca
+                                    </button>
+                                    {% if search %}
+                                    <a href="{% url 'Anagrafica Componenti' %}" class="btn btn-outline-danger">
+                                        <i class="bi bi-x-circle"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Lista componenti -->
+                    <div id="list" hx-get="/PRODUZIONE/vwAnagraficaComponenti/?uixList=1{% if search %}&search={{ search }}{% endif %}" hx-trigger='load'></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nuovo Componente -->
+<div class="modal fade" id="modalNuovoComponente" tabindex="-1" aria-labelledby="modalNuovoComponenteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" action="{% url 'Anagrafica Componenti' %}">
+                {% csrf_token %}
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title" id="modalNuovoComponenteLabel">
+                        <i class="bi bi-plus-circle"></i> Nuovo Componente
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="codice" class="form-label">Codice <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="codice" name="codice" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="variante" class="form-label">Variante</label>
+                            <input type="text" class="form-control" id="variante" name="variante">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="descrizione" class="form-label">Descrizione</label>
+                        <textarea class="form-control" id="descrizione" name="descrizione" rows="3"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="um" class="form-label">Unità di Misura</label>
+                            <select class="form-select" id="um" name="um">
+                                {% for value, label in list_um %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="prezzo_medio" class="form-label">Prezzo Medio (€)</label>
+                            <input type="number" step="0.01" class="form-control" id="prezzo_medio" name="prezzo_medio">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="fornitore" class="form-label">Fornitore Principale</label>
+                            <input type="text" class="form-control" id="fornitore" name="fornitore">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="note" class="form-label">Note</label>
+                        <textarea class="form-control" id="note" name="note" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle"></i> Salva Componente
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block footer %}{% endblock %}

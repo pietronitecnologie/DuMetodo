@@ -1,0 +1,64 @@
+<div class="table-responsive">
+    <table class="table table-hover table-sm">
+        <thead class="table-light sticky-top">
+            <tr>
+                <th style="width: 15%">Codice Completo</th>
+                <th style="width: 30%">Descrizione</th>
+                <th style="width: 8%">UM</th>
+                <th style="width: 10%">Prezzo Medio</th>
+                <th style="width: 15%">Fornitore</th>
+                <th style="width: 10%">Data Creazione</th>
+                <th style="width: 7%">Attivo</th>
+                <th style="width: 5%">Azioni</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for comp in componenti %}
+            <tr>
+                <td>
+                    <strong>{{ comp.codice }}</strong>{% if comp.variante %}<span class="text-muted">.{{ comp.variante }}</span>{% endif %}
+                </td>
+                <td>
+                    <small>{{ comp.descrizione|truncatewords:10|default:"-" }}</small>
+                </td>
+                <td>{{ comp.get_um_display }}</td>
+                <td>
+                    {% if comp.prezzo_medio %}
+                    <span class="badge bg-info">€ {{ comp.prezzo_medio|floatformat:2 }}</span>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td><small>{{ comp.fornitore|default:"-" }}</small></td>
+                <td><small>{{ comp.data_creazione|date:"d/m/Y" }}</small></td>
+                <td>
+                    {% if comp.attivo %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> Sì</span>
+                    {% else %}
+                    <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> No</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/admin/Prod/codicecomponente/{{ comp.id }}/change/" class="btn btn-sm btn-outline-primary py-0 px-1" title="Modifica" target="_blank">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center text-muted py-4">
+                    <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                    <p class="mb-0 mt-2">Nessun componente trovato</p>
+                    {% if search %}
+                    <small>Prova a modificare i criteri di ricerca</small>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="mt-3 text-end">
+    <small class="text-muted">Totale: {{ componenti|length }} componenti</small>
+</div>

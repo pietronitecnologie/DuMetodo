@@ -2039,3 +2039,99 @@ def vwDistinteBase(request):
     }
     
     return render(request, template_name='Inventario/tplDistinteBase.html', context=context)
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwAnagraficaComponenti(request):
+    """Vista per gestire l'anagrafica dei codici componente"""
+    
+    if request.method == 'POST':
+        # Creazione nuovo codice componente
+        codice = request.POST.get('codice', '').strip()
+        variante = request.POST.get('variante', '').strip()
+        descrizione = request.POST.get('descrizione', '').strip()
+        um = request.POST.get('um', 'EA')
+        prezzo_medio = request.POST.get('prezzo_medio', None)
+        fornitore = request.POST.get('fornitore', '').strip()
+        note = request.POST.get('note', '').strip()
+        
+        if codice:
+            try:
+                componente, created = CodiceComponente.objects.get_or_create(
+                    codice=codice,
+                    variante=variante if variante else None,
+                    defaults={
+                        'descrizione': descrizione,
+                        'um': um,
+                        'prezzo_medio': float(prezzo_medio) if prezzo_medio else None,
+                        'fornitore': fornitore,
+                        'note': note,
+                        'attivo': True,
+                    }
+                )
+                if not created:
+                    # Aggiorna se già esiste
+                    componente.descrizione = descrizione
+                    componente.um = um
+                    componente.prezzo_medio = float(prezzo_medio) if prezzo_medio else None
+                    componente.fornitore = fornitore
+                    componente.note = note
+                    componente.save()
+            except Exception as e:
+                print(f"Errore creazione componente: {e}")
+    
+    # Recupera tutti i componenti
+    search = request.GET.get('search', '')
+    if search:
+        componenti = CodiceComponente.objects.filter(
+            models.Q(codice__icontains=search) | 
+            models.Q(variante__icontains=search) | 
+            models.Q(descrizione__icontains=search) |
+            models.Q(fornitore__icontains=search)
+        ).order_by('codice', 'variante')
+    else:
+        componenti = CodiceComponente.objects.all().order_by('codice', 'variante')
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Anagrafica Componenti',
+        'componenti': componenti,
+        'search': search,
+        'list_um': LIST_UM,
+    }
+    
+    if request.GET.get('uixList', False):
+        return render(request, template_name='Inventario/uixListaComponenti.html', context=context)
+    else:
+        return render(request, template_name='Inventario/tplAnagraficaComponenti.html', context=context)
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwAnagraficaFiniti(request):
+    """Vista per visualizzare l'anagrafica dei codici finiti"""
+    
+    # Recupera tutti gli articoli finiti
+    search = request.GET.get('search', '')
+    if search:
+        articoli = Anagrafica.objects.filter(
+            models.Q(articolo__icontains=search) | 
+            models.Q(description__icontains=search)
+        ).select_related('location', 'risorsa_1', 'risorsa_2', 'risorsa_3').order_by('articolo')
+    else:
+        articoli = Anagrafica.objects.all().select_related(
+            'location', 'risorsa_1', 'risorsa_2', 'risorsa_3'
+        ).order_by('articolo')
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Anagrafica Codici Finiti',
+        'articoli': articoli,
+        'search': search,
+    }
+    
+    if request.GET.get('uixList', False):
+        return render(request, template_name='Inventario/uixListaAnagraficaFiniti.html', context=context)
+    else:
+        return render(request, template_name='Inventario/tplAnagraficaFiniti.html', context=context)
