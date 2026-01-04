@@ -29,8 +29,8 @@
                             </div>
                             
                             <div class="mb-2">
-                                <label for="versione" class="form-label small">Versione</label>
-                                <input type="text" class="form-control form-control-sm" id="versione" name="versione" placeholder="Es: 1.0, A, B (opzionale)">
+                                <label for="variante" class="form-label small">Variante</label>
+                                <input type="text" class="form-control form-control-sm" id="variante" name="variante" placeholder="Es: 01, A, B (opzionale)">
                             </div>
                             
                             <div class="mb-2">
@@ -92,10 +92,10 @@ function resetForm() {
     document.querySelector('.card-header.bg-primary').classList.add('bg-primary');
 }
 
-function editDistinta(id, codice, versione, descrizione, note) {
+function editDistinta(id, codice, variante, descrizione, note) {
     document.getElementById('distinta_id').value = id;
     document.getElementById('codice_padre').value = codice;
-    document.getElementById('versione').value = versione || '';
+    document.getElementById('variante').value = variante || '';
     document.getElementById('descrizione').value = descrizione || '';
     document.getElementById('note').value = note || '';
     document.getElementById('btnText').textContent = 'Aggiorna Distinta';

@@ -428,24 +428,24 @@ class MaterialeIngresso(models.Model):
 class DistintaBase(models.Model):
     """Modello per gestire le distinte base dei prodotti finiti"""
     codice_padre = models.CharField(_("Codice Prodotto Finito"), max_length=50)
+    variante = models.CharField(_("Variante"), max_length=20, blank=True, null=True)
     descrizione = models.TextField(_("Descrizione"), blank=True, null=True)
     data_creazione = models.DateTimeField(_("Data Creazione"), auto_now_add=True)
     data_modifica = models.DateTimeField(_("Data Modifica"), auto_now=True)
     utente_creazione = models.ForeignKey(User, verbose_name=_("Utente Creazione"), on_delete=models.SET_NULL, null=True, blank=True, related_name='distinte_create')
     utente_modifica = models.ForeignKey(User, verbose_name=_("Utente Modifica"), on_delete=models.SET_NULL, null=True, blank=True, related_name='distinte_modificate')
     attiva = models.BooleanField(_("Distinta Attiva"), default=True)
-    versione = models.CharField(_("Versione"), max_length=20, blank=True, null=True)
     note = models.TextField(_("Note"), blank=True, null=True)
 
     class Meta:
         verbose_name = _("Distinta Base")
         verbose_name_plural = _("Distinte Base")
-        unique_together = ['codice_padre', 'versione']
+        unique_together = ['codice_padre', 'variante']
         ordering = ['-data_creazione']
 
     def __str__(self):
-        if self.versione:
-            return f"{self.codice_padre} (v.{self.versione})"
+        if self.variante:
+            return f"{self.codice_padre}.{self.variante}"
         return self.codice_padre
     
     def get_absolute_url(self):

@@ -26,15 +26,15 @@
             
             <div class="accordion accordion-flush" id="accordionDistinte">
                 {% for distinta in distinte %}
-                <div class="accordion-item" data-search-text="{{ distinta.codice_padre }} {{ distinta.versione }} {{ distinta.descrizione }} {% for c in distinta.componenti.all %}{{ c.codice_componente }} {{ c.variante }}{% endfor %}">
+                <div class="accordion-item" data-search-text="{{ distinta.codice_padre }} {{ distinta.variante }} {{ distinta.descrizione }} {% for c in distinta.componenti.all %}{{ c.codice_componente }} {{ c.variante }}{% endfor %}">
                     <h2 class="accordion-header" id="heading{{ distinta.id }}">
                         <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ distinta.id }}" aria-expanded="false" aria-controls="collapse{{ distinta.id }}">
                             <div class="d-flex w-100 justify-content-between align-items-center pe-3">
                                 <div>
-                                    <strong class="text-primary">{{ distinta.codice_padre }}</strong>
-                                    {% if distinta.versione %}
-                                    <span class="badge bg-info text-dark ms-2">v.{{ distinta.versione }}</span>
-                                    {% endif %}
+                                    <strong class="text-primary">{{ distinta.codice_padre }} .
+                                    {% if distinta.variante %}
+                                    {{ distinta.variante }}
+                                    {% endif %}</strong>
                                     <span class="badge bg-secondary ms-2">{{ distinta.componenti.count }} componenti</span>
                                 </div>
                                 <div class="text-end">
@@ -65,7 +65,7 @@
                                 </div>
                                 <div class="col-md-4 text-end">
                                     {% if request.user|has_group:"Geko Admin" %}
-                                    <button class="btn btn-warning btn-sm me-1" onclick="editDistinta('{{ distinta.id }}', '{{ distinta.codice_padre }}', '{{ distinta.versione|default:'' }}', '{{ distinta.descrizione|default:''|escapejs }}', '{{ distinta.note|default:''|escapejs }}')">
+                                    <button class="btn btn-warning btn-sm me-1" onclick="editDistinta('{{ distinta.id }}', '{{ distinta.codice_padre }}', '{{ distinta.variante|default:'' }}', '{{ distinta.descrizione|default:''|escapejs }}', '{{ distinta.note|default:''|escapejs }}')">
                                         <i class="bi bi-pencil me-1"></i>Modifica
                                     </button>
                                     <button class="btn btn-danger btn-sm" 

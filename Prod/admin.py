@@ -153,17 +153,25 @@ class ComponenteDistintaInline(admin.TabularInline):
 
 @admin.register(DistintaBase)
 class DistintaBaseAdmin(ImportExportModelAdmin):
-    list_display = ["codice_padre", "versione", "descrizione", "data_creazione", "data_modifica", "utente_creazione", "attiva"]
+    list_display = ["codice_completo", "descrizione", "data_creazione", "data_modifica", "utente_creazione", "attiva"]
     list_filter = ["attiva", "data_creazione", "data_modifica", "utente_creazione"]
-    search_fields = ["codice_padre", "versione", "descrizione", "componenti__codice_componente"]
+    search_fields = ["codice_padre", "variante", "descrizione", "componenti__codice_componente"]
     list_editable = ("attiva",)
     readonly_fields = ("data_creazione", "data_modifica")
     date_hierarchy = "data_creazione"
     inlines = [ComponenteDistintaInline]
     
+    def codice_completo(self, obj):
+        """Visualizza il codice padre come codice.variante"""
+        if obj.variante:
+            return f"{obj.codice_padre}.{obj.variante}"
+        return obj.codice_padre
+    codice_completo.short_description = "Codice Prodotto"
+    codice_completo.admin_order_field = "codice_padre"
+    
     fieldsets = (
         ('Informazioni Prodotto', {
-            'fields': ('codice_padre', 'versione', 'descrizione', 'attiva')
+            'fields': ('codice_padre', 'variante', 'descrizione', 'attiva')
         }),
         ('Tracciamento', {
             'fields': ('utente_creazione', 'utente_modifica', 'data_creazione', 'data_modifica'),

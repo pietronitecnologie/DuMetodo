@@ -1742,8 +1742,8 @@ def vwDistinteBase(request):
     if request.POST:
         distinta_id = request.POST.get('distinta_id', None)
         codice_padre = request.POST.get('codice_padre', '').strip()
+        variante = request.POST.get('variante', '').strip()
         descrizione = request.POST.get('descrizione', '').strip()
-        versione = request.POST.get('versione', '').strip()
         note = request.POST.get('note', '').strip()
         
         if not codice_padre:
@@ -1760,8 +1760,8 @@ def vwDistinteBase(request):
             try:
                 distinta = DistintaBase.objects.get(id=distinta_id)
                 distinta.codice_padre = codice_padre
+                distinta.variante = variante if variante else None
                 distinta.descrizione = descrizione
-                distinta.versione = versione if versione else None
                 distinta.note = note
                 distinta.utente_modifica = request.user
                 distinta.save()
@@ -1771,8 +1771,8 @@ def vwDistinteBase(request):
         else:
             distinta = DistintaBase(
                 codice_padre=codice_padre,
+                variante=variante if variante else None,
                 descrizione=descrizione,
-                versione=versione if versione else None,
                 note=note,
                 utente_creazione=request.user,
                 utente_modifica=request.user
@@ -1915,7 +1915,7 @@ def vwDistinteBase(request):
         cell_format = workbook.add_format({'border': 1})
         
         # Intestazioni
-        headers = ['Codice Padre', 'Versione', 'Descrizione', 'Codice Componente', 'Variante', 'Quantità', 'UM', 'Note Componente']
+        headers = ['Codice Padre', 'Variante', 'Descrizione', 'Codice Componente', 'Variante Componente', 'Quantità', 'UM', 'Note Componente']
         for col, header in enumerate(headers):
             worksheet.write(0, col, header, header_format)
         
@@ -1927,7 +1927,7 @@ def vwDistinteBase(request):
             if componenti:
                 for componente in componenti:
                     worksheet.write(row, 0, distinta.codice_padre, cell_format)
-                    worksheet.write(row, 1, distinta.versione or '', cell_format)
+                    worksheet.write(row, 1, distinta.variante or '', cell_format)
                     worksheet.write(row, 2, distinta.descrizione or '', cell_format)
                     worksheet.write(row, 3, componente.codice_componente, cell_format)
                     worksheet.write(row, 4, componente.variante or '', cell_format)
@@ -1938,7 +1938,7 @@ def vwDistinteBase(request):
             else:
                 # Distinta senza componenti
                 worksheet.write(row, 0, distinta.codice_padre, cell_format)
-                worksheet.write(row, 1, distinta.versione or '', cell_format)
+                worksheet.write(row, 1, distinta.variante or '', cell_format)
                 worksheet.write(row, 2, distinta.descrizione or '', cell_format)
                 worksheet.write(row, 3, '', cell_format)
                 worksheet.write(row, 4, '', cell_format)
