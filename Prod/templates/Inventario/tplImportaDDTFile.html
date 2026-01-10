@@ -1,0 +1,97 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white py-2">
+                    <h5 class="mb-0"><i class="bi bi-file-earmark-arrow-up"></i> Importa DDT da File</h5>
+                </div>
+                <div class="card-body py-3">
+                    <div class="alert alert-info" role="alert">
+                        <h6 class="alert-heading"><i class="bi bi-info-circle"></i> Istruzioni per l'importazione</h6>
+                        <p class="mb-2">Carica un file TXT o CSV con le righe del DDT di ingresso.</p>
+                        <ul class="mb-0">
+                            <li>Il file deve avere separatore <strong>punto e virgola (;)</strong></li>
+                            <li>La prima riga deve contenere le intestazioni delle colonne</li>
+                            <li>Colonne richieste: <code>Numero documento e appendice</code>, <code>Data</code>, <code>Ragione sociale</code>, <code>Codice articolo</code>, <code>Descrizione articolo/conto</code>, <code>Quantita'</code>, <code>Unita' di misura</code></li>
+                            <li>Il formato data deve essere <strong>DD/MM/YYYY</strong></li>
+                            <li>Le quantità devono usare la virgola come separatore decimale</li>
+                        </ul>
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data" action="{% url 'importa_ddt_file' %}">
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-8">
+                                <label for="file_ddt" class="form-label"><strong>Seleziona File</strong></label>
+                                <input type="file" 
+                                       class="form-control" 
+                                       id="file_ddt" 
+                                       name="file_ddt" 
+                                       accept=".txt,.csv"
+                                       required>
+                                <small class="text-muted">Formato consentito: TXT, CSV (max 10MB)</small>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-upload"></i> Importa DDT
+                                </button>
+                                <a href="{% url 'inserimento_manuale_ddt' %}" class="btn btn-secondary">
+                                    <i class="bi bi-arrow-left"></i> Torna all'Inserimento Manuale
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+
+                    <hr class="my-4">
+
+                    <!-- Esempio formato file -->
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="card-title"><i class="bi bi-file-text"></i> Esempio formato file</h6>
+                            <pre class="mb-0" style="font-size: 0.85rem; overflow-x: auto;">
+"Numero documento e appendice";"Data";"Ragione sociale";"Codice articolo";"Descrizione articolo/conto";"Unita' di misura";"Quantita'"
+"33";09/01/2026;"GEKO S.R.L.";"18140075BR";"Capsula Braille Puls. Quadrato DMG 2016";"NR";10,000
+"33";09/01/2026;"GEKO S.R.L.";"18140075";"Capsula Pulsante Quadrato DMG 2016";"NR";500,000</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    pre {
+        background-color: #f8f9fa;
+        padding: 1rem;
+        border-radius: 0.25rem;
+        border: 1px solid #dee2e6;
+    }
+    
+    .alert ul {
+        padding-left: 1.5rem;
+    }
+</style>
+
+{% endblock %}

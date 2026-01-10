@@ -3,10 +3,13 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery, Max
 from django.contrib import messages
 from django.http import JsonResponse
+from django.urls import reverse
 import os
 import datetime
 import logging
 import re
+import csv
+from io import StringIO
 
 from .models import *
 from .mailing import sendEmail
@@ -561,6 +564,213 @@ def vwMaterialiDDT(request):
     }
     
     return render(request, template_name='Inventario/uixMaterialiDDT.html', context=context)
+
+
+def parse_ddt_import_file(file_content):
+    """
+    Funzione per parsare il file TXT/CSV di importazione DDT
+    Il file ha separatore ';' e contiene informazioni sui documenti di trasporto
+    Ritorna una tupla (lista di dizionari con i dati parsati, lista di righe scartate con motivi)
+    """
+    righe_ddt = []
+    righe_scartate = []
+    
+    # Leggi il contenuto del file
+    file_io = StringIO(file_content)
+    csv_reader = csv.DictReader(file_io, delimiter=';', quotechar='"')
+    
+    # Debug: stampa le colonne lette
+    colonne = csv_reader.fieldnames if csv_reader.fieldnames else []
+    loggerMetodo.info(f"Colonne trovate nel file: {colonne}")
+    
+    riga_num = 1  # Riga 1 è l'intestazione
+    for row in csv_reader:
+        riga_num += 1
+        
+        # Salta le righe vuote o che non hanno codice articolo
+        codice_articolo = row.get('Codice articolo', '').strip()
+        
+        # Debug per la prima riga
+        if riga_num == 2:
+            loggerMetodo.info(f"Riga 2 - Codice articolo: '{codice_articolo}'")
+            loggerMetodo.info(f"Riga 2 - Dati completi: {dict(row)}")
+        
+        if not codice_articolo:
+            righe_scartate.append({
+                'riga': riga_num,
+                'motivo': 'Codice articolo mancante',
+                'dati': f"Num.Doc: {row.get('Numero documento e appendice', '')}, Desc: {row.get('Descrizione articolo/conto', '')[:50]}"
+            })
+            continue
+            
+        # Estrai i dati dalla riga
+        numero_documento = row.get('Numero documento e appendice', '').strip()
+        data_str = row.get('Data', '').strip()
+        ragione_sociale = row.get('Ragione sociale', '').strip()
+        descrizione = row.get('Descrizione articolo/conto', '').strip()
+        um = row.get("Unita' di misura", '').strip() or 'EA'
+        quantita_str = row.get("Quantita'", '').strip()
+        
+        # Converti la quantità (formato italiano con virgola)
+        quantita = 0.0
+        if quantita_str:
+            try:
+                quantita = float(quantita_str.replace(',', '.'))
+            except ValueError:
+                righe_scartate.append({
+                    'riga': riga_num,
+                    'motivo': f'Quantità non valida: {quantita_str}',
+                    'dati': f'Codice: {codice_articolo}, Desc: {descrizione[:50]}'
+                })
+                continue
+        
+        # Salta se quantità è 0
+        if quantita == 0:
+            righe_scartate.append({
+                'riga': riga_num,
+                'motivo': 'Quantità uguale a zero',
+                'dati': f'Codice: {codice_articolo}, Desc: {descrizione[:50]}'
+            })
+            continue
+        
+        # Converti la data (formato DD/MM/YYYY)
+        data_ddt = None
+        if data_str:
+            try:
+                data_ddt = datetime.datetime.strptime(data_str, '%d/%m/%Y').date()
+            except ValueError:
+                data_ddt = datetime.date.today()
+        else:
+            data_ddt = datetime.date.today()
+        
+        # Aggiungi alla lista
+        righe_ddt.append({
+            'numero_ddt': numero_documento,
+            'data_ddt': data_ddt,
+            'fornitore': ragione_sociale,
+            'codice': codice_articolo,
+            'descrizione': descrizione,
+            'quantita': quantita,
+            'unita_misura': um,
+        })
+    
+    return righe_ddt, righe_scartate
+
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwImportaDDTDaFile(request):
+    """
+    View per importare DDT da file TXT/CSV
+    """
+    if request.method == 'POST':
+        try:
+            # Verifica che ci sia un file
+            if 'file_ddt' not in request.FILES:
+                messages.error(request, 'Nessun file selezionato')
+                return redirect('importa_ddt_file')
+            
+            file_ddt = request.FILES['file_ddt']
+            
+            # Verifica estensione file (case-insensitive)
+            file_name_lower = file_ddt.name.lower()
+            if not (file_name_lower.endswith('.txt') or file_name_lower.endswith('.csv')):
+                messages.error(request, f'Il file deve essere in formato TXT o CSV. File ricevuto: {file_ddt.name}')
+                return redirect('importa_ddt_file')
+            
+            # Leggi il contenuto del file
+            file_content = file_ddt.read().decode('utf-8')
+            
+            # Parsa il file
+            righe_ddt, righe_scartate = parse_ddt_import_file(file_content)
+            
+            # Mostra le righe scartate
+            if righe_scartate:
+                for scartata in righe_scartate:
+                    messages.warning(request, 
+                        f"Riga {scartata['riga']} scartata: {scartata['motivo']} - {scartata['dati']}")
+            
+            if not righe_ddt:
+                messages.error(request, 'Nessuna riga valida trovata nel file')
+                return redirect('importa_ddt_file')
+            
+            # Raggruppa le righe per DDT (stesso numero DDT e fornitore)
+            ddt_groups = {}
+            for riga in righe_ddt:
+                key = (riga['numero_ddt'], riga['fornitore'], riga['data_ddt'])
+                if key not in ddt_groups:
+                    ddt_groups[key] = []
+                ddt_groups[key].append(riga)
+            
+            # Crea i DDT e i materiali
+            ddt_creati = 0
+            materiali_creati = 0
+            
+            for (numero_ddt, fornitore, data_ddt), materiali in ddt_groups.items():
+                # Crea o recupera il DDT
+                ddt, created = DDTIngresso.objects.get_or_create(
+                    numero_ddt=numero_ddt,
+                    fornitore=fornitore,
+                    data_ddt=data_ddt,
+                    defaults={
+                        'elaborato': True,
+                        'utente': request.user,
+                    }
+                )
+                
+                if created:
+                    ddt_creati += 1
+                
+                # Crea i materiali
+                for materiale_data in materiali:
+                    # Verifica se il materiale esiste già
+                    materiale_esistente = MaterialeIngresso.objects.filter(
+                        ddt=ddt,
+                        codice=materiale_data['codice'],
+                        data_ingresso=data_ddt
+                    ).first()
+                    
+                    if not materiale_esistente:
+                        materiale = MaterialeIngresso(
+                            ddt=ddt,
+                            codice=materiale_data['codice'],
+                            descrizione=materiale_data['descrizione'],
+                            quantita=materiale_data['quantita'],
+                            unita_misura=materiale_data['unita_misura'],
+                            data_ingresso=data_ddt,
+                            verificato=False,  # Da verificare manualmente
+                        )
+                        materiale.save()
+                        materiali_creati += 1
+                        
+                        # Crea/Aggiorna anche il CodiceComponente se non esiste
+                        componente, comp_created = CodiceComponente.objects.get_or_create(
+                            codice=materiale_data['codice'],
+                            defaults={
+                                'descrizione': materiale_data['descrizione'],
+                                'um': materiale_data['unita_misura'],
+                                'fornitore': fornitore,
+                            }
+                        )
+            
+            messages.success(request, 
+                f'Importazione completata: {ddt_creati} DDT creati, {materiali_creati} materiali importati')
+            return redirect('inserimento_manuale_ddt')
+            
+        except Exception as e:
+            loggerMetodo.error(f"Errore durante l'importazione DDT: {str(e)}")
+            messages.error(request, f'Errore durante l\'importazione: {str(e)}')
+            return redirect('importa_ddt_file')
+    
+    # GET - mostra il form di upload
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Importa DDT da File',
+    }
+    
+    return render(request, template_name='Inventario/tplImportaDDTFile.html', context=context)
+
 
 @user_passes_test(lambda u: isGeko(u))
 @login_required

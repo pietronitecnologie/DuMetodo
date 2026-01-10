@@ -1,6 +1,6 @@
 from http.client import TEMPORARY_REDIRECT
 from urllib import response
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery
 import os
@@ -32,7 +32,7 @@ def vwDDT(request):
     emailReply = emailFrom
 
     # Limite di 100 righe per evitare errori POST/GET
-    MAX_ROWS = 100
+    MAX_ROWS = 500
     ddts = DocumentiTrasporto.objects.filter(inviato=False)[:MAX_ROWS]
     total_count = DocumentiTrasporto.objects.filter(inviato=False).count()
     
@@ -50,6 +50,9 @@ def vwDDT(request):
 
         file_path, filename = generate_file(ddtFile, noDDT)
         sendEmail("File Tecnico","Come da Oggetto",emailFrom.valore, emailTo.valore,emailReply.valore,file_path, filename)
+        
+        # Redirect per aggiornare la pagina e mostrare i prossimi 100 oggetti
+        return redirect('DDT')
         
     context = {
         'site': 'METODO',

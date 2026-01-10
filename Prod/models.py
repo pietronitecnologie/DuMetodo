@@ -424,7 +424,7 @@ class DDTIngresso(models.Model):
     data_ddt = models.DateField(_("Data DDT"), auto_now=False, auto_now_add=False, blank=True, null=True)
     fornitore = models.CharField(_("Fornitore"), max_length=100, blank=True, null=True)
     data_elaborazione = models.DateTimeField(_("Data Elaborazione"), auto_now_add=True)
-    foto_originale = models.ImageField(_("Foto DDT"), upload_to='ddt_ingresso/')
+    foto_originale = models.ImageField(_("Foto DDT"), upload_to='ddt_ingresso/', blank=True, null=True)
     foto_binaria = models.ImageField(_("Foto Binaria (Elaborata)"), upload_to='ddt_ingresso/binarie/', blank=True, null=True)
     elaborato = models.BooleanField(_("Elaborato"), default=False)
     errore_elaborazione = models.TextField(_("Errore Elaborazione"), blank=True, null=True)
