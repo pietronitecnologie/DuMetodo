@@ -1,58 +1,93 @@
-{% if view == "reply" %}
-
-<h5>Risorse Presenti:</h5>
-<ul class="list-group">
-  {% for t in tt %}
-  <li class="list-group-item">{{t.resource.name}} {{t.resource.lastname}}</li>
-  {%endfor%}
-</ul>
-
-{% else %}
-<div id="tmb-container" class="container-fluid">
-  <div class="">
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-IN&mode=clean">Ingresso</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-MSN&mode=clean">Mensa</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-OUT&mode=clean">Uscita</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-PLS&mode=clean">Pulsanti</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-ETT&mode=clean">Elettronica</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-CTN&mode=clean">Catene</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-CVI&mode=clean">Cavi</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-QDR&mode=clean">Quadri</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-MAG&mode=clean">Magazzino</button>
-<button type="button" class="btn btn-secondary m-1" hx-target="#tmb-container" hx-get="/TIMBRATURA?path=GK01-CTL&mode=clean">Conto Lavoro</button>
-</div>
-
-<div class=" mt-2">
-  <div class="">
-  <form id="add-form" hx-post="{% url 'timbratura-create' %}"  hx-target="#response" hx-indicator="#response">
-    {% csrf_token %}
-    <div class="mb-3 row">
-      <div class="form-floating col">
-         <select class="form-select form-select-sm form-control" name="resource">
-          {% for r in resources %}<option value="{{r.id}}" data-tokens="ketchup mustard">{{r.name}} {{r.lastname}}</option>{% endfor %}
-      </select>
-         <label for="resource" class="form-label pt-2">Risorsa</label>
-      </div>
-      <div class="form-floating col">
-        <input type='text' name='location' value="{{location}}" class="form-control" readonly>
-        <label for="location" class="form-label">Area</label>
+<div class="py-2">
+  
+  <!-- Selettore Aree -->
+  <div class="card mb-2">
+    <div class="card-header text-white text-center py-1" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+      <small class="mb-0"><i class="bi bi-geo-alt-fill"></i> Seleziona Area</small>
+    </div>
+    <div class="card-body p-2">
+      <div class="row g-1">
+        <!-- Colonna Sinistra: Ingresso, Uscita, Mensa -->
+        <div class="col-4">
+          <div class="row g-1">
+            <div class="col-12">
+              <button type="button" class="btn btn-sm btn-outline-success w-100 py-1" 
+                      hx-target="#tmb-content-clean-{{view_type}}" 
+                      hx-swap="innerHTML" 
+                      hx-get="/TIMBRATURA?path=GK01-IN&mode=clean&view={{view_type}}">
+                <i class="bi bi-box-arrow-in-right d-block" style="font-size: 1.2rem;"></i>
+                <small>Ingresso</small>
+              </button>
+            </div>
+            <div class="col-12">
+              <button type="button" class="btn btn-sm btn-outline-danger w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-OUT&mode=clean&view={{view_type}}">
+                <i class="bi bi-box-arrow-right d-block" style="font-size: 1.2rem;"></i>
+                <small>Uscita</small>
+              </button>
+            </div>
+            <div class="col-12">
+              <button type="button" class="btn btn-sm btn-outline-warning w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-MSN&mode=clean&view={{view_type}}">
+                <i class="bi bi-cup-hot-fill d-block" style="font-size: 1.2rem;"></i>
+                <small>Mensa</small>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Colonna Destra: Altre Zone -->
+        <div class="col-8">
+          <div class="row g-1">
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-primary w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-PLS&mode=clean&view={{view_type}}">
+                <i class="bi bi-toggles d-block" style="font-size: 1.2rem;"></i>
+                <small>Pulsanti</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-info w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-ETT&mode=clean&view={{view_type}}">
+                <i class="bi bi-cpu d-block" style="font-size: 1.2rem;"></i>
+                <small>Elettronica</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-secondary w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-CTN&mode=clean&view={{view_type}}">
+                <i class="bi bi-link-45deg d-block" style="font-size: 1.2rem;"></i>
+                <small>Catene</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-dark w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-CVI&mode=clean&view={{view_type}}">
+                <i class="bi bi-bezier2 d-block" style="font-size: 1.2rem;"></i>
+                <small>Cavi</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-success w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-QDR&mode=clean&view={{view_type}}">
+                <i class="bi bi-grid-3x3-gap d-block" style="font-size: 1.2rem;"></i>
+                <small>Quadri</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-primary w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-MAG&mode=clean&view={{view_type}}">
+                <i class="bi bi-boxes d-block" style="font-size: 1.2rem;"></i>
+                <small>Magazzino</small>
+              </button>
+            </div>
+            <div class="col-6">
+              <button type="button" class="btn btn-sm btn-outline-warning w-100 py-1" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-get="/TIMBRATURA?path=GK01-CTL&mode=clean&view={{view_type}}">
+                <i class="bi bi-tools d-block" style="font-size: 1.2rem;"></i>
+                <small>C. Lavoro</small>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-    <input class="btn btn-primary" type="submit" value="Timbra">
- </form>
   </div>
-</div>
 
-<hr />
-<div id="response" class="mt-2"> 
-  <h5>Risorse Presenti:</h5>
-  <ul class="list-group">
-    {% for t in tt %}
-    <li class="list-group-item">{{t.resource.name}} {{t.resource.lastname}}</li>
-    {%endfor%}
-  </ul>
-</div>
+  <!-- Contenuto Dinamico -->
+  <div id="tmb-content-clean-{{view_type}}">
+    {% include 'timbratura/timbratura_partial_clean.html' %}
+  </div>
 
 </div>
-
-{% endif %}

@@ -11,7 +11,9 @@
     <div class="card mb-3 shadow-sm">
       <div class="card-header bg-success text-white">Timbratura</div>
       <div class="card-body p-2">
-        <span hx-get="/TIMBRATURA?mode=clean" hx-trigger="load delay:1s" hx-swap="outerHTML">loading...</span>
+        <div id="timbratura-container-mobile" hx-get="/TIMBRATURA?mode=clean&view=mobile" hx-trigger="load delay:1s" hx-swap="innerHTML">
+          <span>loading...</span>
+        </div>
       </div>
     </div>
     <div class="card mb-3 shadow-sm">
@@ -28,7 +30,9 @@
       <span id="targetPlan">loading...</span>
     </div>
     <div class="col m-2 p-1 shadow-sm small">
-      <span hx-get="/TIMBRATURA?mode=clean" hx-trigger="load delay:1s" hx-swap="outerHTML">loading...</span>
+      <div id="timbratura-container" hx-get="/TIMBRATURA?mode=clean&view=desktop" hx-trigger="load delay:1s" hx-swap="innerHTML">
+        <span>loading...</span>
+      </div>
     </div>
   </div>
   <div class="row d-none d-md-flex" hx-get="/PLAN?mode=annunci" hx-trigger="load, every 10s" hx-target="#targetAnnunci">

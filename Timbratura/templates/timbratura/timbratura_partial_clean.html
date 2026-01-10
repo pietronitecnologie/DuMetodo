@@ -1,0 +1,74 @@
+<div>
+<!-- Form Timbratura -->
+<div class="card mb-2">
+  <div class="card-header bg-primary text-white text-center py-1">
+    <small class="mb-0"><i class="bi bi-clock-fill"></i> Registra Timbratura</small>
+  </div>
+  <div class="card-body p-2">
+    <form id="add-form" hx-post="{% url 'timbratura-create' %}" hx-target="#tmb-content-clean-{{view_type}}" hx-swap="innerHTML" hx-vals='{"mode": "clean", "view": "{{view_type}}"}'>
+      {% csrf_token %}
+      <div class="row g-2">
+        <div class="col-md-7">
+          <label for="resource-clean" class="form-label mb-0"><small><i class="bi bi-person-fill text-primary"></i> Nome</small></label>
+          <select class="form-select form-select-sm" name="resource" id="resource-clean" required>
+            <option value="">-- Seleziona --</option>
+            {% for r in resources %}
+            <option value="{{r.id}}">{{r.name}} {{r.lastname}}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label mb-0"><small><i class="bi bi-geo-alt-fill text-success"></i> Area</small></label>
+          <div class="form-control form-control-sm fw-bold text-success" style="background-color: #e9ecef;">{{location}}</div>
+          <input type='hidden' name='location' value="{{location}}">
+        </div>
+      </div>
+      <div class="d-grid mt-2">
+        <button type="submit" class="btn btn-success btn-sm">
+          <i class="bi bi-check-circle-fill"></i> TIMBRA
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Lista Presenti -->
+<div id="response">
+  <div class="card shadow-sm">
+    <div class="card-header bg-info text-white py-1">
+      <small class="mb-0"><i class="bi bi-people-fill"></i> Persone Presenti</small>
+    </div>
+    <div class="card-body p-0">
+      {% if tt %}
+      <ul class="list-group list-group-flush">
+        {% for t in tt %}
+        <li class="list-group-item d-flex align-items-center justify-content-between py-1">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-person-check-fill text-success me-2"></i>
+            <div>
+              <small><strong>{{t.resource.name}} {{t.resource.lastname}}</strong></small><br>
+              <small class="text-muted">{{t.location.area}}</small>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-danger" 
+                  hx-post="{% url 'timbratura-create' %}" 
+                  hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                  hx-vals='{"resource": "{{t.resource.id}}", "location": "Uscita", "mode": "clean", "reload_path": "GK01-IN", "view": "{{view_type}}"}'
+                  hx-target="#tmb-content-clean-{{view_type}}"
+                  hx-swap="innerHTML"
+                  title="Timbra Uscita">
+            <i class="bi bi-box-arrow-right"></i> Timbra Uscita
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="text-center py-2 text-muted">
+        <i class="bi bi-inbox"></i>
+        <small>Nessuna persona presente</small>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+</div>

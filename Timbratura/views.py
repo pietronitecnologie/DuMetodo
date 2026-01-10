@@ -20,31 +20,50 @@ def isGeko(user):
 def TimbraturaView(request):
     
     location = ''
+    path_code = request.GET.get('path', 'GK01-IN')
+    print(f"DEBUG: path_code={path_code}, HX-Request={request.headers.get('HX-Request')}")
+    
     try:
-        location = Location.objects.get(path__code = request.GET.get('path')).area
-        instLoc = Location.objects.get(path__code = request.GET.get('path'))
-        
+        instLoc = Location.objects.get(path__code=path_code)
+        location = instLoc.area
+        print(f"DEBUG: location={location}")
     except:
-        location = Location.objects.get(path__code = "GK01-IN").area
-        instLoc = Location.objects.get(path__code = "GK01-IN")
+        instLoc = Location.objects.get(path__code="GK01-IN")
+        location = instLoc.area
+        print(f"DEBUG: fallback location={location}")
         
 
     if instLoc.path.code == "GK01-IN":
-        tt = Timbratura.objects.filter(duration__isnull=True ).filter(~Q(location__path__code = "GK01-OUT" ))
+        # Mostra tutte le risorse presenti in qualsiasi zona tranne uscita
+        tt = Timbratura.objects.filter(
+            duration__isnull=True
+        ).exclude(
+            location__path__code="GK01-OUT"
+        )
     elif not instLoc.path.code == "GK01-OUT":
         tt = Timbratura.objects.filter(location = instLoc).filter(duration__isnull=True )
     else:
         tt= []
 
     resources = Resource.objects.filter(active=True)
+    view_type = request.GET.get('view', 'desktop')
     context = { 'user': request.user, 
                 'location':location,
                 "site": "Metodo",        
                 "app": "TIMBRATURA",
                 "tt":tt,
-                "resources":resources}
+                "resources":resources,
+                "view_type":view_type}
 
-
+    # Se è una richiesta HTMX e richiede un aggiornamento parziale (ha il parametro path)
+    if request.headers.get('HX-Request') and request.GET.get('path'):
+        print(f"DEBUG: Returning partial template, mode={request.GET.get('mode')}")
+        if request.GET.get("mode") == "clean":
+            return render(request, 'timbratura/timbratura_partial_clean.html', context)    
+        return render(request, 'timbratura/timbratura_partial.html', context)
+    
+    # Altrimenti restituisci la pagina completa (incluse richieste HTMX iniziali senza path)
+    print(f"DEBUG: Returning full template, mode={request.GET.get('mode')}")
     if request.GET.get("mode") == "clean":
         return render(request, 'timbratura/timbratura_form_clean.html', context)    
 
@@ -68,15 +87,58 @@ def create_timbratura(request):
         it = Timbratura(location=l, resource = r, date = datetime.now(tzRome))
         it.save()
 
-        tt = Timbratura.objects.filter(location = l).filter(duration__isnull=True )
-        context = { 'user': request.user, 
-                "site": "Metodo",        
-                "app": "TIMBRATURA",
-                "tt":tt,
-                'view':"reply",
-                'status':'sucess'}
+        # Ottieni la lista aggiornata delle persone presenti
+        if l.path.code == "GK01-IN":
+            tt = Timbratura.objects.filter(
+                duration__isnull=True
+            ).exclude(
+                location__path__code="GK01-OUT"
+            )
+        elif not l.path.code == "GK01-OUT":
+            tt = Timbratura.objects.filter(location = l).filter(duration__isnull=True )
+        else:
+            tt = []
         
-        return render(request, 'timbratura/timbratura_form_clean.html', context)
+        # Determina quale location usare per il reload
+        reload_path = request.POST.get('reload_path')
+        if reload_path:
+            # Caso: pulsante "Timbra Uscita" - usa l'area specificata
+            try:
+                reload_location = Location.objects.get(path__code=reload_path)
+            except Location.DoesNotExist:
+                reload_location = l
+        else:
+            # Caso: form submit - usa la location della timbratura appena creata
+            reload_location = l
+        
+        # Ricalcola la lista per l'area da visualizzare
+        if reload_location.path.code == "GK01-IN":
+            tt = Timbratura.objects.filter(
+                duration__isnull=True
+            ).exclude(
+                location__path__code="GK01-OUT"
+            )
+        elif not reload_location.path.code == "GK01-OUT":
+            tt = Timbratura.objects.filter(location=reload_location).filter(duration__isnull=True)
+        else:
+            tt = []
+        
+        resources = Resource.objects.filter(active=True)
+        context = {
+            'user': request.user,
+            'site': 'Metodo',
+            'app': 'TIMBRATURA',
+            'location': reload_location,
+            'resources': resources,
+            'tt': tt
+        }
+        
+        # Se è la versione clean, aggiungi view_type e restituisci partial clean
+        if request.POST.get('mode') == 'clean':
+            context['view_type'] = request.POST.get('view', 'desktop')
+            return render(request, 'timbratura/timbratura_partial_clean.html', context)
+        
+        return render(request, 'timbratura/timbratura_partial.html', context)
 
     return JsonResponse({'message': 'Invalid request.'})
     
