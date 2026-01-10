@@ -1,67 +1,135 @@
-{% if group == 'inout'%}
-
-<a class="btn btn-primary" href="{{request}}&export=1">Esporta</a>
-
-
-<table class="table">
-    <thead>
-        <th>Name</th>
-        <th>Code</th>
-        <th>Ingresso</th>
-        <th>Uscita</th>
-        <th>Mensa</th>
-        <th>Ore</th>
-    </thead>
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+        <h5 class="mb-0">
+            {% if group == 'inout' %}
+                <i class="bi bi-door-open"></i> Report Ingresso/Uscita
+            {% elif group == 'stamps' %}
+                <i class="bi bi-clock-history"></i> Report Timbrate
+            {% elif group == 'areas' %}
+                <i class="bi bi-building"></i> Report per Reparti
+            {% endif %}
+        </h5>
+        <a class="btn btn-success btn-sm" href="{{request}}&export=1">
+            <i class="bi bi-file-earmark-excel"></i> Esporta Excel
+        </a>
+    </div>
     
-    {% for t in timbrate%}  
-    <tr>
-        <td>{{t.resource__name}} {{t.resource__lastname}}</td>
-        <td>{{t.resource__code}}</td>
-        <td>{{t.first_timbratura|date:"Y-m-d H:i:s"}}</td>
-        <td>{{t.last_timbratura|date:"Y-m-d H:i:s"}}</td>
-        <td>{{t.time_mensa}}</td>
-        <td>{{t.time_difference}}</td>
-    </tr>
-    {% endfor %}
-</table>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            {% if group == 'inout' %}
+            <table class="table table-hover table-striped mb-0" id="timbratureTable"
+                data-toggle="table"
+                data-sortable="true"
+                data-search="true"
+                data-pagination="true"
+                data-page-size="25">
+                <thead class="table-light">
+                    <tr>
+                        <th data-field="nome" data-sortable="true">Nome</th>
+                        <th data-field="cognome" data-sortable="true">Cognome</th>
+                        <th data-field="codice" data-sortable="true">Codice</th>
+                        <th data-field="data" data-sortable="true">Data</th>
+                        <th data-field="ingresso" data-sortable="true">Ingresso</th>
+                        <th data-field="uscita" data-sortable="true">Uscita</th>
+                        <th data-field="mensa" data-sortable="true">Mensa</th>
+                        <th data-field="totale" data-sortable="true">Ore Totali</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in timbrate %}
+                    <tr>
+                        <td class="align-middle">{{t.resource__name}}</td>
+                        <td class="align-middle">{{t.resource__lastname}}</td>
+                        <td class="align-middle"><span class="badge bg-secondary">{{t.resource__code}}</span></td>
+                        <td class="align-middle">{{t.date__date|date:"d/m/Y"}}</td>
+                        <td class="align-middle">{{t.first_timbratura|date:"H:i:s"}}</td>
+                        <td class="align-middle">{{t.last_timbratura|date:"H:i:s"}}</td>
+                        <td class="align-middle">
+                            {% if t.time_mensa %}
+                                <span class="badge bg-info text-dark">{{t.time_mensa}}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="align-middle"><strong>{{t.time_difference}}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
 
-{% elif group == 'stamps' %}
-<table class="table">
-    <thead>
-        <th>Name</th>
-        <th>Code</th>
-        <th>Site</th>
-        <th>Area</th>
-        <th>Date</th>
-    </thead>
-    {% for t in timbrate%}  
-    <tr>
-        <td>{{t.resource.name}} {{t.resource.lastname}}</td>
-        <td>{{t.resource.code}}</td>
-        <td>{{t.location.site}}</td>
-        <td>{{t.location.area}}</td>
-        <td>{{t.date|date:"Y-m-d H:i:s"}}</td>
-    </tr>
-    {% endfor %}
-</table>
+            {% elif group == 'stamps' %}
+            <table class="table table-hover table-striped mb-0" id="timbratureTable"
+                data-toggle="table"
+                data-sortable="true"
+                data-search="true"
+                data-pagination="true"
+                data-page-size="25">
+                <thead class="table-light">
+                    <tr>
+                        <th data-field="nome" data-sortable="true">Nome</th>
+                        <th data-field="cognome" data-sortable="true">Cognome</th>
+                        <th data-field="codice" data-sortable="true">Codice</th>
+                        <th data-field="sede" data-sortable="true">Sede</th>
+                        <th data-field="area" data-sortable="true">Area</th>
+                        <th data-field="data" data-sortable="true">Data e Ora</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in timbrate %}
+                    <tr>
+                        <td class="align-middle">{{t.resource.name}}</td>
+                        <td class="align-middle">{{t.resource.lastname}}</td>
+                        <td class="align-middle"><span class="badge bg-secondary">{{t.resource.code}}</span></td>
+                        <td class="align-middle">{{t.location.site}}</td>
+                        <td class="align-middle"><span class="badge bg-primary">{{t.location.area}}</span></td>
+                        <td class="align-middle">{{t.date|date:"d/m/Y H:i:s"}}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
 
-{% elif group == 'areas' %}
-<table class="table">
-    <thead>
-        <th>Name</th>
-        <th>Location</th>
-        <th>Date</th>
-        <th>Tempo</th>
+            {% elif group == 'areas' %}
+            <table class="table table-hover table-striped mb-0" id="timbratureTable"
+                data-toggle="table"
+                data-sortable="true"
+                data-search="true"
+                data-pagination="true"
+                data-page-size="25">
+                <thead class="table-light">
+                    <tr>
+                        <th data-field="nome" data-sortable="true">Nome</th>
+                        <th data-field="cognome" data-sortable="true">Cognome</th>
+                        <th data-field="area" data-sortable="true">Area/Reparto</th>
+                        <th data-field="data" data-sortable="true">Data</th>
+                        <th data-field="tempo" data-sortable="true">Tempo Trascorso</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in timbrate %}
+                    <tr>
+                        <td class="align-middle">{{t.resource__name}}</td>
+                        <td class="align-middle">{{t.resource__lastname}}</td>
+                        <td class="align-middle"><span class="badge bg-primary">{{t.location__area}}</span></td>
+                        <td class="align-middle">{{t.date__date|date:"d/m/Y"}}</td>
+                        <td class="align-middle"><strong>{{t.time_spent}}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="card-footer bg-light py-2">
+        <small class="text-muted">
+            <i class="bi bi-info-circle"></i> Totale record: <strong>{{ timbrate|length }}</strong>
+        </small>
+    </div>
+</div>
 
-    </thead>
-    {% for t in timbrate%}  
-    <tr>
-        <td>{{t.resource__name}} {{t.resource__lastname}}</td>
-        <td>{{t.location__area}}</td>
-        <td>{{t.date__date|date:"Y-m-d"}}</td>
-        <td>{{t.time_spent}}</td>
-    </tr>
-    {% endfor %}
-</table>
-
-{% endif %}
+<script>
+    // Inizializza Bootstrap Table
+    $(document).ready(function() {
+        $('#timbratureTable').bootstrapTable();
+    });
+</script>

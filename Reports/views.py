@@ -422,32 +422,95 @@ def timbrature(request):
 
             # create the HttpResponse object ...
             response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-            response['Content-Disposition'] = "attachment; filename=Timbratura.xlsx"
+            
+            # Nome file dinamico basato sul tipo di report
+            filename = f"Timbratura_{group}_{sd}_{ed}.xlsx"
+            response['Content-Disposition'] = f"attachment; filename={filename}"
         
             wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone':True, 'default_date_format':'dd/mm/yyyy hh:mm'})
             ws = wb.add_worksheet()
 
-            ws.write(0,0,"ID")
-            ws.write(0,1,"Nome")
-            ws.write(0,2,"Cognome")
-            ws.write(0,3,"Codice")
-            ws.write(0,4,"Data")
-            ws.write(0,5,"Prima Timbratura")
-            ws.write(0,6,"Ultima Timbratura")
-            ws.write(0,7,"Ore Totali")
-            ws.write(0,8,"Ore in Mensa")
+            # Header diversi per ogni tipo di report
+            if group == "inout":
+                ws.write(0,0,"Nome")
+                ws.write(0,1,"Cognome")
+                ws.write(0,2,"Codice")
+                ws.write(0,3,"Data")
+                ws.write(0,4,"Prima Timbratura")
+                ws.write(0,5,"Ultima Timbratura")
+                ws.write(0,6,"Ore Totali")
+                ws.write(0,7,"Ore in Mensa")
+                
+                for row, datarow in enumerate(tb):
+                    ws.write(row+1, 0, datarow.get('resource__name', ''))
+                    ws.write(row+1, 1, datarow.get('resource__lastname', ''))
+                    ws.write(row+1, 2, datarow.get('resource__code', ''))
+                    
+                    date_val = datarow.get('date__date')
+                    if date_val:
+                        format_date = wb.add_format({'num_format': 'dd/mm/yyyy'})
+                        ws.write(row+1, 3, date_val, format_date)
+                    
+                    first_t = datarow.get('first_timbratura')
+                    if first_t:
+                        format_dt = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm:ss'})
+                        ws.write(row+1, 4, first_t, format_dt)
+                    
+                    last_t = datarow.get('last_timbratura')
+                    if last_t:
+                        format_dt = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm:ss'})
+                        ws.write(row+1, 5, last_t, format_dt)
+                    
+                    time_diff = datarow.get('time_difference')
+                    if time_diff:
+                        format_time = wb.add_format({'num_format': 'hh:mm:ss'})
+                        ws.write(row+1, 6, time_diff, format_time)
+                    
+                    time_mensa = datarow.get('time_mensa')
+                    if time_mensa:
+                        format_time = wb.add_format({'num_format': 'hh:mm:ss'})
+                        ws.write(row+1, 7, time_mensa, format_time)
             
+            elif group == "stamps":
+                ws.write(0,0,"Nome")
+                ws.write(0,1,"Cognome")
+                ws.write(0,2,"Codice")
+                ws.write(0,3,"Sede")
+                ws.write(0,4,"Area")
+                ws.write(0,5,"Data e Ora")
+                
+                for row, t in enumerate(tb):
+                    ws.write(row+1, 0, t.resource.name)
+                    ws.write(row+1, 1, t.resource.lastname)
+                    ws.write(row+1, 2, t.resource.code)
+                    ws.write(row+1, 3, t.location.site)
+                    ws.write(row+1, 4, t.location.area)
+                    
+                    format_dt = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm:ss'})
+                    ws.write(row+1, 5, t.date, format_dt)
             
-            for row, datarow in enumerate(tb):
-                for col, (key, data) in enumerate(datarow.items()):
-                    if key=="time_mensa" or key=="time_difference":
-                        format2 = wb.add_format({'num_format': 'hh:mm:ss'})
-                        ws.write(row+1,col,data,format2)
-                    elif key=="date_date":
-                        format2 = wb.add_format({'num_format': 'dd/mm/yyy'})
-                        ws.write(row+1,col,data,format2)
-                    else:
-                        ws.write(row+1,col,data)            
+            elif group == "areas":
+                ws.write(0,0,"Nome")
+                ws.write(0,1,"Cognome")
+                ws.write(0,2,"Area/Reparto")
+                ws.write(0,3,"Data")
+                ws.write(0,4,"Tempo Trascorso")
+                
+                for row, datarow in enumerate(tb):
+                    ws.write(row+1, 0, datarow.get('resource__name', ''))
+                    ws.write(row+1, 1, datarow.get('resource__lastname', ''))
+                    ws.write(row+1, 2, datarow.get('location__area', ''))
+                    
+                    date_val = datarow.get('date__date')
+                    if date_val:
+                        format_date = wb.add_format({'num_format': 'dd/mm/yyyy'})
+                        ws.write(row+1, 3, date_val, format_date)
+                    
+                    time_spent = datarow.get('time_spent')
+                    if time_spent:
+                        format_time = wb.add_format({'num_format': 'hh:mm:ss'})
+                        ws.write(row+1, 4, time_spent, format_time)
+            
             wb.close()
             return response
 

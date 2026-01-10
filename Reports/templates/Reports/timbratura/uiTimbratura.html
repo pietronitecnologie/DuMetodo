@@ -1,83 +1,230 @@
 {% extends "Reports/base.html" %}
 
-{% block title %}{{site}}@{{app}}{% endblock %}
-
+{% block title %}{{site}}@{{app}} - Timbrature{% endblock %}
 
 {% block content %}
 
-<div class="container-fluid">
-    <div class="row mt-2">
-        <div class="col-3" style="width:200px">
-          <form hx-target="#dataLeft" hx-trigger="submit" hx-get="/REPORTS/timbrature?action=stamps" hx-include="[name='resource']">
-	   
-            <select name='resource' class="form-select">
-                <option selected>---</option>
-                {% for r in resources%}
-                    <option value="{{r.id}}">{{r.name}} {{r.lastname}}</option>
-                {% endfor%}
-            </select>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con filtri -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Filtri -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-2 px-3">
+                        <h6 class="mb-0"><i class="bi bi-funnel"></i> Filtri Timbrature</h6>
+                    </div>
+                    <div class="card-body p-3">
+                        <form hx-target="#resultsArea" hx-trigger="submit" hx-get="/REPORTS/timbrature?action=stamps">
+                            
+                            <div class="mb-3">
+                                <label for="resource" class="form-label small mb-1"><strong>Risorsa</strong></label>
+                                <select name='resource' id="resource" class="form-select form-select-sm">
+                                    <option value="---" selected>Tutte le risorse</option>
+                                    {% for r in resources %}
+                                        <option value="{{r.id}}">{{r.name}} {{r.lastname}}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
 
-            <label for="startDate">Start</label>
-            <input id="startDate" name="startDate" class="form-control" type="date" />
+                            <div class="mb-3">
+                                <label for="startDate" class="form-label small mb-1"><strong>Data Inizio</strong></label>
+                                <input id="startDate" name="startDate" class="form-control form-control-sm" type="date" required />
+                            </div>
 
-            <label for="startDate">End</label>
-            <input id="startDate" name="endDate" class="form-control" type="date" />
+                            <div class="mb-3">
+                                <label for="endDate" class="form-label small mb-1"><strong>Data Fine</strong></label>
+                                <input id="endDate" name="endDate" class="form-control form-control-sm" type="date" required />
+                            </div>
 
+                            <!-- Filtri rapidi periodo -->
+                            <div class="mb-3">
+                                <label class="form-label small mb-1"><strong>Filtri Rapidi</strong></label>
+                                <div class="d-grid gap-1">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setMeseCorrente()">
+                                        <i class="bi bi-calendar-month"></i> Mese Corrente
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setMesePrecedente()">
+                                        <i class="bi bi-calendar-minus"></i> Mese Precedente
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="setAnnoCorrente()">
+                                        <i class="bi bi-calendar-range"></i> Anno Corrente
+                                    </button>
+                                </div>
+                            </div>
 
-            <div class="form-check">
-              <input class="form-check-input" type="radio" name="group" id="stamps" value="stamps" checked>
-              <label class="form-check-label" for="stamps">
-                Timbrate
-              </label>
+                            <hr class="my-3">
+
+                            <div class="mb-2">
+                                <label class="form-label small mb-2"><strong>Tipo Report</strong></label>
+                                
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="group" id="stamps" value="stamps" checked>
+                                    <label class="form-check-label small" for="stamps">
+                                        <i class="bi bi-clock-history"></i> Tutte le Timbrate
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="group" id="inout" value="inout">
+                                    <label class="form-check-label small" for="inout">
+                                        <i class="bi bi-door-open"></i> Ingresso/Uscita
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="group" id="areas" value="areas">
+                                    <label class="form-check-label small" for="areas">
+                                        <i class="bi bi-building"></i> Per Reparti
+                                    </label>
+                                </div>
+                            </div>
+
+                            <hr class="my-3">
+
+                            <button type="submit" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-search"></i> Cerca
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Card Info -->
+                <div class="card shadow-sm">
+                    <div class="card-body p-3">
+                        <p class="small mb-0 text-muted">
+                            <i class="bi bi-info-circle"></i> Seleziona i filtri e clicca su Cerca per visualizzare i dati.
+                        </p>
+                    </div>
+                </div>
             </div>
-            <div class="form-check">
-              <input class="form-check-input" type="radio" name="group" id="inout" value="inout">
-              <label class="form-check-label" for="inout">
-                Ingresso-Uscita
-              </label>
-            </div>
-            <div class="form-check">
-              <input class="form-check-input" type="radio" name="group" id="areas" value="areas">
-              <label class="form-check-label" for="areas">
-                Reparti
-              </label>
-            </div>
-
-
-	    <input type="submit" class="btn btn-primary mt-2" />
-	    
-
-        </form>
         </div>
-        <div class="col" style="width:200px"></div>
-    </div>    
 
-    <div class="row mt-2">
-        <div class="col" id="dataLeft"></div>
-        <div class="col"></div>
-    </div>    
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent" style="transition: all 0.3s ease;">
+            <!-- Pulsante toggle sidebar -->
+            <button class="btn btn-sm btn-outline-primary mb-2" onclick="toggleSidebar()" id="toggleBtn">
+                <span id="toggleIcon">◀</span> Nascondi Filtri
+            </button>
 
-
-
+            <!-- Area risultati -->
+            <div id="resultsArea">
+                <div class="card shadow-sm">
+                    <div class="card-body text-center py-5">
+                        <i class="bi bi-search" style="font-size: 3rem; color: #ccc;"></i>
+                        <p class="text-muted mt-3">Seleziona i filtri e avvia una ricerca per visualizzare i risultati</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div id="modal" class="modal fade">
-  <div id="dialog" class="modal-dialog modal-lg" hx-target="this"></div>
+    <div id="dialog" class="modal-dialog modal-lg" hx-target="this"></div>
 </div>
 
 <script>
-  const modal = new bootstrap.Modal(document.getElementById("modal"))
+    const modal = new bootstrap.Modal(document.getElementById("modal"))
 
-  htmx.on("htmx:afterSwap", (e) => {
-    // Response targeting #dialog => show the modal
-    if (e.detail.target.id == "dialog") {
-      modal.show()
+    htmx.on("htmx:afterSwap", (e) => {
+        // Response targeting #dialog => show the modal
+        if (e.detail.target.id == "dialog") {
+            modal.show()
+        }
+    })
+
+    htmx.on("hidden.bs.modal", () => {
+        document.getElementById("dialog").innerHTML = ""
+    })
+
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const toggleIcon = document.getElementById('toggleIcon');
+        
+        if (sidebar.classList.contains('col-lg-2')) {
+            // Nascondi sidebar
+            sidebar.classList.remove('col-lg-2', 'col-xl-2');
+            sidebar.classList.add('d-none');
+            mainContent.classList.remove('col-lg-10', 'col-xl-10');
+            mainContent.classList.add('col-lg-12', 'col-xl-12');
+            toggleIcon.innerHTML = '▶';
+            toggleBtn.innerHTML = '<span id="toggleIcon">▶</span> Mostra Filtri';
+        } else {
+            // Mostra sidebar
+            sidebar.classList.add('col-lg-2', 'col-xl-2');
+            sidebar.classList.remove('d-none');
+            mainContent.classList.add('col-lg-10', 'col-xl-10');
+            mainContent.classList.remove('col-lg-12', 'col-xl-12');
+            toggleIcon.innerHTML = '◀';
+            toggleBtn.innerHTML = '<span id="toggleIcon">◀</span> Nascondi Filtri';
+        }
     }
-  })
 
-  htmx.on("hidden.bs.modal", () => {
-    document.getElementById("dialog").innerHTML = ""
-  })
+    // Imposta data di default (oggi e 30 giorni fa)
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date();
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        
+        document.getElementById('endDate').valueAsDate = today;
+        document.getElementById('startDate').valueAsDate = thirtyDaysAgo;
+    });
+
+    // Funzioni per filtri rapidi
+    function setMeseCorrente() {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = today.getMonth();
+        
+        // Primo giorno del mese corrente
+        const firstDay = new Date(year, month, 1);
+        // Primo giorno del mese successivo
+        const nextMonth = month === 11 ? 0 : month + 1;
+        const nextYear = month === 11 ? year + 1 : year;
+        const firstDayNextMonth = new Date(nextYear, nextMonth, 1);
+        
+        document.getElementById('startDate').value = formatDate(firstDay);
+        document.getElementById('endDate').value = formatDate(firstDayNextMonth);
+    }
+
+    function setMesePrecedente() {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = today.getMonth();
+        
+        // Primo giorno del mese precedente
+        const prevMonth = month === 0 ? 11 : month - 1;
+        const prevYear = month === 0 ? year - 1 : year;
+        const firstDayPrevMonth = new Date(prevYear, prevMonth, 1);
+        // Primo giorno del mese corrente
+        const firstDayCurrentMonth = new Date(year, month, 1);
+        
+        document.getElementById('startDate').value = formatDate(firstDayPrevMonth);
+        document.getElementById('endDate').value = formatDate(firstDayCurrentMonth);
+    }
+
+    function setAnnoCorrente() {
+        const today = new Date();
+        const year = today.getFullYear();
+        
+        // Primo giorno dell'anno corrente
+        const firstDayYear = new Date(year, 0, 1);
+        // Primo giorno dell'anno successivo
+        const firstDayNextYear = new Date(year + 1, 0, 1);
+        
+        document.getElementById('startDate').value = formatDate(firstDayYear);
+        document.getElementById('endDate').value = formatDate(firstDayNextYear);
+    }
+
+    function formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
 </script>
 {% endblock %}
 
