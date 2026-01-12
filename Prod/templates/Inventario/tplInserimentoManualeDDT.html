@@ -22,9 +22,14 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-success text-white py-2 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0"><i class="bi bi-file-earmark-plus"></i> Inserimento Manuale DDT - Materiali in Ingresso</h5>
-                    <a href="{% url 'importa_ddt_file' %}" class="btn btn-light btn-sm">
-                        <i class="bi bi-file-earmark-arrow-up"></i> Importa da File
-                    </a>
+                    <div>
+                        <a href="{% url 'importa_ddt_file' %}" class="btn btn-light btn-sm me-2">
+                            <i class="bi bi-file-earmark-arrow-up"></i> Importa da File
+                        </a>
+                        <a href="{% url 'importa_ddt_xml' %}" class="btn btn-outline-light btn-sm">
+                            <i class="bi bi-file-earmark-code"></i> Importa da XML
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body py-3">
                     <form method="post" action="{% url 'inserimento_manuale_ddt' %}">

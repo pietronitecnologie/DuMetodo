@@ -10,6 +10,7 @@ import logging
 import re
 import csv
 from io import StringIO
+import xml.etree.ElementTree as ET
 
 from .models import *
 from .mailing import sendEmail
@@ -770,6 +771,352 @@ def vwImportaDDTDaFile(request):
     }
     
     return render(request, template_name='Inventario/tplImportaDDTFile.html', context=context)
+
+
+def parse_ddt_xml_file(file_content):
+    """
+    Funzione per parsare il file XML esportato dal gestionale aziendale
+    Il file contiene documenti di trasporto in formato XML con la struttura:
+    <Docs>
+        <Doc>
+            <DocType>5</DocType>
+            <DocNumber>5</DocNumber>
+            <DocDate>2026-01-07</DocDate>
+            <Anag><Name>...</Name>...</Anag>
+            <DocRows>
+                <DocRow>
+                    <Product><Code>...</Code></Product>
+                    <Description>...</Description>
+                    <Quantity>...</Quantity>
+                    ...
+                </DocRow>
+            </DocRows>
+        </Doc>
+    </Docs>
+    
+    Ritorna una tupla (lista di dizionari con i dati parsati, lista di righe scartate con motivi)
+    """
+    righe_ddt = []
+    righe_scartate = []
+    
+    try:
+        # Parsa il file XML
+        root = ET.fromstring(file_content)
+        
+        # Verifica che il root sia <Docs>
+        if root.tag != 'Docs':
+            righe_scartate.append({
+                'riga': 0,
+                'motivo': f'Root element non valido: {root.tag}, atteso "Docs"',
+                'dati': ''
+            })
+            return righe_ddt, righe_scartate
+        
+        doc_num = 0
+        # Itera attraverso tutti i documenti
+        for doc in root.findall('Doc'):
+            doc_num += 1
+            
+            try:
+                # Estrai informazioni del documento
+                doc_type = doc.find('DocType')
+                doc_number = doc.find('DocNumber')
+                doc_date = doc.find('DocDate')
+                
+                # Estrai informazioni anagrafica fornitore
+                anag = doc.find('Anag')
+                fornitore = None
+                if anag is not None:
+                    name_elem = anag.find('Name')
+                    if name_elem is not None and name_elem.text:
+                        fornitore = name_elem.text.strip()
+                
+                # Converti la data (formato YYYY-MM-DD)
+                data_ddt = None
+                if doc_date is not None and doc_date.text:
+                    try:
+                        data_ddt = datetime.datetime.strptime(doc_date.text.strip(), '%Y-%m-%d').date()
+                    except ValueError:
+                        data_ddt = datetime.date.today()
+                else:
+                    data_ddt = datetime.date.today()
+                
+                numero_ddt = doc_number.text.strip() if doc_number is not None and doc_number.text else f"XML_{doc_num}"
+                
+                # Estrai le righe del documento
+                doc_rows = doc.find('DocRows')
+                if doc_rows is None:
+                    righe_scartate.append({
+                        'riga': f'Doc {doc_num}',
+                        'motivo': 'Nessuna riga trovata nel documento',
+                        'dati': f'DDT: {numero_ddt}, Fornitore: {fornitore or "N/A"}'
+                    })
+                    continue
+                
+                row_num = 0
+                for doc_row in doc_rows.findall('DocRow'):
+                    row_num += 1
+                    
+                    try:
+                        # Estrai il codice prodotto
+                        product = doc_row.find('Product')
+                        if product is None:
+                            righe_scartate.append({
+                                'riga': f'Doc {doc_num}, Riga {row_num}',
+                                'motivo': 'Elemento Product mancante',
+                                'dati': f'DDT: {numero_ddt}'
+                            })
+                            continue
+                        
+                        code_elem = product.find('Code')
+                        if code_elem is None or not code_elem.text:
+                            righe_scartate.append({
+                                'riga': f'Doc {doc_num}, Riga {row_num}',
+                                'motivo': 'Codice prodotto mancante',
+                                'dati': f'DDT: {numero_ddt}'
+                            })
+                            continue
+                        
+                        codice = code_elem.text.strip()
+                        
+                        # Estrai descrizione
+                        description_elem = doc_row.find('Description')
+                        descrizione = description_elem.text.strip() if description_elem is not None and description_elem.text else None
+                        
+                        # Estrai quantità
+                        quantity_elem = doc_row.find('Quantity')
+                        if quantity_elem is None or not quantity_elem.text:
+                            righe_scartate.append({
+                                'riga': f'Doc {doc_num}, Riga {row_num}',
+                                'motivo': 'Quantità mancante',
+                                'dati': f'Codice: {codice}, DDT: {numero_ddt}'
+                            })
+                            continue
+                        
+                        try:
+                            quantita = float(quantity_elem.text.strip())
+                        except ValueError:
+                            righe_scartate.append({
+                                'riga': f'Doc {doc_num}, Riga {row_num}',
+                                'motivo': f'Quantità non valida: {quantity_elem.text}',
+                                'dati': f'Codice: {codice}, DDT: {numero_ddt}'
+                            })
+                            continue
+                        
+                        # Salta se quantità è 0 o negativa
+                        if quantita <= 0:
+                            righe_scartate.append({
+                                'riga': f'Doc {doc_num}, Riga {row_num}',
+                                'motivo': f'Quantità uguale a zero o negativa: {quantita}',
+                                'dati': f'Codice: {codice}, DDT: {numero_ddt}'
+                            })
+                            continue
+                        
+                        # Estrai prezzo (opzionale)
+                        price_elem = doc_row.find('Price')
+                        prezzo = None
+                        if price_elem is not None and price_elem.text:
+                            try:
+                                prezzo = float(price_elem.text.strip())
+                            except ValueError:
+                                prezzo = None
+                        
+                        # Estrai unità di misura (opzionale)
+                        um = 'EA'  # Default
+                        
+                        # Aggiungi alla lista
+                        righe_ddt.append({
+                            'numero_ddt': numero_ddt,
+                            'data_ddt': data_ddt,
+                            'fornitore': fornitore,
+                            'codice': codice,
+                            'descrizione': descrizione,
+                            'quantita': quantita,
+                            'unita_misura': um,
+                            'prezzo_unitario': prezzo,
+                        })
+                        
+                    except Exception as e:
+                        righe_scartate.append({
+                            'riga': f'Doc {doc_num}, Riga {row_num}',
+                            'motivo': f'Errore durante il parsing: {str(e)}',
+                            'dati': ''
+                        })
+                        loggerMetodo.error(f"Errore parsing riga {row_num} del documento {doc_num}: {str(e)}")
+                        
+            except Exception as e:
+                righe_scartate.append({
+                    'riga': f'Doc {doc_num}',
+                    'motivo': f'Errore durante il parsing del documento: {str(e)}',
+                    'dati': ''
+                })
+                loggerMetodo.error(f"Errore parsing documento {doc_num}: {str(e)}")
+    
+    except ET.ParseError as e:
+        righe_scartate.append({
+            'riga': 0,
+            'motivo': f'Errore di parsing XML: {str(e)}',
+            'dati': ''
+        })
+        loggerMetodo.error(f"Errore parsing XML: {str(e)}")
+    except Exception as e:
+        righe_scartate.append({
+            'riga': 0,
+            'motivo': f'Errore generico: {str(e)}',
+            'dati': ''
+        })
+        loggerMetodo.error(f"Errore generico durante il parsing: {str(e)}")
+    
+    return righe_ddt, righe_scartate
+
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwImportaDDTDaXML(request):
+    """
+    View per importare DDT da file XML esportato dal gestionale aziendale
+    """
+    if request.method == 'POST':
+        try:
+            # Verifica che ci sia un file
+            if 'file_ddt_xml' not in request.FILES:
+                messages.error(request, 'Nessun file selezionato')
+                return redirect('importa_ddt_xml')
+            
+            file_ddt = request.FILES['file_ddt_xml']
+            
+            # Verifica estensione file (case-insensitive)
+            file_name_lower = file_ddt.name.lower()
+            if not file_name_lower.endswith('.xml'):
+                messages.error(request, f'Il file deve essere in formato XML. File ricevuto: {file_ddt.name}')
+                return redirect('importa_ddt_xml')
+            
+            # Leggi il contenuto del file
+            try:
+                file_content = file_ddt.read().decode('utf-8')
+            except UnicodeDecodeError:
+                # Prova con encoding windows-1252 se UTF-8 fallisce
+                file_ddt.seek(0)
+                file_content = file_ddt.read().decode('windows-1252')
+            
+            # Parsa il file XML
+            righe_ddt, righe_scartate = parse_ddt_xml_file(file_content)
+            
+            # Mostra le righe scartate
+            if righe_scartate:
+                for scartata in righe_scartate[:10]:  # Limita a 10 messaggi per non saturare
+                    messages.warning(request, 
+                        f"Riga {scartata['riga']} scartata: {scartata['motivo']} - {scartata['dati']}")
+                
+                if len(righe_scartate) > 10:
+                    messages.warning(request, 
+                        f"... e altre {len(righe_scartate) - 10} righe scartate")
+            
+            if not righe_ddt:
+                messages.error(request, 'Nessuna riga valida trovata nel file XML')
+                return redirect('importa_ddt_xml')
+            
+            # Raggruppa le righe per DDT (stesso numero DDT e fornitore)
+            ddt_groups = {}
+            for riga in righe_ddt:
+                key = (riga['numero_ddt'], riga['fornitore'], riga['data_ddt'])
+                if key not in ddt_groups:
+                    ddt_groups[key] = []
+                ddt_groups[key].append(riga)
+            
+            # Crea i DDT e i materiali
+            ddt_creati = 0
+            ddt_aggiornati = 0
+            materiali_creati = 0
+            materiali_esistenti = 0
+            
+            for (numero_ddt, fornitore, data_ddt), materiali in ddt_groups.items():
+                # Crea o recupera il DDT
+                ddt, created = DDTIngresso.objects.get_or_create(
+                    numero_ddt=numero_ddt,
+                    fornitore=fornitore,
+                    data_ddt=data_ddt,
+                    defaults={
+                        'elaborato': True,
+                        'utente': request.user,
+                    }
+                )
+                
+                if created:
+                    ddt_creati += 1
+                else:
+                    ddt_aggiornati += 1
+                
+                # Crea i materiali
+                for materiale_data in materiali:
+                    # Verifica se il materiale esiste già
+                    materiale_esistente = MaterialeIngresso.objects.filter(
+                        ddt=ddt,
+                        codice=materiale_data['codice'],
+                        data_ingresso=data_ddt
+                    ).first()
+                    
+                    if not materiale_esistente:
+                        materiale = MaterialeIngresso(
+                            ddt=ddt,
+                            codice=materiale_data['codice'],
+                            descrizione=materiale_data['descrizione'],
+                            quantita=materiale_data['quantita'],
+                            unita_misura=materiale_data['unita_misura'],
+                            prezzo_unitario=materiale_data['prezzo_unitario'],
+                            data_ingresso=data_ddt,
+                            verificato=True,  # Materiali da gestionale sono già verificati
+                        )
+                        materiale.save()
+                        materiali_creati += 1
+                        
+                        # Crea/Aggiorna anche il CodiceComponente se non esiste
+                        componente, comp_created = CodiceComponente.objects.get_or_create(
+                            codice=materiale_data['codice'],
+                            defaults={
+                                'descrizione': materiale_data['descrizione'],
+                                'um': materiale_data['unita_misura'],
+                                'fornitore': fornitore,
+                                'prezzo_medio': materiale_data['prezzo_unitario'],
+                            }
+                        )
+                        
+                        # Se il componente esiste già, aggiorna la descrizione se mancante
+                        if not comp_created and not componente.descrizione and materiale_data['descrizione']:
+                            componente.descrizione = materiale_data['descrizione']
+                            componente.save()
+                    else:
+                        materiali_esistenti += 1
+            
+            # Messaggio di successo
+            msg_parts = []
+            if ddt_creati > 0:
+                msg_parts.append(f'{ddt_creati} DDT creati')
+            if ddt_aggiornati > 0:
+                msg_parts.append(f'{ddt_aggiornati} DDT aggiornati')
+            if materiali_creati > 0:
+                msg_parts.append(f'{materiali_creati} materiali importati')
+            if materiali_esistenti > 0:
+                msg_parts.append(f'{materiali_esistenti} materiali già esistenti')
+            
+            messages.success(request, f'Importazione completata: {", ".join(msg_parts)}')
+            return redirect('inserimento_manuale_ddt')
+            
+        except Exception as e:
+            loggerMetodo.error(f"Errore durante l'importazione DDT da XML: {str(e)}")
+            import traceback
+            loggerMetodo.error(traceback.format_exc())
+            messages.error(request, f'Errore durante l\'importazione: {str(e)}')
+            return redirect('importa_ddt_xml')
+    
+    # GET - mostra il form di upload
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Importa DDT da XML (Gestionale)',
+    }
+    
+    return render(request, template_name='Inventario/tplImportaDDTXML.html', context=context)
 
 
 @user_passes_test(lambda u: isGeko(u))

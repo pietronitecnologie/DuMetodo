@@ -1,0 +1,142 @@
+{% extends "tplCore.html" %}
+
+{% block header %}{% endblock %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white py-2">
+                    <h5 class="mb-0"><i class="bi bi-file-earmark-code"></i> Importa DDT da XML (Gestionale)</h5>
+                </div>
+                <div class="card-body py-3">
+                    <div class="alert alert-info" role="alert">
+                        <h6 class="alert-heading"><i class="bi bi-info-circle"></i> Istruzioni per l'importazione</h6>
+                        <p class="mb-2">Carica un file XML esportato dal gestionale aziendale con i documenti di trasporto in ingresso.</p>
+                        <ul class="mb-0">
+                            <li>Il file deve essere in formato <strong>XML</strong></li>
+                            <li>La struttura deve contenere uno o più elementi <code>&lt;Doc&gt;</code> all'interno di <code>&lt;Docs&gt;</code></li>
+                            <li>Ogni documento deve avere: numero, data, fornitore e righe con codice prodotto, descrizione e quantità</li>
+                            <li>Il sistema creerà automaticamente i DDT e i materiali associati</li>
+                            <li>I materiali importati saranno marcati come "verificati" automaticamente</li>
+                            <li>I codici componente verranno creati/aggiornati nell'anagrafica se non esistenti</li>
+                        </ul>
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data" action="{% url 'importa_ddt_xml' %}">
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-8">
+                                <label for="file_ddt_xml" class="form-label"><strong>Seleziona File XML</strong></label>
+                                <input type="file" 
+                                       class="form-control" 
+                                       id="file_ddt_xml" 
+                                       name="file_ddt_xml" 
+                                       accept=".xml"
+                                       required>
+                                <small class="text-muted">Formato consentito: XML (max 10MB)</small>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-upload"></i> Importa DDT da XML
+                                </button>
+                                <a href="{% url 'inserimento_manuale_ddt' %}" class="btn btn-secondary">
+                                    <i class="bi bi-arrow-left"></i> Torna all'Inserimento Manuale
+                                </a>
+                                <a href="{% url 'importa_ddt_file' %}" class="btn btn-outline-primary">
+                                    <i class="bi bi-file-text"></i> Importa da TXT/CSV
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+
+                    <hr class="my-4">
+
+                    <!-- Esempio formato file XML -->
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="card-title"><i class="bi bi-file-code"></i> Esempio struttura file XML</h6>
+                            <pre class="mb-0" style="font-size: 0.85rem; overflow-x: auto;">
+&lt;?xml version="1.0" encoding="windows-1252"?&gt;
+&lt;Docs&gt;
+  &lt;Doc&gt;
+    &lt;DocType&gt;5&lt;/DocType&gt;
+    &lt;DocNumber&gt;5&lt;/DocNumber&gt;
+    &lt;DocDate&gt;2026-01-07&lt;/DocDate&gt;
+    &lt;Anag&gt;
+      &lt;Name&gt;FORNITORE S.P.A.&lt;/Name&gt;
+      &lt;Address&gt;VIA ESEMPIO 123&lt;/Address&gt;
+      &lt;VatNumber&gt;12345678901&lt;/VatNumber&gt;
+    &lt;/Anag&gt;
+    &lt;DocRows&gt;
+      &lt;DocRow&gt;
+        &lt;RowType&gt;1&lt;/RowType&gt;
+        &lt;Product&gt;&lt;Code&gt;18140070&lt;/Code&gt;&lt;/Product&gt;
+        &lt;Description&gt;CAPSULA PULSANTE DARDO&lt;/Description&gt;
+        &lt;Quantity&gt;100&lt;/Quantity&gt;
+        &lt;Price&gt;5.50&lt;/Price&gt;
+      &lt;/DocRow&gt;
+      &lt;DocRow&gt;
+        &lt;RowType&gt;1&lt;/RowType&gt;
+        &lt;Product&gt;&lt;Code&gt;63900400&lt;/Code&gt;&lt;/Product&gt;
+        &lt;Description&gt;ROSETTA DENTELLATA M4&lt;/Description&gt;
+        &lt;Quantity&gt;1000&lt;/Quantity&gt;
+        &lt;Price&gt;0.05&lt;/Price&gt;
+      &lt;/DocRow&gt;
+    &lt;/DocRows&gt;
+  &lt;/Doc&gt;
+&lt;/Docs&gt;</pre>
+                        </div>
+                    </div>
+
+                    <!-- Informazioni aggiuntive -->
+                    <div class="alert alert-warning mt-3" role="alert">
+                        <h6 class="alert-heading"><i class="bi bi-exclamation-triangle"></i> Note importanti</h6>
+                        <ul class="mb-0">
+                            <li>Se un DDT con lo stesso numero, fornitore e data esiste già, verranno aggiunti solo i nuovi materiali</li>
+                            <li>I materiali duplicati (stesso codice nello stesso DDT) non verranno reinseriti</li>
+                            <li>Le righe con quantità zero o negativa verranno scartate</li>
+                            <li>In caso di errori di parsing, verranno mostrati i dettagli delle righe scartate</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    pre {
+        background-color: #f8f9fa;
+        padding: 1rem;
+        border-radius: 0.25rem;
+        border: 1px solid #dee2e6;
+    }
+    
+    .alert ul {
+        padding-left: 1.5rem;
+    }
+    
+    .card-header.bg-success {
+        background-color: #198754 !important;
+    }
+</style>
+
+{% endblock %}
