@@ -136,6 +136,174 @@ def vwListaOrdini(request):
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
 
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
+def vwEsportaOrdini(request):
+    """
+    Esporta gli ordini filtrati in formato Excel
+    """
+    # Applico gli stessi filtri della vwListaOrdini
+    if request.POST:
+        #filter the search
+        stato = request.POST.get('state',None)
+        urgenza = request.POST.get('priority',None)
+        reparto = request.POST.get('location',None)
+        rif = request.POST.get('order', None)
+        articolo = request.POST.get('article', None)
+        dtsFrom = request.POST.get('dtSFrom', None)
+        dtsTo = request.POST.get('dtSTo', None)
+        dtcFrom = request.POST.get('dtCFrom', None)
+        dtcTo = request.POST.get('dtCTo', None)
+        serie = request.POST.get('serie', None)
+        appendice = request.POST.get('appendice', None)
+        cliente = request.POST.get('cliente', None)
+        multistati = request.POST.get('stati', None)
+
+        ordini = Ordine.objects
+
+        if multistati == 'lavorazione':
+            ordini = ordini.filter( Q(stato="INS") | Q(stato="SPP"))
+
+        if stato and not multistati:
+            ordini = ordini.filter(stato = stato)
+        else:
+            ordini = ordini.filter(~Q(stato="ANN"))
+        
+        if urgenza: 
+            ordini = ordini.filter(urgenza = urgenza)
+
+        if reparto: 
+            ordini = ordini.filter(location__area = reparto)
+
+        if rif: 
+            zif = rif.lstrip('0')
+            ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
+
+        if articolo:
+            if not dtsFrom:
+                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
+            if not dtsTo:
+                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
+
+            linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
+            keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
+            q_filter = Q()
+            for rif_ordine, anno, serie, appendice in keys:
+                q_filter |= Q(rif_ordine=rif_ordine, anno=anno, serie=serie, appendice=appendice)
+            ordini = ordini.filter(q_filter)
+    
+        if dtsFrom and dtsTo:
+            ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
+
+        if dtcFrom and dtcTo:
+            ordini = ordini.filter(data_consegna__range = [dtcFrom, dtcTo])
+        
+        if serie:
+            ordini = ordini.filter(serie__contains = serie)
+
+        if appendice:
+            ordini = ordini.filter(appendice__icontains = appendice)
+
+        if cliente:
+            ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
+            ordini = ordini.filter(rif_ordine__in = ordList)
+
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+            
+        ordini = ordini.annotate(totale = Subquery(lineeSum))
+        ordini = ordini.order_by("data_scadenza", "rif_ordine")
+
+    else:
+        ordini = Ordine.objects.filter(~Q(stato="ANN"))
+        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+        ordini = ordini.annotate(totale = Subquery(lineeSum))
+        ordini = ordini.order_by("data_scadenza", "rif_ordine")
+
+    # Creazione del file Excel
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename=ordini_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+    
+    workbook = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+    worksheet = workbook.add_worksheet('Ordini')
+    
+    # Formattazione
+    header_format = workbook.add_format({
+        'bold': True,
+        'bg_color': '#4472C4',
+        'font_color': 'white',
+        'border': 1
+    })
+    
+    cell_format = workbook.add_format({'border': 1})
+    date_format = workbook.add_format({'border': 1, 'num_format': 'dd/mm/yyyy'})
+    
+    # Intestazioni
+    headers = ['Ordine', 'Stato', 'Data Scadenza', 'Data Consegna', 'Data Inserimento', 'Urgenza', 'Reparto', 'Note', 'N. Articoli']
+    
+    for col, header in enumerate(headers):
+        worksheet.write(0, col, header, header_format)
+    
+    # Dati
+    row = 1
+    for ordine in ordini:
+        # Formatto il numero ordine
+        ordine_completo = ""
+        if ordine.serie != '0':
+            ordine_completo = f"{ordine.serie[3:5]}."
+        ordine_completo += ordine.rif_ordine
+        if ordine.appendice != '0':
+            ordine_completo += f"-{ordine.appendice}"
+        ordine_completo += f"-{ordine.anno}"
+        
+        worksheet.write(row, 0, ordine_completo, cell_format)
+        worksheet.write(row, 1, ordine.get_stato_display(), cell_format)
+        
+        if ordine.data_scadenza:
+            worksheet.write_datetime(row, 2, ordine.data_scadenza, date_format)
+        else:
+            worksheet.write(row, 2, '', cell_format)
+            
+        if ordine.data_consegna:
+            worksheet.write_datetime(row, 3, ordine.data_consegna, date_format)
+        else:
+            worksheet.write(row, 3, '', cell_format)
+            
+        if ordine.data_inserimento:
+            worksheet.write_datetime(row, 4, ordine.data_inserimento, date_format)
+        else:
+            worksheet.write(row, 4, '', cell_format)
+        
+        worksheet.write(row, 5, ordine.get_urgenza_display() if ordine.urgenza else '', cell_format)
+        worksheet.write(row, 6, ordine.location.area if ordine.location else '', cell_format)
+        
+        # Note
+        note_count = ordine.note.count()
+        if note_count > 0:
+            note_testi = [n.testo for n in ordine.note.all()]
+            worksheet.write(row, 7, ', '.join(note_testi), cell_format)
+        else:
+            worksheet.write(row, 7, '', cell_format)
+        
+        # Numero articoli
+        worksheet.write(row, 8, ordine.totale if ordine.totale else 0, cell_format)
+        
+        row += 1
+    
+    # Imposto la larghezza delle colonne
+    worksheet.set_column('A:A', 20)  # Ordine
+    worksheet.set_column('B:B', 15)  # Stato
+    worksheet.set_column('C:E', 15)  # Date
+    worksheet.set_column('F:F', 12)  # Urgenza
+    worksheet.set_column('G:G', 15)  # Reparto
+    worksheet.set_column('H:H', 40)  # Note
+    worksheet.set_column('I:I', 12)  # N. Articoli
+    
+    workbook.close()
+    
+    loggerOrdini.info(f"Esportazione ordini effettuata da {request.user.username}")
+    
+    return response
+
 @user_passes_test(lambda u: isGeko(u))
 @login_required
 def vwListaArticoli(request):

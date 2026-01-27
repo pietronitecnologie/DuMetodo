@@ -939,6 +939,7 @@ def vwLineeOrdine(request):
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
+            format_prezzo = wb.add_format({'num_format': '0.00'})
             ordine = f"{instance['serie']}.{instance['rif_ordine']}.{instance['appendice']}-{instance['anno']}"
             ws.write(row,0, ordine)
             ws.write(row,1, instance['data_scadenza'], format2)
@@ -948,7 +949,8 @@ def vwLineeOrdine(request):
             ws.write(row,5, instance['articolo'] or '')
             ws.write(row,6, instance['variante'] or '')
             ws.write(row,7, instance['qta'])
-            ws.write(row,8, instance['prezzo_ea'] or '')
+            prezzo_value = float(str(instance['prezzo_ea']).replace(',', '.')) if instance['prezzo_ea'] else 0
+            ws.write_number(row,8, prezzo_value, format_prezzo)
             ws.write(row,9, instance['cliente'] or '')
             ws.write(row,10, instance['magazzino'] or '')
             ws.write(row,11, 'Sì' if instance['emessa_bolla'] else 'No')

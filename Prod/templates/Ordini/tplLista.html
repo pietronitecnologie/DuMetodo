@@ -88,6 +88,30 @@
                             
                             <button type="submit" class="btn btn-primary btn-sm w-100">Filtra</button>
                         </form>
+                        
+                        <!-- Pulsante Esporta -->
+                        <form method="POST" action="{% url 'EsportaOrdini' %}" class="mt-2" id="exportForm">
+                            {% csrf_token %}
+                            <!-- Campi hidden per mantenere i filtri -->
+                            <input type="hidden" name="dtSFrom" id="exportDtSFrom">
+                            <input type="hidden" name="dtSTo" id="exportDtSTo">
+                            <input type="hidden" name="dtCFrom" id="exportDtCFrom">
+                            <input type="hidden" name="dtCTo" id="exportDtCTo">
+                            <input type="hidden" name="order" id="exportOrder">
+                            <input type="hidden" name="article" id="exportArticle">
+                            <input type="hidden" name="serie" id="exportSerie">
+                            <input type="hidden" name="appendice" id="exportAppendice">
+                            <input type="hidden" name="state" id="exportState">
+                            <input type="hidden" name="cliente" id="exportCliente">
+                            <input type="hidden" name="stati" id="exportStati">
+                            
+                            <button type="submit" class="btn btn-success btn-sm w-100">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark-spreadsheet" viewBox="0 0 16 16">
+                                    <path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V9H3V2a1 1 0 0 1 1-1h5.5zM3 12v-2h2v2zm0 1h2v2H4a1 1 0 0 1-1-1zm3 2v-2h3v2zm4 0v-2h3v1a1 1 0 0 1-1 1zm3-3h-3v-2h3zm-7 0v-2h3v2z"/>
+                                </svg>
+                                Esporta Excel
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -300,6 +324,21 @@
         $(".modal").on("hidden.bs.modal", function() {
           $("#uxModal").html("<h5 class='m-2'>Loading...</h5>");
         });
+    });
+    
+    // Copia i valori dei filtri nei campi hidden per l'esportazione
+    $('#exportForm').on('submit', function() {
+        $('#exportDtSFrom').val($('input[name="dtSFrom"]').val());
+        $('#exportDtSTo').val($('input[name="dtSTo"]').val());
+        $('#exportDtCFrom').val($('input[name="dtCFrom"]').val());
+        $('#exportDtCTo').val($('input[name="dtCTo"]').val());
+        $('#exportOrder').val($('input[name="order"]').val());
+        $('#exportArticle').val($('input[name="article"]').val());
+        $('#exportSerie').val($('input[name="serie"]').val());
+        $('#exportAppendice').val($('input[name="appendice"]').val());
+        $('#exportState').val($('input[name="state"]').val());
+        $('#exportCliente').val($('input[name="cliente"]').val());
+        $('#exportStati').val($('input[name="stati"]:checked').val() || '');
     });
     
 </script>
