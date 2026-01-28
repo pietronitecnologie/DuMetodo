@@ -54,7 +54,10 @@ def vwListaOrdini(request):
         ordini = ordini.annotate(
             totale=Subquery(lineeSum),
             data_scadenza_originale=Subquery(data_originale_subquery)
-        )
+        ).only(
+            'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
+            'data_scadenza', 'data_consegna', 'data_inserimento'
+        )[:500]  # Limita a 500 risultati per performance
 
     elif request.POST:
         #filter the search
@@ -132,8 +135,11 @@ def vwListaOrdini(request):
         ordini = ordini.annotate(
             totale=Subquery(lineeSum),
             data_scadenza_originale=Subquery(data_originale_subquery)
+        ).only(
+            'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
+            'data_scadenza', 'data_consegna', 'data_inserimento'
         )
-        ordini = ordini.order_by("data_scadenza", "rif_ordine")
+        ordini = ordini.order_by("data_scadenza", "rif_ordine")[:500]  # Limita a 500 risultati
 
     else:
         ordini = []
