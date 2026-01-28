@@ -1,0 +1,117 @@
+{% extends "tplCore.html" %}
+{% load static %}
+
+{% block title %}{{pageTitle}}{% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2>Storico Date di Scadenza - Ordine {{ ordine }}</h2>
+            <hr>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Informazioni Ordine</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <strong>Riferimento:</strong> {{ ordine.rif_ordine }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Anno:</strong> {{ ordine.anno }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Serie:</strong> {{ ordine.serie }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Data Scadenza Attuale:</strong> 
+                            {% if ordine.data_scadenza %}
+                                <span class="badge bg-danger">{{ ordine.data_scadenza|date:"d/m/Y" }}</span>
+                            {% else %}
+                                <span class="text-muted">Non impostata</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Storico Modifiche</h5>
+                </div>
+                <div class="card-body">
+                    {% if storico %}
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover table-bordered">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Data/Ora Modifica</th>
+                                    <th>Data Precedente</th>
+                                    <th>Data Nuova</th>
+                                    <th>Utente</th>
+                                    <th>Motivo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in storico %}
+                                <tr>
+                                    <td>{{ record.data_modifica|date:"d/m/Y H:i:s" }}</td>
+                                    <td>
+                                        <span class="badge bg-warning text-dark">
+                                            {{ record.data_scadenza_precedente|date:"d/m/Y" }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-success">
+                                            {{ record.data_scadenza_nuova|date:"d/m/Y" }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <i class="bi bi-person-circle"></i> {{ record.utente.username }}
+                                    </td>
+                                    <td>
+                                        {% if record.motivo %}
+                                            {{ record.motivo }}
+                                        {% else %}
+                                            <span class="text-muted fst-italic">Nessun motivo specificato</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info" role="alert">
+                        <i class="bi bi-info-circle"></i> Nessuna modifica alla data di scadenza registrata per questo ordine.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div class="col-12">
+            <a href="{% url 'posticipa_scadenza_ordine' ordine.pk %}" class="btn btn-primary">
+                <i class="bi bi-calendar-plus"></i> Posticipa Scadenza
+            </a>
+            <a href="{% url 'ListaOrdini' %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Torna alla Lista Ordini
+            </a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

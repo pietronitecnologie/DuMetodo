@@ -12,7 +12,15 @@
                 <div class="col">
                     <table class"table small">
                         <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
-                        <tr class="small"><td><b>Data Scadenza: </b></td><td>{{ordine.data_scadenza|date:"d-m-Y"}}</td></tr>
+                        <tr class="small">
+                            <td><b>Data Scadenza: </b></td>
+                            <td>
+                                {% if data_scadenza_originale and data_scadenza_originale != ordine.data_scadenza %}
+                                    <small class="text-muted"><s>{{data_scadenza_originale|date:"d-m-Y"}}</s></small><br>
+                                {% endif %}
+                                {{ordine.data_scadenza|date:"d-m-Y"}}
+                            </td>
+                        </tr>
                         <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
                         <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>

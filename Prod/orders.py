@@ -45,7 +45,16 @@ def vwListaOrdini(request):
 
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
-        ordini = ordini.annotate(totale = Subquery(lineeSum))
+        # Recupera la data di scadenza originale dallo storico
+        from .models import StoricoScadenza
+        data_originale_subquery = StoricoScadenza.objects.filter(
+            ordine=OuterRef('pk')
+        ).order_by('data_modifica').values('data_scadenza_precedente')[:1]
+        
+        ordini = ordini.annotate(
+            totale=Subquery(lineeSum),
+            data_scadenza_originale=Subquery(data_originale_subquery)
+        )
 
     elif request.POST:
         #filter the search
@@ -114,7 +123,16 @@ def vwListaOrdini(request):
 
         lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
             
-        ordini = ordini.annotate(totale = Subquery(lineeSum))
+        # Recupera la data di scadenza originale dallo storico
+        from .models import StoricoScadenza
+        data_originale_subquery = StoricoScadenza.objects.filter(
+            ordine=OuterRef('pk')
+        ).order_by('data_modifica').values('data_scadenza_precedente')[:1]
+        
+        ordini = ordini.annotate(
+            totale=Subquery(lineeSum),
+            data_scadenza_originale=Subquery(data_originale_subquery)
+        )
         ordini = ordini.order_by("data_scadenza", "rif_ordine")
 
     else:
@@ -362,12 +380,12 @@ def vwListaArticoli(request):
         um_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
 
         linee = linee.values(
-            "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
+            "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
         ).annotate(
         um=Subquery(um_subquery),
         area=Subquery(anag),
         ).values(
-            'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
+            'id', 'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
         ).annotate(
             totale=Sum(
                 Case(
@@ -515,8 +533,10 @@ def vwOrdine(request):
             re_appendice = appendice
         files = FileOrdini.objects.filter(rif_ordine__contains = zif, anno__contains=anno, serie__contains=serie.lstrip('0'), appendice__iregex=re_appendice)
         
-
-        
+        # Recupera la data di scadenza originale dallo storico
+        from .models import StoricoScadenza
+        storico_primo = StoricoScadenza.objects.filter(ordine=ordine).order_by('data_modifica').first()
+        data_scadenza_originale = storico_primo.data_scadenza_precedente if storico_primo else None
 
     else:
         ordine = {}
@@ -525,6 +545,7 @@ def vwOrdine(request):
         linee = []
         files =[]
         lineeSum = []
+        data_scadenza_originale = None
 
     context = {
         'site': 'METODO',
@@ -535,7 +556,8 @@ def vwOrdine(request):
         'qlta': ctrQta,
         'linee': linee,
         'lineeSum': lineeSum,
-        'files': files
+        'files': files,
+        'data_scadenza_originale': data_scadenza_originale
     }
 
     print = request.GET.get("print", None)

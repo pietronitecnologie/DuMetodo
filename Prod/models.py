@@ -509,3 +509,34 @@ class ComponenteDistinta(models.Model):
         if self.variante:
             return f"{self.codice_componente}.{self.variante} - Q.tà: {self.quantita}"
         return f"{self.codice_componente} - Q.tà: {self.quantita}"
+
+
+class StoricoScadenza(models.Model):
+    """Modello per tracciare lo storico delle modifiche alle date di scadenza"""
+    # Relazioni polymorphic - una delle due deve essere valorizzata
+    ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.CASCADE, null=True, blank=True, related_name='storico_scadenze')
+    linea = models.ForeignKey("Prod.Linea", verbose_name=_("Linea"), on_delete=models.CASCADE, null=True, blank=True, related_name='storico_scadenze')
+    
+    # Date
+    data_scadenza_precedente = models.DateField(_("Data Scadenza Precedente"), auto_now=False, auto_now_add=False)
+    data_scadenza_nuova = models.DateField(_("Data Scadenza Nuova"), auto_now=False, auto_now_add=False)
+    data_modifica = models.DateTimeField(_("Data Modifica"), auto_now_add=True)
+    
+    # Tracciamento
+    utente = models.ForeignKey(User, verbose_name=_("Utente"), on_delete=models.SET_NULL, null=True)
+    motivo = models.TextField(_("Motivo del Posticipo"), blank=True, null=True)
+    
+    class Meta:
+        verbose_name = _("Storico Scadenza")
+        verbose_name_plural = _("Storico Scadenze")
+        ordering = ['-data_modifica']
+    
+    def __str__(self):
+        if self.ordine:
+            return f"{self.ordine} - {self.data_scadenza_precedente} → {self.data_scadenza_nuova}"
+        elif self.linea:
+            return f"Linea {self.linea.n_riga} - {self.data_scadenza_precedente} → {self.data_scadenza_nuova}"
+        return f"Modifica del {self.data_modifica}"
+    
+    def get_absolute_url(self):
+        return reverse("StoricoScadenza_detail", kwargs={"pk": self.pk})

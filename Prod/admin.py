@@ -250,3 +250,16 @@ class ComponenteDistintaAdmin(ImportExportModelAdmin):
         """Mostra variante legacy se presente"""
         return obj.variante or "-"
     variante_legacy.short_description = "Variante (legacy)"
+
+
+@admin.register(StoricoScadenza)
+class StoricoScadenzaAdmin(ImportExportModelAdmin):
+    list_display = ["ordine", "linea", "data_scadenza_precedente", "data_scadenza_nuova", "data_modifica", "utente", "motivo"]
+    list_filter = ["data_modifica", "utente"]
+    search_fields = ["ordine__rif_ordine", "linea__rif_ordine", "motivo"]
+    readonly_fields = ["data_modifica"]
+    ordering = ["-data_modifica"]
+    
+    def has_add_permission(self, request):
+        # Impedisce l'aggiunta manuale - solo tramite le view
+        return False
