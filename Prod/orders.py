@@ -1,6 +1,6 @@
 from http.client import TEMPORARY_REDIRECT
 from pickletools import TAKEN_FROM_ARGUMENT4
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery, Case, When, Value, CharField, F, IntegerField, Max
 import zipfile
@@ -14,6 +14,8 @@ from .models import *
 from .mailing import sendEmail
 from django.http import HttpResponse
 import xlsxwriter
+import xml.etree.ElementTree as ET
+from django.contrib import messages
 
 
 loggerScheduler = logging.getLogger('schedule')
@@ -581,25 +583,32 @@ def vwOrdine(request):
 @login_required
 def vwloadOrders(request):
     ordine = []
+    linee_importate = 0
     
-    
-    files = request.FILES.getlist('files', None)
+    if request.method == 'POST':
+        # Importazione da file TXT
+        files = request.FILES.getlist('files', None)
 
-    if files:
-        data = parseOrderFromFiles(files)
-        for d in data:
-            #02042024
-            data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+        if files:
+            data = parseOrderFromFiles(files)
+            for d in data:
+                #02042024
+                data_scadenza = datetime.datetime.strptime(d['Data consegna'].strip(), "%d%m%Y") 
+                
+                insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
+                            qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
+                            magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+                linee_importate += 1
             
-            insertLinea(ordine=d['N.ro Ordine'].strip(), data_consegna=None, data_scadenza=data_scadenza, anno=d['Periodo riferimento'].strip(), articolo=d['Cod. Articolo'].strip(), 
-                        qta=d['Quantita'].strip(), prezzo_ea=d['Prezzo finale'].strip(), variante=d['Variante'].strip(), sconto=d['Sconto unitario'].strip(), 
-                        magazzino='', cliente='', serie=d['Serie numerazione'].strip(), n_riga=d['N.ro prog. riga'].strip(), stato='INS', appendice=d['Appendice'].strip())
+            if linee_importate > 0:
+                messages.success(request, f'Importate {linee_importate} righe da file TXT')
         
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Carica Ordini',
+        'pageTitle':'Importa Ordini',
         'ordine': ordine,
+        'linee_importate': linee_importate,
     }
     return render(request, template_name='Ordini/tplLoadOrder.html', context=context)
 
@@ -1413,3 +1422,11 @@ def vwConsegnaSingolo(request):
                 o.save()
 
     return response
+
+@user_passes_test(lambda u: isGeko(u))
+@login_required
+def vwImportaOrdiniXML(request):
+    """
+    View per importare ordini da file XML - Reindirizza alla pagina unificata
+    """
+    return redirect('CaricaOrdini')

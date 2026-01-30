@@ -1,0 +1,160 @@
+{% extends "tplCore.html" %}
+
+{% block header %}
+{% load custom_filters %}
+{% endblock  %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con menu -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Menu Azioni -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Azioni</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <button type="submit" form="importForm" class="btn btn-success btn-sm w-100">
+                            <i class="bi bi-upload"></i> Importa File
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Card Info -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-info text-white py-1 px-2">
+                        <div class="small mb-0">Informazioni</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <p class="small mb-1"><strong>Formato:</strong> XML</p>
+                        <p class="small mb-1"><strong>Appendice:</strong> CL (Conto Lavoro)</p>
+                        <p class="small mb-1"><strong>Stato:</strong> INS</p>
+                        <p class="small mb-0"><strong>Anagrafica:</strong> Gli articoli non esistenti verranno creati automaticamente</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent">
+            <!-- Messaggi -->
+            {% if messages %}
+                <div class="mb-3">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Importa Ordini da File XML</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="importForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="xml_file" class="form-label">Seleziona file XML</label>
+                                <input type="file" class="form-control" id="xml_file" name="xml_file" accept=".xml" required>
+                                <div class="form-text">Carica un file XML con la struttura degli ordini</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="serie" class="form-label">Serie Ordini</label>
+                                <input type="text" class="form-control" id="serie" name="serie" value="00040" list="serieList" required>
+                                <datalist id="serieList">
+                                    <option value="40">
+                                    <option value="42">
+                                    <option value="43">
+                                    <option value="01">
+                                </datalist>
+                                <div class="form-text">Serie da assegnare agli ordini importati</div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <h6><i class="bi bi-info-circle"></i> Istruzioni</h6>
+                            <ul class="mb-0">
+                                <li>Il file deve essere in formato XML con la struttura standard dei documenti</li>
+                                <li>Ogni documento (&lt;Doc&gt;) verrà importato come ordine</li>
+                                <li>Le righe (&lt;DocRow&gt;) verranno importate automaticamente</li>
+                                <li>Gli articoli non presenti in anagrafica verranno creati automaticamente</li>
+                                <li>Gli ordini saranno inseriti con appendice CL e stato INS</li>
+                            </ul>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if ordini_importati > 0 %}
+            <div class="card shadow-sm mt-3">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Riepilogo Importazione</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-file-earmark-check text-success fs-3 me-3"></i>
+                                <div>
+                                    <h6 class="mb-0">Ordini Importati</h6>
+                                    <h3 class="mb-0">{{ ordini_importati }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-list-check text-primary fs-3 me-3"></i>
+                                <div>
+                                    <h6 class="mb-0">Righe Importate</h6>
+                                    <h3 class="mb-0">{{ linee_importate }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-box-seam text-info fs-3 me-3"></i>
+                                <div>
+                                    <h6 class="mb-0">Articoli Creati</h6>
+                                    <h3 class="mb-0">{{ articoli_creati }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="btn-group">
+                        <a href="{% url 'ListaOrdini' %}" class="btn btn-primary">
+                            <i class="bi bi-list-ul"></i> Vai alla Lista Ordini
+                        </a>
+                        <a href="{% url 'Anagrafica Finiti' %}" class="btn btn-info">
+                            <i class="bi bi-box"></i> Vai all'Anagrafica
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+    // Auto-dismiss alerts after 5 seconds
+    window.setTimeout(function() {
+        $(".alert").fadeTo(500, 0).slideUp(500, function(){
+            $(this).remove(); 
+        });
+    }, 5000);
+</script>
+{% endblock %}

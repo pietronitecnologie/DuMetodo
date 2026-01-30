@@ -8,142 +8,198 @@
 
 {% block contents %}
 
-<div class="container-fluid">
-  
-    <form method="POST" class="form-control mb-2 mt-2" action="/PRODUZIONE/vwInserimentoManuale/">
-    <div class="row">
-        {% csrf_token %}
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="rif_ordine" name="rif_ordine" required>
-            <label for="rif_ordine" class="form-label ms-2">Ordine</label>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con menu -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Menu Azioni -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-1 px-2">
+                        <div class="small mb-0">Azioni</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <button type="button" class="btn btn-primary btn-sm w-100 mb-2" onclick="newLine()">
+                            <i class="bi bi-plus-circle"></i> Nuova Riga
+                        </button>
+                        <button type="submit" form="orderForm" class="btn btn-success btn-sm w-100">
+                            <i class="bi bi-check-circle"></i> Inserisci Ordine
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="serie" name="serie" required>
-            <label for="serie" class="form-label ms-2">Serie</label>
-        </div>
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10" id="mainContent">
+            <form method="POST" id="orderForm" class="form-control mb-2" action="/PRODUZIONE/vwInserimentoManuale/">
+                <div class="row mb-3">
+                    {% csrf_token %}
+                    <div class="col mb-3 form-floating">
+                        <input type="text" class="form-control" id="rif_ordine" name="rif_ordine" required>
+                        <label for="rif_ordine" class="form-label ms-2">Ordine</label>
+                    </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="anno" name="anno" required>
-            <label for="anno" class="form-label ms-2">Anno</label>
-        </div>
+                    <div class="col mb-3 form-floating">
+                        <input type="text" class="form-control" id="serie" name="serie" list="serieList" required>
+                        <label for="serie" class="form-label ms-2">Serie</label>
+                        <datalist id="serieList">
+                            <option value="40">
+                            <option value="42">
+                            <option value="43">
+                            <option value="01">
+                        </datalist>
+                    </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="text" class="form-control" id="appendice" name="appendice" required>
-            <label for="appendice" class="form-label ms-2">Appendice</label>
-        </div>
+                    <div class="col mb-3 form-floating">
+                        <input type="text" class="form-control" id="anno" name="anno" required>
+                        <label for="anno" class="form-label ms-2">Anno</label>
+                    </div>
 
-        <div class="col mb-3 form-floating">
-            <input type="date" class="form-control" id="dataScadenza" name="dataScadenza" required>
-            <label for="dataScadenza" class="form-label ms-2">Data Scadenza</label>
-        </div>
-   </div>
-   <a class="btn btn-sm btn-primary" onclick="newLine()"> Crea Riga </a>
+                    <div class="col mb-3 form-floating">
+                        <input type="text" class="form-control" id="appendice" name="appendice" list="appendiceList" required>
+                        <label for="appendice" class="form-label ms-2">Appendice</label>
+                        <datalist id="appendiceList">
+                            <option value="T1">
+                            <option value="R1">
+                            <option value="CL">
+                        </datalist>
+                    </div>
 
-    <div class="row">
-        <div class="col">Riga</div>
-        <div class="col">Articolo</div>
-        <div class="col">Variante</div>
-        <div class="col">Quantità</div>
-        <div class="col">Prezzo</div>
-        <div class="col">Scadenza</div>
-        <div id="dynamicLines">
+                    <div class="col mb-3 form-floating">
+                        <input type="date" class="form-control" id="dataScadenza" name="dataScadenza" required>
+                        <label for="dataScadenza" class="form-label ms-2">Data Scadenza</label>
+                    </div>
+                </div>
 
+                <div class="row mb-2">
+                    <div class="col-1"><strong>Riga</strong></div>
+                    <div class="col"><strong>Articolo</strong></div>
+                    <div class="col"><strong>Variante</strong></div>
+                    <div class="col"><strong>Quantità</strong></div>
+                    <div class="col"><strong>Prezzo</strong></div>
+                    <div class="col"><strong>Scadenza</strong></div>
+                    <div class="col-1"><strong>Azioni</strong></div>
+                </div>
+                <div id="dynamicLines">
+
+                </div>
+            </form>
         </div>
     </div>
-    <div class="row">
-        <div class="col">
-            <button class="btn btn-primary btn-sm">Inserisci</button>
-        </div>
-    </div>
-  </form>
-
 </div>
 
 {% endblock %}
 
 {% block script %}
 <script>
-    riga = 0
-    newLine = () => {
-        var dform = document.getElementById("dynamicLines");
+    let riga = 0;
+    const righeAttive = new Set();
+    
+    function newLine() {
+        const dform = document.getElementById("dynamicLines");
+        const dataScadenzaTestata = document.getElementById("dataScadenza").value;
        
-        var divRow =  document.createElement("div");
+        const divRow = document.createElement("div");
         divRow.setAttribute('class', 'row mt-1');
+        divRow.setAttribute('id', 'row_'+riga);
 
-        //COL0
-        var divCol0 =  document.createElement("div");
+        //COL0 - Numero Riga
+        const divCol0 = document.createElement("div");
         divCol0.setAttribute('class', 'col-1');
 
-        var n_riga = document.createElement("input");
+        const n_riga = document.createElement("input");
         n_riga.setAttribute('type', 'text');
         n_riga.setAttribute('name', 'n_riga_'+riga);
         n_riga.setAttribute('id', 'n_riga_'+riga);
         n_riga.setAttribute('value', riga);
-        n_riga.setAttribute('class', 'form-control');
+        n_riga.setAttribute('class', 'form-control form-control-sm');
+        n_riga.readOnly = true;
+        n_riga.required = true;
         
         divCol0.appendChild(n_riga);
 
-        
-        //COL1
-        var divCol1 =  document.createElement("div");
+        //COL1 - Articolo
+        const divCol1 = document.createElement("div");
         divCol1.setAttribute('class', 'col');
 
-        var articolo = document.createElement("input");
+        const articolo = document.createElement("input");
         articolo.setAttribute('type', 'text');
         articolo.setAttribute('id', 'articolo_'+riga);
         articolo.setAttribute('name', 'articolo_'+riga);
-        articolo.setAttribute('class', 'form-control');
+        articolo.setAttribute('class', 'form-control form-control-sm');
+        articolo.required = true;
         
         divCol1.appendChild(articolo);
         
-        //COL2
-        var divCol2 =  document.createElement("div");
+        //COL2 - Variante
+        const divCol2 = document.createElement("div");
         divCol2.setAttribute('class', 'col');
 
-        var variante = document.createElement("input");
+        const variante = document.createElement("input");
         variante.setAttribute('type', 'text');
         variante.setAttribute('name', 'variante_'+riga);
         variante.setAttribute('id', 'variante_'+riga);
-        variante.setAttribute('class', 'form-control');
+        variante.setAttribute('class', 'form-control form-control-sm');
         
         divCol2.appendChild(variante);
         
-        //COL3
-        var divCol3 =  document.createElement("div");
+        //COL3 - Quantità
+        const divCol3 = document.createElement("div");
         divCol3.setAttribute('class', 'col');
 
-        var qta = document.createElement("input");
+        const qta = document.createElement("input");
         qta.setAttribute('type', 'text');
         qta.setAttribute('name', 'qta_'+riga);
         qta.setAttribute('id', 'qta_'+riga);
-        qta.setAttribute('class', 'form-control');
+        qta.setAttribute('class', 'form-control form-control-sm');
+        qta.required = true;
         
         divCol3.appendChild(qta);
 
-        //COL4
-        var divCol4 =  document.createElement("div");
+        //COL4 - Prezzo
+        const divCol4 = document.createElement("div");
         divCol4.setAttribute('class', 'col');
 
-        var prezzo = document.createElement("input");
+        const prezzo = document.createElement("input");
         prezzo.setAttribute('type', 'text');
         prezzo.setAttribute('name', 'prezzo_'+riga);
         prezzo.setAttribute('id', 'prezzo_'+riga);
-        prezzo.setAttribute('class', 'form-control');
+        prezzo.setAttribute('class', 'form-control form-control-sm');
+        prezzo.required = true;
         
         divCol4.appendChild(prezzo);
 
-        //COL5
-        var divCol5 =  document.createElement("div");
+        //COL5 - Scadenza
+        const divCol5 = document.createElement("div");
         divCol5.setAttribute('class', 'col');
 
-        var scadenza = document.createElement("input");
+        const scadenza = document.createElement("input");
         scadenza.setAttribute('type', 'date');
         scadenza.setAttribute('name', 'scadenza_'+riga);
         scadenza.setAttribute('id', 'scadenza_'+riga);
-        scadenza.setAttribute('class', 'form-control');
+        scadenza.setAttribute('class', 'form-control form-control-sm');
+        scadenza.required = true;
+        
+        // Imposta la data dalla testata se disponibile
+        if (dataScadenzaTestata) {
+            scadenza.value = dataScadenzaTestata;
+        }
         
         divCol5.appendChild(scadenza);
+
+        //COL6 - Pulsante Rimuovi
+        const divCol6 = document.createElement("div");
+        divCol6.setAttribute('class', 'col-1');
+
+        const btnRimuovi = document.createElement("button");
+        btnRimuovi.setAttribute('type', 'button');
+        btnRimuovi.setAttribute('class', 'btn btn-danger btn-sm');
+        btnRimuovi.innerHTML = '<i class="bi bi-trash"></i> Rimuovi';
+        btnRimuovi.setAttribute('onclick', 'removeLine('+riga+')');
+        btnRimuovi.setAttribute('title', 'Rimuovi riga');
+        
+        divCol6.appendChild(btnRimuovi);
 
         divRow.appendChild(divCol0);
         divRow.appendChild(divCol1);
@@ -151,20 +207,21 @@
         divRow.appendChild(divCol3);
         divRow.appendChild(divCol4);
         divRow.appendChild(divCol5);
+        divRow.appendChild(divCol6);
 
         dform.appendChild(divRow);
 
-
-        document.getElementById('n_riga_'+riga).readOnly = true;
-        document.getElementById('n_riga_'+riga).required =true;
-        document.getElementById('articolo_'+riga).required =true;
-        //document.getElementById('varainte'+riga).required =true;
-        document.getElementById('qta_'+riga).required =true;
-        document.getElementById('prezzo_'+riga).required =true;
-        document.getElementById('scadenza_'+riga).required =true;
-
+        righeAttive.add(riga);
         //update row
-        riga = riga+1;
+        riga = riga + 1;
+    }
+    
+    function removeLine(rigaNum) {
+        const rowElement = document.getElementById('row_'+rigaNum);
+        if (rowElement) {
+            rowElement.remove();
+            righeAttive.delete(rigaNum);
+        }
     }
     
  </script>

@@ -146,9 +146,9 @@
                                 <tr>
                                     <th data-field="ordine" data-sortable="true">Ordine</th>
                                     <th data-field="stato" data-sortable="true">Stato</th>
-                                    <th data-field="dataS" data-sortable="true">Data Scadenza</th>
-                                    <th data-field="dataC" data-sortable="true">Data Consegna</th>
-                                    <th data-field="dataI" data-sortable="true">Data Inserimento</th>
+                                    <th data-field="dataS" data-sortable="true" data-sorter="dateSorter">Data Scadenza</th>
+                                    <th data-field="dataC" data-sortable="true" data-sorter="dateSorter">Data Consegna</th>
+                                    <th data-field="dataI" data-sortable="true" data-sorter="dateSorter">Data Inserimento</th>
                                     <th data-field="note" data-sortable="true">Note</th>
                                     <th data-field="articoli" data-sortable="true" data-sorter="numericSorter">Articoli</th>
                                     <th data-field="comandi">Azioni</th>
@@ -168,7 +168,7 @@
                                         {% if o.stato == "SPP" %}<span class="badge bg-danger">{{o.get_stato_display}}</span>{% endif %}
                                         {% if o.stato == "ANN" %}<span class="badge bg-dark">{{o.get_stato_display}}</span>{% endif %}
                                     </td>
-                                    <td class="align-middle">
+                                    <td class="align-middle" data-sort="{{o.data_scadenza|date:'Y-m-d'}}">
                                         {% if o.data_scadenza_originale and o.data_scadenza_originale != o.data_scadenza %}
                                             <small class="text-muted"><s>{{o.data_scadenza_originale|date:"d/m/Y"}}</s></small><br>
                                         {% endif %}
@@ -179,8 +179,8 @@
                                         </a>
                                         {% endif %}
                                     </td>
-                                    <td class="align-middle">{{o.data_consegna|date:"d/m/Y"}}</td>
-                                    <td class="align-middle">{{o.data_inserimento|date:"d/m/Y"}}</td>
+                                    <td class="align-middle" data-sort="{{o.data_consegna|date:'Y-m-d'}}">{{o.data_consegna|date:"d/m/Y"}}</td>
+                                    <td class="align-middle" data-sort="{{o.data_inserimento|date:'Y-m-d'}}">{{o.data_inserimento|date:"d/m/Y"}}</td>
                                     <td class="align-middle">
                                         {% if o.stato == "LAV"%}
                                             {% for n in o.note.all %}
@@ -285,6 +285,18 @@
         const numA = parseInt(a.replace(/[^0-9]/g, '')) || 0;
         const numB = parseInt(b.replace(/[^0-9]/g, '')) || 0;
         return numA - numB;
+    }
+    
+    // Funzione per ordinamento date
+    function dateSorter(a, b, rowA, rowB) {
+        // Usa l'attributo data-sort se disponibile, altrimenti usa il contenuto testuale
+        const dateA = $(rowA).find('td[data-sort]').attr('data-sort') || a;
+        const dateB = $(rowB).find('td[data-sort]').attr('data-sort') || b;
+        
+        // Confronta le date in formato YYYY-MM-DD
+        if (dateA < dateB) return -1;
+        if (dateA > dateB) return 1;
+        return 0;
     }
     
     function delay(time) {

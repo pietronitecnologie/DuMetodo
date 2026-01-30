@@ -43,6 +43,7 @@ urlpatterns = [
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
     path('vwEtichette/', vwEtichette, name='Etichette'),
     path('vwInserimentoManuale/', vwInserimentoManuale, name='InserimentoManuale'),
+    path('vwImportaOrdiniXML/', vwImportaOrdiniXML, name='ImportaOrdiniXML'),
     path('vwInventario/', vwInventario, name='Inventario'),
     path('vwAddInventario/', vwAddInventario, name='AddInventario'),
     path('vwDeleteNote/', vwDeleteNote, name="Cancella Nota"),
