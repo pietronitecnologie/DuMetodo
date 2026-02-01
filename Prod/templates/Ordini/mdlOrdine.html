@@ -23,6 +23,7 @@
                         </tr>
                         <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
                         <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
+                        <tr class="small"><td><b>Tempo Prod. Teorico: </b></td><td><span class="badge bg-info">{{ordine|calcola_tempo_produzione}} ore</span></td></tr>
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
                         <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
                         <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>

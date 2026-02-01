@@ -133,7 +133,12 @@
             
             <div class="card shadow-sm">
                 <div class="card-header bg-white py-2">
-                    <h5 class="mb-0">Lista Ordini</h5>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Lista Ordini</h5>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="toggleColumns" onclick="toggleCollapsedColumns()">
+                            <span id="toggleText">Mostra Dettagli</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -149,6 +154,7 @@
                                     <th data-field="dataS" data-sortable="true" data-sorter="dateSorter">Data Scadenza</th>
                                     <th data-field="dataC" data-sortable="true" data-sorter="dateSorter">Data Consegna</th>
                                     <th data-field="dataI" data-sortable="true" data-sorter="dateSorter">Data Inserimento</th>
+                                    <th class="collapsible-column d-none" data-field="tempo" data-sortable="true">Tempo Prod. (h)</th>
                                     <th data-field="note" data-sortable="true">Note</th>
                                     <th data-field="articoli" data-sortable="true" data-sorter="numericSorter">Articoli</th>
                                     <th data-field="comandi">Azioni</th>
@@ -181,6 +187,9 @@
                                     </td>
                                     <td class="align-middle" data-sort="{{o.data_consegna|date:'Y-m-d'}}">{{o.data_consegna|date:"d/m/Y"}}</td>
                                     <td class="align-middle" data-sort="{{o.data_inserimento|date:'Y-m-d'}}">{{o.data_inserimento|date:"d/m/Y"}}</td>
+                                    <td class="align-middle collapsible-column d-none">
+                                        <span class="badge bg-info">{{o|calcola_tempo_produzione}} h</span>
+                                    </td>
                                     <td class="align-middle">
                                         {% if o.stato == "LAV"%}
                                             {% for n in o.note.all %}
@@ -362,6 +371,22 @@
         $('#exportCliente').val($('input[name="cliente"]').val());
         $('#exportStati').val($('input[name="stati"]:checked').val() || '');
     });
+    
+    // Toggle collapsed columns
+    function toggleCollapsedColumns() {
+        const collapsibleColumns = document.querySelectorAll('.collapsible-column');
+        const toggleButton = document.getElementById('toggleText');
+        
+        collapsibleColumns.forEach(function(column) {
+            if (column.classList.contains('d-none')) {
+                column.classList.remove('d-none');
+                toggleButton.textContent = 'Nascondi Dettagli';
+            } else {
+                column.classList.add('d-none');
+                toggleButton.textContent = 'Mostra Dettagli';
+            }
+        });
+    }
     
 </script>
 

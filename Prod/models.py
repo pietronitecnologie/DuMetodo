@@ -175,6 +175,64 @@ class Ordine(models.Model):
     def get_absolute_url(self):
         return reverse("Ordine_detail", kwargs={"pk": self.pk})
     
+    def tempo_produzione_teorico(self):
+        """
+        Calcola il tempo teorico di produzione in ore.
+        Formula: somma(qta * prezzo_ea) / PREZZO_RESA_ORARIA
+        """
+        from django.db.models import Q
+        
+        try:
+            # Recupera il valore della resa oraria
+            resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
+            prezzo_resa = float(resa_oraria.valore.replace(",", "."))
+            
+            if prezzo_resa == 0:
+                return 0
+            
+            # Calcola la somma dei prezzi totali delle righe
+            # Usa Q per gestire correttamente i valori None/False
+            linee = Linea.objects.filter(
+                rif_ordine=self.rif_ordine,
+                anno=self.anno,
+                serie=self.serie,
+                appendice=self.appendice
+            ).filter(
+                Q(annullata=False) | Q(annullata__isnull=True)
+            ).filter(
+                Q(duplicata=False) | Q(duplicata__isnull=True)
+            )
+            
+            totale_prezzo = 0
+            linee_processate = 0
+            
+            for linea in linee:
+                if linea.prezzo_ea and linea.prezzo_ea.strip():
+                    try:
+                        # Gestisce prezzi con virgola o punto
+                        prezzo_str = str(linea.prezzo_ea).replace(",", ".").strip()
+                        prezzo = float(prezzo_str)
+                        totale_prezzo += linea.qta * prezzo
+                        linee_processate += 1
+                    except (ValueError, AttributeError) as e:
+                        # Ignora linee con prezzo non valido
+                        continue
+            
+            # Se non ci sono linee con prezzo, ritorna 0
+            if totale_prezzo == 0:
+                return 0
+            
+            # Calcola il tempo in ore
+            tempo_ore = totale_prezzo / prezzo_resa
+            return round(tempo_ore, 2)
+        
+        except Configuration.DoesNotExist:
+            # Configuration PREZZO_RESA_ORARIA non trovata
+            return 0
+        except (ValueError, ZeroDivisionError, AttributeError) as e:
+            # Errore nel parsing o divisione per zero
+            return 0
+    
 class Tracciabilita(models.Model):
     stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.DO_NOTHING, null=True, blank=True)
     rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.DO_NOTHING, null=True, blank=True)

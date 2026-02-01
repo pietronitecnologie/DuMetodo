@@ -545,6 +545,9 @@ def vwOrdine(request):
         from .models import StoricoScadenza
         storico_primo = StoricoScadenza.objects.filter(ordine=ordine).order_by('data_modifica').first()
         data_scadenza_originale = storico_primo.data_scadenza_precedente if storico_primo else None
+        
+        # Calcola il tempo teorico di produzione
+        tempo_produzione = ordine.tempo_produzione_teorico()
 
     else:
         ordine = {}
@@ -554,6 +557,7 @@ def vwOrdine(request):
         files =[]
         lineeSum = []
         data_scadenza_originale = None
+        tempo_produzione = 0
 
     context = {
         'site': 'METODO',
@@ -565,7 +569,8 @@ def vwOrdine(request):
         'linee': linee,
         'lineeSum': lineeSum,
         'files': files,
-        'data_scadenza_originale': data_scadenza_originale
+        'data_scadenza_originale': data_scadenza_originale,
+        'tempo_produzione': tempo_produzione
     }
 
     print = request.GET.get("print", None)
