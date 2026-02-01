@@ -1,37 +1,45 @@
 {% extends "tplCore.html" %}
 
-{% block title %}{{site}}@{{app}}{% endblock %}
-
+{% block title %}{{pageTitle}}{% endblock %}
 
 {% block contents %}
 
-<div class="container-fluid mt-2 center">
-  <table class="text-center">
-      <thead>
-          <tr class="small">
-              <th>Area</th>
-              <th>Personale</th>
-          </tr>
-      </thead>
-      <tbody>
-          {% for a in allocazioni %}
-          <tr class="small">
-              <td class="pe-3">
-                <a class="small btn btn-sm btn-primary" hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{a.location.id}}" hx-target="#lista">{{a.location}}</a>
-              </td>
-              <td class="text-start">
-                {% for r in a.resources.all %}
-                <span class="badge" style="background-color: {{ r.color }};">{{ r }}</span>
-                {% endfor %}
-              </td>
-          </tr>
-          {% endfor %}
-      </tbody>
-  </table>
+<div class="container-fluid mt-2 px-3">
+    <div class="row g-2">
+        <!-- Sidebar sinistra con aree -->
+        <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
+            <div class="sticky-top" style="top: 70px; z-index: 1020;">
+                <!-- Card Aree -->
+                <div class="card shadow-sm mb-2">
+                    <div class="card-header bg-primary text-white py-2 px-2">
+                        <div class="small mb-0">Aree di Produzione</div>
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="d-grid gap-2">
+                            {% for a in allocazioni %}
+                            <button class="btn btn-sm btn-outline-primary text-start" 
+                                    hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{a.location.id}}" 
+                                    hx-target="#lista">
+                                <strong>{{a.location}}</strong>
+                                <div class="mt-1">
+                                    {% for r in a.resources.all %}
+                                    <span class="badge" style="background-color: {{ r.color }}; font-size: 0.7rem;">{{ r }}</span>
+                                    {% endfor %}
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
+        <!-- Contenuto principale -->
+        <div class="col-lg-10 col-xl-10">
+            <div id="lista"></div>
+        </div>
+    </div>
 </div>
-
-<div id="lista" class="container-fluid mt-2"></div>
 
 
 <div id="modal" class="modal fade">

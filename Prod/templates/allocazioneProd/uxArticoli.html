@@ -1,44 +1,83 @@
-
-<div class="container-fluid mt-2 border-top border-1 center">
-    <div class="row">
-        <div class='col'>
-            <h6 class="small mt-2">Articoli in produzione per l'area {{location.area}}</h6>
-            <h6 class="small mt-2">Totale Ore: {{oreTotali.ore}} </h6>
-        </div>
-        <div class='col'>
-            <div class="input-group input-group-sm mt-1">
-                <button class="btn btn-outline-secondary" type="button" hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&week={{ previous_week_start|date:'Y-m-d' }}" hx-target="#lista">Precedente</button>
-                <input type="text" class="form-control text-center small" aria-label="Recipient's username with two button addons" readonly value="{{current_week_start|date:"d/m/Y"}} a {{current_week_end|date:"d/m/Y"}}">
-                <button class="btn btn-outline-secondary" type="button" hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&week={{ next_week_start|date:'Y-m-d' }}" hx-target="#lista">Successivo</button>
-              </div>
-        </div>
-        <div class='col'>
-            <a class="btn btn-sm btn-success m-1" target="_blank" href="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&print=1&week={{ current_week_start|date:'Y-m-d' }}"> Stampa </a>
-            <a class="btn btn-sm btn-warning m-1" href="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&export=excel&week={{ current_week_start|date:'Y-m-d' }}"> Esporta Excel </a>
+<div class="card shadow-sm mb-3">
+    <div class="card-header bg-primary text-white py-2">
+        <div class="row align-items-center">
+            <div class="col-md-3">
+                <h6 class="mb-0"><i class="bi bi-box-seam"></i> {{location.area}}</h6>
+                <small>Totale: <strong>{{oreTotali.ore|floatformat:2}} h</strong></small>
+            </div>
+            <div class="col-md-6">
+                <div class="input-group input-group-sm">
+                    <button class="btn btn-outline-light btn-sm" 
+                            type="button" 
+                            hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&week={{ previous_week_start|date:'Y-m-d' }}" 
+                            hx-target="#lista">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <input type="text" 
+                           class="form-control form-control-sm text-center bg-white fw-bold" 
+                           readonly 
+                           value="{{current_week_start|date:'d/m/Y'}} - {{current_week_end|date:'d/m/Y'}}">
+                    <button class="btn btn-outline-light btn-sm" 
+                            type="button" 
+                            hx-get="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&week={{ next_week_start|date:'Y-m-d' }}" 
+                            hx-target="#lista">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3 text-end">
+                <a class="btn btn-sm btn-light" 
+                   target="_blank" 
+                   href="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&print=1&week={{ current_week_start|date:'Y-m-d' }}">
+                    <i class="bi bi-printer"></i> Stampa
+                </a>
+                <a class="btn btn-sm btn-warning" 
+                   href="/PRODUZIONE/tabulatiSettimanali?articoli=1&location={{location.id}}&export=excel&week={{ current_week_start|date:'Y-m-d' }}">
+                    <i class="bi bi-file-excel"></i> Excel
+                </a>
+            </div>
         </div>
     </div>
-    <table class="text-start table table-striped">
-        <thead>
-            <tr class="small ">
-                <th>Reparto</th>
-                <th>Articolo</th>
-                <th>Variante</th>
-                <th>Ordine</th>
-                <th>Qta</th>
-                <th>Tempo</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for a in articoli %}
-            <tr class="small text-start">
-                <td>{{a.location}}</td>
-                <td>{{a.articolo}}</td>
-                <td>{{a.variante}}</td>
-                <td>{{a.rif_ordine_filtered}}</td>
-                <td>{{a.qtaSum}}</td>
-                <td>{{a.tempo}}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Reparto</th>
+                        <th>Articolo</th>
+                        <th>Variante</th>
+                        <th>Ordine</th>
+                        <th class="text-end">Quantità</th>
+                        <th class="text-end">Tempo (h)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in articoli %}
+                    <tr class="align-middle">
+                        <td><span class="badge bg-secondary">{{a.location}}</span></td>
+                        <td><strong>{{a.articolo}}</strong></td>
+                        <td>{{a.variante|default:"-"}}</td>
+                        <td>{{a.rif_ordine_filtered|default:"-"}}</td>
+                        <td class="text-end">{{a.qtaSum|floatformat:0}}</td>
+                        <td class="text-end"><strong>{{a.tempo|floatformat:2}}</strong></td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            Nessun articolo in produzione per questa settimana
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if articoli %}
+                <tfoot class="table-light">
+                    <tr>
+                        <td colspan="5" class="text-end"><strong>Totale:</strong></td>
+                        <td class="text-end"><strong>{{oreTotali.ore|floatformat:2}} h</strong></td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
 </div>

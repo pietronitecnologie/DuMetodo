@@ -69,6 +69,7 @@ class AnagraficaAdmin(ImportExportModelAdmin):
     list_display = ["articolo", 'location','prezzo', 'um','tabulato', 'nuovo_articolo']
     search_fields =  ["articolo","tabulato"]
     list_editable = ( 'prezzo', 'location', 'um','tabulato', 'nuovo_articolo')
+    list_filter = ('location',)
 
 @admin.register(Test)
 class TestAdmin(ImportExportModelAdmin):
