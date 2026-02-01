@@ -338,6 +338,13 @@ def vwListaArticoli(request):
     dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
     stato = request.GET.get('stato', False)
     articolo = request.GET.get('articolo', '').strip()
+    area = request.GET.get('area', '')
+    
+    # Recupera le aree uniche dall'Anagrafica
+    from Plan.models import Location
+    aree = Location.objects.filter(
+        allocazionepersonale__isnull=False
+    ).distinct().order_by('area')
     
     # Verifica se è stata effettuata una ricerca
     search_executed = request.GET.get('search', False)
@@ -409,6 +416,10 @@ def vwListaArticoli(request):
                 output_field=IntegerField()
             ))
         )
+        
+        # Filtro per area se specificato
+        if area:
+            linee = linee.filter(area__icontains=area)
 
 
     if request.GET.get("export"):
@@ -458,6 +469,8 @@ def vwListaArticoli(request):
         'dtF': dtsFrom,
         'dtT': dtsTo,
         'articolo': articolo,
+        'area': area,
+        'aree': aree,
         'search_executed': search_executed,
         }
 

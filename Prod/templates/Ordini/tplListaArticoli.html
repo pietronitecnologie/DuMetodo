@@ -36,6 +36,16 @@
                             </div>
                             
                             <div class="mb-2">
+                                <label class="form-label small mb-1">Area</label>
+                                <select class="form-select form-select-sm" name="area">
+                                    <option value="">Tutte le aree</option>
+                                    {% for a in aree %}
+                                    <option value="{{a.area}}" {% if area == a.area %}selected{% endif %}>{{a.area}}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            
+                            <div class="mb-2">
                                 <label class="form-label small mb-1">Stato</label>
                                 <div class="form-check">
                                     <input class="form-check-input" type="radio" name="stato" id="nonConsegnati" value="notCon">
@@ -55,7 +65,7 @@
                             <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Ricerca</button>
                             
                             {% if search_executed %}
-                            <a class='btn btn-success btn-sm w-100' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&search=1">
+                            <a class='btn btn-success btn-sm w-100' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&area={{area}}&search=1">
                                 Esporta Excel
                             </a>
                             {% endif %}

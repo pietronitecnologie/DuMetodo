@@ -302,7 +302,7 @@ class Annunci(models.Model):
     active = models.BooleanField(_("Attiva"))
 
 class AllocazionePersonale(models.Model):
-    resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Risorse"))
+    resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Risorse"), blank=True)
     location = models.ForeignKey("Plan.Location", verbose_name=_("Area"), on_delete=models.DO_NOTHING, unique=True)
 
     class Meta:
