@@ -9,6 +9,7 @@ from Prod.orders import *
 from Prod.console import *
 from Prod.etichette import *
 from Prod.allocazione import *
+from Prod.pianificazione import vwPianificazione
 
 
 urlpatterns = [
@@ -21,6 +22,7 @@ urlpatterns = [
     path('wotHandle', wotHandle, name="GestioneWOT"),
     path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
     path('vwEsportaOrdini', vwEsportaOrdini, name="EsportaOrdini"),
+    path('vwPianificazione', vwPianificazione, name="Pianificazione"),
     path('vwListaArticoli', vwListaArticoli, name="ListaArticoli"),
     path('vwOrdine', vwOrdine, name="ModalOrdine"),
     path('setOrdine', setOrdine,  name="SettaOrdine"),

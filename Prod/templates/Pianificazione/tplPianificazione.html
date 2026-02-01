@@ -1,0 +1,104 @@
+{% extends "tplCore.html" %}
+
+{% block title %}{{pageTitle}}{% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-3 px-3">
+    <div class="row mb-3">
+        <div class="col">
+            <h3>Pianificazione Produzione - Prossime 3 Settimane</h3>
+            <p class="text-muted small">Tempo di produzione teorico per area confrontato con le soglie settimanali</p>
+        </div>
+    </div>
+
+    <!-- Legenda -->
+    <div class="row mb-3">
+        <div class="col">
+            <div class="alert alert-info py-2">
+                <strong>Legenda:</strong>
+                <span class="badge bg-success ms-2">OK</span> ≤ 80% soglia
+                <span class="badge bg-warning text-dark ms-2">Attenzione</span> 80-100% soglia
+                <span class="badge bg-danger ms-2">Critico</span> > 100% soglia
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabella riepilogo -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Riepilogo per Area</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Area</th>
+                            {% for sett in settimane %}
+                            <th class="text-center">{{sett.label}}</th>
+                            {% endfor %}
+                            <th class="text-center">Totale (3 sett.)</th>
+                            <th class="text-center">Soglia</th>
+                            <th class="text-center">Stato</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in pianificazione %}
+                        <tr>
+                            <td><strong>{{item.area.area}}</strong></td>
+                            {% for sett_data in item.settimane %}
+                            <td class="text-center">
+                                {% if sett_data.tempo > 0 %}
+                                    <span class="badge bg-{{sett_data.stato}}" 
+                                          data-bs-toggle="tooltip" 
+                                          title="{{sett_data.num_ordini}} ordini | {{sett_data.percentuale}}% soglia ({{sett_data.soglia}}h)">
+                                        {{sett_data.tempo}} h
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                            <td class="text-center">
+                                <strong>{{item.totale}} h</strong>
+                            </td>
+                            <td class="text-center">
+                                {% if item.soglia > 0 %}
+                                    {{item.soglia}} h
+                                {% else %}
+                                    <span class="text-muted">N/D</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-{{item.stato}}">
+                                    {{item.stato_label}}
+                                    {% if item.percentuale > 0 %}
+                                        ({{item.percentuale}}%)
+                                    {% endif %}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">Nessuna area trovata</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+    // Inizializza i tooltip
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+</script>
+{% endblock %}

@@ -175,56 +175,52 @@ class Ordine(models.Model):
     def get_absolute_url(self):
         return reverse("Ordine_detail", kwargs={"pk": self.pk})
     
-    def tempo_produzione_teorico(self):
+    def tempo_produzione_teorico(self, articoli_filtro=None):
         """
         Calcola il tempo teorico di produzione in ore.
         Formula: somma(qta * prezzo_ea) / PREZZO_RESA_ORARIA
+        Usa le annotazioni Django come nel tabulato settimanale.
+        
+        Args:
+            articoli_filtro: Lista opzionale di articoli per filtrare il calcolo
         """
-        from django.db.models import Q
+        from django.db.models import Q, Sum, F, FloatField, Value
+        from django.db.models.functions import Cast, Replace
         
         try:
             # Recupera il valore della resa oraria
             resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
-            prezzo_resa = float(resa_oraria.valore.replace(",", "."))
+            fResa = float(resa_oraria.valore.replace(",", "."))
             
-            if prezzo_resa == 0:
+            if fResa == 0:
                 return 0
             
-            # Calcola la somma dei prezzi totali delle righe
-            # Usa Q per gestire correttamente i valori None/False
-            linee = Linea.objects.filter(
+            # Costruisci la query base
+            query = Linea.objects.filter(
                 rif_ordine=self.rif_ordine,
                 anno=self.anno,
                 serie=self.serie,
                 appendice=self.appendice
-            ).filter(
-                Q(annullata=False) | Q(annullata__isnull=True)
-            ).filter(
-                Q(duplicata=False) | Q(duplicata__isnull=True)
+            ).exclude(annullata=True).exclude(duplicata=True)
+            
+            # Applica il filtro sugli articoli se fornito
+            if articoli_filtro is not None:
+                query = query.filter(articolo__in=articoli_filtro)
+            
+            # Calcola usando annotazioni Django (stesso metodo del tabulato settimanale)
+            risultato = query.annotate(
+                prezzoFloat=Cast(Replace(F('prezzo_ea'), Value(","), Value(".")), FloatField()),
+                prezzoLinea=F('qta') * F('prezzoFloat')
+            ).aggregate(
+                totale_prezzo=Sum('prezzoLinea')
             )
             
-            totale_prezzo = 0
-            linee_processate = 0
+            totale_prezzo = risultato.get('totale_prezzo', 0) or 0
             
-            for linea in linee:
-                if linea.prezzo_ea and linea.prezzo_ea.strip():
-                    try:
-                        # Gestisce prezzi con virgola o punto
-                        prezzo_str = str(linea.prezzo_ea).replace(",", ".").strip()
-                        prezzo = float(prezzo_str)
-                        totale_prezzo += linea.qta * prezzo
-                        linee_processate += 1
-                    except (ValueError, AttributeError) as e:
-                        # Ignora linee con prezzo non valido
-                        continue
-            
-            # Se non ci sono linee con prezzo, ritorna 0
-            if totale_prezzo == 0:
-                return 0
-            
-            # Calcola il tempo in ore
-            tempo_ore = totale_prezzo / prezzo_resa
-            return round(tempo_ore, 2)
+            if totale_prezzo > 0:
+                tempo_ore = totale_prezzo / fResa
+                return round(tempo_ore, 2)
+            return 0
         
         except Configuration.DoesNotExist:
             # Configuration PREZZO_RESA_ORARIA non trovata
