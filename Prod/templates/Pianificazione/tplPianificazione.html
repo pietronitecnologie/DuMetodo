@@ -35,6 +35,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Area</th>
+                            <th class="text-center bg-warning bg-opacity-25">Arretrato</th>
                             {% for sett in settimane %}
                             <th class="text-center">{{sett.label}}</th>
                             {% endfor %}
@@ -47,6 +48,17 @@
                         {% for item in pianificazione %}
                         <tr>
                             <td><strong>{{item.area.area}}</strong></td>
+                            <td class="text-center bg-warning bg-opacity-10">
+                                {% if item.arretrato > 0 %}
+                                    <span class="badge bg-warning text-dark" 
+                                          data-bs-toggle="tooltip" 
+                                          title="{{item.num_ordini_arretrati}} ordini arretrati">
+                                        {{item.arretrato}} h
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
                             {% for sett_data in item.settimane %}
                             <td class="text-center">
                                 {% if sett_data.tempo > 0 %}
@@ -81,7 +93,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center text-muted">Nessuna area trovata</td>
+                            <td colspan="8" class="text-center text-muted">Nessuna area trovata</td>
                         </tr>
                         {% endfor %}
                     </tbody>

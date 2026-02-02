@@ -67,6 +67,34 @@ def vwPianificazione(request):
     data_inizio_totale = settimane[0]['inizio']
     data_fine_totale = settimane[-1]['fine']
     
+    # QUERY PER ORDINI ARRETRATI: Recupera le linee con scadenza nelle 4 settimane precedenti
+    data_limite_arretrati = data_inizio_totale - timedelta(weeks=4)
+    linee_arretrati = Linea.objects.filter(
+        data_scadenza__gte=data_limite_arretrati,
+        data_scadenza__lt=data_inizio_totale,
+    ).exclude(
+        annullata=True
+    ).exclude(
+        duplicata=True
+    ).annotate(
+        location_id=Subquery(anag_location_subquery),
+        location_area=Subquery(anag_area_subquery),
+        prezzoFloat=Cast(Replace(F('prezzo_ea'), Value(","), Value(".")), FloatField()),
+        prezzoLinea=F('qta') * F('prezzoFloat'),
+        ordine_key=Concat(
+            F('rif_ordine'), Value('|'),
+            F('serie'), Value('|'),
+            F('appendice'), Value('|'),
+            F('anno'),
+            output_field=CharField()
+        )
+    ).values(
+        'location_id', 'location_area', 'ordine_key',
+        'rif_ordine', 'serie', 'appendice', 'anno'
+    ).annotate(
+        tempo=Sum('prezzoLinea') / fResa
+    ).order_by('location_id', 'ordine_key')
+    
     # QUERY UNICA: Recupera tutte le linee delle prossime 3 settimane con calcolo tempo
     linee_aggregate = Linea.objects.filter(
         data_scadenza__gte=data_inizio_totale,
@@ -104,7 +132,20 @@ def vwPianificazione(request):
     
     # Organizza i dati per area e settimana
     dati_per_area = {}
+    arretrati_per_area = {}  # Per tenere traccia degli ordini arretrati
     ordini_per_area_settimana = {}  # Per tenere traccia degli ordini unici
+    
+    # Processa gli ordini arretrati
+    for linea_agg in linee_arretrati:
+        location_id = linea_agg['location_id']
+        ordine_key = linea_agg['ordine_key']
+        tempo = linea_agg['tempo'] or 0
+        
+        if location_id not in arretrati_per_area:
+            arretrati_per_area[location_id] = {'tempo': 0, 'ordini': set()}
+        
+        arretrati_per_area[location_id]['tempo'] += tempo
+        arretrati_per_area[location_id]['ordini'].add(ordine_key)
     
     for linea_agg in linee_aggregate:
         location_id = linea_agg['location_id']
@@ -136,9 +177,16 @@ def vwPianificazione(request):
         area_data = {
             'area': area,
             'settimane': [],
+            'arretrato': 0,
+            'num_ordini_arretrati': 0,
             'totale': 0,
             'soglia': soglia_trovata,
         }
+        
+        # Recupera i dati degli ordini arretrati per questa area
+        arretrato_dati = arretrati_per_area.get(area.id, {'tempo': 0, 'ordini': set()})
+        area_data['arretrato'] = round(arretrato_dati['tempo'], 2)
+        area_data['num_ordini_arretrati'] = len(arretrato_dati['ordini'])
         
         # Recupera i dati pre-calcolati per questa area
         area_dati = dati_per_area.get(area.id, {
@@ -204,8 +252,8 @@ def vwPianificazione(request):
         # Aggiorna la soglia visualizzata nel totale (3 settimane)
         area_data['soglia'] = soglia_totale_3_settimane
         
-        # Aggiungi solo se ha ordini
-        if area_data['totale'] > 0:
+        # Aggiungi solo se ha ordini (inclusi arretrati)
+        if area_data['totale'] > 0 or area_data['arretrato'] > 0:
             pianificazione.append(area_data)
     
     context = {

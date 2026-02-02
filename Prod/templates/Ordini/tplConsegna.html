@@ -64,6 +64,9 @@
                             <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e43=1">
                                 <i class="bi bi-4-circle me-1"></i>43
                             </a>
+                            <a class="btn btn-outline-primary btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e01=1">
+                                <i class="bi bi-0-circle me-1"></i>01
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -89,6 +92,9 @@
                             </a>
                             <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e43=1&appendice=T">
                                 <i class="bi bi-4-circle me-1"></i>43 - T
+                            </a>
+                            <a class="btn btn-outline-info btn-sm py-1 px-2 small" href="/PRODUZIONE/vwEtichette?e01=1&appendice=T">
+                                <i class="bi bi-0-circle me-1"></i>01 - T
                             </a>
                         </div>
                     </div>
@@ -149,10 +155,10 @@
                                                 hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}" hx-target="#uxModal">
                                                 <i class="bi bi-eye me-1"></i>Apri
                                             </button>
-                                            <button type="button" class="btn btn-primary btn-sm" 
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=LAV"
-                                                hx-confirm="Vuoi davvero mettere l'ordine {{o.rif_ordine}} in lavorazione?">
-                                                <i class="bi bi-play-fill me-1"></i>Lavora
+                                            <button type="button" class="btn btn-warning btn-sm" 
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{o.rif_ordine}}&appendice={{o.appendice}}&serie={{o.serie}}&anno={{o.anno}}&a=stato&s=INS"
+                                                hx-confirm="Vuoi davvero rimuovere l'ordine {{o.rif_ordine}} dalla consegna?">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i>Rimuovi da Consegna
                                             </button>
                                             <a class="btn btn-success btn-sm" href="/PRODUZIONE/consegnaSingolo?order={{o.id}}">
                                                 <i class="bi bi-check-lg me-1"></i>Consegna
