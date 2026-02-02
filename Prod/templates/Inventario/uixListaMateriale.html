@@ -1,4 +1,24 @@
 {% load custom_filters %}
+
+<!-- Modal Preview Mail -->
+<div class="modal fade" id="modalPreviewMail" tabindex="-1" aria-labelledby="modalPreviewMailLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" id="modalPreviewContent">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPreviewMailLabel">Caricamento...</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Caricamento...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="container-fluid mt-2">
     <div class="card shadow-sm">
         <div class="card-header bg-white py-2">
@@ -11,21 +31,18 @@
                         Esporta Excel
                     </a>
                     {% if request.user|has_group:"Geko Admin" %}
-                    <button class="btn btn-outline-primary btn-sm" 
-                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Mancante&reparto={{reparto}}" 
-                        hx-confirm="Vuoi veramente mandare la Mail?"
+                    <button id="btnMailMancante" class="btn btn-outline-primary btn-sm" 
+                        onclick="inviaMailSelezionati('Mancante')"
                         hx-swap="none">
                         Mail Mancante
                     </button>
-                    <button class="btn btn-outline-success btn-sm" 
-                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Urgente&reparto={{reparto}}" 
-                        hx-confirm="Vuoi veramente mandare la Mail?"
+                    <button id="btnMailUrgente" class="btn btn-outline-success btn-sm" 
+                        onclick="inviaMailSelezionati('Urgente')"
                         hx-swap="none">
                         Mail Urgente
                     </button>
-                    <button class="btn btn-outline-warning btn-sm" 
-                        hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&all=1&type=Sollecito&reparto={{reparto}}"
-                        hx-confirm="Vuoi veramente mandare la Mail?"
+                    <button id="btnMailSollecito" class="btn btn-outline-warning btn-sm" 
+                        onclick="inviaMailSelezionati('Sollecito')"
                         hx-swap="none">
                         Mail Sollecito
                     </button>
@@ -41,6 +58,9 @@
                 <table class="table table-hover table-striped mb-0" id="filterTable">
                     <thead class="table-light">
                         <tr class="small">
+                            <th style="width: 40px;">
+                                <input type="checkbox" id="selectAll" class="form-check-input">
+                            </th>
                             <th>Codice</th>
                             <th>Variante</th>
                             <th>Anagrafica</th>
@@ -53,6 +73,9 @@
                     <tbody>
                         {% for d in dati %}
                         <tr class="small">
+                            <td>
+                                <input type="checkbox" class="form-check-input row-checkbox" data-id="{{d.id}}">
+                            </td>
                             <td><strong>{{d.codice}}</strong></td>
                             <td>{{d.variante|default:"-"}}</td>
                             <td>
@@ -79,38 +102,6 @@
                             </td>
                             <td class="text-center">
                                 {% if request.user|has_group:"Geko Admin" %}
-                                <div class="btn-group btn-group-sm me-1">
-                                    <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                                        Mail
-                                    </button>
-                                    <ul class="dropdown-menu">
-                                        <li>
-                                            <a class="dropdown-item small" href="#"
-                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Mancante" 
-                                                hx-confirm="Vuoi veramente mandare la Mail?"
-                                                hx-swap="none">
-                                                Mancante
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a class="dropdown-item small" href="#"
-                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Urgente" 
-                                                hx-confirm="Vuoi veramente mandare la Mail?"
-                                                hx-swap="none">
-                                                Urgente
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a class="dropdown-item small" href="#"
-                                                hx-get="/PRODUZIONE/vwRichiestaMateriale?mail=1&id={{d.id}}&type=Sollecito"
-                                                hx-confirm="Vuoi veramente mandare la Mail?"
-                                                hx-swap="none">
-                                                Sollecito
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                                
                                 <button id="btnRic-{{d.id}}" type="button" class="btn btn-success btn-sm me-1" 
                                     hx-get="/PRODUZIONE/vwRichiestaMateriale?ricezione=1&id={{d.id}}"
                                     hx-confirm="Hai veramente ricevuto il materiale?"
@@ -147,5 +138,46 @@
                 $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1)
             });
         });
+
+        // Gestione checkbox "Seleziona Tutto"
+        $("#selectAll").on("click", function() {
+            var isChecked = $(this).prop("checked");
+            $(".row-checkbox").prop("checked", isChecked);
+        });
+
+        // Aggiorna stato del checkbox "Seleziona Tutto" quando cambiano i singoli checkbox
+        $(".row-checkbox").on("click", function() {
+            var totalCheckboxes = $(".row-checkbox").length;
+            var checkedCheckboxes = $(".row-checkbox:checked").length;
+            $("#selectAll").prop("checked", totalCheckboxes === checkedCheckboxes);
+        });
     });
+
+    // Funzione per inviare mail agli articoli selezionati
+    function inviaMailSelezionati(tipo) {
+        // Raccogli tutti gli ID degli articoli selezionati
+        var selectedIds = [];
+        $(".row-checkbox:checked").each(function() {
+            selectedIds.push($(this).data("id"));
+        });
+
+        if (selectedIds.length === 0) {
+            alert("Seleziona almeno un articolo prima di inviare la mail.");
+            return;
+        }
+
+        // Mostra il modal con l'anteprima
+        var idsString = selectedIds.join(',');
+        var url = `/PRODUZIONE/vwRichiestaMateriale?mail=1&ids=${idsString}&type=${tipo}&preview=1`;
+        
+        // Carica l'anteprima nel modal
+        htmx.ajax('GET', url, {
+            target: '#modalPreviewContent',
+            swap: 'innerHTML'
+        });
+        
+        // Mostra il modal
+        var modal = new bootstrap.Modal(document.getElementById('modalPreviewMail'));
+        modal.show();
+    }
 </script>

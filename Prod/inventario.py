@@ -267,8 +267,75 @@ def vwRichiestaMateriale(request):
         dmgMail = Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG_1").valore
         dmgMail += ","+Configuration.objects.get(chiave="EMAIL_MAGAZZINO_DMG_2").valore
         id = request.GET.get('id', False)
+        ids = request.GET.get('ids', False)  # Nuova gestione per ID multipli
         all = request.GET.get('all', False)
         type = request.GET.get('type', False)
+        preview = request.GET.get('preview', False)  # Nuova modalità preview
+        confirm = request.GET.get('confirm', False)  # Conferma invio
+
+        # Invia mail per articoli selezionati tramite checkbox
+        if ids and type:
+            # Dividi gli ID separati da virgola
+            id_list = [int(x.strip()) for x in ids.split(',') if x.strip()]
+            itms = RichiesteMateriali.objects.filter(id__in=id_list)
+            
+            if not itms.exists():
+                response = HttpResponse(headers={"HX-Refresh": "false"})
+                response.write("Nessun articolo selezionato")
+                return response
+            
+            subject = f"Richiesta Materiale - {type}"
+            testo = f"Salve, <br>Con la presente si richiedono i codici: <br><br>"
+            
+            articoli_list = []
+            for itm in itms:
+                if itm.variante:
+                    code = f"{itm.codice}.{itm.variante}"
+                else:
+                    code = f"{itm.codice}"
+                articoli_list.append(code)
+
+                if type == "Mancante":
+                    testo += f"{code} - Materiale in esaurimento. <br>"
+
+                if type == "Urgente":
+                    testo += f"{code} - Materiale Urgente per commessa. <br>"
+
+                if type == "Sollecito":
+                    testo += f"{code} - Sollecito Materiale. <br>"
+
+            testo += f"<br>Saluti<br>"
+            
+            # Se è in modalità preview, restituisce solo il template del modal
+            if preview:
+                context = {
+                    'subject': subject,
+                    'testo': testo,
+                    'ids': ids,
+                    'type': type,
+                    'destinatari': f"{dmgMail}, {gekoMail}",
+                    'num_articoli': len(articoli_list)
+                }
+                return render(request, template_name='Inventario/uxModalPreviewMail.html', context=context)
+            
+            # Se è confermato, invia la mail e aggiorna i record
+            if confirm:
+                for itm in itms:
+                    if type == "Mancante":
+                        itm.mail_inviata_1 = True
+                        itm.save()
+                    if type == "Urgente":
+                        itm.mail_inviata_2 = True
+                        itm.save()
+                    if type == "Sollecito":
+                        itm.mail_inviata_3 = True
+                        itm.save()
+                
+                sendEmail(subject, testo, metodoMail, dmgMail, gekoMail)
+                
+                response = HttpResponse(headers={"HX-Refresh": "true"})
+                response.write("Mail inviata")
+                return response
 
         #invia singla richiesta
         if id and type:
