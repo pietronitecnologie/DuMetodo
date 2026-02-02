@@ -164,7 +164,7 @@
                                 {% for o in ordini %}
                                 <tr {% if o.anno|length < 4 %} class="text-decoration-line-through" {% endif %}>
                                     <td class="align-middle">
-                                        <strong>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}-{{o.anno}}</strong>
+                                        <strong>{%if o.serie != '0' %}{% if o.serie|length > 2 %}{{o.serie|slice:"-2:"}}.{% else %}{{o.serie}}.{% endif %}{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}-{{o.anno}}</strong>
                                     </td>
                                     <td class="align-middle">
                                         {% if o.stato == "CON" %}<span class="badge bg-success">{{o.get_stato_display}}</span>{% endif %}

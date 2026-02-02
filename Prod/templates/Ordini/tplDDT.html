@@ -87,7 +87,7 @@
                             <tbody>
                                 {% for d in ddts %}
                                 <tr class="small">
-                                    <td><strong>{%if d.serie != '0' %}{{d.serie|slice:"3:5"}}.{%endif%}{{d.rif_ordine}}.{{d.anno}}{% if d.appendice != '0' %}-{{d.appendice}}{%endif%}</strong></td>
+                                    <td><strong>{%if d.serie != '0' %}{% if d.serie|length > 2 %}{{d.serie|slice:"-2:"}}.{% else %}{{d.serie}}.{% endif %}{%endif%}{{d.rif_ordine}}.{{d.anno}}{% if d.appendice != '0' %}-{{d.appendice}}{%endif%}</strong></td>
                                     <td>{{d.articolo}}</td>
                                     <td>{{d.variante|default:"-"}}</td>
                                     <td class="text-end"><strong>{{d.qta}}</strong></td>

@@ -130,7 +130,7 @@
                             <tbody>
                                 {% for o in ordini %}
                                 <tr class="small">
-                                    <td><strong>{%if o.serie != '0' %}{{o.serie|slice:"3:5"}}.{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</strong></td>
+                                    <td><strong>{%if o.serie != '0' %}{% if o.serie|length > 2 %}{{o.serie|slice:"-2:"}}.{% else %}{{o.serie}}.{% endif %}{%endif%}{{o.rif_ordine}}{% if o.appendice != '0' %}-{{o.appendice}}{%endif%}</strong></td>
                                     <td>
                                         {% if o.stato == "CON" %}<span class="badge bg-success">{{o.get_stato_display}}</span>{% endif %}
                                         {% if o.stato == "INS" %}<span class="badge bg-secondary">{{o.get_stato_display}}</span>{% endif %}

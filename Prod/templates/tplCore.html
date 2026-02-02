@@ -61,8 +61,10 @@
                         <li><a class="dropdown-item" href="https://metodo.gekotecnologie.com/PRODUZIONE/vwListaOrdini?serie=43&statenot=CON">Lista Ordini Fast</a></li>
                         <li><a class="dropdown-item" href="https://metodo.gekotecnologie.com/PRODUZIONE/vwListaOrdini?serie=42&statenot=CON">Lista Ordini Express</a></li>
                         <li><a class="dropdown-item" href="{% url 'ListaArticoli' %}">Lista Articoli</a></li>
-                        <li><a class="dropdown-item" href="{% url 'CaricaOrdini' %}">Importa Ordini</a></li>
-                        <li><a class="dropdown-item" href="{% url 'InserimentoManuale' %}">Inserimento Ordini Manuale</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Importazione</h6></li>
+                        <li><a class="dropdown-item" href="{% url 'CaricaOrdini' %}"><i class="bi bi-file-earmark-arrow-up me-1"></i>Importa Ordini</a></li>
+                        <li><a class="dropdown-item" href="{% url 'InserimentoManuale' %}"><i class="bi bi-pencil-square me-1"></i>Inserimento Manuale</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header">Comandi</h6></li>
                         <li><a class="dropdown-item" href="{% url 'Consegna' %}">Consegna</a></li>
