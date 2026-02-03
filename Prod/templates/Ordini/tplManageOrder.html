@@ -95,12 +95,12 @@
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
                                                 hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
                                             {% endif %}
-                                            {% if request.user|has_group:"Geko Admin" %}
+                                            {% if request.user|has_group:"Geko Admin" or request.user|has_group:"GekoCapRep" %}
                                                 <button type="button" class="btn btn-secondary btn-sm m-1"
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
                                                 hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
                                                 <button type="button" class="btn btn-secondary btn-sm m-1"
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=dividi"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=dividi&dataScadenzaOriginale={{linea.data_scadenza|date:'Y-m-d'}}"
                                                 hx-target="#manageContainer">Dividi</button>
                                             {% endif %}
                                         {% endif %}

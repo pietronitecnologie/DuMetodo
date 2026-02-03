@@ -27,7 +27,7 @@
                         <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
                         <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
                         <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
-                        {% if request.user|has_group:"Geko Admin" %}
+                        {% if request.user|has_group:"Geko Admin" or request.user|has_group:"GekoCapRep" %}
                         <tr class="small"><td>    
                         <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?manage=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Gestisci</a>
                         </td></tr>
