@@ -68,6 +68,7 @@ def vwPianificazione(request):
     data_fine_totale = settimane[-1]['fine']
     
     # QUERY PER ORDINI ARRETRATI: Recupera le linee con scadenza nelle 4 settimane precedenti
+    # Conteggia solamente le linee non ancora consegnate o consegnate parzialmente
     data_limite_arretrati = data_inizio_totale - timedelta(weeks=4)
     linee_arretrati = Linea.objects.filter(
         data_scadenza__gte=data_limite_arretrati,
@@ -76,6 +77,8 @@ def vwPianificazione(request):
         annullata=True
     ).exclude(
         duplicata=True
+    ).exclude(
+        emessa_bolla=True  # Escludi le linee già consegnate
     ).annotate(
         location_id=Subquery(anag_location_subquery),
         location_area=Subquery(anag_area_subquery),
@@ -230,10 +233,12 @@ def vwPianificazione(request):
         area_data['totale'] = round(area_data['totale'], 2)
         
         # Calcola lo stato (OK, Warning, Critico) basato sulla soglia totale (3 settimane)
+        # Include anche gli arretrati nel calcolo dello stato
         soglia_totale_3_settimane = area_data['soglia'] * 3 if area_data['soglia'] > 0 else 0
+        totale_con_arretrati = area_data['totale'] + area_data['arretrato']
         
         if soglia_totale_3_settimane > 0:
-            percentuale = (area_data['totale'] / soglia_totale_3_settimane) * 100
+            percentuale = (totale_con_arretrati / soglia_totale_3_settimane) * 100
             if percentuale > 100:
                 area_data['stato'] = 'danger'
                 area_data['stato_label'] = 'Critico'
