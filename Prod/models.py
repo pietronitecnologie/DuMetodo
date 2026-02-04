@@ -105,6 +105,14 @@ class Linea(models.Model):
         n = self.prezzo_ea.replace(",",".").strip()
         fp_ea = float(n)
         return fp_ea * self.qta
+    
+    class Meta:
+        indexes = [
+            models.Index(fields=['rif_ordine', 'serie', 'appendice', 'anno'], name='idx_linea_ordine'),
+            models.Index(fields=['data_scadenza'], name='idx_linea_dts'),
+            models.Index(fields=['articolo'], name='idx_linea_art'),
+            models.Index(fields=['annullata', 'duplicata', 'emessa_bolla'], name='idx_linea_flags'),
+        ]
 
 class Configuration(models.Model):
     chiave =models.CharField(_("Chiave"), max_length=50)
@@ -228,6 +236,15 @@ class Ordine(models.Model):
         except (ValueError, ZeroDivisionError, AttributeError) as e:
             # Errore nel parsing o divisione per zero
             return 0
+    
+    class Meta:
+        indexes = [
+            models.Index(fields=['serie'], name='idx_ordine_serie'),
+            models.Index(fields=['stato'], name='idx_ordine_stato'),
+            models.Index(fields=['data_scadenza'], name='idx_ordine_dts'),
+            models.Index(fields=['rif_ordine'], name='idx_ordine_rif'),
+            models.Index(fields=['rif_ordine', 'serie', 'appendice', 'anno'], name='idx_ordine_key'),
+        ]
     
 class Tracciabilita(models.Model):
     stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.DO_NOTHING, null=True, blank=True)

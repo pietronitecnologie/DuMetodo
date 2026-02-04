@@ -2,7 +2,7 @@ from http.client import TEMPORARY_REDIRECT
 from pickletools import TAKEN_FROM_ARGUMENT4
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Sum, Q, Count, OuterRef, Subquery, Case, When, Value, CharField, F, IntegerField, Max
+from django.db.models import Sum, Q, Count, OuterRef, Subquery, Case, When, Value, CharField, F, IntegerField, Max, Min
 import zipfile
 import os
 import datetime
@@ -40,47 +40,57 @@ def vwListaOrdini(request):
     if request.GET.get('serie',False):
         serie = request.GET.get('serie', False)
         statoNot = request.GET.get('statenot',None)
-        ordini = Ordine.objects.filter(serie__contains = serie)
+        ordini = Ordine.objects.select_related('location').filter(serie__contains = serie)
 
         if statoNot:
             ordini = ordini.filter(~Q(stato = statoNot)).filter(~Q(stato = "ANN"))
 
         ordini = ordini.only(
             'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
-            'data_scadenza', 'data_consegna', 'data_inserimento'
+            'data_scadenza', 'data_consegna', 'data_inserimento', 'location__area'
         )[:500]  # Limita a 500 risultati per performance
         
-        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
-        ordini_keys = [(o.rif_ordine, o.serie, o.appendice, o.anno) for o in ordini]
+        ordini = list(ordini)  # Esegui la query ora
         
-        # Calcola totali linee in una query
-        linee_totali = Linea.objects.filter(
-            ~Q(annullata=True), ~Q(duplicata=True)
-        ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
-            totale=Sum('qta')
-        )
-        
-        # Crea dizionario per lookup veloce
-        totali_map = {}
-        for linea in linee_totali:
-            key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
-            totali_map[key] = linea['totale']
-        
-        # Recupera storico scadenze in una query
-        from .models import StoricoScadenza
-        storico_ordini = StoricoScadenza.objects.filter(
-            ordine__in=[o.id for o in ordini]
-        ).values('ordine_id').annotate(
-            data_originale=Min('data_scadenza_precedente')
-        )
-        
-        storico_map = {s['ordine_id']: s['data_originale'] for s in storico_ordini}
-        
-        # Aggiungi attributi agli ordini
-        for ordine in ordini:
-            key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
-            ordine.totale = totali_map.get(key, 0)
-            ordine.data_scadenza_originale = storico_map.get(ordine.id)
+        if ordini:  # Solo se ci sono ordini
+            # OTTIMIZZAZIONE: Calcola totali solo per gli ordini recuperati
+            ordini_filter = Q()
+            for o in ordini:
+                ordini_filter |= Q(
+                    rif_ordine=o.rif_ordine,
+                    serie=o.serie,
+                    appendice=o.appendice,
+                    anno=o.anno
+                )
+            
+            linee_totali = Linea.objects.filter(
+                ordini_filter,
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                totale=Sum('qta')
+            )
+            
+            # Crea dizionario per lookup veloce
+            totali_map = {
+                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                for l in linee_totali
+            }
+            
+            # Recupera storico scadenze in una query
+            from .models import StoricoScadenza
+            storico_ordini = StoricoScadenza.objects.filter(
+                ordine__in=[o.id for o in ordini]
+            ).values('ordine_id').annotate(
+                data_originale=Min('data_scadenza_precedente')
+            )
+            
+            storico_map = {s['ordine_id']: s['data_originale'] for s in storico_ordini}
+            
+            # Aggiungi attributi agli ordini
+            for ordine in ordini:
+                key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+                ordine.totale = totali_map.get(key, 0)
+                ordine.data_scadenza_originale = storico_map.get(ordine.id)
 
     elif request.POST:
         #filter the search
@@ -276,16 +286,74 @@ def vwEsportaOrdini(request):
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
             ordini = ordini.filter(rif_ordine__in = ordList)
 
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
+        ordini = ordini.select_related('location').order_by("data_scadenza", "rif_ordine")[:1000]  # Limita export a 1000
+        
+        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
+        ordini = list(ordini)  # Esegui la query
+        
+        if ordini:  # Solo se ci sono ordini
+            # Calcola totali solo per gli ordini recuperati
+            ordini_filter = Q()
+            for o in ordini:
+                ordini_filter |= Q(
+                    rif_ordine=o.rif_ordine,
+                    serie=o.serie,
+                    appendice=o.appendice,
+                    anno=o.anno
+                )
             
-        ordini = ordini.annotate(totale = Subquery(lineeSum))
-        ordini = ordini.order_by("data_scadenza", "rif_ordine")
+            linee_totali = Linea.objects.filter(
+                ordini_filter,
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                totale=Sum('qta')
+            )
+            
+            # Crea dizionario per lookup veloce con comprehension
+            totali_map = {
+                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                for l in linee_totali
+            }
+            
+            # Aggiungi attributi agli ordini
+            for ordine in ordini:
+                key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+                ordine.totale = totali_map.get(key, 0)
 
     else:
-        ordini = Ordine.objects.filter(~Q(stato="ANN"))
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
-        ordini = ordini.annotate(totale = Subquery(lineeSum))
-        ordini = ordini.order_by("data_scadenza", "rif_ordine")
+        ordini = Ordine.objects.select_related('location').filter(~Q(stato="ANN")).order_by("data_scadenza", "rif_ordine")[:1000]
+        
+        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
+        ordini = list(ordini)
+        
+        if ordini:  # Solo se ci sono ordini
+            # Calcola totali solo per gli ordini recuperati
+            ordini_filter = Q()
+            for o in ordini:
+                ordini_filter |= Q(
+                    rif_ordine=o.rif_ordine,
+                    serie=o.serie,
+                    appendice=o.appendice,
+                    anno=o.anno
+                )
+            
+            linee_totali = Linea.objects.filter(
+                ordini_filter,
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                totale=Sum('qta')
+            )
+            
+            # Crea dizionario per lookup veloce con comprehension
+            totali_map = {
+                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                for l in linee_totali
+            }
+            
+            # Aggiungi attributi agli ordini
+            for ordine in ordini:
+                key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+                ordine.totale = totali_map.get(key, 0)
 
     # Creazione del file Excel
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -432,36 +500,65 @@ def vwListaArticoli(request):
         if articolo:
             linee = linee.filter(articolo__icontains=articolo)
 
-        # Annotazione per aggiungere l'area di appartenenza dell'articolo
-        anag = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values("location__area")[:1]
-        um_subquery = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('um')[:1]
+        # OTTIMIZZAZIONE: Pre-carica dati anagrafica in memoria
+        # Crea dizionario articolo -> (area, um)
+        articoli_anagrafica = Anagrafica.objects.select_related('location').values('articolo', 'location__area', 'um')
+        articolo_map = {}
+        for anag in articoli_anagrafica:
+            if anag['articolo'] not in articolo_map:
+                articolo_map[anag['articolo']] = {
+                    'area': anag['location__area'],
+                    'um': anag['um']
+                }
 
-        linee = linee.values(
-            "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza"
-        ).annotate(
-        um=Subquery(um_subquery),
-        area=Subquery(anag),
-        ).values(
-            'id', 'area', 'articolo', 'variante', 'um', 'rif_ordine', 'serie', 'appendice', 'anno', 'data_scadenza'	
-        ).annotate(
-            totale=Sum(
-                Case(
-                When(um="M", then=Value(1)),
-                default=F('qta'),
-                output_field=IntegerField()
-            )
-            ),
-            metraggio = Sum(
-                Case(
-                When(um="M", then=F('qta')),
-                default=Value(0),
-                output_field=IntegerField()
-            ))
-        )
+        # Recupera le linee senza subquery
+        linee_qs = linee.values(
+            "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza", "qta"
+        )[:5000]  # Limita per performance
         
-        # Filtro per area se specificato
-        if area:
-            linee = linee.filter(area__icontains=area)
+        # Processa in memoria e aggrega
+        linee_dict = {}
+        for linea in linee_qs:
+            articolo_key = linea['articolo']
+            anag_data = articolo_map.get(articolo_key, {'area': None, 'um': None})
+            
+            # Applica filtro area se specificato
+            if area and (not anag_data['area'] or area.lower() not in anag_data['area'].lower()):
+                continue
+            
+            # Crea chiave per aggregazione
+            key = (
+                linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'],
+                linea['articolo'], linea['variante'], linea['data_scadenza']
+            )
+            
+            if key not in linee_dict:
+                linee_dict[key] = {
+                    'id': linea['id'],
+                    'rif_ordine': linea['rif_ordine'],
+                    'serie': linea['serie'],
+                    'anno': linea['anno'],
+                    'appendice': linea['appendice'],
+                    'articolo': linea['articolo'],
+                    'variante': linea['variante'],
+                    'data_scadenza': linea['data_scadenza'],
+                    'area': anag_data['area'],
+                    'um': anag_data['um'],
+                    'totale': 0,
+                    'metraggio': 0
+                }
+            
+            # Calcola totale e metraggio
+            um = anag_data['um']
+            qta = linea['qta'] or 0
+            if um == 'M':
+                linee_dict[key]['totale'] += 1
+                linee_dict[key]['metraggio'] += qta
+            else:
+                linee_dict[key]['totale'] += qta
+        
+        # Converti dizionario in lista
+        linee = list(linee_dict.values())
 
 
     if request.GET.get("export"):
