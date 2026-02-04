@@ -114,6 +114,15 @@ def vwControlloPrezzi(request):
         codici_raw = codici_articoli_raw.replace('\r', '').replace(',', '\n').split('\n')
         codici_articoli = [codice.strip().upper() for codice in codici_raw if codice.strip()]
         print(f"[DEBUG] Filtro articoli attivo: {len(codici_articoli)} codici - {codici_articoli[:5]}{'...' if len(codici_articoli) > 5 else ''}")
+    
+    # Gestione filtri prezzi
+    prezzo_ddt_min = request.GET.get('prezzo_ddt_min', '').strip()
+    prezzo_ddt_max = request.GET.get('prezzo_ddt_max', '').strip()
+    prezzo_anag_min = request.GET.get('prezzo_anag_min', '').strip()
+    prezzo_anag_max = request.GET.get('prezzo_anag_max', '').strip()
+    
+    # Gestione filtro numero DDT
+    no_ddt_filter = request.GET.get('no_ddt', '').strip()
 
     # 1. Carica tutti i prezzi Anagrafica in un dizionario
     prezzi_map = dict(
@@ -133,9 +142,13 @@ def vwControlloPrezzi(request):
     ).filter(~Q(annullata=True)) \
     .filter(~Q(duplicata=True))
     
-    # Applica filtro articoli se specificato
+    # Applica filtro articoli se specificato (ricerca parziale)
     if codici_articoli:
-        linee_query = linee_query.filter(articolo__in=codici_articoli)
+        # Crea una query OR per ogni codice parziale
+        q_filter = Q()
+        for codice in codici_articoli:
+            q_filter |= Q(articolo__contains=codice)
+        linee_query = linee_query.filter(q_filter)
     
     linee_raw = linee_query.values(
         "rif_ordine", "serie", "anno", "appendice",
@@ -160,6 +173,40 @@ def vwControlloPrezzi(request):
             l['prezzoFloat'] = prezzo_l
             l['prezzoAnagrafica'] = prezzo_db
             l['qta'] = l.get('qta', 0)
+            
+            # Applica filtri prezzo DDT
+            if prezzo_ddt_min and prezzo_l is not None:
+                try:
+                    if prezzo_l < float(prezzo_ddt_min):
+                        continue
+                except ValueError:
+                    pass
+            if prezzo_ddt_max and prezzo_l is not None:
+                try:
+                    if prezzo_l > float(prezzo_ddt_max):
+                        continue
+                except ValueError:
+                    pass
+            
+            # Applica filtri prezzo anagrafica
+            if prezzo_anag_min and prezzo_db is not None:
+                try:
+                    if prezzo_db < float(prezzo_anag_min):
+                        continue
+                except ValueError:
+                    pass
+            if prezzo_anag_max and prezzo_db is not None:
+                try:
+                    if prezzo_db > float(prezzo_anag_max):
+                        continue
+                except ValueError:
+                    pass
+            
+            # Applica filtro numero DDT (ricerca parziale)
+            if no_ddt_filter and l['no_ddt']:
+                if no_ddt_filter.upper() not in str(l['no_ddt']).upper():
+                    continue
+            
             linee_final.append(l)
 
 
@@ -217,6 +264,11 @@ def vwControlloPrezzi(request):
         'dtF': dtsFrom,
         'dtT': dtsTo,
         'codici_articoli': codici_articoli_raw,
+        'prezzo_ddt_min': prezzo_ddt_min,
+        'prezzo_ddt_max': prezzo_ddt_max,
+        'prezzo_anag_min': prezzo_anag_min,
+        'prezzo_anag_max': prezzo_anag_max,
+        'no_ddt': no_ddt_filter,
         }
   
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
@@ -241,6 +293,15 @@ def vwControlloPrezziOrdiniInseriti(request):
         codici_raw = codici_articoli_raw.replace('\r', '').replace(',', '\n').split('\n')
         codici_articoli = [codice.strip().upper() for codice in codici_raw if codice.strip()]
         print(f"[DEBUG] Filtro articoli attivo (Ordini Inseriti): {len(codici_articoli)} codici - {codici_articoli[:5]}{'...' if len(codici_articoli) > 5 else ''}")
+    
+    # Gestione filtri prezzi
+    prezzo_ddt_min = request.GET.get('prezzo_ddt_min', '').strip()
+    prezzo_ddt_max = request.GET.get('prezzo_ddt_max', '').strip()
+    prezzo_anag_min = request.GET.get('prezzo_anag_min', '').strip()
+    prezzo_anag_max = request.GET.get('prezzo_anag_max', '').strip()
+    
+    # Gestione filtro numero DDT (non applicabile per ordini inseriti)
+    no_ddt_filter = request.GET.get('no_ddt', '').strip()
 
     prezzi_map = dict(
         Anagrafica.objects.values_list('articolo', 'prezzo')
@@ -258,9 +319,13 @@ def vwControlloPrezziOrdiniInseriti(request):
         .filter(~Q(annullata=True)) \
         .filter(~Q(duplicata=True))
     
-    # Applica filtro articoli se specificato
+    # Applica filtro articoli se specificato (ricerca parziale)
     if codici_articoli:
-        linee_query = linee_query.filter(articolo__in=codici_articoli)
+        # Crea una query OR per ogni codice parziale
+        q_filter = Q()
+        for codice in codici_articoli:
+            q_filter |= Q(articolo__contains=codice)
+        linee_query = linee_query.filter(q_filter)
     
     linee_raw = linee_query.values(
         "rif_ordine", "serie", "anno", "appendice",
@@ -283,6 +348,35 @@ def vwControlloPrezziOrdiniInseriti(request):
             l['prezzoFloat'] = prezzo_l
             l['prezzoAnagrafica'] = prezzo_db
             l['qta'] = l.get('qta', 0)
+            
+            # Applica filtri prezzo DDT
+            if prezzo_ddt_min and prezzo_l is not None:
+                try:
+                    if prezzo_l < float(prezzo_ddt_min):
+                        continue
+                except ValueError:
+                    pass
+            if prezzo_ddt_max and prezzo_l is not None:
+                try:
+                    if prezzo_l > float(prezzo_ddt_max):
+                        continue
+                except ValueError:
+                    pass
+            
+            # Applica filtri prezzo anagrafica
+            if prezzo_anag_min and prezzo_db is not None:
+                try:
+                    if prezzo_db < float(prezzo_anag_min):
+                        continue
+                except ValueError:
+                    pass
+            if prezzo_anag_max and prezzo_db is not None:
+                try:
+                    if prezzo_db > float(prezzo_anag_max):
+                        continue
+                except ValueError:
+                    pass
+            
             linee_final.append(l)
 
 
@@ -340,6 +434,11 @@ def vwControlloPrezziOrdiniInseriti(request):
         'dtF': dtsFrom,
         'dtT': dtsTo,
         'codici_articoli': codici_articoli_raw,
+        'prezzo_ddt_min': prezzo_ddt_min,
+        'prezzo_ddt_max': prezzo_ddt_max,
+        'prezzo_anag_min': prezzo_anag_min,
+        'prezzo_anag_max': prezzo_anag_max,
+        'no_ddt': no_ddt_filter,
         }
 
     return render(request, "Reports/produzione/tplControlloPrezzi.html", context)
