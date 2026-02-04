@@ -45,21 +45,42 @@ def vwListaOrdini(request):
         if statoNot:
             ordini = ordini.filter(~Q(stato = statoNot)).filter(~Q(stato = "ANN"))
 
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
-            
-        # Recupera la data di scadenza originale dallo storico
-        from .models import StoricoScadenza
-        data_originale_subquery = StoricoScadenza.objects.filter(
-            ordine=OuterRef('pk')
-        ).order_by('data_modifica').values('data_scadenza_precedente')[:1]
-        
-        ordini = ordini.annotate(
-            totale=Subquery(lineeSum),
-            data_scadenza_originale=Subquery(data_originale_subquery)
-        ).only(
+        ordini = ordini.only(
             'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
             'data_scadenza', 'data_consegna', 'data_inserimento'
         )[:500]  # Limita a 500 risultati per performance
+        
+        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
+        ordini_keys = [(o.rif_ordine, o.serie, o.appendice, o.anno) for o in ordini]
+        
+        # Calcola totali linee in una query
+        linee_totali = Linea.objects.filter(
+            ~Q(annullata=True), ~Q(duplicata=True)
+        ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+            totale=Sum('qta')
+        )
+        
+        # Crea dizionario per lookup veloce
+        totali_map = {}
+        for linea in linee_totali:
+            key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
+            totali_map[key] = linea['totale']
+        
+        # Recupera storico scadenze in una query
+        from .models import StoricoScadenza
+        storico_ordini = StoricoScadenza.objects.filter(
+            ordine__in=[o.id for o in ordini]
+        ).values('ordine_id').annotate(
+            data_originale=Min('data_scadenza_precedente')
+        )
+        
+        storico_map = {s['ordine_id']: s['data_originale'] for s in storico_ordini}
+        
+        # Aggiungi attributi agli ordini
+        for ordine in ordini:
+            key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+            ordine.totale = totali_map.get(key, 0)
+            ordine.data_scadenza_originale = storico_map.get(ordine.id)
 
     elif request.POST:
         #filter the search
@@ -126,22 +147,43 @@ def vwListaOrdini(request):
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
             ordini = ordini.filter(rif_ordine__in = ordList)
 
-        lineeSum = Linea.objects.filter(rif_ordine=OuterRef('rif_ordine'), appendice=OuterRef("appendice"), serie=OuterRef("serie"), anno = OuterRef("anno")).filter(~Q(annullata=True)).filter(~Q(duplicata=True)).values('rif_ordine').annotate(totale=Sum('qta')).values('totale')
-            
-        # Recupera la data di scadenza originale dallo storico
-        from .models import StoricoScadenza
-        data_originale_subquery = StoricoScadenza.objects.filter(
-            ordine=OuterRef('pk')
-        ).order_by('data_modifica').values('data_scadenza_precedente')[:1]
-        
-        ordini = ordini.annotate(
-            totale=Subquery(lineeSum),
-            data_scadenza_originale=Subquery(data_originale_subquery)
-        ).only(
+        ordini = ordini.only(
             'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
             'data_scadenza', 'data_consegna', 'data_inserimento'
+        ).order_by("data_scadenza", "rif_ordine")[:500]  # Limita a 500 risultati
+        
+        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
+        ordini = list(ordini)  # Esegui la query
+        ordini_keys = [(o.rif_ordine, o.serie, o.appendice, o.anno) for o in ordini]
+        
+        # Calcola totali linee in una query
+        linee_totali = Linea.objects.filter(
+            ~Q(annullata=True), ~Q(duplicata=True)
+        ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+            totale=Sum('qta')
         )
-        ordini = ordini.order_by("data_scadenza", "rif_ordine")[:500]  # Limita a 500 risultati
+        
+        # Crea dizionario per lookup veloce
+        totali_map = {}
+        for linea in linee_totali:
+            key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
+            totali_map[key] = linea['totale']
+        
+        # Recupera storico scadenze in una query
+        from .models import StoricoScadenza
+        storico_ordini = StoricoScadenza.objects.filter(
+            ordine__in=[o.id for o in ordini]
+        ).values('ordine_id').annotate(
+            data_originale=Min('data_scadenza_precedente')
+        )
+        
+        storico_map = {s['ordine_id']: s['data_originale'] for s in storico_ordini}
+        
+        # Aggiungi attributi agli ordini
+        for ordine in ordini:
+            key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+            ordine.totale = totali_map.get(key, 0)
+            ordine.data_scadenza_originale = storico_map.get(ordine.id)
 
     else:
         ordini = []

@@ -10,6 +10,11 @@
             <h3>Pianificazione Produzione - Prossime 3 Settimane</h3>
             <p class="text-muted small">Tempo di produzione teorico per area confrontato con le soglie settimanali</p>
         </div>
+        <div class="col-auto">
+            <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalGestioneSoglie">
+                <i class="bi bi-gear"></i> Gestisci Soglie
+            </button>
+        </div>
     </div>
 
     <!-- Legenda -->
@@ -72,8 +77,8 @@
                             <th class="text-center"
                                 data-bs-toggle="tooltip" 
                                 data-bs-placement="top"
-                                title="Soglia configurata per area (ore settimanali × 3 settimane)">
-                                Soglia <i class="bi bi-info-circle"></i>
+                                title="Ore residue calcolate in base al tempo rimanente (settimana corrente riproporzionata + 2 settimane intere)">
+                                Ore Residue <i class="bi bi-info-circle"></i>
                             </th>
                             <th class="text-center">Stato</th>
                         </tr>
@@ -137,6 +142,58 @@
     </div>
 </div>
 
+<!-- Modal Gestione Soglie -->
+<div class="modal fade" id="modalGestioneSoglie" tabindex="-1" aria-labelledby="modalGestioneSoglieLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalGestioneSoglieLabel">Gestione Soglie per Area</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">
+                    Configura la soglia settimanale in ore per ciascuna area. La soglia rappresenta la capacità produttiva settimanale 
+                    (basata su 9 ore/giorno × 5 giorni = 45 ore/settimana per operatore).
+                </p>
+                <div id="alertSoglia"></div>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Area</th>
+                            <th>Soglia Settimanale (ore)</th>
+                            <th>Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for area in aree %}
+                        <tr id="row-area-{{area.id}}">
+                            <td class="align-middle"><strong>{{area.area}}</strong></td>
+                            <td class="align-middle">
+                                <input type="number" 
+                                       class="form-control form-control-sm" 
+                                       id="soglia-{{area.id}}" 
+                                       min="0" 
+                                       step="0.5" 
+                                       value="{{area.soglia_settimanale|default:'0'}}"
+                                       style="max-width: 150px;">
+                            </td>
+                            <td class="align-middle">
+                                <button class="btn btn-sm btn-primary" onclick="salvaSoglia({{area.id}}, '{{area.area|escapejs}}')">
+                                    <i class="bi bi-check-lg"></i> Salva
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block script %}
@@ -146,5 +203,54 @@
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl)
     });
+
+    // Funzione per salvare la soglia
+    function salvaSoglia(areaId, areaNome) {
+        const soglia = document.getElementById('soglia-' + areaId).value;
+        const alertDiv = document.getElementById('alertSoglia');
+        
+        // Validazione
+        if (!soglia || soglia < 0) {
+            alertDiv.innerHTML = '<div class="alert alert-warning alert-dismissible fade show" role="alert">' +
+                'Inserisci un valore valido per la soglia.' +
+                '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+            return;
+        }
+        
+        // Richiesta AJAX
+        fetch('{% url "AggiornaSoglia" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: new URLSearchParams({
+                'area_id': areaId,
+                'soglia': soglia
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alertDiv.innerHTML = '<div class="alert alert-success alert-dismissible fade show" role="alert">' +
+                    '<i class="bi bi-check-circle"></i> Soglia aggiornata con successo per <strong>' + data.area + '</strong>!' +
+                    '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+                
+                // Ricarica la pagina dopo 1 secondo per mostrare i nuovi valori
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                alertDiv.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
+                    '<i class="bi bi-exclamation-triangle"></i> Errore: ' + data.error +
+                    '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+            }
+        })
+        .catch(error => {
+            alertDiv.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
+                '<i class="bi bi-exclamation-triangle"></i> Errore di connessione: ' + error +
+                '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+        });
+    }
 </script>
 {% endblock %}
