@@ -2,8 +2,10 @@ from http.client import TEMPORARY_REDIRECT
 from pickletools import TAKEN_FROM_ARGUMENT4
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Sum, Q, Count, OuterRef, Subquery, Case, When, Value, CharField, F, IntegerField, Max, Min
 import zipfile
+import io
 import os
 import datetime
 from email import message_from_bytes
@@ -48,9 +50,19 @@ def vwListaOrdini(request):
         ordini = ordini.only(
             'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
             'data_scadenza', 'data_consegna', 'data_inserimento', 'location__area'
-        )[:500]  # Limita a 500 risultati per performance
+        )
         
-        ordini = list(ordini)  # Esegui la query ora
+        # Paginazione: 500 ordini per pagina
+        paginator = Paginator(ordini, 500)
+        page_number = request.GET.get('page', 1)
+        try:
+            ordini_page = paginator.page(page_number)
+        except PageNotAnInteger:
+            ordini_page = paginator.page(1)
+        except EmptyPage:
+            ordini_page = paginator.page(paginator.num_pages)
+        
+        ordini = list(ordini_page)  # Esegui la query ora
         
         if ordini:  # Solo se ci sono ordini
             # OTTIMIZZAZIONE: Calcola totali solo per gli ordini recuperati
@@ -91,6 +103,9 @@ def vwListaOrdini(request):
                 key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
                 ordine.totale = totali_map.get(key, 0)
                 ordine.data_scadenza_originale = storico_map.get(ordine.id)
+        
+        # Conserva l'oggetto paginator per il template
+        ordini = ordini_page
 
     elif request.POST:
         #filter the search
@@ -107,6 +122,23 @@ def vwListaOrdini(request):
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
+        
+        # Salva i parametri di ricerca in session per la paginazione
+        request.session['search_params'] = {
+            'state': stato,
+            'priority': urgenza,
+            'location': reparto,
+            'order': rif,
+            'article': articolo,
+            'dtSFrom': dtsFrom,
+            'dtSTo': dtsTo,
+            'dtCFrom': dtcFrom,
+            'dtCTo': dtcTo,
+            'serie': serie,
+            'appendice': appendice,
+            'cliente': cliente,
+            'stati': multistati,
+        }
 
         ordini = Ordine.objects
 
@@ -160,24 +192,45 @@ def vwListaOrdini(request):
         ordini = ordini.only(
             'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
             'data_scadenza', 'data_consegna', 'data_inserimento'
-        ).order_by("data_scadenza", "rif_ordine")[:500]  # Limita a 500 risultati
+        ).order_by("data_scadenza", "rif_ordine")
+        
+        # Paginazione: 500 ordini per pagina
+        paginator = Paginator(ordini, 500)
+        page_number = request.POST.get('page', 1) or request.GET.get('page', 1)
+        try:
+            ordini_page = paginator.page(page_number)
+        except PageNotAnInteger:
+            ordini_page = paginator.page(1)
+        except EmptyPage:
+            ordini_page = paginator.page(paginator.num_pages)
         
         # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
-        ordini = list(ordini)  # Esegui la query
-        ordini_keys = [(o.rif_ordine, o.serie, o.appendice, o.anno) for o in ordini]
+        ordini = list(ordini_page)  # Esegui la query
         
-        # Calcola totali linee in una query
-        linee_totali = Linea.objects.filter(
-            ~Q(annullata=True), ~Q(duplicata=True)
-        ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
-            totale=Sum('qta')
-        )
-        
-        # Crea dizionario per lookup veloce
-        totali_map = {}
-        for linea in linee_totali:
-            key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
-            totali_map[key] = linea['totale']
+        if ordini:  # Solo se ci sono ordini
+            # Crea filtro Q per gli ordini della pagina corrente
+            ordini_filter = Q()
+            for o in ordini:
+                ordini_filter |= Q(
+                    rif_ordine=o.rif_ordine,
+                    serie=o.serie,
+                    appendice=o.appendice,
+                    anno=o.anno
+                )
+            
+            # Calcola somma quantità per ordine
+            linee_totali = Linea.objects.filter(
+                ordini_filter,
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                totale=Sum('qta')
+            )
+            
+            # Crea dizionario per lookup veloce
+            totali_map = {
+                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                for l in linee_totali
+            }
         
         # Recupera storico scadenze in una query
         from .models import StoricoScadenza
@@ -194,9 +247,141 @@ def vwListaOrdini(request):
             key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
             ordine.totale = totali_map.get(key, 0)
             ordine.data_scadenza_originale = storico_map.get(ordine.id)
+        
+        # Conserva l'oggetto paginator per il template
+        ordini = ordini_page
+
+    elif request.GET.get('page') and request.session.get('search_params'):
+        # Paginazione da una ricerca precedente - recupera parametri dalla session
+        params = request.session['search_params']
+        stato = params.get('state')
+        urgenza = params.get('priority')
+        reparto = params.get('location')
+        rif = params.get('order')
+        articolo = params.get('article')
+        dtsFrom = params.get('dtSFrom')
+        dtsTo = params.get('dtSTo')
+        dtcFrom = params.get('dtCFrom')
+        dtcTo = params.get('dtCTo')
+        serie = params.get('serie')
+        appendice = params.get('appendice')
+        cliente = params.get('cliente')
+        multistati = params.get('stati')
+        
+        ordini = Ordine.objects
+
+        if multistati == 'lavorazione':
+            ordini = ordini.filter( Q(stato="INS") | Q(stato="SPP"))
+
+        if stato and not multistati:
+            ordini = ordini.filter(stato = stato)
+        else:
+            ordini = ordini.filter(~Q(stato="ANN"))
+        
+        if urgenza: 
+            ordini = ordini.filter(urgenza = urgenza)
+
+        if reparto: 
+            ordini = ordini.filter(location__area = reparto)
+
+        if rif: 
+            zif = rif.lstrip('0')
+            ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
+
+        if articolo:
+            if not dtsFrom:
+                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
+            if not dtsTo:
+                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
+
+            linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
+            keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
+            q_filter = Q()
+            for rif_ordine, anno, serie, appendice in keys:
+                q_filter |= Q(rif_ordine=rif_ordine, anno=anno, serie=serie, appendice=appendice)
+            ordini = ordini.filter(q_filter)
+    
+        if dtsFrom and dtsTo:
+            ordini = ordini.filter(data_scadenza__range = [dtsFrom, dtsTo])
+
+        if dtcFrom and dtcTo:
+            ordini = ordini.filter(data_consegna__range = [dtcFrom, dtcTo])
+        
+        if serie:
+            ordini = ordini.filter(serie__contains = serie)
+
+        if appendice:
+            ordini = ordini.filter(appendice__icontains = appendice)
+
+        if cliente:
+            ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
+            ordini = ordini.filter(rif_ordine__in = ordList)
+
+        ordini = ordini.only(
+            'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 
+            'data_scadenza', 'data_consegna', 'data_inserimento'
+        ).order_by("data_scadenza", "rif_ordine")
+        
+        # Paginazione: 500 ordini per pagina
+        paginator = Paginator(ordini, 500)
+        page_number = request.GET.get('page', 1)
+        try:
+            ordini_page = paginator.page(page_number)
+        except PageNotAnInteger:
+            ordini_page = paginator.page(1)
+        except EmptyPage:
+            ordini_page = paginator.page(paginator.num_pages)
+        
+        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
+        ordini = list(ordini_page)  # Esegui la query
+        
+        if ordini:  # Solo se ci sono ordini
+            # Crea filtro Q per gli ordini della pagina corrente
+            ordini_filter = Q()
+            for o in ordini:
+                ordini_filter |= Q(
+                    rif_ordine=o.rif_ordine,
+                    serie=o.serie,
+                    appendice=o.appendice,
+                    anno=o.anno
+                )
+            
+            # Calcola somma quantità per ordine
+            linee_totali = Linea.objects.filter(
+                ordini_filter,
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                totale=Sum('qta')
+            )
+            
+            # Crea dizionario per lookup veloce
+            totali_map = {
+                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                for l in linee_totali
+            }
+        
+        # Recupera storico scadenze in una query
+        from .models import StoricoScadenza
+        storico_ordini = StoricoScadenza.objects.filter(
+            ordine__in=[o.id for o in ordini]
+        ).values('ordine_id').annotate(
+            data_originale=Min('data_scadenza_precedente')
+        )
+        
+        storico_map = {s['ordine_id']: s['data_originale'] for s in storico_ordini}
+        
+        # Aggiungi attributi agli ordini
+        for ordine in ordini:
+            key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+            ordine.totale = totali_map.get(key, 0)
+            ordine.data_scadenza_originale = storico_map.get(ordine.id)
+        
+        # Conserva l'oggetto paginator per il template
+        ordini = ordini_page
 
     else:
         ordini = []
+        paginator = None
 
 
      
@@ -210,6 +395,8 @@ def vwListaOrdini(request):
         'urgenze': urgenze,
         'dtsFrom':dtsFrom,
         'dtsTo':dtsTo,
+        'paginator': paginator if 'paginator' in locals() else None,
+        'search_params': request.session.get('search_params', {}),
     }
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
@@ -286,159 +473,319 @@ def vwEsportaOrdini(request):
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
             ordini = ordini.filter(rif_ordine__in = ordList)
 
-        ordini = ordini.select_related('location').order_by("data_scadenza", "rif_ordine")[:1000]  # Limita export a 1000
+        # Query ottimizzata ordinata
+        ordini_query = ordini.select_related('location').only(
+            'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 'urgenza',
+            'data_scadenza', 'data_consegna', 'data_inserimento',
+            'location__area'
+        ).order_by("data_scadenza", "rif_ordine")
         
-        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
-        ordini = list(ordini)  # Esegui la query
+        # Conta totale per gestire batch
+        total_ordini = ordini_query.count()
         
-        if ordini:  # Solo se ci sono ordini
-            # Calcola totali solo per gli ordini recuperati
-            ordini_filter = Q()
-            for o in ordini:
-                ordini_filter |= Q(
-                    rif_ordine=o.rif_ordine,
-                    serie=o.serie,
-                    appendice=o.appendice,
-                    anno=o.anno
+        # Processo a batch per evitare timeout con grandi dataset
+        BATCH_SIZE = 1000
+        ordini = []
+        
+        for offset in range(0, total_ordini, BATCH_SIZE):
+            batch = list(ordini_query[offset:offset + BATCH_SIZE])
+            
+            if batch:
+                # Crea filtro Q per questo batch
+                ordini_filter = Q()
+                for o in batch:
+                    ordini_filter |= Q(
+                        rif_ordine=o.rif_ordine,
+                        serie=o.serie,
+                        appendice=o.appendice,
+                        anno=o.anno
+                    )
+                
+                # Calcola somma quantità per ordine
+                linee_totali = Linea.objects.filter(
+                    ordini_filter,
+                    ~Q(annullata=True), ~Q(duplicata=True)
+                ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                    totale=Sum('qta')
                 )
-            
-            linee_totali = Linea.objects.filter(
-                ordini_filter,
-                ~Q(annullata=True), ~Q(duplicata=True)
-            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
-                totale=Sum('qta')
-            )
-            
-            # Crea dizionario per lookup veloce con comprehension
-            totali_map = {
-                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
-                for l in linee_totali
-            }
-            
-            # Aggiungi attributi agli ordini
-            for ordine in ordini:
-                key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
-                ordine.totale = totali_map.get(key, 0)
+                
+                # Crea dizionario per lookup veloce
+                totali_map = {
+                    (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                    for l in linee_totali
+                }
+                
+                # Pre-carica note per questo batch
+                ordini_ids = [o.id for o in batch]
+                note_relations = Ordine.note.through.objects.filter(ordine_id__in=ordini_ids).select_related('note')
+                note_map = {}
+                for rel in note_relations:
+                    if rel.ordine_id not in note_map:
+                        note_map[rel.ordine_id] = []
+                    note_map[rel.ordine_id].append(rel.note.testo)
+                
+                # Aggiungi attributi agli ordini
+                for ordine in batch:
+                    key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+                    ordine.totale = totali_map.get(key, 0)
+                    ordine.note_text = ', '.join(note_map.get(ordine.id, []))
+                
+                ordini.extend(batch)
+        
+        total_ordini = len(ordini)
 
     else:
-        ordini = Ordine.objects.select_related('location').filter(~Q(stato="ANN")).order_by("data_scadenza", "rif_ordine")[:1000]
+        # Esporta ordini recenti (ultimi 12 mesi per evitare timeout)
+        data_limite = datetime.date.today() - datetime.timedelta(days=365)
+        ordini_query = Ordine.objects.select_related('location').only(
+            'id', 'rif_ordine', 'serie', 'appendice', 'anno', 'stato', 'urgenza',
+            'data_scadenza', 'data_consegna', 'data_inserimento',
+            'location__area'
+        ).filter(
+            ~Q(stato="ANN"),
+            data_scadenza__gte=data_limite
+        ).order_by("data_scadenza", "rif_ordine")
         
-        # OTTIMIZZAZIONE: Pre-carica totali linee in memoria
-        ordini = list(ordini)
+        # Conta totale per gestire batch
+        total_ordini = ordini_query.count()
         
-        if ordini:  # Solo se ci sono ordini
-            # Calcola totali solo per gli ordini recuperati
-            ordini_filter = Q()
-            for o in ordini:
-                ordini_filter |= Q(
-                    rif_ordine=o.rif_ordine,
-                    serie=o.serie,
-                    appendice=o.appendice,
-                    anno=o.anno
+        # Processo a batch per evitare timeout con grandi dataset
+        BATCH_SIZE = 1000
+        ordini = []
+        
+        for offset in range(0, total_ordini, BATCH_SIZE):
+            batch = list(ordini_query[offset:offset + BATCH_SIZE])
+            
+            if batch:
+                # Crea filtro Q per questo batch
+                ordini_filter = Q()
+                for o in batch:
+                    ordini_filter |= Q(
+                        rif_ordine=o.rif_ordine,
+                        serie=o.serie,
+                        appendice=o.appendice,
+                        anno=o.anno
+                    )
+                
+                # Calcola somma quantità per ordine
+                linee_totali = Linea.objects.filter(
+                    ordini_filter,
+                    ~Q(annullata=True), ~Q(duplicata=True)
+                ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
+                    totale=Sum('qta')
                 )
-            
-            linee_totali = Linea.objects.filter(
-                ordini_filter,
-                ~Q(annullata=True), ~Q(duplicata=True)
-            ).values('rif_ordine', 'serie', 'appendice', 'anno').annotate(
-                totale=Sum('qta')
-            )
-            
-            # Crea dizionario per lookup veloce con comprehension
-            totali_map = {
-                (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
-                for l in linee_totali
-            }
-            
-            # Aggiungi attributi agli ordini
-            for ordine in ordini:
-                key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
-                ordine.totale = totali_map.get(key, 0)
+                
+                # Crea dizionario per lookup veloce
+                totali_map = {
+                    (l['rif_ordine'], l['serie'], l['appendice'], l['anno']): l['totale']
+                    for l in linee_totali
+                }
+                
+                # Pre-carica note per questo batch
+                ordini_ids = [o.id for o in batch]
+                note_relations = Ordine.note.through.objects.filter(ordine_id__in=ordini_ids).select_related('note')
+                note_map = {}
+                for rel in note_relations:
+                    if rel.ordine_id not in note_map:
+                        note_map[rel.ordine_id] = []
+                    note_map[rel.ordine_id].append(rel.note.testo)
+                
+                # Aggiungi attributi agli ordini
+                for ordine in batch:
+                    key = (ordine.rif_ordine, ordine.serie, ordine.appendice, ordine.anno)
+                    ordine.totale = totali_map.get(key, 0)
+                    ordine.note_text = ', '.join(note_map.get(ordine.id, []))
+                
+                ordini.extend(batch)
+        
+        total_ordini = len(ordini)
 
-    # Creazione del file Excel
-    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = f'attachment; filename=ordini_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+    # Creazione del file Excel (o più file se necessario)
     
-    workbook = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
-    worksheet = workbook.add_worksheet('Ordini')
-    
-    # Formattazione
-    header_format = workbook.add_format({
-        'bold': True,
-        'bg_color': '#4472C4',
-        'font_color': 'white',
-        'border': 1
-    })
-    
-    cell_format = workbook.add_format({'border': 1})
-    date_format = workbook.add_format({'border': 1, 'num_format': 'dd/mm/yyyy'})
-    
-    # Intestazioni
-    headers = ['Ordine', 'Stato', 'Data Scadenza', 'Data Consegna', 'Data Inserimento', 'Urgenza', 'Reparto', 'Note', 'N. Articoli']
-    
-    for col, header in enumerate(headers):
-        worksheet.write(0, col, header, header_format)
-    
-    # Dati
-    row = 1
-    for ordine in ordini:
-        # Formatto il numero ordine
-        ordine_completo = ""
-        if ordine.serie != '0':
-            ordine_completo = f"{ordine.serie[3:5]}."
-        ordine_completo += ordine.rif_ordine
-        if ordine.appendice != '0':
-            ordine_completo += f"-{ordine.appendice}"
-        ordine_completo += f"-{ordine.anno}"
+    if total_ordini > 3000:
+        # Crea più file Excel e li mette in un ZIP
         
-        worksheet.write(row, 0, ordine_completo, cell_format)
-        worksheet.write(row, 1, ordine.get_stato_display(), cell_format)
+        # Crea un buffer per il file ZIP
+        zip_buffer = io.BytesIO()
         
-        if ordine.data_scadenza:
-            worksheet.write_datetime(row, 2, ordine.data_scadenza, date_format)
-        else:
-            worksheet.write(row, 2, '', cell_format)
+        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+            # Dividi gli ordini in chunk di 3000
+            chunk_size = 3000
+            num_chunks = (total_ordini + chunk_size - 1) // chunk_size  # Ceiling division
             
-        if ordine.data_consegna:
-            worksheet.write_datetime(row, 3, ordine.data_consegna, date_format)
-        else:
-            worksheet.write(row, 3, '', cell_format)
+            for chunk_num in range(num_chunks):
+                start_idx = chunk_num * chunk_size
+                end_idx = min(start_idx + chunk_size, total_ordini)
+                ordini_chunk = ordini[start_idx:end_idx]
+                
+                # Crea un file Excel in memoria per questo chunk
+                excel_buffer = io.BytesIO()
+                workbook = xlsxwriter.Workbook(excel_buffer, {'in_memory': True, 'remove_timezone': True})
+                worksheet = workbook.add_worksheet('Ordini')
+                
+                # Formattazione
+                header_format = workbook.add_format({
+                    'bold': True,
+                    'bg_color': '#4472C4',
+                    'font_color': 'white',
+                    'border': 1
+                })
+                
+                cell_format = workbook.add_format({'border': 1})
+                date_format = workbook.add_format({'border': 1, 'num_format': 'dd/mm/yyyy'})
+                
+                # Intestazioni
+                headers = ['Ordine', 'Stato', 'Data Scadenza', 'Data Consegna', 'Data Inserimento', 'Urgenza', 'Reparto', 'Note', 'N. Articoli']
+                
+                for col, header in enumerate(headers):
+                    worksheet.write(0, col, header, header_format)
+                
+                # Dati
+                row = 1
+                for ordine in ordini_chunk:
+                    # Formatto il numero ordine
+                    ordine_completo = ""
+                    if ordine.serie != '0':
+                        ordine_completo = f"{ordine.serie[3:5]}."
+                    ordine_completo += ordine.rif_ordine
+                    if ordine.appendice != '0':
+                        ordine_completo += f"-{ordine.appendice}"
+                    ordine_completo += f"-{ordine.anno}"
+                    
+                    worksheet.write(row, 0, ordine_completo, cell_format)
+                    worksheet.write(row, 1, ordine.get_stato_display(), cell_format)
+                    
+                    if ordine.data_scadenza:
+                        worksheet.write_datetime(row, 2, ordine.data_scadenza, date_format)
+                    else:
+                        worksheet.write(row, 2, '', cell_format)
+                        
+                    if ordine.data_consegna:
+                        worksheet.write_datetime(row, 3, ordine.data_consegna, date_format)
+                    else:
+                        worksheet.write(row, 3, '', cell_format)
+                        
+                    if ordine.data_inserimento:
+                        worksheet.write_datetime(row, 4, ordine.data_inserimento, date_format)
+                    else:
+                        worksheet.write(row, 4, '', cell_format)
+                    
+                    worksheet.write(row, 5, ordine.get_urgenza_display() if ordine.urgenza else '', cell_format)
+                    worksheet.write(row, 6, ordine.location.area if ordine.location else '', cell_format)
+                    
+                    # Note (pre-caricate)
+                    worksheet.write(row, 7, ordine.note_text, cell_format)
+                    
+                    # Numero articoli
+                    worksheet.write(row, 8, ordine.totale if ordine.totale else 0, cell_format)
+                    
+                    row += 1
+                
+                # Imposto la larghezza delle colonne
+                worksheet.set_column('A:A', 20)  # Ordine
+                worksheet.set_column('B:B', 15)  # Stato
+                worksheet.set_column('C:E', 15)  # Date
+                worksheet.set_column('F:F', 12)  # Urgenza
+                worksheet.set_column('G:G', 15)  # Reparto
+                worksheet.set_column('H:H', 40)  # Note
+                worksheet.set_column('I:I', 12)  # N. Articoli
+                
+                workbook.close()
+                
+                # Aggiungi il file Excel al ZIP
+                excel_buffer.seek(0)
+                filename = f"ordini_parte_{chunk_num + 1}_di_{num_chunks}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+                zip_file.writestr(filename, excel_buffer.read())
+        
+        # Prepara la risposta con il file ZIP
+        zip_buffer.seek(0)
+        response = HttpResponse(zip_buffer.read(), content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename=ordini_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.zip'
+        
+        loggerOrdini.info(f"Esportazione {total_ordini} ordini in {num_chunks} file effettuata da {request.user.username}")
+        
+        return response
+    
+    else:
+        # Crea un singolo file Excel (3000 o meno ordini)
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = f'attachment; filename=ordini_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+        
+        workbook = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        worksheet = workbook.add_worksheet('Ordini')
+        
+        # Formattazione
+        header_format = workbook.add_format({
+            'bold': True,
+            'bg_color': '#4472C4',
+            'font_color': 'white',
+            'border': 1
+        })
+        
+        cell_format = workbook.add_format({'border': 1})
+        date_format = workbook.add_format({'border': 1, 'num_format': 'dd/mm/yyyy'})
+        
+        # Intestazioni
+        headers = ['Ordine', 'Stato', 'Data Scadenza', 'Data Consegna', 'Data Inserimento', 'Urgenza', 'Reparto', 'Note', 'N. Articoli']
+        
+        for col, header in enumerate(headers):
+            worksheet.write(0, col, header, header_format)
+        
+        # Dati
+        row = 1
+        for ordine in ordini:
+            # Formatto il numero ordine
+            ordine_completo = ""
+            if ordine.serie != '0':
+                ordine_completo = f"{ordine.serie[3:5]}."
+            ordine_completo += ordine.rif_ordine
+            if ordine.appendice != '0':
+                ordine_completo += f"-{ordine.appendice}"
+            ordine_completo += f"-{ordine.anno}"
             
-        if ordine.data_inserimento:
-            worksheet.write_datetime(row, 4, ordine.data_inserimento, date_format)
-        else:
-            worksheet.write(row, 4, '', cell_format)
+            worksheet.write(row, 0, ordine_completo, cell_format)
+            worksheet.write(row, 1, ordine.get_stato_display(), cell_format)
+            
+            if ordine.data_scadenza:
+                worksheet.write_datetime(row, 2, ordine.data_scadenza, date_format)
+            else:
+                worksheet.write(row, 2, '', cell_format)
+                
+            if ordine.data_consegna:
+                worksheet.write_datetime(row, 3, ordine.data_consegna, date_format)
+            else:
+                worksheet.write(row, 3, '', cell_format)
+                
+            if ordine.data_inserimento:
+                worksheet.write_datetime(row, 4, ordine.data_inserimento, date_format)
+            else:
+                worksheet.write(row, 4, '', cell_format)
+            
+            worksheet.write(row, 5, ordine.get_urgenza_display() if ordine.urgenza else '', cell_format)
+            worksheet.write(row, 6, ordine.location.area if ordine.location else '', cell_format)
+            
+            # Note (pre-caricate)
+            worksheet.write(row, 7, ordine.note_text, cell_format)
+            
+            # Numero articoli
+            worksheet.write(row, 8, ordine.totale if ordine.totale else 0, cell_format)
+            
+            row += 1
         
-        worksheet.write(row, 5, ordine.get_urgenza_display() if ordine.urgenza else '', cell_format)
-        worksheet.write(row, 6, ordine.location.area if ordine.location else '', cell_format)
+        # Imposto la larghezza delle colonne
+        worksheet.set_column('A:A', 20)  # Ordine
+        worksheet.set_column('B:B', 15)  # Stato
+        worksheet.set_column('C:E', 15)  # Date
+        worksheet.set_column('F:F', 12)  # Urgenza
+        worksheet.set_column('G:G', 15)  # Reparto
+        worksheet.set_column('H:H', 40)  # Note
+        worksheet.set_column('I:I', 12)  # N. Articoli
         
-        # Note
-        note_count = ordine.note.count()
-        if note_count > 0:
-            note_testi = [n.testo for n in ordine.note.all()]
-            worksheet.write(row, 7, ', '.join(note_testi), cell_format)
-        else:
-            worksheet.write(row, 7, '', cell_format)
+        workbook.close()
         
-        # Numero articoli
-        worksheet.write(row, 8, ordine.totale if ordine.totale else 0, cell_format)
+        loggerOrdini.info(f"Esportazione {total_ordini} ordini effettuata da {request.user.username}")
         
-        row += 1
-    
-    # Imposto la larghezza delle colonne
-    worksheet.set_column('A:A', 20)  # Ordine
-    worksheet.set_column('B:B', 15)  # Stato
-    worksheet.set_column('C:E', 15)  # Date
-    worksheet.set_column('F:F', 12)  # Urgenza
-    worksheet.set_column('G:G', 15)  # Reparto
-    worksheet.set_column('H:H', 40)  # Note
-    worksheet.set_column('I:I', 12)  # N. Articoli
-    
-    workbook.close()
-    
-    loggerOrdini.info(f"Esportazione ordini effettuata da {request.user.username}")
-    
-    return response
+        return response
 
 @user_passes_test(lambda u: isGeko(u))
 @login_required

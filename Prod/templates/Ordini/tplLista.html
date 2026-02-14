@@ -131,6 +131,21 @@
             </div>
             {% endif %}
             
+            {% if ordini.paginator %}
+            <div class="alert alert-warning py-2 px-3 mb-2" role="alert">
+                <small>
+                    <strong>ℹ️ Nota:</strong> I risultati sono visualizzati con paginazione (500 ordini per pagina). 
+                    Stai visualizzando la pagina {{ordini.number}} di {{ordini.paginator.num_pages}} (totale: {{ordini.paginator.count}} ordini).
+                    <br>
+                    L'esportazione Excel include <strong>TUTTI</strong> i risultati della ricerca.
+                    {% if ordini.paginator.count > 3000 %}
+                    <br>
+                    <strong>⚠️ Attenzione:</strong> Con più di 3000 ordini, riceverai un file ZIP contenente più file Excel (3000 ordini per file).
+                    {% endif %}
+                </small>
+            </div>
+            {% endif %}
+            
             <div class="card shadow-sm">
                 <div class="card-header bg-white py-2">
                     <div class="d-flex justify-content-between align-items-center">
@@ -268,6 +283,70 @@
                             </tbody>
                         </table>
                     </div>
+                    
+                    <!-- Paginazione -->
+                    {% if ordini.paginator and ordini.paginator.num_pages > 1 %}
+                    <div class="d-flex justify-content-between align-items-center p-3 border-top">
+                        <div class="text-muted small">
+                            Ordini {{ ordini.start_index }} - {{ ordini.end_index }} di {{ ordini.paginator.count }}
+                        </div>
+                        <nav aria-label="Navigazione ordini">
+                            <ul class="pagination pagination-sm mb-0">
+                                {% if ordini.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page=1{% if request.GET.serie %}&serie={{request.GET.serie}}&statenot={{request.GET.statenot}}{% endif %}" aria-label="Prima">
+                                        <span aria-hidden="true">&laquo;&laquo;</span>
+                                    </a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ordini.previous_page_number }}{% if request.GET.serie %}&serie={{request.GET.serie}}&statenot={{request.GET.statenot}}{% endif %}" aria-label="Precedente">
+                                        <span aria-hidden="true">&laquo;</span>
+                                    </a>
+                                </li>
+                                {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">&laquo;&laquo;</span>
+                                </li>
+                                <li class="page-item disabled">
+                                    <span class="page-link">&laquo;</span>
+                                </li>
+                                {% endif %}
+                                
+                                {% for num in ordini.paginator.page_range %}
+                                    {% if ordini.number == num %}
+                                    <li class="page-item active">
+                                        <span class="page-link">{{ num }}</span>
+                                    </li>
+                                    {% elif num > ordini.number|add:'-3' and num < ordini.number|add:'3' %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ num }}{% if request.GET.serie %}&serie={{request.GET.serie}}&statenot={{request.GET.statenot}}{% endif %}">{{ num }}</a>
+                                    </li>
+                                    {% endif %}
+                                {% endfor %}
+                                
+                                {% if ordini.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ordini.next_page_number }}{% if request.GET.serie %}&serie={{request.GET.serie}}&statenot={{request.GET.statenot}}{% endif %}" aria-label="Successivo">
+                                        <span aria-hidden="true">&raquo;</span>
+                                    </a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ ordini.paginator.num_pages }}{% if request.GET.serie %}&serie={{request.GET.serie}}&statenot={{request.GET.statenot}}{% endif %}" aria-label="Ultima">
+                                        <span aria-hidden="true">&raquo;&raquo;</span>
+                                    </a>
+                                </li>
+                                {% else %}
+                                <li class="page-item disabled">
+                                    <span class="page-link">&raquo;</span>
+                                </li>
+                                <li class="page-item disabled">
+                                    <span class="page-link">&raquo;&raquo;</span>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
