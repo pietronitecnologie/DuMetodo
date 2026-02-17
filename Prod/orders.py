@@ -161,12 +161,8 @@ def vwListaOrdini(request):
             ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
 
         if articolo:
-            if not dtsFrom:
-                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
-            if not dtsTo:
-                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
-
-            linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
+            # Cerca l'articolo in TUTTI gli ordini, non solo in un range di date specifico
+            linee_matches = Linea.objects.filter(articolo__icontains=articolo, rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
             keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
             q_filter = Q()
             for rif_ordine, anno, serie, appendice in keys:
@@ -289,12 +285,8 @@ def vwListaOrdini(request):
             ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
 
         if articolo:
-            if not dtsFrom:
-                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
-            if not dtsTo:
-                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
-
-            linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
+            # Cerca l'articolo in TUTTI gli ordini, non solo in un range di date specifico
+            linee_matches = Linea.objects.filter(articolo__icontains=articolo, rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
             keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
             q_filter = Q()
             for rif_ordine, anno, serie, appendice in keys:
@@ -445,12 +437,8 @@ def vwEsportaOrdini(request):
             ordini = ordini.filter(rif_ordine__iregex = rf'[^1-9]{zif}')
 
         if articolo:
-            if not dtsFrom:
-                dtsFrom = (datetime.date.today()-datetime.timedelta(days=7)).strftime("%Y-%m-%d")
-            if not dtsTo:
-                dtsTo = (datetime.date.today()).strftime("%Y-%m-%d")
-
-            linee_matches = Linea.objects.filter(articolo__icontains=articolo, data_scadenza__range = [dtsFrom, dtsTo], rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
+            # Cerca l'articolo in TUTTI gli ordini, non solo in un range di date specifico
+            linee_matches = Linea.objects.filter(articolo__icontains=articolo, rif_ordine__in = ordini.values_list('rif_ordine', flat=True)).filter(~Q(annullata=True), ~Q(duplicata=True))
             keys = linee_matches.values_list('rif_ordine', 'anno', 'serie', 'appendice')
             q_filter = Q()
             for rif_ordine, anno, serie, appendice in keys:
