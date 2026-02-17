@@ -1040,11 +1040,12 @@ def vwLineeOrdine(request):
         ws.write(0,6,"Variante")
         ws.write(0,7,"Quantita")
         ws.write(0,8,"Prezzo")
-        ws.write(0,9,"Cliente")
-        ws.write(0,10,"Magazzino")
-        ws.write(0,11,"Bolla Emessa")
-        ws.write(0,12,"Annullata")
-        ws.write(0,13,"Bloccata")
+        ws.write(0,9,"Importo")
+        ws.write(0,10,"Cliente")
+        ws.write(0,11,"Magazzino")
+        ws.write(0,12,"Bolla Emessa")
+        ws.write(0,13,"Annullata")
+        ws.write(0,14,"Bloccata")
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
@@ -1060,11 +1061,13 @@ def vwLineeOrdine(request):
             ws.write(row,7, instance['qta'])
             prezzo_value = float(str(instance['prezzo_ea']).replace(',', '.')) if instance['prezzo_ea'] else 0
             ws.write_number(row,8, prezzo_value, format_prezzo)
-            ws.write(row,9, instance['cliente'] or '')
-            ws.write(row,10, instance['magazzino'] or '')
-            ws.write(row,11, 'Sì' if instance['emessa_bolla'] else 'No')
-            ws.write(row,12, 'Sì' if instance['annullata'] else 'No')
-            ws.write(row,13, 'Sì' if instance['blocca_linea'] else 'No')
+            importo_value = prezzo_value * instance['qta']
+            ws.write_number(row,9, importo_value, format_prezzo)
+            ws.write(row,10, instance['cliente'] or '')
+            ws.write(row,11, instance['magazzino'] or '')
+            ws.write(row,12, 'Sì' if instance['emessa_bolla'] else 'No')
+            ws.write(row,13, 'Sì' if instance['annullata'] else 'No')
+            ws.write(row,14, 'Sì' if instance['blocca_linea'] else 'No')
             row = row + 1
 
         wb.close()
@@ -1074,6 +1077,11 @@ def vwLineeOrdine(request):
     paginator = Paginator(linee, 100)
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
+    
+    # Calcola l'importo per ogni linea
+    for linea in page_obj:
+        prezzo_value = float(str(linea['prezzo_ea']).replace(',', '.')) if linea['prezzo_ea'] else 0
+        linea['importo'] = prezzo_value * linea['qta']
 
     context = {
         'site': 'METODO',

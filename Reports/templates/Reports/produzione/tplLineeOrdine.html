@@ -137,6 +137,7 @@
                                     <th style="cursor: pointer;">Variante</th>
                                     <th style="cursor: pointer;">Quantità</th>
                                     <th style="cursor: pointer;">Prezzo</th>
+                                    <th style="cursor: pointer;">Importo</th>
                                     <th style="cursor: pointer;">Cliente</th>
                                     <th style="cursor: pointer;">Magazzino</th>
                                     <th>Bolla</th>
@@ -155,6 +156,7 @@
                                     <td class="align-middle">{{l.variante}}</td>
                                     <td class="align-middle text-end">{{l.qta}}</td>
                                     <td class="align-middle text-end">{{l.prezzo_ea}}</td>
+                                    <td class="align-middle text-end">{{l.importo|floatformat:2}}</td>
                                     <td class="align-middle">{{l.cliente}}</td>
                                     <td class="align-middle">{{l.magazzino}}</td>
                                     <td class="align-middle text-center">
@@ -181,7 +183,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="13" class="text-center text-muted py-3">Nessuna linea ordine trovata</td>
+                                    <td colspan="14" class="text-center text-muted py-3">Nessuna linea ordine trovata</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
