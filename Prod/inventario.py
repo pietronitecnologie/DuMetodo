@@ -182,7 +182,11 @@ def vwRichiestaMateriale(request):
     
     if request.POST:
         codice = request.POST.get('codice', False)
+        if codice:
+            codice = codice.upper()
         variante = request.POST.get('variante', False)
+        if variante:
+            variante = variante.upper()
         reparto_code = request.POST.get('reparto',False)
         data = datetime.datetime.now()
         try:
