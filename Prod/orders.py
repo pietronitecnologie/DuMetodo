@@ -2040,3 +2040,92 @@ def vwImportaOrdiniXML(request):
     View per importare ordini da file XML - Reindirizza alla pagina unificata
     """
     return redirect('CaricaOrdini')
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
+def vwOrdiniBoard(request):
+    """
+    Vista per visualizzare gli ordini in una lavagna con 4 colonne per settimana.
+    Filtra automaticamente ordini con stato "INS", "LAV" (Lavorazione) e "SPP" (Evasione Parziale)
+    """
+    from datetime import timedelta
+    
+    # Calcola l'inizio della settimana (lunedì)
+    oggi = datetime.date.today()
+    inizio_settimana_corrente = oggi - timedelta(days=oggi.weekday())  # Lunedì di questa settimana
+    fine_settimana_corrente = inizio_settimana_corrente + timedelta(days=6)  # Domenica
+    
+    inizio_prossima_settimana = fine_settimana_corrente + timedelta(days=1)  # Lunedì prossima settimana
+    fine_prossima_settimana = inizio_prossima_settimana + timedelta(days=6)
+    
+    inizio_due_settimane = fine_prossima_settimana + timedelta(days=1)
+    fine_due_settimane = inizio_due_settimane + timedelta(days=6)
+    
+    # Filtri
+    rif_ordine = request.POST.get('ordine', '') or request.GET.get('ordine', '')
+    serie = request.POST.get('serie', '') or request.GET.get('serie', '')
+    appendice = request.POST.get('appendice', '') or request.GET.get('appendice', '')
+    anno = request.POST.get('anno', '') or request.GET.get('anno', '')
+    
+    # Inizializza liste vuote
+    ordini_backlog = []
+    ordini_settimana_corrente = []
+    ordini_settimana_prossima = []
+    ordini_due_settimane = []
+    
+    # Se ci sono filtri (POST), carica gli ordini
+    if request.POST or rif_ordine or serie or appendice or anno:
+        # Query base: filtra ordini con stato INS, LAV ed SPP
+        ordini_query = Ordine.objects.filter(
+            Q(stato='INS') | Q(stato='LAV') | Q(stato='SPP')
+        ).select_related('location').order_by('data_scadenza', 'rif_ordine')
+        
+        # Applica filtri
+        if rif_ordine:
+            ordini_query = ordini_query.filter(rif_ordine__icontains=rif_ordine)
+        
+        if serie:
+            ordini_query = ordini_query.filter(serie__icontains=serie)
+        
+        if appendice:
+            ordini_query = ordini_query.filter(appendice__icontains=appendice)
+        
+        if anno:
+            ordini_query = ordini_query.filter(anno__icontains=anno)
+        
+        # Organizza ordini per settimane
+        ordini_backlog = ordini_query.filter(data_scadenza__lt=inizio_settimana_corrente)
+        ordini_settimana_corrente = ordini_query.filter(
+            data_scadenza__gte=inizio_settimana_corrente,
+            data_scadenza__lte=fine_settimana_corrente
+        )
+        ordini_settimana_prossima = ordini_query.filter(
+            data_scadenza__gte=inizio_prossima_settimana,
+            data_scadenza__lte=fine_prossima_settimana
+        )
+        ordini_due_settimane = ordini_query.filter(
+            data_scadenza__gte=inizio_due_settimane,
+            data_scadenza__lte=fine_due_settimane
+        )
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Ordini Board',
+        'ordini_backlog': ordini_backlog,
+        'ordini_settimana_corrente': ordini_settimana_corrente,
+        'ordini_settimana_prossima': ordini_settimana_prossima,
+        'ordini_due_settimane': ordini_due_settimane,
+        'inizio_settimana_corrente': inizio_settimana_corrente,
+        'fine_settimana_corrente': fine_settimana_corrente,
+        'inizio_prossima_settimana': inizio_prossima_settimana,
+        'fine_prossima_settimana': fine_prossima_settimana,
+        'filtri': {
+            'ordine': rif_ordine,
+            'serie': serie,
+            'appendice': appendice,
+            'anno': anno,
+        }
+    }
+    
+    return render(request, 'Ordini/tplBoardOrdini.html', context)
