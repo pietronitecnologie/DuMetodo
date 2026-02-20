@@ -60,6 +60,7 @@
           <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Timbrature</a>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="/REPORTS/timbrature?type=tabulati">Tabulati</a></li>
+            <li><a class="dropdown-item" href="{% url 'bustepaga' %}"><i class="bi bi-cash-coin me-1"></i>Buste Paga</a></li>
           </ul>
         </li>
         {% if user.is_authenticated%}

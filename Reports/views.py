@@ -520,3 +520,411 @@ def timbrature(request):
 
 
     return render(request, "Reports/timbratura/uiTimbratura.html", context)
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwBustePaga(request):
+    from Reports.models import ResourcePayrollSettings
+    from datetime import timedelta
+    
+    context = {
+        "site": "Metodo",
+        "app": "REPORTS",
+        "resources": Resource.objects.filter(active=True).order_by('lastname', 'name'),
+    }
+    
+    # Gestione POST per salvare configurazioni
+    if request.method == "POST" and request.POST.get("action") == "save_settings":
+        resource_id = request.POST.get("resource_id")
+        hourly_cost = request.POST.get("hourly_cost", 0.00)
+        contracted_hours = request.POST.get("contracted_hours", 8.00)
+        travel_allowance = request.POST.get("travel_allowance", 0.00)
+        
+        if resource_id:
+            resource = Resource.objects.get(id=resource_id)
+            payroll_settings, created = ResourcePayrollSettings.objects.get_or_create(
+                resource=resource,
+                defaults={'hourly_cost': hourly_cost, 'contracted_hours': contracted_hours, 'travel_allowance': travel_allowance}
+            )
+            if not created:
+                payroll_settings.hourly_cost = hourly_cost
+                payroll_settings.contracted_hours = contracted_hours
+                payroll_settings.travel_allowance = travel_allowance
+                payroll_settings.save()
+            
+            context['settings_saved'] = True
+    
+    # Se ci sono parametri, elabora i dati
+    resource_id = request.GET.get("resource", None)
+    month = request.GET.get("month", None)
+    year = request.GET.get("year", None)
+    
+    if resource_id and month and year:
+        try:
+            resource = Resource.objects.get(id=resource_id)
+            
+            # Ottiene configurazione busta paga o crea una nuova
+            payroll_settings, created = ResourcePayrollSettings.objects.get_or_create(
+                resource=resource,
+                defaults={'hourly_cost': 0.00, 'contracted_hours': 8.00, 'travel_allowance': 0.00}
+            )
+            hourly_cost = payroll_settings.hourly_cost
+            contracted_hours = payroll_settings.contracted_hours
+            travel_allowance = payroll_settings.travel_allowance
+            
+            # Calcola primo e ultimo giorno del mese
+            first_day = datetime.date(int(year), int(month), 1)
+            if int(month) == 12:
+                last_day = datetime.date(int(year) + 1, 1, 1) - timedelta(days=1)
+            else:
+                last_day = datetime.date(int(year), int(month) + 1, 1) - timedelta(days=1)
+            
+            # Query per ottenere ingresso/uscita giornaliero
+            subquery_mensa = (
+                Timbratura.objects
+                .filter(resource=resource)
+                .filter(location__area='Mensa')
+                .filter(date__date=OuterRef('date__date'))
+                .values('resource')
+                .annotate(score=Sum('duration'))
+                .values('score')
+            )
+            
+            daily_data = (
+                Timbratura.objects
+                .filter(resource=resource)
+                .filter(date__date__gte=first_day)
+                .filter(date__date__lte=last_day)
+                .values('date__date')
+                .annotate(
+                    first_timbratura=Min('date'),
+                    last_timbratura=Max('date'),
+                    total_time=ExpressionWrapper(
+                        F('last_timbratura') - F('first_timbratura'),
+                        output_field=DurationField()
+                    ),
+                    mensa_time=Subquery(subquery_mensa)
+                )
+                .order_by('date__date')
+            )
+            
+            # Calcola ore lavorate e straordinario per ogni giorno
+            processed_days = []
+            total_worked_hours = timedelta()
+            total_mensa_hours = timedelta()
+            total_overtime_hours = timedelta()
+            
+            for day in daily_data:
+                total_time = day['total_time'] or timedelta()
+                mensa_time = day['mensa_time'] or timedelta()
+                
+                # Ore lavorate = tempo totale - tempo mensa
+                worked_time = total_time - mensa_time
+                
+                # Straordinario = ore lavorate - ore contrattuali
+                contracted_time = timedelta(hours=float(contracted_hours))
+                overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
+                
+                # Converti timedelta in ore decimali per la visualizzazione
+                def timedelta_to_hours(td):
+                    if td:
+                        return td.total_seconds() / 3600
+                    return 0
+                
+                processed_days.append({
+                    'date': day['date__date'],
+                    'first_timbratura': day['first_timbratura'],
+                    'last_timbratura': day['last_timbratura'],
+                    'total_time': total_time,
+                    'total_hours': timedelta_to_hours(total_time),
+                    'mensa_time': mensa_time,
+                    'mensa_hours': timedelta_to_hours(mensa_time),
+                    'worked_time': worked_time,
+                    'worked_hours': timedelta_to_hours(worked_time),
+                    'overtime': overtime,
+                    'overtime_hours': timedelta_to_hours(overtime),
+                })
+                
+                total_worked_hours += worked_time
+                total_mensa_hours += mensa_time
+                total_overtime_hours += overtime
+            
+            # Calcola totale ore totali
+            total_total_hours = sum(day['total_hours'] for day in processed_days)
+            
+            # Calcoli per buoni pasto
+            total_overtime_hrs = total_overtime_hours.total_seconds() / 3600
+            overtime_value = float(hourly_cost) * total_overtime_hrs
+            overtime_value_net = overtime_value - float(travel_allowance)
+            meal_vouchers = overtime_value_net / 8.00 if overtime_value_net > 0 else 0
+            
+            context.update({
+                'resource': resource,
+                'month': int(month),
+                'year': int(year),
+                'hourly_cost': hourly_cost,
+                'contracted_hours': contracted_hours,
+                'travel_allowance': travel_allowance,
+                'daily_data': processed_days,
+                'total_total_hours': total_total_hours,
+                'total_worked_hours': total_worked_hours.total_seconds() / 3600,
+                'total_mensa_hours': total_mensa_hours.total_seconds() / 3600,
+                'total_overtime_hours': total_overtime_hrs,
+                'overtime_value': overtime_value,
+                'overtime_value_net': overtime_value_net,
+                'meal_vouchers': meal_vouchers,
+            })
+            
+            # Export Excel
+            if request.GET.get('export'):
+                response = HttpResponse(
+                    content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                )
+                filename = f"BustaPaga_{resource.lastname}_{resource.name}_{month}_{year}.xlsx"
+                response['Content-Disposition'] = f"attachment; filename={filename}"
+                
+                wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+                ws = wb.add_worksheet('Busta Paga')
+                
+                # === FORMATI PROFESSIONALI ===
+                title_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 16,
+                    'bg_color': '#4472C4',
+                    'font_color': 'white',
+                    'align': 'center',
+                    'valign': 'vcenter',
+                    'border': 1
+                })
+                
+                section_header_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 12,
+                    'bg_color': '#1F4E78',
+                    'font_color': 'white',
+                    'align': 'center',
+                    'valign': 'vcenter',
+                    'border': 1
+                })
+                
+                info_label_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 10,
+                    'bg_color': '#E7E6E6',
+                    'align': 'right',
+                    'border': 1
+                })
+                
+                info_value_format = wb.add_format({
+                    'font_size': 10,
+                    'align': 'left',
+                    'border': 1
+                })
+                
+                date_format = wb.add_format({'num_format': 'dd/mm/yyyy', 'align': 'center', 'border': 1})
+                time_format = wb.add_format({'num_format': 'hh:mm', 'align': 'center', 'border': 1})
+                hours_format = wb.add_format({'num_format': '0.00', 'align': 'right', 'border': 1})
+                
+                total_label_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 11,
+                    'bg_color': '#D9E1F2',
+                    'align': 'right',
+                    'border': 2
+                })
+                
+                total_value_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 11,
+                    'bg_color': '#D9E1F2',
+                    'num_format': '0.00',
+                    'align': 'right',
+                    'border': 2
+                })
+                
+                currency_format = wb.add_format({'num_format': '€#,##0.00', 'align': 'right', 'border': 1})
+                currency_bold_format = wb.add_format({'num_format': '€#,##0.00', 'align': 'right', 'bold': True, 'border': 1})
+                
+                calc_header_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 11,
+                    'bg_color': '#70AD47',
+                    'font_color': 'white',
+                    'align': 'center',
+                    'border': 1
+                })
+                
+                calc_label_format = wb.add_format({
+                    'bold': True,
+                    'align': 'left',
+                    'border': 1
+                })
+                
+                calc_highlight_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 11,
+                    'bg_color': '#E2EFDA',
+                    'num_format': '€#,##0.00',
+                    'align': 'right',
+                    'border': 1
+                })
+                
+                calc_result_format = wb.add_format({
+                    'bold': True,
+                    'font_size': 13,
+                    'bg_color': '#FFF2CC',
+                    'num_format': '0.00',
+                    'align': 'right',
+                    'border': 2
+                })
+                
+                # === TITOLO PRINCIPALE ===
+                ws.merge_range('A1:G1', f'BUSTA PAGA - TABULATO ORE E CALCOLI', title_format)
+                ws.set_row(0, 30)
+                
+                # === INFO RISORSA ===
+                month_names = ['', 'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+                              'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
+                
+                ws.write('A3', 'Risorsa:', info_label_format)
+                ws.merge_range('B3:C3', f'{resource.name} {resource.lastname}', info_value_format)
+                ws.write('E3', 'Periodo:', info_label_format)
+                ws.write('F3', f'{month_names[int(month)]} {year}', info_value_format)
+                
+                ws.write('A4', 'Codice:', info_label_format)
+                ws.write('B4', resource.code, info_value_format)
+                ws.write('C4', 'Costo Orario:', info_label_format)
+                ws.write('D4', float(hourly_cost), wb.add_format({'num_format': '€#,##0.00', 'border': 1}))
+                ws.write('E4', 'Ore Contrattuali:', info_label_format)
+                ws.write('F4', float(contracted_hours), wb.add_format({'num_format': '0.00\" ore\"', 'border': 1}))
+                
+                # === SEZIONE TABULATO ORE ===
+                header_row = 6
+                ws.merge_range(header_row, 0, header_row, 6, 'TABULATO ORE MENSILE', section_header_format)
+                ws.set_row(header_row, 20)
+                
+                header_row += 1
+                ws.write(header_row, 0, 'Data', section_header_format)
+                ws.write(header_row, 1, 'Ingresso', section_header_format)
+                ws.write(header_row, 2, 'Uscita', section_header_format)
+                ws.write(header_row, 3, 'Ore Totali', section_header_format)
+                ws.write(header_row, 4, 'Ore Mensa', section_header_format)
+                ws.write(header_row, 5, 'Ore Lavorate', section_header_format)
+                ws.write(header_row, 6, 'Straordinario', section_header_format)
+                ws.set_row(header_row, 18)
+                
+                # Larghezza colonne
+                ws.set_column('A:A', 12)
+                ws.set_column('B:C', 10)
+                ws.set_column('D:G', 14)
+                
+                # Dati giornalieri
+                data_start_row = header_row + 1
+                for idx, day_data in enumerate(processed_days):
+                    row = data_start_row + idx
+                    ws.write(row, 0, day_data['date'], date_format)
+                    ws.write(row, 1, day_data['first_timbratura'], time_format)
+                    ws.write(row, 2, day_data['last_timbratura'], time_format)
+                    ws.write(row, 3, day_data['total_hours'], hours_format)
+                    ws.write(row, 4, day_data['mensa_hours'], hours_format)
+                    ws.write(row, 5, day_data['worked_hours'], hours_format)
+                    ws.write(row, 6, day_data['overtime_hours'], hours_format)
+                
+                # Riga Totali con FORMULE
+                total_row = data_start_row + len(processed_days)
+                ws.merge_range(total_row, 0, total_row, 3, 'TOTALI', total_label_format)
+                ws.write_formula(total_row, 3, f'=SUM(D{data_start_row+1}:D{total_row})', total_value_format)
+                ws.write_formula(total_row, 4, f'=SUM(E{data_start_row+1}:E{total_row})', total_value_format)
+                ws.write_formula(total_row, 5, f'=SUM(F{data_start_row+1}:F{total_row})', total_value_format)
+                ws.write_formula(total_row, 6, f'=SUM(G{data_start_row+1}:G{total_row})', total_value_format)
+                
+                # === SEZIONE CALCOLI BUONI PASTO ===
+                calc_start = total_row + 3
+                ws.merge_range(calc_start, 0, calc_start, 3, 'CALCOLO BUONI PASTO', section_header_format)
+                ws.set_row(calc_start, 20)
+                
+                calc_start += 1
+                ws.write(calc_start, 0, 'Descrizione', calc_header_format)
+                ws.write(calc_start, 1, 'Valore', calc_header_format)
+                ws.write(calc_start, 2, 'Unità', calc_header_format)
+                ws.write(calc_start, 3, 'Formula', calc_header_format)
+                ws.set_row(calc_start, 18)
+                
+                # Riga 1: Ore Straordinario
+                calc_row = calc_start + 1
+                ws.write(calc_row, 0, 'Ore Straordinario Totali', calc_label_format)
+                ws.write_formula(calc_row, 1, f'=G{total_row+1}', wb.add_format({'num_format': '0.00', 'border': 1, 'bold': True}))
+                ws.write(calc_row, 2, 'ore', info_value_format)
+                ws.write(calc_row, 3, f'Totale da cella G{total_row+1}', info_value_format)
+                
+                # Riga 2: Paga Oraria
+                calc_row += 1
+                ws.write(calc_row, 0, 'Paga Oraria', calc_label_format)
+                ws.write(calc_row, 1, float(hourly_cost), currency_format)
+                ws.write(calc_row, 2, '€/ora', info_value_format)
+                ws.write(calc_row, 3, 'Costo orario risorsa', info_value_format)
+                
+                # Riga 3: Valore Straordinario Lordo
+                calc_row += 1
+                ws.write(calc_row, 0, 'Valore Straordinario Lordo', calc_label_format)
+                ws.write_formula(calc_row, 1, f'=B{calc_start+2}*B{calc_start+3}', calc_highlight_format)
+                ws.write(calc_row, 2, '€', info_value_format)
+                ws.write(calc_row, 3, f'=B{calc_start+2} × B{calc_start+3}', info_value_format)
+                
+                # Riga 4: Contributo Trasferta
+                calc_row += 1
+                ws.write(calc_row, 0, 'Contributo Trasferta da Scalare', calc_label_format)
+                ws.write(calc_row, 1, float(travel_allowance), currency_format)
+                ws.write(calc_row, 2, '€', info_value_format)
+                ws.write(calc_row, 3, 'Contributo mensile trasferta', info_value_format)
+                
+                # Riga 5: Valore Straordinario Netto
+                calc_row += 1
+                ws.write(calc_row, 0, 'Valore Straordinario Netto', wb.add_format({
+                    'bold': True,
+                    'bg_color': '#C6E0B4',
+                    'border': 1
+                }))
+                ws.write_formula(calc_row, 1, f'=B{calc_start+4}-B{calc_start+5}', wb.add_format({
+                    'num_format': '€#,##0.00',
+                    'bold': True,
+                    'font_size': 12,
+                    'bg_color': '#C6E0B4',
+                    'border': 2
+                }))
+                ws.write(calc_row, 2, '€', wb.add_format({'bold': True, 'bg_color': '#C6E0B4', 'border': 1}))
+                ws.write(calc_row, 3, f'=B{calc_start+4} - B{calc_start+5}', info_value_format)
+                
+                # Riga 6: Valore Buono Pasto
+                calc_row += 1
+                ws.write(calc_row, 0, 'Valore Buono Pasto', calc_label_format)
+                ws.write(calc_row, 1, 8.00, currency_format)
+                ws.write(calc_row, 2, '€/buono', info_value_format)
+                ws.write(calc_row, 3, 'Valore fisso buono pasto', info_value_format)
+                
+                # Riga 7: RISULTATO FINALE - Buoni Pasto
+                calc_row += 2
+                ws.write(calc_row, 0, 'NUMERO BUONI PASTO EQUIVALENTI', wb.add_format({
+                    'bold': True,
+                    'font_size': 13,
+                    'bg_color': '#70AD47',
+                    'font_color': 'white',
+                    'border': 2,
+                    'align': 'center'
+                }))
+                ws.write_formula(calc_row, 1, f'=B{calc_start+6}/B{calc_start+7}', calc_result_format)
+                ws.write(calc_row, 2, 'buoni', wb.add_format({'bold': True, 'font_size': 12, 'bg_color': '#FFF2CC', 'border': 2}))
+                ws.write(calc_row, 3, f'=B{calc_start+6} ÷ B{calc_start+7}', wb.add_format({'italic': True, 'border': 1, 'bg_color': '#FFF2CC'}))
+                ws.set_row(calc_row, 25)
+                
+                # Freeze panes
+                ws.freeze_panes(header_row + 1, 0)
+                
+                wb.close()
+                return response
+                
+        except Resource.DoesNotExist:
+            context['error'] = "Risorsa non trovata"
+    
+    return render(request, "Reports/timbratura/tplBustePaga.html", context)

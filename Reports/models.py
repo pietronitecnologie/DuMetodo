@@ -1,6 +1,7 @@
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from Plan.models import Resource
 
 # Create your models here.
 
@@ -70,3 +71,21 @@ class ListinoPrezzi(models.Model):
 
     def get_absolute_url(self):
         return reverse("ListinoPrezzi_detail", kwargs={"pk": self.pk})
+
+
+class ResourcePayrollSettings(models.Model):
+    resource = models.OneToOneField(Resource, verbose_name=_("Risorsa"), on_delete=models.CASCADE, related_name="payroll_settings")
+    hourly_cost = models.DecimalField(_("Costo Orario"), max_digits=8, decimal_places=2, default=0.00)
+    contracted_hours = models.DecimalField(_("Ore Contrattuali Giornaliere"), max_digits=5, decimal_places=2, default=8.00, help_text="Ore previste dal contratto per giorno lavorativo")
+    travel_allowance = models.DecimalField(_("Contributo Trasferta Mensile"), max_digits=8, decimal_places=2, default=0.00, help_text="Importo mensile da scalare dal valore straordinario")
+
+    class Meta:
+        verbose_name = _("Configurazione Busta Paga")
+        verbose_name_plural = _("Configurazioni Buste Paga")
+        app_label = 'Reports'
+
+    def __str__(self):
+        return f"{self.resource.name} {self.resource.lastname} - €{self.hourly_cost}/h - {self.contracted_hours}h/giorno"
+
+    def get_absolute_url(self):
+        return reverse("ResourcePayrollSettings_detail", kwargs={"pk": self.pk})

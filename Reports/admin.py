@@ -11,3 +11,9 @@ class gekoSAS_ordersAdmin(ImportExportModelAdmin):
 class gekoSAS_ordersAdmin(ImportExportModelAdmin):
     list_display = ["codice","descrizione", "prezzo", "data_aggiornamento"]
     search_fields =  ["codice","descrizione", "prezzo", "data_aggiornamento"]
+
+@admin.register(ResourcePayrollSettings)
+class ResourcePayrollSettingsAdmin(admin.ModelAdmin):
+    list_display = ["resource", "hourly_cost", "contracted_hours", "travel_allowance"]
+    search_fields = ["resource__name", "resource__lastname"]
+    list_filter = ["resource"]
