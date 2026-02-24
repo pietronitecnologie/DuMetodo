@@ -1158,6 +1158,20 @@ def vwAnalisiProduttivita(request):
         # Altre appendici (tutto ciò che non è T, R o CL)
         objects_other = total_objects - (objects_t + objects_r + objects_cl)
         
+        # Oggetti totali dalle Linee (non annullate e non duplicate)
+        linee_week = Linea.objects.filter(
+            data_scadenza__range=[week_start, week_end]
+        ).filter(
+            ~Q(annullata=True), ~Q(duplicata=True)
+        )
+        total_objects_linee = linee_week.aggregate(total=Sum('qta'))['total'] or 0
+        
+        # Split per appendice anche per le Linee
+        objects_t_linee = linee_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+        objects_r_linee = linee_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+        objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+        objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
+        
         # Calcola ore lavorate dai dipendenti in questa settimana
         timbrature_week = Timbratura.objects.filter(
             date__range=[week_start, week_end],
@@ -1193,10 +1207,15 @@ def vwAnalisiProduttivita(request):
             'week_start': week_start,
             'week_end': week_end,
             'total_objects': total_objects,
+            'total_objects_linee': total_objects_linee,
             'objects_t': objects_t,
+            'objects_t_linee': objects_t_linee,
             'objects_r': objects_r,
+            'objects_r_linee': objects_r_linee,
             'objects_cl': objects_cl,
+            'objects_cl_linee': objects_cl_linee,
             'objects_other': objects_other,
+            'objects_other_linee': objects_other_linee,
             'total_hours': round(total_hours, 2),
             'hours_by_resource': hours_by_resource,
         })
@@ -1235,6 +1254,20 @@ def vwAnalisiProduttivita(request):
             compare_cl = ddt_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other = compare_total - (compare_t + compare_r + compare_cl)
             
+            # Oggetti totali dalle Linee (non annullate e non duplicate) per confronto
+            linee_compare = Linea.objects.filter(
+                data_scadenza__range=[compare_week_start, compare_week_end]
+            ).filter(
+                ~Q(annullata=True), ~Q(duplicata=True)
+            )
+            compare_total_linee = linee_compare.aggregate(total=Sum('qta'))['total'] or 0
+            
+            # Split per appendice anche per le Linee di confronto
+            compare_t_linee = linee_compare.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+            compare_r_linee = linee_compare.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+            compare_cl_linee = linee_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+            compare_other_linee = compare_total_linee - (compare_t_linee + compare_r_linee + compare_cl_linee)
+            
             # Ore lavorate nella settimana di confronto
             timbrature_compare = Timbratura.objects.filter(
                 date__range=[compare_week_start, compare_week_end],
@@ -1253,10 +1286,15 @@ def vwAnalisiProduttivita(request):
                 'week_start': compare_week_start,
                 'week_end': compare_week_end,
                 'total_objects': compare_total,
+                'total_objects_linee': compare_total_linee,
                 'objects_t': compare_t,
+                'objects_t_linee': compare_t_linee,
                 'objects_r': compare_r,
+                'objects_r_linee': compare_r_linee,
                 'objects_cl': compare_cl,
+                'objects_cl_linee': compare_cl_linee,
                 'objects_other': compare_other,
+                'objects_other_linee': compare_other_linee,
                 'total_hours': round(compare_hours, 2),
             }
         except (ValueError, OverflowError):
@@ -1275,12 +1313,17 @@ def vwAnalisiProduttivita(request):
         ws.write(0, 1, "Anno")
         ws.write(0, 2, "Dal")
         ws.write(0, 3, "Al")
-        ws.write(0, 4, "Totale Oggetti")
-        ws.write(0, 5, "Appendice T")
-        ws.write(0, 6, "Appendice R")
-        ws.write(0, 7, "Appendice CL")
-        ws.write(0, 8, "Altre")
-        ws.write(0, 9, "Ore Lavorate")
+        ws.write(0, 4, "Totale Oggetti (DDT)")
+        ws.write(0, 5, "Totale Oggetti (Linee)")
+        ws.write(0, 6, "Appendice T (DDT)")
+        ws.write(0, 7, "Appendice T (Linee)")
+        ws.write(0, 8, "Appendice R (DDT)")
+        ws.write(0, 9, "Appendice R (Linee)")
+        ws.write(0, 10, "Appendice CL (DDT)")
+        ws.write(0, 11, "Appendice CL (Linee)")
+        ws.write(0, 12, "Altre (DDT)")
+        ws.write(0, 13, "Altre (Linee)")
+        ws.write(0, 14, "Ore Lavorate")
         
         date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
         
@@ -1291,11 +1334,16 @@ def vwAnalisiProduttivita(request):
             ws.write(row, 2, week['week_start'], date_format)
             ws.write(row, 3, week['week_end'], date_format)
             ws.write(row, 4, week['total_objects'])
-            ws.write(row, 5, week['objects_t'])
-            ws.write(row, 6, week['objects_r'])
-            ws.write(row, 7, week['objects_cl'])
-            ws.write(row, 8, week['objects_other'])
-            ws.write(row, 9, week['total_hours'])
+            ws.write(row, 5, week['total_objects_linee'])
+            ws.write(row, 6, week['objects_t'])
+            ws.write(row, 7, week['objects_t_linee'])
+            ws.write(row, 8, week['objects_r'])
+            ws.write(row, 9, week['objects_r_linee'])
+            ws.write(row, 10, week['objects_cl'])
+            ws.write(row, 11, week['objects_cl_linee'])
+            ws.write(row, 12, week['objects_other'])
+            ws.write(row, 13, week['objects_other_linee'])
+            ws.write(row, 14, week['total_hours'])
             row += 1
         
         # Aggiungi dati di confronto se presenti
@@ -1308,11 +1356,16 @@ def vwAnalisiProduttivita(request):
             ws.write(row, 2, compare_data['week_start'], date_format)
             ws.write(row, 3, compare_data['week_end'], date_format)
             ws.write(row, 4, compare_data['total_objects'])
-            ws.write(row, 5, compare_data['objects_t'])
-            ws.write(row, 6, compare_data['objects_r'])
-            ws.write(row, 7, compare_data['objects_cl'])
-            ws.write(row, 8, compare_data['objects_other'])
-            ws.write(row, 9, compare_data['total_hours'])
+            ws.write(row, 5, compare_data['total_objects_linee'])
+            ws.write(row, 6, compare_data['objects_t'])
+            ws.write(row, 7, compare_data['objects_t_linee'])
+            ws.write(row, 8, compare_data['objects_r'])
+            ws.write(row, 9, compare_data['objects_r_linee'])
+            ws.write(row, 10, compare_data['objects_cl'])
+            ws.write(row, 11, compare_data['objects_cl_linee'])
+            ws.write(row, 12, compare_data['objects_other'])
+            ws.write(row, 13, compare_data['objects_other_linee'])
+            ws.write(row, 14, compare_data['total_hours'])
         
         wb.close()
         return response
