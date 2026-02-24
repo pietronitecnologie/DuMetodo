@@ -1,0 +1,377 @@
+{% extends "Reports/base.html" %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+
+<div class="container-fluid mt-3">
+    <div class="row">
+        <!-- Card per il confronto settimana -->
+        <div class="col-12">
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Confronta con Settimana Specifica</h5>
+                </div>
+                <div class="card-body">
+                    <form method="GET" class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Settimana (1-52)</label>
+                            <input type="number" class="form-control" name="compare_week" 
+                                   value="{{compare_week}}" min="1" max="52" placeholder="es. 8">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Anno</label>
+                            <input type="number" class="form-control" name="compare_year" 
+                                   value="{{compare_year}}" min="2020" max="2030" placeholder="es. 2024">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary me-2">Confronta</button>
+                            <a href="{% url 'AnalisiProduttivita' %}" class="btn btn-secondary">Reset</a>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end justify-content-end">
+                            <a class='btn btn-success' href="?export=1{% if compare_week and compare_year %}&compare_week={{compare_week}}&compare_year={{compare_year}}{% endif %}">
+                                <i class="bi bi-file-earmark-excel"></i> Esporta Excel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabella Principali: Ultime 5 Settimane -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Analisi Produttività - Ultime 5 Settimane</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Settimana</th>
+                                    <th>Anno</th>
+                                    <th>Periodo</th>
+                                    <th>Totale Oggetti</th>
+                                    <th>Appendice T</th>
+                                    <th>Appendice R</th>
+                                    <th>Appendice CL</th>
+                                    <th>Altre</th>
+                                    <th>Ore Lavorate</th>
+                                    <th>Produttività<br><small>(Obj/Ora)</small></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for week in weeks_data %}
+                                <tr>
+                                    <td><strong>{{week.week_num}}</strong></td>
+                                    <td>{{week.year}}</td>
+                                    <td>{{week.week_start|date:"d/m/Y"}} - {{week.week_end|date:"d/m/Y"}}</td>
+                                    <td><strong>{{week.total_objects|floatformat:0}}</strong></td>
+                                    <td>{{week.objects_t|floatformat:0}}</td>
+                                    <td>{{week.objects_r|floatformat:0}}</td>
+                                    <td>{{week.objects_cl|floatformat:0}}</td>
+                                    <td>{{week.objects_other|floatformat:0}}</td>
+                                    <td>{{week.total_hours}} h</td>
+                                    <td>
+                                        {% if week.total_hours > 0 %}
+                                            {% widthratio week.total_objects 1 1 as total_obj_int %}
+                                            {% widthratio week.total_hours 1 1 as total_hours_int %}
+                                            {% widthratio total_obj_int total_hours_int 100 as productivity %}
+                                            {{productivity|floatformat:2}}
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="table-secondary">
+                                <tr>
+                                    <th colspan="3">TOTALE (5 settimane)</th>
+                                    <th>
+                                        {% widthratio weeks_data|length 1 1 as num_weeks %}
+                                        {% with total=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.total_objects 1 1 as obj %}
+                                                {% widthratio total 1 1 as current %}
+                                                {% widthratio current|add:obj 1 1 as total %}
+                                            {% endfor %}
+                                            {{total|floatformat:0}}
+                                        {% endwith %}
+                                    </th>
+                                    <th>
+                                        {% with total_t=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.objects_t 1 1 as obj_t %}
+                                                {% widthratio total_t 1 1 as current %}
+                                                {% widthratio current|add:obj_t 1 1 as total_t %}
+                                            {% endfor %}
+                                            {{total_t|floatformat:0}}
+                                        {% endwith %}
+                                    </th>
+                                    <th>
+                                        {% with total_r=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.objects_r 1 1 as obj_r %}
+                                                {% widthratio total_r 1 1 as current %}
+                                                {% widthratio current|add:obj_r 1 1 as total_r %}
+                                            {% endfor %}
+                                            {{total_r|floatformat:0}}
+                                        {% endwith %}
+                                    </th>
+                                    <th>
+                                        {% with total_cl=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.objects_cl 1 1 as obj_cl %}
+                                                {% widthratio total_cl 1 1 as current %}
+                                                {% widthratio current|add:obj_cl 1 1 as total_cl %}
+                                            {% endfor %}
+                                            {{total_cl|floatformat:0}}
+                                        {% endwith %}
+                                    </th>
+                                    <th>
+                                        {% with total_other=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.objects_other 1 1 as obj_other %}
+                                                {% widthratio total_other 1 1 as current %}
+                                                {% widthratio current|add:obj_other 1 1 as total_other %}
+                                            {% endfor %}
+                                            {{total_other|floatformat:0}}
+                                        {% endwith %}
+                                    </th>
+                                    <th>
+                                        {% with total_hours=0 %}
+                                            {% for week in weeks_data %}
+                                                {% widthratio week.total_hours 1 1 as hours %}
+                                                {% widthratio total_hours 1 1 as current %}
+                                                {% widthratio current|add:hours 1 1 as total_hours %}
+                                            {% endfor %}
+                                            {{total_hours|floatformat:0}} h
+                                        {% endwith %}
+                                    </th>
+                                    <th></th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dati di Confronto (se presenti) -->
+    {% if compare_data %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm mb-4 border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">Settimana di Confronto - Settimana {{compare_data.week_num}} del {{compare_data.year}}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead class="table-warning">
+                                <tr>
+                                    <th>Periodo</th>
+                                    <th>Totale Oggetti</th>
+                                    <th>Appendice T</th>
+                                    <th>Appendice R</th>
+                                    <th>Appendice CL</th>
+                                    <th>Altre</th>
+                                    <th>Ore Lavorate</th>
+                                    <th>Produttività<br><small>(Obj/Ora)</small></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>{{compare_data.week_start|date:"d/m/Y"}} - {{compare_data.week_end|date:"d/m/Y"}}</td>
+                                    <td><strong>{{compare_data.total_objects|floatformat:0}}</strong></td>
+                                    <td>{{compare_data.objects_t|floatformat:0}}</td>
+                                    <td>{{compare_data.objects_r|floatformat:0}}</td>
+                                    <td>{{compare_data.objects_cl|floatformat:0}}</td>
+                                    <td>{{compare_data.objects_other|floatformat:0}}</td>
+                                    <td>{{compare_data.total_hours}} h</td>
+                                    <td>
+                                        {% if compare_data.total_hours > 0 %}
+                                            {% widthratio compare_data.total_objects compare_data.total_hours 1 as productivity %}
+                                            {{productivity|floatformat:2}}
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Dettaglio Ore per Dipendente per ciascuna settimana -->
+    <div class="row">
+        <div class="col-12">
+            <div class="accordion" id="accordionHours">
+                {% for week in weeks_data %}
+                <div class="accordion-item mb-2">
+                    <h2 class="accordion-header" id="heading{{forloop.counter}}">
+                        <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" 
+                                data-bs-toggle="collapse" data-bs-target="#collapse{{forloop.counter}}" 
+                                aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}" 
+                                aria-controls="collapse{{forloop.counter}}">
+                            <strong>Settimana {{week.week_num}} ({{week.year}}) - Ore per Dipendente</strong>
+                        </button>
+                    </h2>
+                    <div id="collapse{{forloop.counter}}" 
+                         class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" 
+                         aria-labelledby="heading{{forloop.counter}}" 
+                         data-bs-parent="#accordionHours">
+                        <div class="accordion-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Dipendente</th>
+                                            <th>Ore Lavorate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for resource in week.hours_by_resource %}
+                                        <tr>
+                                            <td>{{resource.resource__name}} {{resource.resource__lastname}}</td>
+                                            <td>{{resource.hours|floatformat:2}} h</td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr>
+                                            <td colspan="2" class="text-center text-muted">Nessun dato disponibile</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                    <tfoot class="table-secondary">
+                                        <tr>
+                                            <th>Totale</th>
+                                            <th>{{week.total_hours}} h</th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Grafici (Opzionale - placeholder per futuri miglioramenti) -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Grafici</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="productivityChart" style="max-height: 400px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Prepara i dati per il grafico
+    const weeks = [
+        {% for week in weeks_data %}
+        {
+            label: 'S{{week.week_num}}/{{week.year}}',
+            total: {{week.total_objects}},
+            t: {{week.objects_t}},
+            r: {{week.objects_r}},
+            cl: {{week.objects_cl}},
+            other: {{week.objects_other}},
+            hours: {{week.total_hours}}
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    const labels = weeks.map(w => w.label);
+    const totals = weeks.map(w => w.total);
+    const appendiceT = weeks.map(w => w.t);
+    const appendiceR = weeks.map(w => w.r);
+    const appendiceCL = weeks.map(w => w.cl);
+    const hours = weeks.map(w => w.hours);
+
+    // Crea il grafico
+    const ctx = document.getElementById('productivityChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Appendice T',
+                    data: appendiceT,
+                    backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Appendice R',
+                    data: appendiceR,
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Appendice CL',
+                    data: appendiceCL,
+                    backgroundColor: 'rgba(255, 206, 86, 0.5)',
+                    borderColor: 'rgba(255, 206, 86, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Altre',
+                    data: weeks.map(w => w.other),
+                    backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Oggetti Consegnati per Settimana (suddivisi per Appendice)'
+                },
+                legend: {
+                    position: 'top',
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Numero Oggetti'
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

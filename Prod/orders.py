@@ -1816,15 +1816,8 @@ def dividiLinea(linea:Linea, qta, nuova_scadenza=None):
     ordineCreato = False
     nuovoOrdineNome = None
     
-    if fQta >= linea.qta:
-        raise ValueError(f"La quantità da sottrarre ({fQta}) deve essere minore della quantità totale ({linea.qta})")
-    
-    # Riduco la quantità della linea originale
-    linea.qta = linea.qta - fQta
-    oldLinea = linea
-    
-    # Preparo il nuovo numero di riga
-    n_rigaNew = "D" + linea.n_riga if linea.n_riga else "D"
+    if fQta > linea.qta:
+        raise ValueError(f"La quantità da sottrarre ({fQta}) deve essere minore o uguale alla quantità totale ({linea.qta})")
     
     # Gestione della scadenza e dell'ordine di destinazione
     if nuova_scadenza is None:
@@ -1837,74 +1830,147 @@ def dividiLinea(linea:Linea, qta, nuova_scadenza=None):
     # Determino se la nuova scadenza è diversa da quella originale
     scadenza_diversa = (nuova_scadenza != linea.data_scadenza)
     
-    # Riferimento ordine e dettagli per la nuova linea
-    nuovo_rif_ordine = linea.rif_ordine
-    nuova_appendice = linea.appendice
-    nuova_serie = linea.serie
-    nuovo_anno = linea.anno
-    
-    if scadenza_diversa:
-        # Creo il nome del nuovo ordine con suffisso della data (formato YYYY-MM-DD)
-        data_suffisso = nuova_scadenza.strftime("%Y-%m-%d")
-        # Rimuovo eventuale suffisso di data esistente dal rif_ordine
-        rif_base = linea.rif_ordine.split('_')[0]
-        nuovo_rif_ordine = f"{rif_base}_{data_suffisso}"
+    # CASO 1: Spostamento dell'intera riga (quantità uguale al totale)
+    if fQta == linea.qta:
+        # Riferimento ordine e dettagli per lo spostamento
+        nuovo_rif_ordine = linea.rif_ordine
+        nuova_appendice = linea.appendice
+        nuova_serie = linea.serie
+        nuovo_anno = linea.anno
         
-        # Verifico se l'ordine con questa scadenza esiste già
-        ordine_esistente = Ordine.objects.filter(
-            rif_ordine=nuovo_rif_ordine,
-            anno=nuovo_anno,
-            serie=nuova_serie,
-            appendice=nuova_appendice
-        ).first()
-        
-        if ordine_esistente:
-            # L'ordine esiste già, aggiungo la linea
-            ordineCreato = False
-            nuovoOrdineNome = f"{ordine_esistente.serie}.{ordine_esistente.rif_ordine}.{ordine_esistente.appendice}-{ordine_esistente.anno}"
-        else:
-            # Creo un nuovo ordine
-            ordine_originale = Ordine.objects.get(
-                rif_ordine=linea.rif_ordine,
-                anno=linea.anno,
-                serie=linea.serie,
-                appendice=linea.appendice
-            )
+        if scadenza_diversa:
+            # Creo il nome del nuovo ordine con suffisso della data (formato YYYY-MM-DD)
+            data_suffisso = nuova_scadenza.strftime("%Y-%m-%d")
+            # Rimuovo eventuale suffisso di data esistente dal rif_ordine
+            rif_base = linea.rif_ordine.split('_')[0]
+            nuovo_rif_ordine = f"{rif_base}_{data_suffisso}"
             
-            nuovo_ordine = Ordine(
+            # Verifico se l'ordine con questa scadenza esiste già
+            ordine_esistente = Ordine.objects.filter(
                 rif_ordine=nuovo_rif_ordine,
                 anno=nuovo_anno,
                 serie=nuova_serie,
-                appendice=nuova_appendice,
-                data_scadenza=nuova_scadenza,
-                data_consegna=None,
-                stato='INS',
-                urgenza=ordine_originale.urgenza,
-                tipo=ordine_originale.tipo,
-                location=ordine_originale.location
-            )
-            nuovo_ordine.save()
-            ordineCreato = True
-            nuovoOrdineNome = f"{nuovo_ordine.serie}.{nuovo_ordine.rif_ordine}.{nuovo_ordine.appendice}-{nuovo_ordine.anno}"
+                appendice=nuova_appendice
+            ).first()
+            
+            if ordine_esistente:
+                # L'ordine esiste già, sposto la linea
+                ordineCreato = False
+                nuovoOrdineNome = f"{ordine_esistente.serie}.{ordine_esistente.rif_ordine}.{ordine_esistente.appendice}-{ordine_esistente.anno}"
+            else:
+                # Creo un nuovo ordine
+                ordine_originale = Ordine.objects.get(
+                    rif_ordine=linea.rif_ordine,
+                    anno=linea.anno,
+                    serie=linea.serie,
+                    appendice=linea.appendice
+                )
+                
+                nuovo_ordine = Ordine(
+                    rif_ordine=nuovo_rif_ordine,
+                    anno=nuovo_anno,
+                    serie=nuova_serie,
+                    appendice=nuova_appendice,
+                    data_scadenza=nuova_scadenza,
+                    data_consegna=None,
+                    stato='INS',
+                    urgenza=ordine_originale.urgenza,
+                    tipo=ordine_originale.tipo,
+                    location=ordine_originale.location
+                )
+                nuovo_ordine.save()
+                ordineCreato = True
+                nuovoOrdineNome = f"{nuovo_ordine.serie}.{nuovo_ordine.rif_ordine}.{nuovo_ordine.appendice}-{nuovo_ordine.anno}"
+            
+            # Aggiorno i riferimenti della linea esistente
+            linea.rif_ordine = nuovo_rif_ordine
+            linea.anno = nuovo_anno
+            linea.serie = nuova_serie
+            linea.appendice = nuova_appendice
+        
+        # Aggiorno la data di scadenza
+        linea.data_scadenza = nuova_scadenza
+        
+        # Restituisco la linea modificata (non creo una nuova linea)
+        return (linea, linea, ordineCreato, nuovoOrdineNome)
     
-    # Creo la nuova linea
-    newLinea = Linea(
-        rif_ordine=nuovo_rif_ordine,
-        data_scadenza=nuova_scadenza,
-        anno=nuovo_anno,
-        appendice=nuova_appendice,
-        articolo=linea.articolo,
-        qta=fQta,
-        prezzo_ea=linea.prezzo_ea,
-        variante=linea.variante,
-        sconto_uni=linea.sconto_uni,
-        magazzino=linea.magazzino,
-        cliente=linea.cliente,
-        serie=nuova_serie,
-        n_riga=n_rigaNew
-    )
-    
-    return (oldLinea, newLinea, ordineCreato, nuovoOrdineNome)
+    # CASO 2: Divisione della riga (quantità minore del totale)
+    else:
+        # Riduco la quantità della linea originale
+        linea.qta = linea.qta - fQta
+        oldLinea = linea
+        
+        # Preparo il nuovo numero di riga
+        n_rigaNew = "D" + linea.n_riga if linea.n_riga else "D"
+        
+        # Riferimento ordine e dettagli per la nuova linea
+        nuovo_rif_ordine = linea.rif_ordine
+        nuova_appendice = linea.appendice
+        nuova_serie = linea.serie
+        nuovo_anno = linea.anno
+        
+        if scadenza_diversa:
+            # Creo il nome del nuovo ordine con suffisso della data (formato YYYY-MM-DD)
+            data_suffisso = nuova_scadenza.strftime("%Y-%m-%d")
+            # Rimuovo eventuale suffisso di data esistente dal rif_ordine
+            rif_base = linea.rif_ordine.split('_')[0]
+            nuovo_rif_ordine = f"{rif_base}_{data_suffisso}"
+            
+            # Verifico se l'ordine con questa scadenza esiste già
+            ordine_esistente = Ordine.objects.filter(
+                rif_ordine=nuovo_rif_ordine,
+                anno=nuovo_anno,
+                serie=nuova_serie,
+                appendice=nuova_appendice
+            ).first()
+            
+            if ordine_esistente:
+                # L'ordine esiste già, aggiungo la linea
+                ordineCreato = False
+                nuovoOrdineNome = f"{ordine_esistente.serie}.{ordine_esistente.rif_ordine}.{ordine_esistente.appendice}-{ordine_esistente.anno}"
+            else:
+                # Creo un nuovo ordine
+                ordine_originale = Ordine.objects.get(
+                    rif_ordine=linea.rif_ordine,
+                    anno=linea.anno,
+                    serie=linea.serie,
+                    appendice=linea.appendice
+                )
+                
+                nuovo_ordine = Ordine(
+                    rif_ordine=nuovo_rif_ordine,
+                    anno=nuovo_anno,
+                    serie=nuova_serie,
+                    appendice=nuova_appendice,
+                    data_scadenza=nuova_scadenza,
+                    data_consegna=None,
+                    stato='INS',
+                    urgenza=ordine_originale.urgenza,
+                    tipo=ordine_originale.tipo,
+                    location=ordine_originale.location
+                )
+                nuovo_ordine.save()
+                ordineCreato = True
+                nuovoOrdineNome = f"{nuovo_ordine.serie}.{nuovo_ordine.rif_ordine}.{nuovo_ordine.appendice}-{nuovo_ordine.anno}"
+        
+        # Creo la nuova linea
+        newLinea = Linea(
+            rif_ordine=nuovo_rif_ordine,
+            data_scadenza=nuova_scadenza,
+            anno=nuovo_anno,
+            appendice=nuova_appendice,
+            articolo=linea.articolo,
+            qta=fQta,
+            prezzo_ea=linea.prezzo_ea,
+            variante=linea.variante,
+            sconto_uni=linea.sconto_uni,
+            magazzino=linea.magazzino,
+            cliente=linea.cliente,
+            serie=nuova_serie,
+            n_riga=n_rigaNew
+        )
+        
+        return (oldLinea, newLinea, ordineCreato, nuovoOrdineNome)
 
 @user_passes_test(lambda u: isGeko(u))
 @login_required

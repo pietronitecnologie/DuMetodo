@@ -21,4 +21,5 @@ urlpatterns = [
     path('produzione/storicoPrezziArticolo', produzione.vwStoricoPrezziArticolo, name="StoricoPrezziArticolo"),
     path('produzione/analisiDDT', produzione.vwAnalisiDDT, name="AnalisiDDT"),
     path('produzione/lineeOrdine', produzione.vwLineeOrdine, name="LineeOrdine"),
+    path('produzione/analisiProduttivita', produzione.vwAnalisiProduttivita, name="AnalisiProduttivita"),
 ]

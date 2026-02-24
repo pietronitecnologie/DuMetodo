@@ -1106,3 +1106,225 @@ def vwLineeOrdine(request):
     }
 
     return render(request, "Reports/produzione/tplLineeOrdine.html", context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwAnalisiProduttivita(request):
+    """
+    Analisi della produttività settimanale:
+    - Totale oggetti consegnati per settimana (ultimi 5 settimane)
+    - Split per appendice (T, R, CL)
+    - Comparazione con una settimana specifica
+    - Ore di lavoro dipendenti per settimana
+    """
+    from Timbratura.models import Timbratura
+    from django.db.models.functions import TruncWeek
+    
+    # Parametri per la settimana di confronto
+    compare_week = request.GET.get('compare_week', '')
+    compare_year = request.GET.get('compare_year', '')
+    
+    # Calcola le ultime 5 settimane
+    today = datetime.date.today()
+    weeks_data = []
+    
+    for i in range(4, -1, -1):  # Da 4 settimane fa a questa settimana
+        # Calcola l'inizio della settimana (lunedì)
+        week_start = today - datetime.timedelta(days=today.weekday() + (i * 7))
+        week_end = week_start + datetime.timedelta(days=6)
+        
+        # Ottieni numero settimana e anno
+        week_num = week_start.isocalendar()[1]
+        year_num = week_start.year
+        
+        # Query per oggetti consegnati in questa settimana
+        ddt_week = DocumentiTrasporto.objects.filter(
+            data_ddt__range=[week_start, week_end]
+        )
+        
+        # Totale oggetti
+        total_objects = ddt_week.aggregate(total=Sum('qta'))['total'] or 0
+        
+        # Split per appendice
+        # T = appendici contenenti 'T'
+        objects_t = ddt_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+        
+        # R = appendici contenenti 'R'
+        objects_r = ddt_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+        
+        # CL = appendici contenenti 'CL'
+        objects_cl = ddt_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+        
+        # Altre appendici (tutto ciò che non è T, R o CL)
+        objects_other = total_objects - (objects_t + objects_r + objects_cl)
+        
+        # Calcola ore lavorate dai dipendenti in questa settimana
+        timbrature_week = Timbratura.objects.filter(
+            date__range=[week_start, week_end],
+            duration__isnull=False
+        )
+        
+        # Somma totale delle durate
+        total_duration = timbrature_week.aggregate(total=Sum('duration'))['total']
+        
+        # Converti timedelta in ore
+        if total_duration:
+            total_hours = total_duration.total_seconds() / 3600
+        else:
+            total_hours = 0
+        
+        # Raggruppa per risorsa per vedere le ore per dipendente
+        hours_by_resource = timbrature_week.values(
+            'resource__name', 'resource__lastname'
+        ).annotate(
+            total_duration=Sum('duration')
+        ).order_by('resource__lastname', 'resource__name')
+        
+        # Converti le durate in ore
+        for res in hours_by_resource:
+            if res['total_duration']:
+                res['hours'] = res['total_duration'].total_seconds() / 3600
+            else:
+                res['hours'] = 0
+        
+        weeks_data.append({
+            'week_num': week_num,
+            'year': year_num,
+            'week_start': week_start,
+            'week_end': week_end,
+            'total_objects': total_objects,
+            'objects_t': objects_t,
+            'objects_r': objects_r,
+            'objects_cl': objects_cl,
+            'objects_other': objects_other,
+            'total_hours': round(total_hours, 2),
+            'hours_by_resource': hours_by_resource,
+        })
+    
+    # Dati per la settimana di confronto (se selezionata)
+    compare_data = None
+    if compare_week and compare_year:
+        try:
+            compare_week_int = int(compare_week)
+            compare_year_int = int(compare_year)
+            
+            # Trova il primo giorno della settimana specificata
+            # Il primo giorno dell'anno
+            jan_1 = datetime.date(compare_year_int, 1, 1)
+            # Trova il primo lunedì dell'anno
+            days_to_monday = (7 - jan_1.weekday()) % 7
+            if jan_1.weekday() == 0:
+                days_to_monday = 0
+            else:
+                days_to_monday = 7 - jan_1.weekday()
+            
+            first_monday = jan_1 + datetime.timedelta(days=days_to_monday)
+            
+            # Calcola il lunedì della settimana richiesta
+            compare_week_start = first_monday + datetime.timedelta(weeks=compare_week_int - 1)
+            compare_week_end = compare_week_start + datetime.timedelta(days=6)
+            
+            # Query per la settimana di confronto
+            ddt_compare = DocumentiTrasporto.objects.filter(
+                data_ddt__range=[compare_week_start, compare_week_end]
+            )
+            
+            compare_total = ddt_compare.aggregate(total=Sum('qta'))['total'] or 0
+            compare_t = ddt_compare.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+            compare_r = ddt_compare.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+            compare_cl = ddt_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+            compare_other = compare_total - (compare_t + compare_r + compare_cl)
+            
+            # Ore lavorate nella settimana di confronto
+            timbrature_compare = Timbratura.objects.filter(
+                date__range=[compare_week_start, compare_week_end],
+                duration__isnull=False
+            )
+            
+            compare_duration = timbrature_compare.aggregate(total=Sum('duration'))['total']
+            if compare_duration:
+                compare_hours = compare_duration.total_seconds() / 3600
+            else:
+                compare_hours = 0
+            
+            compare_data = {
+                'week_num': compare_week_int,
+                'year': compare_year_int,
+                'week_start': compare_week_start,
+                'week_end': compare_week_end,
+                'total_objects': compare_total,
+                'objects_t': compare_t,
+                'objects_r': compare_r,
+                'objects_cl': compare_cl,
+                'objects_other': compare_other,
+                'total_hours': round(compare_hours, 2),
+            }
+        except (ValueError, OverflowError):
+            compare_data = None
+    
+    # Export Excel
+    if request.GET.get("export"):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=AnalisiProduttivita.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet('Produttività')
+        
+        # Headers
+        ws.write(0, 0, "Settimana")
+        ws.write(0, 1, "Anno")
+        ws.write(0, 2, "Dal")
+        ws.write(0, 3, "Al")
+        ws.write(0, 4, "Totale Oggetti")
+        ws.write(0, 5, "Appendice T")
+        ws.write(0, 6, "Appendice R")
+        ws.write(0, 7, "Appendice CL")
+        ws.write(0, 8, "Altre")
+        ws.write(0, 9, "Ore Lavorate")
+        
+        date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+        
+        row = 1
+        for week in weeks_data:
+            ws.write(row, 0, week['week_num'])
+            ws.write(row, 1, week['year'])
+            ws.write(row, 2, week['week_start'], date_format)
+            ws.write(row, 3, week['week_end'], date_format)
+            ws.write(row, 4, week['total_objects'])
+            ws.write(row, 5, week['objects_t'])
+            ws.write(row, 6, week['objects_r'])
+            ws.write(row, 7, week['objects_cl'])
+            ws.write(row, 8, week['objects_other'])
+            ws.write(row, 9, week['total_hours'])
+            row += 1
+        
+        # Aggiungi dati di confronto se presenti
+        if compare_data:
+            row += 1
+            ws.write(row, 0, "CONFRONTO")
+            row += 1
+            ws.write(row, 0, compare_data['week_num'])
+            ws.write(row, 1, compare_data['year'])
+            ws.write(row, 2, compare_data['week_start'], date_format)
+            ws.write(row, 3, compare_data['week_end'], date_format)
+            ws.write(row, 4, compare_data['total_objects'])
+            ws.write(row, 5, compare_data['objects_t'])
+            ws.write(row, 6, compare_data['objects_r'])
+            ws.write(row, 7, compare_data['objects_cl'])
+            ws.write(row, 8, compare_data['objects_other'])
+            ws.write(row, 9, compare_data['total_hours'])
+        
+        wb.close()
+        return response
+    
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle': 'Analisi Produttività',
+        'weeks_data': weeks_data,
+        'compare_data': compare_data,
+        'compare_week': compare_week,
+        'compare_year': compare_year,
+    }
+    
+    return render(request, "Reports/produzione/tplAnalisiProduttivita.html", context)
