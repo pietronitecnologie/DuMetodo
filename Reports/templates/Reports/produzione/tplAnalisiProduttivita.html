@@ -79,7 +79,7 @@
                                         {% if week.total_hours > 0 %}
                                             {% widthratio week.total_objects 1 1 as total_obj_int %}
                                             {% widthratio week.total_hours 1 1 as total_hours_int %}
-                                            {% widthratio total_obj_int total_hours_int 100 as productivity %}
+                                            {% widthratio total_obj_int total_hours_int 1 as productivity %}
                                             {{productivity|floatformat:2}}
                                         {% else %}
                                             N/A
