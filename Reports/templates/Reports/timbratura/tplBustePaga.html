@@ -225,6 +225,7 @@
                                     <th class="text-end">Ore Mensa</th>
                                     <th class="text-end">Ore Lavorate</th>
                                     <th class="text-end">Straordinario</th>
+                                    <th class="text-end">Recupero Ore</th>
                                 </tr>
                             </thead>
                             <tbody style="font-size: 0.85rem;">
@@ -265,6 +266,13 @@
                                             <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
+                                    <td class="text-end">
+                                        {% if day.recovery_hours > 0 %}
+                                            <span class="badge bg-danger">{{day.recovery_hours|hours_to_hhmm}}</span>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -276,6 +284,9 @@
                                     <th class="text-end"><strong>{{total_worked_hours|hours_to_hhmm}}</strong></th>
                                     <th class="text-end">
                                         <span class="badge bg-warning text-dark fs-6">{{total_overtime_hours|hours_to_hhmm}}</span>
+                                    </th>
+                                    <th class="text-end">
+                                        <span class="badge bg-danger fs-6">{{total_recovery_hours|hours_to_hhmm}}</span>
                                     </th>
                                 </tr>
                             </tfoot>
@@ -312,6 +323,16 @@
                                     <td class="text-muted">-</td>
                                 </tr>
                                 <tr>
+                                    <td><strong>Ore Recupero Totali</strong></td>
+                                    <td class="text-end fs-5"><span class="badge bg-danger">{{total_recovery_hours|hours_to_hhmm}}</span></td>
+                                    <td class="text-muted">-</td>
+                                </tr>
+                                <tr class="table-info">
+                                    <td><strong>Ore Straordinario Nette</strong></td>
+                                    <td class="text-end fs-4"><span class="badge bg-primary">{{net_overtime_hours|hours_to_hhmm}}</span></td>
+                                    <td class="text-muted">{{total_overtime_hours|hours_to_hhmm}} - {{total_recovery_hours|hours_to_hhmm}}</td>
+                                </tr>
+                                <tr>
                                     <td><strong>Paga Oraria</strong></td>
                                     <td class="text-end fs-5"><span class="text-success fw-bold">€{{hourly_cost|floatformat:2}}</span></td>
                                     <td class="text-muted">-</td>
@@ -319,7 +340,7 @@
                                 <tr class="table-info">
                                     <td><strong>Valore Straordinario Totale</strong></td>
                                     <td class="text-end fs-4"><span class="text-primary fw-bold">€{{overtime_value|floatformat:2}}</span></td>
-                                    <td class="text-muted">{{total_overtime_hours|hours_to_hhmm}} × €{{hourly_cost|floatformat:2}}/ora</td>
+                                    <td class="text-muted">{{net_overtime_hours|hours_to_hhmm}} × €{{hourly_cost|floatformat:2}}/ora</td>
                                 </tr>
                                 <tr class="table-warning">
                                     <td><strong>Contributo Trasferta da Scalare</strong></td>
@@ -346,35 +367,51 @@
                     </div>
 
                     <div class="row mt-4">
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted mb-2">Ore Straordinario</h6>
-                                    <h3 class="mb-0 text-warning">{{total_overtime_hours|hours_to_hhmm}}</h3>
+                                <div class="card-body text-center py-2">
+                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Straordinari</h6>
+                                    <h4 class="mb-0 text-warning">{{total_overtime_hours|hours_to_hhmm}}</h4>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted mb-2">Valore Lordo</h6>
-                                    <h3 class="mb-0 text-primary">€{{overtime_value|floatformat:2}}</h3>
+                                <div class="card-body text-center py-2">
+                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Recupero Ore</h6>
+                                    <h4 class="mb-0 text-danger">{{total_recovery_hours|hours_to_hhmm}}</h4>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted mb-2">Valore Netto</h6>
-                                    <h3 class="mb-0 text-success">€{{overtime_value_net|floatformat:2}}</h3>
+                        <div class="col-md-2">
+                            <div class="card bg-info text-white">
+                                <div class="card-body text-center py-2">
+                                    <h6 class="mb-1" style="font-size: 0.8rem;">Straord. Netti</h6>
+                                    <h4 class="mb-0">{{net_overtime_hours|hours_to_hhmm}}</h4>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
+                            <div class="card bg-light">
+                                <div class="card-body text-center py-2">
+                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Valore Lordo</h6>
+                                    <h4 class="mb-0 text-primary">€{{overtime_value|floatformat:2}}</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="card bg-light">
+                                <div class="card-body text-center py-2">
+                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Valore Netto</h6>
+                                    <h4 class="mb-0 text-success">€{{overtime_value_net|floatformat:2}}</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
                             <div class="card bg-success text-white">
-                                <div class="card-body text-center">
-                                    <h6 class="mb-2">Buoni Pasto</h6>
-                                    <h3 class="mb-0">{{meal_vouchers|floatformat:2}}</h3>
+                                <div class="card-body text-center py-2">
+                                    <h6 class="mb-1" style="font-size: 0.8rem;">Buoni Pasto</h6>
+                                    <h4 class="mb-0">{{meal_vouchers|floatformat:2}}</h4>
                                 </div>
                             </div>
                         </div>

@@ -580,7 +580,7 @@ def vwBustePaga(request):
             else:
                 last_day = datetime.date(int(year), int(month) + 1, 1) - timedelta(days=1)
             
-            # Query per ottenere ingresso/uscita giornaliero
+            # Query per ottenere ingresso/uscita giornaliero per i giorni con timbrature
             subquery_mensa = (
                 Timbratura.objects
                 .filter(resource=resource)
@@ -591,7 +591,7 @@ def vwBustePaga(request):
                 .values('score')
             )
             
-            daily_data = (
+            daily_timbrature_data = (
                 Timbratura.objects
                 .filter(resource=resource)
                 .filter(date__date__gte=first_day)
@@ -609,33 +609,60 @@ def vwBustePaga(request):
                 .order_by('date__date')
             )
             
-            # Calcola ore lavorate e straordinario per ogni giorno
+            # Crea un dizionario con i dati delle timbrature per data
+            timbrature_dict = {day['date__date']: day for day in daily_timbrature_data}
+            
+            # Genera tutti i giorni lavorativi (lunedì-venerdì) del mese
+            all_working_days = []
+            current_day = first_day
+            while current_day <= last_day:
+                # 0=Lunedì, 4=Venerdì, 5=Sabato, 6=Domenica
+                if current_day.weekday() < 5:  # Solo giorni lavorativi (lun-ven)
+                    all_working_days.append(current_day)
+                current_day += timedelta(days=1)
+            
+            # Converti timedelta in ore decimali per la visualizzazione
+            def timedelta_to_hours(td):
+                if td:
+                    return td.total_seconds() / 3600
+                return 0
+            
+            # Calcola ore lavorate e straordinario per ogni giorno lavorativo
             processed_days = []
             total_worked_hours = timedelta()
             total_mensa_hours = timedelta()
             total_overtime_hours = timedelta()
+            total_recovery_hours = timedelta()
+            contracted_time = timedelta(hours=float(contracted_hours))
             
-            for day in daily_data:
-                total_time = day['total_time'] or timedelta()
-                mensa_time = day['mensa_time'] or timedelta()
+            for work_day in all_working_days:
+                # Verifica se ci sono timbrature per questo giorno
+                if work_day in timbrature_dict:
+                    day_data = timbrature_dict[work_day]
+                    total_time = day_data['total_time'] or timedelta()
+                    mensa_time = day_data['mensa_time'] or timedelta()
+                    first_timbratura = day_data['first_timbratura']
+                    last_timbratura = day_data['last_timbratura']
+                else:
+                    # Giorno lavorativo senza timbrature
+                    total_time = timedelta()
+                    mensa_time = timedelta()
+                    first_timbratura = None
+                    last_timbratura = None
                 
                 # Ore lavorate = tempo totale - tempo mensa
                 worked_time = total_time - mensa_time
                 
-                # Straordinario = ore lavorate - ore contrattuali
-                contracted_time = timedelta(hours=float(contracted_hours))
+                # Straordinario = ore lavorate - ore contrattuali (se positivo)
                 overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
                 
-                # Converti timedelta in ore decimali per la visualizzazione
-                def timedelta_to_hours(td):
-                    if td:
-                        return td.total_seconds() / 3600
-                    return 0
+                # Recupero = ore contrattuali - ore lavorate (se positivo, significa che ha lavorato meno)
+                recovery = contracted_time - worked_time if worked_time < contracted_time else timedelta()
                 
                 processed_days.append({
-                    'date': day['date__date'],
-                    'first_timbratura': day['first_timbratura'],
-                    'last_timbratura': day['last_timbratura'],
+                    'date': work_day,
+                    'first_timbratura': first_timbratura,
+                    'last_timbratura': last_timbratura,
                     'total_time': total_time,
                     'total_hours': timedelta_to_hours(total_time),
                     'mensa_time': mensa_time,
@@ -644,18 +671,25 @@ def vwBustePaga(request):
                     'worked_hours': timedelta_to_hours(worked_time),
                     'overtime': overtime,
                     'overtime_hours': timedelta_to_hours(overtime),
+                    'recovery': recovery,
+                    'recovery_hours': timedelta_to_hours(recovery),
                 })
                 
                 total_worked_hours += worked_time
                 total_mensa_hours += mensa_time
                 total_overtime_hours += overtime
+                total_recovery_hours += recovery
             
             # Calcola totale ore totali
             total_total_hours = sum(day['total_hours'] for day in processed_days)
             
             # Calcoli per buoni pasto
             total_overtime_hrs = total_overtime_hours.total_seconds() / 3600
-            overtime_value = float(hourly_cost) * total_overtime_hrs
+            total_recovery_hrs = total_recovery_hours.total_seconds() / 3600
+            # Gli straordinari netti sono gli straordinari meno le ore di recupero
+            net_overtime_hrs = total_overtime_hrs - total_recovery_hrs
+            net_overtime_hrs = max(0, net_overtime_hrs)  # Non può essere negativo
+            overtime_value = float(hourly_cost) * net_overtime_hrs
             overtime_value_net = overtime_value - float(travel_allowance)
             meal_vouchers = overtime_value_net / 8.00 if overtime_value_net > 0 else 0
             
@@ -671,6 +705,8 @@ def vwBustePaga(request):
                 'total_worked_hours': total_worked_hours.total_seconds() / 3600,
                 'total_mensa_hours': total_mensa_hours.total_seconds() / 3600,
                 'total_overtime_hours': total_overtime_hrs,
+                'total_recovery_hours': total_recovery_hrs,
+                'net_overtime_hours': net_overtime_hrs,
                 'overtime_value': overtime_value,
                 'overtime_value_net': overtime_value_net,
                 'meal_vouchers': meal_vouchers,
@@ -780,7 +816,7 @@ def vwBustePaga(request):
                 })
                 
                 # === TITOLO PRINCIPALE ===
-                ws.merge_range('A1:G1', f'BUSTA PAGA - TABULATO ORE E CALCOLI', title_format)
+                ws.merge_range('A1:H1', f'BUSTA PAGA - TABULATO ORE E CALCOLI', title_format)
                 ws.set_row(0, 30)
                 
                 # === INFO RISORSA ===
@@ -801,7 +837,7 @@ def vwBustePaga(request):
                 
                 # === SEZIONE TABULATO ORE ===
                 header_row = 6
-                ws.merge_range(header_row, 0, header_row, 6, 'TABULATO ORE MENSILE', section_header_format)
+                ws.merge_range(header_row, 0, header_row, 7, 'TABULATO ORE MENSILE', section_header_format)
                 ws.set_row(header_row, 20)
                 
                 header_row += 1
@@ -812,12 +848,13 @@ def vwBustePaga(request):
                 ws.write(header_row, 4, 'Ore Mensa', section_header_format)
                 ws.write(header_row, 5, 'Ore Lavorate', section_header_format)
                 ws.write(header_row, 6, 'Straordinario', section_header_format)
+                ws.write(header_row, 7, 'Recupero Ore', section_header_format)
                 ws.set_row(header_row, 18)
                 
                 # Larghezza colonne
                 ws.set_column('A:A', 12)
                 ws.set_column('B:C', 10)
-                ws.set_column('D:G', 14)
+                ws.set_column('D:H', 14)
                 
                 # Dati giornalieri
                 data_start_row = header_row + 1
@@ -830,6 +867,7 @@ def vwBustePaga(request):
                     ws.write(row, 4, day_data['mensa_hours'], hours_format)
                     ws.write(row, 5, day_data['worked_hours'], hours_format)
                     ws.write(row, 6, day_data['overtime_hours'], hours_format)
+                    ws.write(row, 7, day_data['recovery_hours'], hours_format)
                 
                 # Riga Totali con FORMULE
                 total_row = data_start_row + len(processed_days)
@@ -838,6 +876,7 @@ def vwBustePaga(request):
                 ws.write_formula(total_row, 4, f'=SUM(E{data_start_row+1}:E{total_row})', total_value_format)
                 ws.write_formula(total_row, 5, f'=SUM(F{data_start_row+1}:F{total_row})', total_value_format)
                 ws.write_formula(total_row, 6, f'=SUM(G{data_start_row+1}:G{total_row})', total_value_format)
+                ws.write_formula(total_row, 7, f'=SUM(H{data_start_row+1}:H{total_row})', total_value_format)
                 
                 # === SEZIONE CALCOLI BUONI PASTO ===
                 calc_start = total_row + 3
@@ -858,35 +897,58 @@ def vwBustePaga(request):
                 ws.write(calc_row, 2, 'ore', info_value_format)
                 ws.write(calc_row, 3, f'Totale da cella G{total_row+1}', info_value_format)
                 
-                # Riga 2: Paga Oraria
+                # Riga 2: Ore Recupero
+                calc_row += 1
+                ws.write(calc_row, 0, 'Ore Recupero Totali', calc_label_format)
+                ws.write_formula(calc_row, 1, f'=H{total_row+1}', wb.add_format({'num_format': '0.00', 'border': 1, 'bold': True, 'font_color': 'red'}))
+                ws.write(calc_row, 2, 'ore', info_value_format)
+                ws.write(calc_row, 3, f'Totale da cella H{total_row+1}', info_value_format)
+                
+                # Riga 3: Straordinari Netti (Straordinari - Recupero)
+                calc_row += 1
+                ws.write(calc_row, 0, 'Ore Straordinario Nette', wb.add_format({
+                    'bold': True,
+                    'bg_color': '#DDEBF7',
+                    'border': 1
+                }))
+                ws.write_formula(calc_row, 1, f'=MAX(0, B{calc_start+2}-B{calc_start+3})', wb.add_format({
+                    'num_format': '0.00',
+                    'border': 1,
+                    'bold': True,
+                    'bg_color': '#DDEBF7'
+                }))
+                ws.write(calc_row, 2, 'ore', wb.add_format({'bg_color': '#DDEBF7', 'border': 1}))
+                ws.write(calc_row, 3, f'=B{calc_start+2} - B{calc_start+3}', wb.add_format({'bg_color': '#DDEBF7', 'border': 1}))
+                
+                # Riga 4: Paga Oraria
                 calc_row += 1
                 ws.write(calc_row, 0, 'Paga Oraria', calc_label_format)
                 ws.write(calc_row, 1, float(hourly_cost), currency_format)
                 ws.write(calc_row, 2, '€/ora', info_value_format)
                 ws.write(calc_row, 3, 'Costo orario risorsa', info_value_format)
                 
-                # Riga 3: Valore Straordinario Lordo
+                # Riga 5: Valore Straordinario Lordo (basato su straordinari netti)
                 calc_row += 1
                 ws.write(calc_row, 0, 'Valore Straordinario Lordo', calc_label_format)
-                ws.write_formula(calc_row, 1, f'=B{calc_start+2}*B{calc_start+3}', calc_highlight_format)
+                ws.write_formula(calc_row, 1, f'=B{calc_start+4}*B{calc_start+5}', calc_highlight_format)
                 ws.write(calc_row, 2, '€', info_value_format)
-                ws.write(calc_row, 3, f'=B{calc_start+2} × B{calc_start+3}', info_value_format)
+                ws.write(calc_row, 3, f'=B{calc_start+4} × B{calc_start+5}', info_value_format)
                 
-                # Riga 4: Contributo Trasferta
+                # Riga 6: Contributo Trasferta
                 calc_row += 1
                 ws.write(calc_row, 0, 'Contributo Trasferta da Scalare', calc_label_format)
                 ws.write(calc_row, 1, float(travel_allowance), currency_format)
                 ws.write(calc_row, 2, '€', info_value_format)
                 ws.write(calc_row, 3, 'Contributo mensile trasferta', info_value_format)
                 
-                # Riga 5: Valore Straordinario Netto
+                # Riga 7: Valore Straordinario Netto
                 calc_row += 1
                 ws.write(calc_row, 0, 'Valore Straordinario Netto', wb.add_format({
                     'bold': True,
                     'bg_color': '#C6E0B4',
                     'border': 1
                 }))
-                ws.write_formula(calc_row, 1, f'=B{calc_start+4}-B{calc_start+5}', wb.add_format({
+                ws.write_formula(calc_row, 1, f'=B{calc_start+6}-B{calc_start+7}', wb.add_format({
                     'num_format': '€#,##0.00',
                     'bold': True,
                     'font_size': 12,
@@ -894,16 +956,16 @@ def vwBustePaga(request):
                     'border': 2
                 }))
                 ws.write(calc_row, 2, '€', wb.add_format({'bold': True, 'bg_color': '#C6E0B4', 'border': 1}))
-                ws.write(calc_row, 3, f'=B{calc_start+4} - B{calc_start+5}', info_value_format)
+                ws.write(calc_row, 3, f'=B{calc_start+6} - B{calc_start+7}', info_value_format)
                 
-                # Riga 6: Valore Buono Pasto
+                # Riga 8: Valore Buono Pasto
                 calc_row += 1
                 ws.write(calc_row, 0, 'Valore Buono Pasto', calc_label_format)
                 ws.write(calc_row, 1, 8.00, currency_format)
                 ws.write(calc_row, 2, '€/buono', info_value_format)
                 ws.write(calc_row, 3, 'Valore fisso buono pasto', info_value_format)
                 
-                # Riga 7: RISULTATO FINALE - Buoni Pasto
+                # Riga 9: RISULTATO FINALE - Buoni Pasto
                 calc_row += 2
                 ws.write(calc_row, 0, 'NUMERO BUONI PASTO EQUIVALENTI', wb.add_format({
                     'bold': True,
@@ -913,9 +975,9 @@ def vwBustePaga(request):
                     'border': 2,
                     'align': 'center'
                 }))
-                ws.write_formula(calc_row, 1, f'=B{calc_start+6}/B{calc_start+7}', calc_result_format)
+                ws.write_formula(calc_row, 1, f'=B{calc_start+8}/B{calc_start+9}', calc_result_format)
                 ws.write(calc_row, 2, 'buoni', wb.add_format({'bold': True, 'font_size': 12, 'bg_color': '#FFF2CC', 'border': 2}))
-                ws.write(calc_row, 3, f'=B{calc_start+6} ÷ B{calc_start+7}', wb.add_format({'italic': True, 'border': 1, 'bg_color': '#FFF2CC'}))
+                ws.write(calc_row, 3, f'=B{calc_start+8} ÷ B{calc_start+9}', wb.add_format({'italic': True, 'border': 1, 'bg_color': '#FFF2CC'}))
                 ws.set_row(calc_row, 25)
                 
                 # Freeze panes
