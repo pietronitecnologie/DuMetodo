@@ -57,6 +57,37 @@ def vwConsole(request):
         console = f"Ordini Caricati: {ordersAfter-ordersBefore}" 
         uxReply = True
 
+    # Legge mail per range di date
+    if request.method == 'POST' and request.POST.get('readMailDateRange'):
+        data_da = request.POST.get('data_da')
+        data_a = request.POST.get('data_a')
+        
+        try:
+            # Converti le stringhe in date
+            data_da_dt = datetime.datetime.strptime(data_da, '%Y-%m-%d').date()
+            data_a_dt = datetime.datetime.strptime(data_a, '%Y-%m-%d').date()
+            
+            loggerMetodo.info(f'AVVIO MANUALE: scFetchOrderByMailDateRange - Da: {data_da} A: {data_a}')
+            
+            # Chiama la funzione per leggere le mail nel range di date
+            mail_processate, ordini_importati, errori = scFetchOrderByMailDateRange(data_da_dt, data_a_dt)
+            
+            if errori:
+                console = f"Mail processate: {mail_processate}, Ordini importati: {ordini_importati}. Errori: {len(errori)} - {', '.join(errori[:3])}"
+            else:
+                console = f"Completato! Mail processate: {mail_processate}, Ordini importati: {ordini_importati}"
+            
+            uxReply = True
+            
+        except ValueError as e:
+            loggerMetodo.error(f'ERRORE FORMATO DATA: {e}')
+            console = f"Errore nel formato delle date: {str(e)}"
+            uxReply = True
+        except Exception as e:
+            loggerMetodo.error(f'ERRORE LETTURA MAIL PER RANGE DATE: {e}')
+            console = f"Errore nella lettura delle mail: {str(e)}"
+            uxReply = True
+
     #Aggiorna il databse anagrafica
     if request.GET.get("updateAnagrafica", False):
         loggerMetodo.info('AVVIO MANUALE: AGGIORNAMENTO ANAGRAFICA') 

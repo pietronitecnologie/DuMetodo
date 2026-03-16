@@ -15,6 +15,42 @@
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?readMail=1" hx-target="#console" hx-indicator="#indicator">Leggi Mail</a>
         <a class="btn btn-primary btn-sm" hx-get="https://metodo.gekotecnologie.com/PRODUZIONE/vwConsole?loadOrders=1" hx-target="#console" hx-indicator="#indicator">Crea Ordini</a>
     </div>
+
+    <!-- Sezione Lettura Mail per Range di Date -->
+    <div class="container mt-4">
+        <hr class="bg-info border-2 border-top" />
+        <h6>Lettura Mail per Range di Date</h6>
+        <form method="POST" hx-post="{% url 'Console' %}" hx-target="#console" hx-indicator="#indicator">
+            {% csrf_token %}
+            <input type="hidden" name="readMailDateRange" value="1">
+            
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="data_da_mail" class="form-label small">Data Da</label>
+                    <input type="date" id="data_da_mail" name="data_da" class="form-control form-control-sm" required>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="data_a_mail" class="form-label small">Data A</label>
+                    <input type="date" id="data_a_mail" name="data_a" class="form-control form-control-sm" required>
+                </div>
+                
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-info btn-sm">
+                        <i class="fas fa-envelope"></i> Leggi e Importa Mail
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-2">
+                <small class="text-muted">
+                    <strong>Nota:</strong> Questa operazione leggerà le email con allegati ricevute nel periodo 
+                    selezionato e importerà automaticamente gli ordini trovati (file ZIP contenenti file TXT).
+                </small>
+            </div>
+        </form>
+    </div>
+
     {% if user.is_superuser %}
 
     <div class="container mt-3">

@@ -1433,6 +1433,123 @@ def scFetchOrderByMail():
     # Logout and close connection
     client.logout()
 
+def scFetchOrderByMailDateRange(data_da, data_a):
+    """
+    Legge le mail in un range di date specifico e importa gli ordini
+    
+    Args:
+        data_da: data inizio range (datetime.date o datetime.datetime)
+        data_a: data fine range (datetime.date o datetime.datetime)
+    
+    Returns:
+        tuple: (numero_mail_processate, numero_ordini_importati, lista_errori)
+    """
+    loggerOrdini.info(f"AVVIO LETTURA MAIL PER RANGE DATE: {data_da} - {data_a}")
+    
+    mail_processate = 0
+    ordini_importati = 0
+    errori = []
+
+    # Create 'attachments' directory if it doesn't exist
+    attachments_dir = 'Metodo/media/mailAttachments'
+    extract_dir = 'Metodo/media/attachmentExtract'
+    if not os.path.exists(attachments_dir):
+        os.makedirs(attachments_dir)
+
+    try:
+        # Connect to IMAP server
+        user = Configuration.objects.get(chiave="EMAIL_ORDINI_USER")
+        password = Configuration.objects.get(chiave="EMAIL_ORDINI_PASSWORD")
+        server = Configuration.objects.get(chiave="EMAIL_SERVER")
+        
+        client = imapclient.IMAPClient(server.valore, use_uid=True)
+        client.login(user.valore, password.valore)
+        client.select_folder('INBOX')
+
+        # Retrieve the list of message IDs already processed
+        processed_message_ids = set(ProcessedEmail.objects.values_list('message_id', flat=True))
+
+        # Convert dates to datetime if needed
+        if isinstance(data_da, datetime.date) and not isinstance(data_da, datetime.datetime):
+            data_da = datetime.datetime.combine(data_da, datetime.time.min)
+        if isinstance(data_a, datetime.date) and not isinstance(data_a, datetime.datetime):
+            data_a = datetime.datetime.combine(data_a, datetime.time.max)
+
+        # Search for emails with attachments in the date range
+        # IMAP SINCE is inclusive, BEFORE is exclusive (day before)
+        messages = client.search([
+            'NOT DELETED', 
+            'HAS ATTACHMENT',
+            'SINCE', data_da,
+            'BEFORE', data_a + datetime.timedelta(days=1)
+        ])
+
+        loggerOrdini.info(f"TROVATE {len(messages)} EMAIL NEL RANGE")
+
+        for msgid, data in client.fetch(messages, ['RFC822', 'INTERNALDATE']).items():
+            email_message = message_from_bytes(data[b'RFC822'])
+            internal_date = data[b'INTERNALDATE']
+            
+            # Check if the email is new (not previously processed)
+            if msgid not in processed_message_ids:
+                subject = email_message.get('subject', '')
+                mail_processate += 1
+
+                for part in email_message.walk():
+                    if part.get_content_maintype() == 'multipart':
+                        continue
+                    if part.get('Content-Disposition') is None:
+                        continue
+                    filename = part.get_filename()
+                    if filename and filename.lower().endswith('.zip'):
+                        attachment_path = os.path.join(attachments_dir, filename)
+                        try:
+                            with open(attachment_path, 'wb') as f:
+                                f.write(part.get_payload(decode=True))
+
+                            # Extract the contents into a directory named 'extracts' and delete zipfile.     
+                            with zipfile.ZipFile(attachment_path, 'r') as zip_ref:
+                                zip_ref.extractall(extract_dir)
+                                loggerOrdini.info(f"ALLEGATO SCARICATO '{filename}' DALLA MAIL '{subject}'")
+                        
+                        except Exception as e:
+                            loggerOrdini.error(f"ERRORE NEL SALVATAGGIO ALLEGATO '{filename}': {e}")
+                            err = Errori(name="Importazione Ordini", testo=f"Errore Salvataggio '{filename}': {e}", rif_ordine=f"-", serie=f"-", anno=f"-", appendice=f"-")
+                            err.save()
+                            errori.append(f"Errore salvataggio '{filename}': {e}")
+                                
+
+                        # parse all extracted files: delete the pdf and import the txt.
+                        for file in os.listdir(extract_dir):
+                            if file.lower().endswith('.pdf'):
+                                os.remove(os.path.join(extract_dir, file))
+                            if file.lower().endswith('.txt'):
+                                loggerOrdini.info(f"IMPORTAZIONE: '{file}'")
+                                try:
+                                    importFileAndDelete(os.path.join(extract_dir, file))
+                                    loggerOrdini.info(f"IMPORTAZIONE AVVENUTA CON SUCCESSO:'{file}'")
+                                    ordini_importati += 1
+                                except Exception as e:
+                                    loggerOrdini.error(f"ERRORE IMPORTAZIONE '{file}': {e}")
+                                    err = Errori(name="Importazione Ordini", testo=f"Errore importazione '{file}': {e}", rif_ordine=f"-", serie=f"-", anno=f"-", appendice=f"-")
+                                    err.save()
+                                    errori.append(f"Errore importazione '{file}': {e}")
+
+                        os.remove(attachment_path)
+                        
+                        ProcessedEmail.objects.create(message_id=msgid, subject=subject)
+
+        loggerOrdini.info(f"FINE LETTURA MAIL PER RANGE DATE: {mail_processate} mail processate, {ordini_importati} ordini importati")
+        
+        # Logout and close connection
+        client.logout()
+        
+    except Exception as e:
+        loggerOrdini.error(f"ERRORE LETTURA MAIL PER RANGE DATE: {e}")
+        errori.append(f"Errore connessione email: {e}")
+    
+    return mail_processate, ordini_importati, errori
+
 def importFileAndDelete(file):
     with open(file, 'rb') as f:
         lines = f.readlines()
