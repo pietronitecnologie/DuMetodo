@@ -1172,6 +1172,18 @@ def vwAnalisiProduttivita(request):
         objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
         objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
         
+        # Calcola il prezzo totale degli oggetti spediti (usando le Linee)
+        total_price = 0
+        for linea in linee_week:
+            if linea.prezzo_ea:
+                try:
+                    prezzo_str = linea.prezzo_ea.replace(',', '.').strip()
+                    prezzo_float = float(prezzo_str)
+                    total_price += prezzo_float * linea.qta
+                except (ValueError, AttributeError):
+                    pass
+        total_price = round(total_price, 2)
+        
         # Calcola ore lavorate dai dipendenti in questa settimana
         timbrature_week = Timbratura.objects.filter(
             date__range=[week_start, week_end],
@@ -1201,6 +1213,11 @@ def vwAnalisiProduttivita(request):
             else:
                 res['hours'] = 0
         
+        # Calcola il rapporto ore/prezzo
+        price_per_hour = 0
+        if total_hours > 0:
+            price_per_hour = round(total_price / total_hours, 4)
+        
         weeks_data.append({
             'week_num': week_num,
             'year': year_num,
@@ -1218,6 +1235,8 @@ def vwAnalisiProduttivita(request):
             'objects_other_linee': objects_other_linee,
             'total_hours': round(total_hours, 2),
             'hours_by_resource': hours_by_resource,
+            'total_price': total_price,
+            'price_per_hour': price_per_hour,
         })
     
     # Dati per la settimana di confronto (se selezionata)
@@ -1268,6 +1287,18 @@ def vwAnalisiProduttivita(request):
             compare_cl_linee = linee_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other_linee = compare_total_linee - (compare_t_linee + compare_r_linee + compare_cl_linee)
             
+            # Calcola il prezzo totale per la settimana di confronto
+            compare_total_price = 0
+            for linea in linee_compare:
+                if linea.prezzo_ea:
+                    try:
+                        prezzo_str = linea.prezzo_ea.replace(',', '.').strip()
+                        prezzo_float = float(prezzo_str)
+                        compare_total_price += prezzo_float * linea.qta
+                    except (ValueError, AttributeError):
+                        pass
+            compare_total_price = round(compare_total_price, 2)
+            
             # Ore lavorate nella settimana di confronto
             timbrature_compare = Timbratura.objects.filter(
                 date__range=[compare_week_start, compare_week_end],
@@ -1279,6 +1310,11 @@ def vwAnalisiProduttivita(request):
                 compare_hours = compare_duration.total_seconds() / 3600
             else:
                 compare_hours = 0
+            
+            # Calcola il rapporto prezzo/ore per confronto
+            compare_price_per_hour = 0
+            if compare_hours > 0:
+                compare_price_per_hour = round(compare_total_price / compare_hours, 4)
             
             compare_data = {
                 'week_num': compare_week_int,
@@ -1296,6 +1332,8 @@ def vwAnalisiProduttivita(request):
                 'objects_other': compare_other,
                 'objects_other_linee': compare_other_linee,
                 'total_hours': round(compare_hours, 2),
+                'total_price': compare_total_price,
+                'price_per_hour': compare_price_per_hour,
             }
         except (ValueError, OverflowError):
             compare_data = None
@@ -1324,6 +1362,8 @@ def vwAnalisiProduttivita(request):
         ws.write(0, 12, "Altre (DDT)")
         ws.write(0, 13, "Altre (Linee)")
         ws.write(0, 14, "Ore Lavorate")
+        ws.write(0, 15, "Prezzo Totale")
+        ws.write(0, 16, "€/Ora")
         
         date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
         
@@ -1344,6 +1384,8 @@ def vwAnalisiProduttivita(request):
             ws.write(row, 12, week['objects_other'])
             ws.write(row, 13, week['objects_other_linee'])
             ws.write(row, 14, week['total_hours'])
+            ws.write(row, 15, week['total_price'])
+            ws.write(row, 16, week['price_per_hour'])
             row += 1
         
         # Aggiungi dati di confronto se presenti
@@ -1366,6 +1408,8 @@ def vwAnalisiProduttivita(request):
             ws.write(row, 12, compare_data['objects_other'])
             ws.write(row, 13, compare_data['objects_other_linee'])
             ws.write(row, 14, compare_data['total_hours'])
+            ws.write(row, 15, compare_data['total_price'])
+            ws.write(row, 16, compare_data['price_per_hour'])
         
         wb.close()
         return response
