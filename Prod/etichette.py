@@ -105,3 +105,99 @@ def vwEtichette(request):
 
 
     return redirect("/PRODUZIONE/consegna")
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwRistampaEtichette(request):
+    """
+    Vista per ristampare le etichette di un DDT specifico
+    """
+    ordini = []
+    no_ddt = None
+    error_message = None
+    
+    # Se è una richiesta GET per cercare il DDT
+    if request.GET.get('no_ddt'):
+        no_ddt = request.GET.get('no_ddt')
+        
+        # Trova tutti i DocumentiTrasporto con questo numero DDT
+        ddt_items = DocumentiTrasporto.objects.filter(no_ddt=no_ddt).values(
+            'rif_ordine', 'anno', 'serie', 'appendice'
+        ).distinct()
+        
+        if not ddt_items:
+            error_message = f"Nessun ordine trovato per il DDT numero {no_ddt}"
+        else:
+            # Recupera gli ordini corrispondenti
+            ordini_query = Q()
+            for item in ddt_items:
+                ordini_query |= Q(
+                    rif_ordine=item['rif_ordine'],
+                    anno=item['anno'],
+                    serie=item['serie'],
+                    appendice=item['appendice']
+                )
+            
+            ordini = Ordine.objects.filter(ordini_query).order_by('rif_ordine')
+    
+    # Se è una richiesta POST per generare le etichette
+    if request.method == 'POST' and request.POST.get('generate_labels'):
+        no_ddt = request.POST.get('no_ddt')
+        selected_ordini_ids = request.POST.getlist('ordini')
+        
+        if selected_ordini_ids:
+            # Recupera gli ordini selezionati
+            ordini_selezionati = Ordine.objects.filter(id__in=selected_ordini_ids).order_by('rif_ordine')
+            
+            # Genera il file Excel
+            filename = f"Etichette_DDT_{no_ddt}.xlsx"
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = f"attachment; filename={filename}"
+            
+            wb = xlsxwriter.Workbook(response, {'in_memory': True})
+            ws = wb.add_worksheet()
+            
+            for row, data in enumerate(ordini_selezionati):
+                ws.write(row, 0, data.rif_ordine.lstrip('0'))
+                ws.write(row, 1, data.data_consegna)
+                ws.write(row, 2, data.data_scadenza)
+                ws.write(row, 3, dict(LIST_STATUS)[data.stato])
+                ws.write(row, 4, '')
+                ws.write(row, 5, data.appendice)
+                ws.write(row, 6, '')
+                ws.write(row, 7, data.anno)
+                ws.write(row, 8, '0003659')
+                ws.write(row, 10, data.serie.lstrip('0'))
+                
+                barcode = str(data.anno) + str(data.serie[2:]) + str(data.rif_ordine.lstrip('0').zfill(5))
+                ws.write(row, 11, barcode.strip())
+            
+            wb.close()
+            return response
+        else:
+            error_message = "Seleziona almeno un ordine per generare le etichette"
+            # Recupera di nuovo gli ordini per mostrare il form
+            ddt_items = DocumentiTrasporto.objects.filter(no_ddt=no_ddt).values(
+                'rif_ordine', 'anno', 'serie', 'appendice'
+            ).distinct()
+            ordini_query = Q()
+            for item in ddt_items:
+                ordini_query |= Q(
+                    rif_ordine=item['rif_ordine'],
+                    anno=item['anno'],
+                    serie=item['serie'],
+                    appendice=item['appendice']
+                )
+            ordini = Ordine.objects.filter(ordini_query).order_by('rif_ordine')
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Ristampa Etichette DDT',
+        'ordini': ordini,
+        'no_ddt': no_ddt,
+        'error_message': error_message,
+    }
+    
+    return render(request, template_name='Ordini/tplRistampaEtichette.html', context=context)
