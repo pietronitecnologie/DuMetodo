@@ -29,3 +29,23 @@
 .mh-100px {
     max-height: 100px;;
 }
+
+/* Stili per colorazione righe articoli negli ordini */
+.table-articoli tbody tr.linea-evasa td {
+    background-color: #28a745 !important;
+    color: white !important;
+}
+
+.table-articoli tbody tr.linea-spedizione td {
+    background-color: #fd7e14 !important;
+    color: white !important;
+}
+
+.table-articoli tbody tr.linea-bloccata td {
+    background-color: #dc3545 !important;
+    color: white !important;
+}
+
+.table-articoli tbody tr:hover td {
+    opacity: 0.9;
+}

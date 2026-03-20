@@ -106,7 +106,7 @@
                 </div>
             </div>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table table-striped text-start small">
+            <table class="table table-articoli text-start small">
                 <thead>
                     <tr>
                         <th>Articolo</th>
@@ -126,17 +126,15 @@
                 <tbody>
                     {% for linea in linee%}
                     {% if not linea.annullata %}
-                    {% if linea.evasione_parziale %}
-                        {%if linea.emessa_bolla %}
-                            <tr class="bg-success">
+                        {% if linea.emessa_bolla == True %}
+                            <tr class="linea-evasa">
+                        {% elif linea.evasione_parziale == True %}
+                            <tr class="linea-spedizione">
+                        {% elif linea.blocca_linea == True %}
+                            <tr class="linea-bloccata">
                         {% else %}
-                            <tr class="bg-warning">
+                            <tr class="">
                         {% endif %}
-                    {% elif linea.blocca_linea%}
-                        <tr class="bg-danger">
-                    {% else %}
-                        <tr class="">
-                    {% endif %}
                         <td style="color:{{linea.colore}};" data-bs-toggle="tooltip" data-bs-placement="top" title="{{linea.description|default:'Nessuna descrizione disponibile'}}">{{linea.articolo}}</td>
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>

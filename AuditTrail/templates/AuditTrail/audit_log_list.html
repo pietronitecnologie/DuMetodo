@@ -1,0 +1,258 @@
+{% extends "tplCore.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block contents %}
+<style>
+    .audit-container {
+        max-width: 1400px;
+        margin: 20px auto;
+    }
+    .filter-bar {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .filter-buttons {
+        display: flex;
+        gap: 8px;
+    }
+    .filter-btn {
+        padding: 8px 16px;
+        border: 1px solid #dee2e6;
+        background: white;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-decoration: none;
+        color: #495057;
+        font-size: 14px;
+    }
+    .filter-btn:hover {
+        background: #e9ecef;
+        text-decoration: none;
+        color: #212529;
+    }
+    .filter-btn.active {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+    .log-table {
+        width: 100%;
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .log-table table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .log-table thead {
+        background: #343a40;
+        color: white;
+    }
+    .log-table th {
+        padding: 12px 10px;
+        text-align: left;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .log-table td {
+        padding: 10px;
+        border-bottom: 1px solid #e9ecef;
+        font-size: 13px;
+    }
+    .log-table tbody tr:hover {
+        background: #f8f9fa;
+    }
+    .action-badge {
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        display: inline-block;
+    }
+    .action-create { background: #d4edda; color: #155724; }
+    .action-update { background: #fff3cd; color: #856404; }
+    .action-delete { background: #f8d7da; color: #721c24; }
+    .pagination-bar {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    .pagination-info {
+        color: #6c757d;
+        font-size: 14px;
+    }
+    .pagination-controls {
+        display: flex;
+        gap: 5px;
+    }
+    .page-btn {
+        padding: 6px 12px;
+        border: 1px solid #dee2e6;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        color: #495057;
+        font-size: 13px;
+    }
+    .page-btn:hover {
+        background: #e9ecef;
+        text-decoration: none;
+    }
+    .page-btn.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+    .page-btn.current {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+    .compact-cell {
+        max-width: 300px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .view-detail-btn {
+        padding: 4px 8px;
+        font-size: 12px;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .view-detail-btn:hover {
+        background: #0056b3;
+        text-decoration: none;
+        color: white;
+    }
+</style>
+
+<div class="audit-container">
+    <h2>{{ title }}</h2>
+    
+    <!-- Barra filtri -->
+    <div class="filter-bar">
+        <div class="filter-buttons">
+            <a href="?filter=all" class="filter-btn {% if filter_type == 'all' %}active{% endif %}">
+                📋 Tutti ({{ total_logs }})
+            </a>
+            <a href="?filter=ordine" class="filter-btn {% if filter_type == 'ordine' %}active{% endif %}">
+                📦 Ordini
+            </a>
+            <a href="?filter=linea" class="filter-btn {% if filter_type == 'linea' %}active{% endif %}">
+                📊 Linee
+            </a>
+        </div>
+    </div>
+    
+    <!-- Tabella log -->
+    <div class="log-table">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 10%;">Azione</th>
+                    <th style="width: 12%;">Tipo</th>
+                    <th style="width: 30%;">Oggetto</th>
+                    <th style="width: 15%;">Utente</th>
+                    <th style="width: 15%;">Data/Ora</th>
+                    <th style="width: 10%;">IP</th>
+                    <th style="width: 8%;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if logs %}
+                    {% for log in logs %}
+                    <tr>
+                        <td>
+                            <span class="action-badge action-{{ log.action }}">
+                                {% if log.action == 'create' %}Creato
+                                {% elif log.action == 'update' %}Aggiornato
+                                {% elif log.action == 'delete' %}Eliminato
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td>{{ log.content_type.model }}</td>
+                        <td class="compact-cell" title="{{ log.object_repr }}">
+                            {{ log.object_repr }}
+                        </td>
+                        <td>{{ log.user|default:"Sistema" }}</td>
+                        <td>{{ log.timestamp|date:"d/m/Y H:i" }}</td>
+                        <td>{{ log.ip_address|default:"—" }}</td>
+                        <td>
+                            <a href="{% url 'audit_log_for_object' log.content_type.id log.object_id %}" 
+                               class="view-detail-btn">
+                                Dettagli
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 30px; color: #6c757d;">
+                            Nessun log trovato
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Paginazione -->
+    {% if logs.has_other_pages %}
+    <div class="pagination-bar">
+        <div class="pagination-info">
+            Pagina {{ logs.number }} di {{ logs.paginator.num_pages }} 
+            ({{ logs.paginator.count }} log totali)
+        </div>
+        <div class="pagination-controls">
+            {% if logs.has_previous %}
+                <a href="?page=1&filter={{ filter_type }}" class="page-btn">« Prima</a>
+                <a href="?page={{ logs.previous_page_number }}&filter={{ filter_type }}" class="page-btn">‹ Prec</a>
+            {% else %}
+                <span class="page-btn disabled">« Prima</span>
+                <span class="page-btn disabled">‹ Prec</span>
+            {% endif %}
+            
+            {% for num in logs.paginator.page_range %}
+                {% if num == logs.number %}
+                    <span class="page-btn current">{{ num }}</span>
+                {% elif num > logs.number|add:'-3' and num < logs.number|add:'3' %}
+                    <a href="?page={{ num }}&filter={{ filter_type }}" class="page-btn">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+            
+            {% if logs.has_next %}
+                <a href="?page={{ logs.next_page_number }}&filter={{ filter_type }}" class="page-btn">Succ ›</a>
+                <a href="?page={{ logs.paginator.num_pages }}&filter={{ filter_type }}" class="page-btn">Ultima »</a>
+            {% else %}
+                <span class="page-btn disabled">Succ ›</span>
+                <span class="page-btn disabled">Ultima »</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

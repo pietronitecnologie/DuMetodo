@@ -1,0 +1,291 @@
+{% extends "tplCore.html" %}
+{% load audit_filters %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block contents %}
+<style>
+    .audit-detail-container {
+        max-width: 1400px;
+        margin: 20px auto;
+    }
+    .object-info {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+    }
+    .object-info h3 {
+        margin: 0 0 5px 0;
+        font-size: 18px;
+    }
+    .object-info p {
+        margin: 0;
+        opacity: 0.9;
+        font-size: 14px;
+    }
+    .log-card {
+        background: white;
+        border-left: 4px solid #dee2e6;
+        border-radius: 6px;
+        padding: 15px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        transition: all 0.2s;
+    }
+    .log-card:hover {
+        box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+        transform: translateX(2px);
+    }
+    .log-card.create { border-left-color: #28a745; }
+    .log-card.update { border-left-color: #ffc107; }
+    .log-card.delete { border-left-color: #dc3545; }
+    
+    .log-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e9ecef;
+    }
+    .action-badge-detail {
+        padding: 5px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+    .action-create { background: #d4edda; color: #155724; }
+    .action-update { background: #fff3cd; color: #856404; }
+    .action-delete { background: #f8d7da; color: #721c24; }
+    
+    .log-meta-compact {
+        display: flex;
+        gap: 20px;
+        font-size: 13px;
+        color: #6c757d;
+    }
+    .log-meta-compact span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .changes-section {
+        margin-top: 10px;
+    }
+    .changes-toggle {
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        padding: 8px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+        width: 100%;
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: all 0.2s;
+    }
+    .changes-toggle:hover {
+        background: #e9ecef;
+    }
+    .changes-toggle::after {
+        content: '▼';
+        font-size: 10px;
+        transition: transform 0.2s;
+    }
+    .changes-toggle[open]::after {
+        transform: rotate(180deg);
+    }
+    .changes-content {
+        margin-top: 10px;
+        background: #f8f9fa;
+        padding: 10px;
+        border-radius: 4px;
+    }
+    .changes-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+    .changes-table th,
+    .changes-table td {
+        padding: 8px;
+        text-align: left;
+        border-bottom: 1px solid #dee2e6;
+    }
+    .changes-table th {
+        background: #e9ecef;
+        font-weight: 600;
+        color: #495057;
+    }
+    .changes-table tr.changed {
+        background: #fff3cd;
+    }
+    .changes-table td:first-child {
+        font-weight: 600;
+        color: #495057;
+    }
+    .value-cell {
+        max-width: 300px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pagination-bar {
+        margin-top: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    .pagination-info {
+        color: #6c757d;
+        font-size: 14px;
+    }
+    .pagination-controls {
+        display: flex;
+        gap: 5px;
+    }
+    .page-btn {
+        padding: 6px 12px;
+        border: 1px solid #dee2e6;
+        background: white;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        color: #495057;
+        font-size: 13px;
+    }
+    .page-btn:hover {
+        background: #e9ecef;
+        text-decoration: none;
+    }
+    .page-btn.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+    .page-btn.current {
+        background: #007bff;
+        color: white;
+        border-color: #007bff;
+    }
+    .back-link {
+        display: inline-block;
+        margin-bottom: 15px;
+        color: #007bff;
+        text-decoration: none;
+        font-size: 14px;
+    }
+    .back-link:hover {
+        text-decoration: underline;
+    }
+</style>
+
+<div class="audit-detail-container">
+    <a href="{% url 'audit_log_list' %}" class="back-link">← Torna alla lista completa</a>
+    
+    {% if object_repr %}
+    <div class="object-info">
+        <h3>{{ title }}</h3>
+        <p>{{ object_repr }}</p>
+    </div>
+    {% else %}
+    <h2>{{ title }}</h2>
+    {% endif %}
+    
+    {% if logs %}
+        {% for log in logs %}
+        <div class="log-card {{ log.action }}">
+            <div class="log-card-header">
+                <span class="action-badge-detail action-{{ log.action }}">
+                    {% if log.action == 'create' %}Creato
+                    {% elif log.action == 'update' %}Aggiornato
+                    {% elif log.action == 'delete' %}Eliminato
+                    {% endif %}
+                </span>
+                <div class="log-meta-compact">
+                    <span>🕒 {{ log.timestamp|date:"d/m/Y H:i:s" }}</span>
+                    <span>👤 {{ log.user|default:"Sistema" }}</span>
+                    <span>🌐 {{ log.ip_address|default:"N/A" }}</span>
+                </div>
+            </div>
+            
+            {% if log.changes %}
+            <div class="changes-section">
+                <details>
+                    <summary class="changes-toggle">
+                        <span><strong>Dettagli modifiche</strong></span>
+                    </summary>
+                    <div class="changes-content">
+                        <table class="changes-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 25%;">Campo</th>
+                                    <th style="width: 37.5%;">Valore Precedente</th>
+                                    <th style="width: 37.5%;">Nuovo Valore</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for field, old_value in log.changes.old.items %}
+                                <tr {% if old_value != log.changes.new|get_item:field %}class="changed"{% endif %}>
+                                    <td><strong>{{ field }}</strong></td>
+                                    <td class="value-cell" title="{{ old_value }}">{{ old_value }}</td>
+                                    <td class="value-cell" title="{{ log.changes.new|get_item:field }}">{{ log.changes.new|get_item:field }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        
+        <!-- Paginazione -->
+        {% if logs.has_other_pages %}
+        <div class="pagination-bar">
+            <div class="pagination-info">
+                Pagina {{ logs.number }} di {{ logs.paginator.num_pages }} 
+                ({{ logs.paginator.count }} log totali)
+            </div>
+            <div class="pagination-controls">
+                {% if logs.has_previous %}
+                    <a href="?page=1" class="page-btn">« Prima</a>
+                    <a href="?page={{ logs.previous_page_number }}" class="page-btn">‹ Prec</a>
+                {% else %}
+                    <span class="page-btn disabled">« Prima</span>
+                    <span class="page-btn disabled">‹ Prec</span>
+                {% endif %}
+                
+                {% for num in logs.paginator.page_range %}
+                    {% if num == logs.number %}
+                        <span class="page-btn current">{{ num }}</span>
+                    {% elif num > logs.number|add:'-3' and num < logs.number|add:'3' %}
+                        <a href="?page={{ num }}" class="page-btn">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if logs.has_next %}
+                    <a href="?page={{ logs.next_page_number }}" class="page-btn">Succ ›</a>
+                    <a href="?page={{ logs.paginator.num_pages }}" class="page-btn">Ultima »</a>
+                {% else %}
+                    <span class="page-btn disabled">Succ ›</span>
+                    <span class="page-btn disabled">Ultima »</span>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    {% else %}
+        <div style="text-align: center; padding: 50px; color: #6c757d;">
+            <p>Nessun log trovato per questo oggetto.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
