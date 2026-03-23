@@ -3,7 +3,7 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from .forms import TracciabilitaForm
-from .models import Check, Reclami, Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test
+from .models import Check, Reclami, Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, ControlloQlta, Test, DisplayTest
 from Plan.models import Location, Asset, Coding
 import uuid 
 import xlsxwriter
@@ -768,5 +768,133 @@ def vwCreaLottoCommessa(request):
         }
         
 
-    return render(request, template_name='Tracciabilita/Lotti/uxReply.html', context=context)    
+    return render(request, template_name='Tracciabilita/Lotti/uxReply.html', context=context)
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwCreaDisplay(request):
+    """Vista per creare un nuovo test Display"""
+    success_message = None
+    
+    if request.method == "POST":
+        prodotto = request.POST.get('prodotto')
+        sito = request.POST.get('sito')
+        articolo = request.POST.get('articolo')
+        esito = request.POST.get('esito')
+        fw = request.POST.get('fw', '')
+        lotto = request.POST.get('lotto', '')
+        data = request.POST.get('data')
+        note = request.POST.get('note', '')
+        
+        display_test = DisplayTest(
+            prodotto=prodotto,
+            sito=sito,
+            articolo=articolo,
+            esito=esito,
+            fw=fw,
+            lotto=lotto,
+            data=data,
+            note=note,
+            utente=request.user
+        )
+        display_test.save()
+        
+        success_message = f"Test salvato: {sito} - {articolo} - Esito: {display_test.get_esito_display()}"
+        
+        # Ritorna al form mantenendo i valori di prodotto, fw, lotto e data
+        context = {
+            'site': 'METODO',
+            'app': 'Production',
+            'pageTitle': 'Crea Test Display',
+            'now': datetime.datetime.now(),
+            'success_message': success_message,
+            'prodotto': prodotto,
+            'fw': fw,
+            'lotto': lotto,
+            'data': data,
+        }
+        return render(request, template_name='Tracciabilita/Display/tplCrea.html', context=context)
+    
+    # GET request
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Crea Test Display',
+        'now': datetime.datetime.now(),
+    }
+    return render(request, template_name='Tracciabilita/Display/tplCrea.html', context=context)
+
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
+def vwListaDisplay(request):
+    """Vista per visualizzare ed esportare la lista dei test Display"""
+    display_tests = DisplayTest.objects.all()
+    
+    # Filtri
+    if request.method == "POST":
+        prodotto = request.POST.get('prodotto', None)
+        if prodotto:
+            display_tests = display_tests.filter(prodotto=prodotto)
+        
+        sito = request.POST.get('sito', None)
+        if sito:
+            display_tests = display_tests.filter(sito__icontains=sito)
+        
+        articolo = request.POST.get('articolo', None)
+        if articolo:
+            display_tests = display_tests.filter(articolo__icontains=articolo)
+        
+        esito = request.POST.get('esito', None)
+        if esito:
+            display_tests = display_tests.filter(esito=esito)
+        
+        dataFrom = request.POST.get('dataFrom', None)
+        dataTo = request.POST.get('dataTo', None)
+        if dataFrom and dataTo:
+            display_tests = display_tests.filter(data__range=[dataFrom, dataTo])
+    
+    # Esportazione Excel
+    if request.GET.get("export"):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=TestDisplay.xlsx"
+        
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet()
+        
+        # Header
+        headers = ['N', 'Prodotto', 'Sito', 'Articolo', 'Esito', 'FW', 'Lotto', 'Data', 'Note', 'Data Inserimento', 'Utente']
+        for col, header in enumerate(headers):
+            ws.write(0, col, header)
+        
+        # Data
+        row = 1
+        format_date = wb.add_format({'num_format': 'dd/mm/yyyy'})
+        format_datetime = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm'})
+        
+        for instance in display_tests:
+            ws.write(row, 0, row)
+            ws.write(row, 1, instance.get_prodotto_display())
+            ws.write(row, 2, instance.sito)
+            ws.write(row, 3, instance.articolo)
+            ws.write(row, 4, instance.get_esito_display())
+            ws.write(row, 5, instance.fw or '')
+            ws.write(row, 6, instance.lotto or '')
+            ws.write(row, 7, instance.data, format_date)
+            ws.write(row, 8, instance.note or '')
+            ws.write(row, 9, instance.data_inserimento, format_datetime)
+            ws.write(row, 10, instance.utente.username if instance.utente else '')
+            row += 1
+        
+        wb.close()
+        return response
+    
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Lista Test Display',
+        'display_tests': display_tests,
+    }
+    return render(request, template_name='Tracciabilita/Display/tplLista.html', context=context)    
 

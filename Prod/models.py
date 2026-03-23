@@ -607,6 +607,41 @@ class StoricoScadenza(models.Model):
             return f"{self.ordine} - {self.data_scadenza_precedente} → {self.data_scadenza_nuova}"
         elif self.linea:
             return f"Linea {self.linea.n_riga} - {self.data_scadenza_precedente} → {self.data_scadenza_nuova}"
+
+
+LIST_ESITO = (
+    ("POS", "Positivo"),
+    ("NEG", "Negativo"),
+)
+
+LIST_PRODOTTI_DISPLAY = (
+    ("RAFFAELLO28", "Raffaello2.8"),
+)
+
+
+class DisplayTest(models.Model):
+    """Modello per tracciare i test dei display"""
+    prodotto = models.CharField(_("Prodotto"), max_length=50, choices=LIST_PRODOTTI_DISPLAY, default="RAFFAELLO28")
+    sito = models.CharField(_("Sito"), max_length=100)
+    articolo = models.CharField(_("Articolo"), max_length=100)
+    esito = models.CharField(_("Esito"), max_length=3, choices=LIST_ESITO)
+    fw = models.CharField(_("FW"), max_length=50, blank=True, null=True)
+    lotto = models.CharField(_("Lotto"), max_length=50, blank=True, null=True)
+    data = models.DateField(_("Data"), auto_now=False, auto_now_add=False)
+    note = models.TextField(_("Note"), blank=True, null=True)
+    data_inserimento = models.DateTimeField(_("Data Inserimento"), auto_now_add=True)
+    utente = models.ForeignKey(User, verbose_name=_("Utente"), on_delete=models.SET_NULL, null=True, blank=True)
+    
+    class Meta:
+        verbose_name = _("Test Display")
+        verbose_name_plural = _("Test Display")
+        ordering = ['-data', '-data_inserimento']
+    
+    def __str__(self):
+        return f"{self.prodotto} - {self.articolo} - {self.data}"
+    
+    def get_absolute_url(self):
+        return reverse("DisplayTest_detail", kwargs={"pk": self.pk})
         return f"Modifica del {self.data_modifica}"
     
     def get_absolute_url(self):

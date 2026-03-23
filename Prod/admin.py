@@ -234,6 +234,43 @@ class DistintaBaseAdmin(ImportExportModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+@admin.register(StoricoScadenza)
+class StoricoScadenzaAdmin(ImportExportModelAdmin):
+    list_display = ["ordine", "linea", "data_scadenza_precedente", "data_scadenza_nuova", "data_modifica", "utente", "motivo"]
+    list_filter = ["data_modifica", "utente"]
+    search_fields = ["ordine__rif_ordine", "linea__rif_ordine", "motivo"]
+    readonly_fields = ("data_modifica",)
+    date_hierarchy = "data_modifica"
+
+
+@admin.register(DisplayTest)
+class DisplayTestAdmin(ImportExportModelAdmin):
+    list_display = ["prodotto", "sito", "articolo", "esito", "fw", "lotto", "data", "utente", "data_inserimento"]
+    list_filter = ["prodotto", "esito", "data", "utente"]
+    search_fields = ["sito", "articolo", "fw", "lotto", "note"]
+    readonly_fields = ("data_inserimento", "utente")
+    date_hierarchy = "data"
+    list_editable = ("esito",)
+    
+    fieldsets = (
+        ('Informazioni Test', {
+            'fields': ('prodotto', 'sito', 'articolo', 'esito')
+        }),
+        ('Dettagli Tecnici', {
+            'fields': ('fw', 'lotto', 'data')
+        }),
+        ('Note e Tracciamento', {
+            'fields': ('note', 'utente', 'data_inserimento'),
+        }),
+    )
+    
+    def save_model(self, request, obj, form, change):
+        if not change:  # Solo per nuovi oggetti
+            obj.utente = request.user
+        super().save_model(request, obj, form, change)
+
+
+
 @admin.register(ComponenteDistinta)
 class ComponenteDistintaAdmin(ImportExportModelAdmin):
     list_display = ["distinta", "componente", "codice_legacy", "variante_legacy", "quantita", "um", "posizione"]
@@ -252,15 +289,3 @@ class ComponenteDistintaAdmin(ImportExportModelAdmin):
         return obj.variante or "-"
     variante_legacy.short_description = "Variante (legacy)"
 
-
-@admin.register(StoricoScadenza)
-class StoricoScadenzaAdmin(ImportExportModelAdmin):
-    list_display = ["ordine", "linea", "data_scadenza_precedente", "data_scadenza_nuova", "data_modifica", "utente", "motivo"]
-    list_filter = ["data_modifica", "utente"]
-    search_fields = ["ordine__rif_ordine", "linea__rif_ordine", "motivo"]
-    readonly_fields = ["data_modifica"]
-    ordering = ["-data_modifica"]
-    
-    def has_add_permission(self, request):
-        # Impedisce l'aggiunta manuale - solo tramite le view
-        return False

@@ -1,0 +1,30 @@
+{% if result == "Success" %}
+<div class="alert alert-success" role="alert">
+    <h4 class="alert-heading">Test Display Salvato!</h4>
+    <hr>
+    <p><strong>Prodotto:</strong> {{display_test.get_prodotto_display}}</p>
+    <p><strong>Sito:</strong> {{display_test.sito}}</p>
+    <p><strong>Articolo:</strong> {{display_test.articolo}}</p>
+    <p><strong>Esito:</strong> {{display_test.get_esito_display}}</p>
+    {% if display_test.fw %}
+    <p><strong>FW:</strong> {{display_test.fw}}</p>
+    {% endif %}
+    {% if display_test.lotto %}
+    <p><strong>Lotto:</strong> {{display_test.lotto}}</p>
+    {% endif %}
+    <p><strong>Data:</strong> {{display_test.data|date:"d/m/Y"}}</p>
+    {% if display_test.note %}
+    <p><strong>Note:</strong> {{display_test.note}}</p>
+    {% endif %}
+    <hr>
+    <a href="{% url 'CreaDisplay' %}" class="btn btn-primary">Nuovo Test</a>
+    <a href="{% url 'ListaDisplay' %}" class="btn btn-secondary">Visualizza Lista</a>
+</div>
+{% else %}
+<div class="alert alert-danger" role="alert">
+    <h4 class="alert-heading">Errore!</h4>
+    <p>Si è verificato un errore durante il salvataggio del test.</p>
+    <hr>
+    <a href="{% url 'CreaDisplay' %}" class="btn btn-primary">Riprova</a>
+</div>
+{% endif %}
