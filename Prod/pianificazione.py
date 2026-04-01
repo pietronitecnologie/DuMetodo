@@ -1,16 +1,24 @@
+﻿import io
+import os
+import tempfile
+import openpyxl
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Q, Subquery, OuterRef, Sum, F, FloatField, Value, Case, When, CharField
 from django.db.models.functions import Cast, Replace, Concat
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from datetime import datetime, timedelta
 from Plan.models import Location
 from .models import Ordine, Configuration, Linea, Anagrafica
+from .mailing import sendEmail
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
-@user_passes_test(lambda u: isGeko(u))
+def isCustomerAnalisi(user):
+    return user.groups.filter(name='CustomerAnalisi').exists()
+
+@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
 @login_required
 def vwPianificazione(request):
     """
@@ -18,7 +26,7 @@ def vwPianificazione(request):
     Mostra il tempo di produzione teorico per area per le prossime 3 settimane.
     
     Criteri di calcolo:
-    - Esclude linee annullate, duplicate e già consegnate (emessa_bolla=True)
+    - Esclude linee annullate, duplicate e giÃ  consegnate (emessa_bolla=True)
     - Esclude appendice '0'
     - Esclude ordini con stato: CON (Consegnato), ANN (Annullato), LAV (Lavorazione), SPE (Spedito)
     - Include arretrati delle 4 settimane precedenti con gli stessi criteri
@@ -27,7 +35,7 @@ def vwPianificazione(request):
     
     # Calcola le date per le prossime 3 settimane
     oggi = datetime.now().date()
-    inizio_settimana_1 = oggi - timedelta(days=oggi.weekday())  # Lunedì di questa settimana
+    inizio_settimana_1 = oggi - timedelta(days=oggi.weekday())  # LunedÃ¬ di questa settimana
     
     settimane = []
     for i in range(3):
@@ -69,12 +77,12 @@ def vwPianificazione(request):
         fResa = 1  # Valore di default per evitare divisione per zero
     
     # Calcola le ore lavorative rimanenti nella settimana corrente
-    # Orario lavorativo: Lunedì-Venerdì, 8:00-17:00 (9 ore al giorno, 45 ore a settimana)
+    # Orario lavorativo: LunedÃ¬-VenerdÃ¬, 8:00-17:00 (9 ore al giorno, 45 ore a settimana)
     ora_corrente = datetime.now()
-    giorno_corrente = ora_corrente.weekday()  # 0=Lunedì, 6=Domenica
+    giorno_corrente = ora_corrente.weekday()  # 0=LunedÃ¬, 6=Domenica
     ore_rimanenti_settimana_corrente = 0
     
-    if giorno_corrente < 5:  # Da Lunedì (0) a Venerdì (4)
+    if giorno_corrente < 5:  # Da LunedÃ¬ (0) a VenerdÃ¬ (4)
         # Ore rimanenti oggi
         ora_del_giorno = ora_corrente.hour + ora_corrente.minute / 60
         if ora_del_giorno < 8:
@@ -92,7 +100,7 @@ def vwPianificazione(request):
         ore_giorni_rimanenti = giorni_rimanenti * 9
         
         ore_rimanenti_settimana_corrente = ore_oggi + ore_giorni_rimanenti
-    # Se è sabato (5) o domenica (6), ore_rimanenti_settimana_corrente rimane 0
+    # Se Ã¨ sabato (5) o domenica (6), ore_rimanenti_settimana_corrente rimane 0
     
     # Crea mapping area -> lista articoli (una sola query)
     area_articoli_map = {}
@@ -123,10 +131,10 @@ def vwPianificazione(request):
     
     # QUERY PER ORDINI ARRETRATI: Recupera le linee con scadenza nelle 4 settimane precedenti
     # Conteggia solamente le linee non ancora consegnate, escludendo:
-    # - Linee annullate, duplicate, già consegnate (emessa_bolla)
+    # - Linee annullate, duplicate, giÃ  consegnate (emessa_bolla)
     # - Appendice '0'
     # - Ordini con stato CON, ANN, LAV, SPE
-    data_limite_arretrati = data_inizio_totale - timedelta(weeks=4)
+    data_limite_arretrati = data_inizio_totale - timedelta(weeks=8)
     linee_arretrati_qs = Linea.objects.filter(
         data_scadenza__gte=data_limite_arretrati,
         data_scadenza__lt=data_inizio_totale,
@@ -135,7 +143,7 @@ def vwPianificazione(request):
     ).exclude(
         duplicata=True
     ).exclude(
-        emessa_bolla=True  # Escludi le linee già consegnate
+        emessa_bolla=True  # Escludi le linee giÃ  consegnate
     ).exclude(
         appendice='0'  # Escludi appendice 0
     ).values(
@@ -184,7 +192,7 @@ def vwPianificazione(request):
     ).exclude(
         duplicata=True
     ).exclude(
-        emessa_bolla=True  # Escludi le linee già consegnate
+        emessa_bolla=True  # Escludi le linee giÃ  consegnate
     ).exclude(
         appendice='0'  # Escludi appendice 0
     ).values(
@@ -274,7 +282,7 @@ def vwPianificazione(request):
             3: {'tempo': 0, 'ordini': set()}
         })
         
-        # La soglia configurata è già su base settimanale (45 ore)
+        # La soglia configurata Ã¨ giÃ  su base settimanale (45 ore)
         soglia_settimanale = area_data['soglia']
         
         for i, settimana in enumerate(settimane, start=1):
@@ -345,6 +353,17 @@ def vwPianificazione(request):
         if area_data['totale'] > 0 or area_data['arretrato'] > 0:
             pianificazione.append(area_data)
     
+    # Determina se l'utente puÃ² gestire le soglie
+    can_manage_soglie = isGeko(request.user)
+    # Suggerisci destinatari email da Configuration
+    suggested_emails = []
+    for key in ["EMAIL_PRODUZIONE_DMG", "EMAIL_MAGAZZINO_DMG_2"]:
+        try:
+            email = Configuration.objects.get(chiave=key).valore
+            if email:
+                suggested_emails.append(email)
+        except Configuration.DoesNotExist:
+            pass
     context = {
         'site': 'METODO',
         'app': 'Production',
@@ -354,8 +373,9 @@ def vwPianificazione(request):
         'oggi': oggi,
         'aree': aree,  # Aggiungi tutte le aree per il form di modifica
         'soglie_per_area': soglie_per_area,  # Soglie indicizzate per area_id
+        'can_manage_soglie': can_manage_soglie,
+        'suggested_emails': suggested_emails,
     }
-    
     return render(request, template_name='Pianificazione/tplPianificazione.html', context=context)
 
 
@@ -406,3 +426,555 @@ def vwAggiornaSoglia(request):
             return JsonResponse({'success': False, 'error': str(e)}, status=500)
     
     return JsonResponse({'success': False, 'error': 'Metodo non consentito'}, status=405)
+
+
+# ---------------------------------------------------------------------------
+# Helpers privati per export/email pianificazione
+# ---------------------------------------------------------------------------
+
+def _build_pianificazione_data():
+    """
+    Restituisce (pianificazione, settimane, oggi) con la stessa logica di vwPianificazione.
+    """
+    oggi = datetime.now().date()
+    inizio_settimana_1 = oggi - timedelta(days=oggi.weekday())
+
+    settimane = []
+    for i in range(3):
+        inizio = inizio_settimana_1 + timedelta(weeks=i)
+        fine = inizio + timedelta(days=6)
+        settimane.append({
+            'numero': i + 1,
+            'inizio': inizio,
+            'fine': fine,
+            'label': f"Sett. {i+1} ({inizio.strftime('%d/%m')} - {fine.strftime('%d/%m')})"
+        })
+
+    aree = Location.objects.all().order_by('area')
+
+    soglie = {}
+    config_soglie = Configuration.objects.filter(chiave__startswith='SOGLIA_')
+    for cfg in config_soglie:
+        area_nome = cfg.chiave.replace('SOGLIA_', '')
+        try:
+            soglie[area_nome] = float(cfg.valore.replace(',', '.'))
+        except (ValueError, AttributeError):
+            soglie[area_nome] = 0
+
+    try:
+        resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
+        fResa = float(resa_oraria.valore.replace(",", "."))
+    except (Configuration.DoesNotExist, ValueError, AttributeError):
+        fResa = 1
+
+    ora_corrente = datetime.now()
+    giorno_corrente = ora_corrente.weekday()
+    ore_rimanenti_settimana_corrente = 0
+    if giorno_corrente < 5:
+        ora_del_giorno = ora_corrente.hour + ora_corrente.minute / 60
+        if ora_del_giorno < 8:
+            ore_oggi = 9
+        elif ora_del_giorno < 17:
+            ore_oggi = 17 - ora_del_giorno
+        else:
+            ore_oggi = 0
+        ore_rimanenti_settimana_corrente = ore_oggi + (4 - giorno_corrente) * 9
+
+    articolo_location_map = {}
+    for anag in Anagrafica.objects.select_related('location').values('articolo', 'location__id', 'location__area'):
+        if anag['articolo'] not in articolo_location_map:
+            articolo_location_map[anag['articolo']] = {
+                'location_id': anag['location__id'],
+                'location_area': anag['location__area'],
+            }
+
+    ordine_key_stato_map = {}
+    for ordine in Ordine.objects.values('rif_ordine', 'serie', 'appendice', 'anno', 'stato'):
+        key = (ordine['rif_ordine'], ordine['serie'], ordine['appendice'], ordine['anno'])
+        ordine_key_stato_map[key] = ordine['stato']
+
+    data_inizio_totale = settimane[0]['inizio']
+    data_fine_totale = settimane[-1]['fine']
+    data_limite_arretrati = data_inizio_totale - timedelta(weeks=8)
+
+    STATI_ESCLUSI = ['CON', 'ANN', 'LAV', 'SPE']
+
+    # Arretrati
+    arretrati_per_area = {}
+    linee_arretrati_qs = (
+        Linea.objects
+        .filter(data_scadenza__gte=data_limite_arretrati, data_scadenza__lt=data_inizio_totale)
+        .exclude(annullata=True).exclude(duplicata=True).exclude(emessa_bolla=True).exclude(appendice='0')
+        .values('articolo', 'rif_ordine', 'serie', 'appendice', 'anno', 'qta', 'prezzo_ea')
+    )
+    for linea in linee_arretrati_qs:
+        ordine_key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
+        if ordine_key_stato_map.get(ordine_key) in STATI_ESCLUSI:
+            continue
+        loc_info = articolo_location_map.get(linea['articolo'])
+        if not loc_info:
+            continue
+        try:
+            prezzo_float = float(linea['prezzo_ea'].replace(',', '.'))
+            tempo = linea['qta'] * prezzo_float / fResa
+        except (ValueError, AttributeError):
+            continue
+        location_id = loc_info['location_id']
+        if location_id not in arretrati_per_area:
+            arretrati_per_area[location_id] = {'tempo': 0, 'ordini': set()}
+        arretrati_per_area[location_id]['tempo'] += tempo
+        arretrati_per_area[location_id]['ordini'].add(
+            f"{linea['rif_ordine']}|{linea['serie']}|{linea['appendice']}|{linea['anno']}"
+        )
+
+    # Linee future
+    dati_per_area = {}
+    linee_aggregate_qs = (
+        Linea.objects
+        .filter(data_scadenza__gte=data_inizio_totale, data_scadenza__lte=data_fine_totale)
+        .exclude(annullata=True).exclude(duplicata=True).exclude(emessa_bolla=True).exclude(appendice='0')
+        .values('articolo', 'rif_ordine', 'serie', 'appendice', 'anno', 'qta', 'prezzo_ea', 'data_scadenza')
+    )
+    for linea in linee_aggregate_qs:
+        ordine_key = (linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'])
+        if ordine_key_stato_map.get(ordine_key) in STATI_ESCLUSI:
+            continue
+        loc_info = articolo_location_map.get(linea['articolo'])
+        if not loc_info:
+            continue
+        try:
+            prezzo_float = float(linea['prezzo_ea'].replace(',', '.'))
+            tempo = linea['qta'] * prezzo_float / fResa
+        except (ValueError, AttributeError):
+            continue
+        settimana_num = 0
+        for i, sett in enumerate(settimane, start=1):
+            if sett['inizio'] <= linea['data_scadenza'] <= sett['fine']:
+                settimana_num = i
+                break
+        if settimana_num == 0:
+            continue
+        location_id = loc_info['location_id']
+        if location_id not in dati_per_area:
+            dati_per_area[location_id] = {1: {'tempo': 0, 'ordini': set()},
+                                           2: {'tempo': 0, 'ordini': set()},
+                                           3: {'tempo': 0, 'ordini': set()}}
+        dati_per_area[location_id][settimana_num]['tempo'] += tempo
+        dati_per_area[location_id][settimana_num]['ordini'].add(
+            f"{linea['rif_ordine']}|{linea['serie']}|{linea['appendice']}|{linea['anno']}"
+        )
+
+    # Assembla risultato per area
+    pianificazione = []
+    for area in aree:
+        area_nome_normalizzato = area.area.upper().replace(' ', '_')
+        soglia_trovata = soglie.get(area_nome_normalizzato, 0)
+
+        area_data = {
+            'area': area,
+            'settimane': [],
+            'arretrato': 0,
+            'num_ordini_arretrati': 0,
+            'totale': 0,
+            'soglia': soglia_trovata,
+        }
+
+        arretrato_dati = arretrati_per_area.get(area.id, {'tempo': 0, 'ordini': set()})
+        area_data['arretrato'] = round(arretrato_dati['tempo'], 2)
+        area_data['num_ordini_arretrati'] = len(arretrato_dati['ordini'])
+
+        area_dati = dati_per_area.get(area.id, {1: {'tempo': 0, 'ordini': set()},
+                                                  2: {'tempo': 0, 'ordini': set()},
+                                                  3: {'tempo': 0, 'ordini': set()}})
+        soglia_settimanale = area_data['soglia']
+
+        for i, settimana in enumerate(settimane, start=1):
+            sett_dati = area_dati[i]
+            tempo_totale = round(sett_dati['tempo'], 2)
+            num_ordini = len(sett_dati['ordini'])
+            if i == 1:
+                soglia_corrente = (ore_rimanenti_settimana_corrente / 45) * soglia_settimanale if soglia_settimanale > 0 else 0
+            else:
+                soglia_corrente = soglia_settimanale
+            percentuale_sett = (tempo_totale / soglia_corrente * 100) if soglia_corrente > 0 else 0
+            area_data['settimane'].append({
+                'info': settimana,
+                'tempo': tempo_totale,
+                'num_ordini': num_ordini,
+                'percentuale': round(percentuale_sett, 1),
+                'soglia': round(soglia_corrente, 2),
+            })
+            area_data['totale'] += tempo_totale
+
+        area_data['totale'] = round(area_data['totale'], 2)
+        soglia_sett_1_riproporzionata = (ore_rimanenti_settimana_corrente / 45) * area_data['soglia'] if area_data['soglia'] > 0 else 0
+        soglia_totale_3_settimane = soglia_sett_1_riproporzionata + area_data['soglia'] * 2 if area_data['soglia'] > 0 else 0
+        area_data['soglia'] = round(soglia_totale_3_settimane, 2)
+
+        if area_data['totale'] > 0 or area_data['arretrato'] > 0:
+            pianificazione.append(area_data)
+
+    return pianificazione, settimane, oggi
+
+
+def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
+    """
+    Costruisce il file XLSX professionale in memoria e restituisce (BytesIO, filename).
+    Layout:
+      Riga 1 – Titolo (merge)
+      Riga 2 – Data generazione + periodo (merge)
+      Riga 3 – Legenda colori (merge)
+      Riga 4 – Intestazioni raggruppamento settimane (merge per gruppo)
+      Riga 5 – Intestazioni colonne (con commento descrittivo)
+      Righe 6+ – Dati con celle colorate per stato (verde/giallo/rosso)
+    Colori Bootstrap: primary=#0A5796, success=#198754, warning=#FFC107, danger=#DC3545
+    """
+    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    from openpyxl.comments import Comment as XLComment
+
+    # ---- palette colori Bootstrap ----
+    C_HEADER     = "0A5796"   # blu scuro — titolo e intestazioni
+    C_SUBHDR     = "BDD7EE"   # azzurro chiaro — raggruppamenti settimana
+    C_SUCCESS    = "198754"   # verde Bootstrap
+    C_SUCCESS_LT = "D1E7DD"   # verde chiaro — celle dati OK
+    C_WARNING    = "FFC107"   # giallo Bootstrap
+    C_WARNING_LT = "FFF3CD"   # giallo chiaro — celle dati Attenzione
+    C_DANGER     = "DC3545"   # rosso Bootstrap
+    C_DANGER_LT  = "F8D7DA"   # rosso chiaro — celle dati Critico
+    C_SECONDARY  = "6C757D"   # grigio Bootstrap
+    C_SECONDARY_LT = "E9ECEF" # grigio chiaro — celle N/D
+    C_ORANGE_LT  = "FFF8E1"   # ambra chiaro — arretrato
+    C_LEGEND     = "F8F9FA"   # grigio sfondo legenda
+    C_WHITE      = "FFFFFF"
+
+    def fill(c): return PatternFill("solid", fgColor=c)
+    def font(bold=False, color="000000", size=11, italic=False):
+        return Font(bold=bold, color=color, size=size, italic=italic, name="Calibri")
+    def align(h="center", v="center", wrap=False):
+        return Alignment(horizontal=h, vertical=v, wrap_text=wrap)
+
+    thin = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    def status_fill(perc, has_cap):
+        if not has_cap: return fill(C_SECONDARY_LT)
+        if perc > 100:  return fill(C_DANGER_LT)
+        if perc > 80:   return fill(C_WARNING_LT)
+        return fill(C_SUCCESS_LT)
+
+    def status_font(perc, has_cap, bold=False):
+        if not has_cap: return font(bold=bold, color=C_SECONDARY)
+        if perc > 100:  return font(bold=bold, color="842029")
+        if perc > 80:   return font(bold=bold, color="664D03")
+        return font(bold=bold, color="0F5132")
+
+    # ---- struttura colonne ----
+    # Fixed left: Area, Arretrato(h), N°Ord.Arr
+    # Per settimana: Ore Pian.(h), N°Ord, Capacità(h), Saturaz.(%)
+    # Fixed right: Totale(h), Capacità Tot.(h), Stato
+    FIXED_LEFT  = 3
+    COLS_SETT   = 4
+    FIXED_RIGHT = 3
+    n_sett = len(settimane)
+    total_cols = FIXED_LEFT + n_sett * COLS_SETT + FIXED_RIGHT
+    last_col = get_column_letter(total_cols)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Pianificazione"
+
+    # ---- Riga 1: Titolo ----
+    ws.merge_cells(f"A1:{last_col}1")
+    ws["A1"] = "PIANIFICAZIONE PRODUZIONE"
+    ws["A1"].fill = fill(C_HEADER)
+    ws["A1"].font = font(bold=True, color=C_WHITE, size=16)
+    ws["A1"].alignment = align()
+    ws.row_dimensions[1].height = 32
+
+    # ---- Riga 2: Generazione + periodo ----
+    periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
+               f"→ {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
+    ws.merge_cells(f"A2:{last_col}2")
+    ws["A2"] = f"Generato il {oggi.strftime('%d/%m/%Y')}   |   Periodo: {periodo}"
+    ws["A2"].fill = fill(C_SUBHDR)
+    ws["A2"].font = font(size=10, color="1F3864")
+    ws["A2"].alignment = align()
+    ws.row_dimensions[2].height = 18
+
+    # ---- Riga 3: Legenda ----
+    ws.merge_cells(f"A3:{last_col}3")
+    ws["A3"] = ("Legenda:   VERDE = OK (≤ 80% capacità)   "
+                "GIALLO = Attenzione (80–100%)   "
+                "ROSSO = Critico (> 100%)   |   "
+                "Arretrato = ore scadute non ancora evase (ultime 8 settimane)")
+    ws["A3"].fill = fill(C_LEGEND)
+    ws["A3"].font = font(size=9, italic=True, color="555555")
+    ws["A3"].alignment = align(h="left")
+    ws.row_dimensions[3].height = 16
+
+    # ---- Riga 4: Raggruppamenti settimane ----
+    ws.row_dimensions[4].height = 20
+    ws.merge_cells("A4:C4")
+    ws["A4"] = ""
+    ws["A4"].fill = fill(C_LEGEND)
+
+    col_off = FIXED_LEFT + 1
+    for sett in settimane:
+        start_l = get_column_letter(col_off)
+        end_l   = get_column_letter(col_off + COLS_SETT - 1)
+        ws.merge_cells(f"{start_l}4:{end_l}4")
+        cell = ws[f"{start_l}4"]
+        cell.value     = sett['label']
+        cell.fill      = fill(C_SUBHDR)
+        cell.font      = font(bold=True, color="1F3864", size=10)
+        cell.alignment = align()
+        col_off += COLS_SETT
+
+    start_tot = get_column_letter(col_off)
+    end_tot   = get_column_letter(col_off + FIXED_RIGHT - 1)
+    ws.merge_cells(f"{start_tot}4:{end_tot}4")
+    cell = ws[f"{start_tot}4"]
+    cell.value     = "Riepilogo Totale (3 settimane)"
+    cell.fill      = fill(C_SUBHDR)
+    cell.font      = font(bold=True, color="1F3864", size=10)
+    cell.alignment = align()
+
+    # ---- Riga 5: Intestazioni colonne ----
+    ws.row_dimensions[5].height = 45
+    HEADERS = [
+        ("Area di\nProduzione",
+         "Nome del reparto/area produttiva"),
+        ("Arretrato\n(ore)",
+         "Ore di lavoro teoriche relative a ordini con scadenza nelle ultime 8 "
+         "settimane, non ancora evasi.\nFormula: Σ(Qtà × Prezzo unit.) / Resa Oraria"),
+        ("N° Ord.\nArretrati",
+         "Numero di ordini distinti in stato di arretrato"),
+    ]
+    for s in settimane:
+        HEADERS += [
+            (f"Ore\nPianificate\n(h)",
+             f"Ore di lavoro teoriche da produrre nella settimana {s['label']}.\n"
+             "Formula: Σ(Qtà × Prezzo unit.) / Resa Oraria\n"
+             "Escluse: annullate, duplicate, già consegnate (bolla emessa), appendice 0."),
+            ("N°\nOrdini",
+             f"Numero di ordini con scadenza nella settimana {s['label']}"),
+            ("Capacità\nDisp. (h)",
+             f"Ore produttive disponibili nella settimana {s['label']}.\n"
+             "Basato su 9 ore/giorno × 5 giorni = 45 ore/settimana per operatore.\n"
+             "Settimana corrente: proporzionata alle ore lavorative rimanenti."),
+            ("Saturaz.\n(%)",
+             "Percentuale di saturazione = Ore Pianificate / Capacità × 100.\n"
+             "Verde ≤ 80% | Giallo 80–100% | Rosso > 100%"),
+        ]
+    HEADERS += [
+        ("Totale 3\nSett. (h)",
+         "Somma delle ore pianificate nelle 3 settimane future"),
+        ("Capacità\nTot. (h)",
+         "Somma delle capacità disponibili nelle 3 settimane\n"
+         "(settimana corrente proporzionata + 2 settimane intere)"),
+        ("Stato\nComplessivo",
+         "Stato calcolato su (Totale + Arretrato) rispetto alla Capacità Totale.\n"
+         "OK / ATTENZIONE / CRITICO"),
+    ]
+
+    for c_idx, (header_text, desc) in enumerate(HEADERS, start=1):
+        cell = ws.cell(row=5, column=c_idx)
+        cell.value     = header_text
+        cell.fill      = fill(C_HEADER)
+        cell.font      = font(bold=True, color=C_WHITE, size=9)
+        cell.alignment = align(wrap=True)
+        cell.border    = border
+        cmt = XLComment(desc, "METODO")
+        cmt.width  = 220
+        cmt.height = 90
+        cell.comment = cmt
+
+    # Intestazione Arretrato – colore ambra per distinguerla
+    ws.cell(row=5, column=2).fill = fill("D4A017")
+    ws.cell(row=5, column=3).fill = fill("D4A017")
+
+    # ---- Righe dati ----
+    for row_idx, item in enumerate(pianificazione, start=6):
+        ws.row_dimensions[row_idx].height = 18
+        col = 1
+
+        # Area
+        c = ws.cell(row=row_idx, column=col, value=item['area'].area)
+        c.font = font(bold=True, size=10)
+        c.alignment = align(h="left")
+        c.border = border
+        col += 1
+
+        # Arretrato (h)
+        has_arr = item['arretrato'] > 0
+        c = ws.cell(row=row_idx, column=col, value=item['arretrato'])
+        c.fill = fill(C_ORANGE_LT) if has_arr else fill(C_WHITE)
+        c.font = font(bold=has_arr, color="664D03" if has_arr else "000000")
+        c.number_format = '0.00'
+        c.alignment = align()
+        c.border = border
+        col += 1
+
+        # N° ordini arretrati
+        c = ws.cell(row=row_idx, column=col, value=item['num_ordini_arretrati'])
+        c.fill = fill(C_ORANGE_LT) if has_arr else fill(C_WHITE)
+        c.alignment = align()
+        c.border = border
+        col += 1
+
+        # Per settimana
+        for sett_data in item['settimane']:
+            perc     = sett_data['percentuale']
+            has_cap  = sett_data['soglia'] > 0
+            s_fill   = status_fill(perc, has_cap)
+            s_font   = status_font(perc, has_cap)
+
+            # Ore pianificate
+            c = ws.cell(row=row_idx, column=col, value=sett_data['tempo'])
+            c.fill = s_fill; c.font = s_font
+            c.number_format = '0.00'; c.alignment = align(); c.border = border
+            col += 1
+
+            # N° ordini
+            c = ws.cell(row=row_idx, column=col, value=sett_data['num_ordini'])
+            c.fill = s_fill; c.alignment = align(); c.border = border
+            col += 1
+
+            # Capacità disponibile
+            c = ws.cell(row=row_idx, column=col, value=sett_data['soglia'])
+            c.font = font(italic=True, color="555555", size=9)
+            c.number_format = '0.00'; c.alignment = align(); c.border = border
+            col += 1
+
+            # Saturazione %
+            c = ws.cell(row=row_idx, column=col, value=perc)
+            c.fill = s_fill; c.font = status_font(perc, has_cap, bold=True)
+            c.number_format = '0.0"%"'; c.alignment = align(); c.border = border
+            col += 1
+
+        # Totale (h)
+        totale_con_arr = item['totale'] + item['arretrato']
+        perc_tot = (totale_con_arr / item['soglia'] * 100) if item['soglia'] > 0 else 0
+        has_cap_tot = item['soglia'] > 0
+        c = ws.cell(row=row_idx, column=col, value=item['totale'])
+        c.fill = status_fill(perc_tot, has_cap_tot)
+        c.font = status_font(perc_tot, has_cap_tot, bold=True)
+        c.number_format = '0.00'; c.alignment = align(); c.border = border
+        col += 1
+
+        # Capacità totale (h)
+        c = ws.cell(row=row_idx, column=col, value=item['soglia'])
+        c.font = font(italic=True, color="555555", size=9)
+        c.number_format = '0.00'; c.alignment = align(); c.border = border
+        col += 1
+
+        # Stato
+        if has_cap_tot:
+            if perc_tot > 100:
+                stato_label = "CRITICO"
+                s_fill = fill(C_DANGER); s_font = font(bold=True, color=C_WHITE)
+            elif perc_tot > 80:
+                stato_label = "ATTENZIONE"
+                s_fill = fill(C_WARNING); s_font = font(bold=True, color="000000")
+            else:
+                stato_label = "OK"
+                s_fill = fill(C_SUCCESS); s_font = font(bold=True, color=C_WHITE)
+        else:
+            stato_label = "N/D"
+            s_fill = fill(C_SECONDARY_LT); s_font = font(color=C_SECONDARY)
+        c = ws.cell(row=row_idx, column=col, value=stato_label)
+        c.fill = s_fill; c.font = s_font
+        c.alignment = align(); c.border = border
+
+    # ---- Larghezze colonne ottimizzate ----
+    COL_WIDTHS = [22, 12, 10]  # Area, Arretrato, N°OrdArr
+    for _ in settimane:
+        COL_WIDTHS += [13, 9, 12, 10]  # Ore, N°Ord, Capacità, Saturaz
+    COL_WIDTHS += [13, 13, 12]  # Totale, CapTot, Stato
+    for c_idx, w in enumerate(COL_WIDTHS, start=1):
+        ws.column_dimensions[get_column_letter(c_idx)].width = w
+
+    # ---- Blocca riquadri: intestazioni fisse ----
+    ws.freeze_panes = "B6"
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    filename = "pianificazione_{}.xlsx".format(oggi.strftime('%Y%m%d'))
+    return output, filename
+
+
+@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
+@login_required
+def export_pianificazione_xlsx(request):
+    """
+    Esporta la pianificazione in formato XLSX.
+    """
+    pianificazione, settimane, oggi = _build_pianificazione_data()
+    output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
+    response = HttpResponse(output, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+PIANIFICAZIONE_URL = "https://metodo.gekotecnologie.com/PRODUZIONE/vwPianificazione"
+
+
+@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
+@login_required
+def send_pianificazione_report_email(request):
+    """
+    Genera il report pianificazione in xlsx e lo invia via email.
+    Parametri POST: to, subject (opzionale), message (opzionale)
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'Metodo non consentito'}, status=405)
+
+    to = request.POST.get('to', '').strip()
+    if not to:
+        return JsonResponse({'status': 'error', 'message': 'Destinatario mancante'}, status=400)
+
+    subject = request.POST.get('subject', 'Report Pianificazione Produzione')
+    user_message = request.POST.get('message', '').strip()
+
+    try:
+        from_addr = Configuration.objects.get(chiave="EMAIL_METODO_USER").valore
+    except Configuration.DoesNotExist:
+        return JsonResponse({'status': 'error', 'message': 'Configurazione email mittente mancante'}, status=500)
+
+    pianificazione, settimane, oggi = _build_pianificazione_data()
+    output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
+
+    # Corpo email con link alla pagina e messaggio opzionale dell'utente
+    periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
+               f"&ndash; {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
+    body_parts = []
+    if user_message:
+        body_parts.append(f"<p>{user_message}</p>")
+    body_parts.append(
+        f"<p>In allegato il report di pianificazione produzione "
+        f"per il periodo <strong>{periodo}</strong>, "
+        f"generato il <strong>{oggi.strftime('%d/%m/%Y')}</strong>.</p>"
+    )
+    body_parts.append(
+        f'<p>Puoi visualizzare la pianificazione aggiornata in tempo reale al seguente link:<br>'
+        f'<a href="{PIANIFICAZIONE_URL}">{PIANIFICAZIONE_URL}</a></p>'
+    )
+    body_parts.append(
+        "<p style='color:#888;font-size:12px;'>-- METODO | Gekotecnologie --</p>"
+    )
+    message_body = "\n".join(body_parts)
+
+    # sendEmail supporta solo file su disco: scrivi su temp file e poi rimuovi
+    tmp_fd, tmp_path = tempfile.mkstemp(suffix='.xlsx')
+    try:
+        with os.fdopen(tmp_fd, 'wb') as tmp_file:
+            tmp_file.write(output.getvalue())
+        sendEmail(subject, message_body, from_addr, to, from_addr,
+                  attachment_path=tmp_path, filename=filename)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+    return JsonResponse({'status': 'ok', 'message': 'Email inviata con successo'})
