@@ -617,6 +617,63 @@ def _build_pianificazione_data():
     return pianificazione, settimane, oggi
 
 
+def _get_commesse_bloccate_for_export():
+    """
+    Restituisce la lista ordini bloccati per export Excel.
+    Criteri:
+    - stato in INS, LAV, SPP
+    - almeno una nota contenente: manca, mancante, bloccato, bloccata
+    """
+    note_filter = (
+        Q(note__testo__icontains='manca') |
+        Q(note__testo__icontains='mancante') |
+        Q(note__testo__icontains='bloccato') |
+        Q(note__testo__icontains='bloccata')
+    )
+
+    ordini_qs = (
+        Ordine.objects
+        .filter(stato__in=['INS', 'LAV', 'SPP'])
+        .filter(note_filter)
+        .select_related('location')
+        .prefetch_related('note')
+        .distinct()
+        .order_by('data_scadenza', 'anno', 'serie', 'rif_ordine', 'appendice')
+    )
+
+    commesse = []
+    for ordine in ordini_qs:
+        if ordine.appendice and ordine.appendice != '0':
+            riferimento = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}-{ordine.anno}"
+        else:
+            riferimento = f"{ordine.serie}.{ordine.rif_ordine}-{ordine.anno}"
+
+        note_rilevanti = []
+        for n in ordine.note.all():
+            testo = (n.testo or '').strip()
+            testo_l = testo.lower()
+            if (
+                'manca' in testo_l or
+                'mancante' in testo_l or
+                'bloccato' in testo_l or
+                'bloccata' in testo_l
+            ):
+                note_rilevanti.append(testo)
+
+        if not note_rilevanti:
+            continue
+
+        commesse.append({
+            'riferimento': riferimento,
+            'stato': ordine.stato,
+            'data_scadenza': ordine.data_scadenza,
+            'reparto': ordine.location.area if ordine.location else '',
+            'note': ' | '.join(note_rilevanti),
+        })
+
+    return commesse
+
+
 def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     """
     Costruisce il file XLSX professionale in memoria e restituisce (BytesIO, filename).
@@ -632,6 +689,74 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
     from openpyxl.utils import get_column_letter
     from openpyxl.comments import Comment as XLComment
+
+    # Raggruppamento richiesto solo per export Excel.
+    GROUPED_INTO_QUADRISITCA = {
+        "AREA CATENE",
+        "AREA CAVI FLESSIBILI",
+        "AREA ELETTRONICA",
+        "AREA JUNIOR",
+        "AREA KIT COMMESSE",
+        "AREA QUADRI",
+    }
+    QUADRISITCA_LABEL = "Area Quadrisitca"
+
+    def aggregate_pianificazione_for_export(rows):
+        aggregated = {}
+        order = []
+
+        for row in rows:
+            area_name = row['area'].area
+            target_name = (
+                QUADRISITCA_LABEL
+                if area_name.strip().upper() in GROUPED_INTO_QUADRISITCA
+                else area_name
+            )
+
+            if target_name not in aggregated:
+                aggregated[target_name] = {
+                    'area_label': target_name,
+                    'settimane': [
+                        {'tempo': 0.0, 'num_ordini': 0, 'soglia': 0.0, 'percentuale': 0.0}
+                        for _ in settimane
+                    ],
+                    'arretrato': 0.0,
+                    'num_ordini_arretrati': 0,
+                    'totale': 0.0,
+                    'soglia': 0.0,
+                }
+                order.append(target_name)
+
+            dest = aggregated[target_name]
+            dest['arretrato'] += row.get('arretrato', 0) or 0
+            dest['num_ordini_arretrati'] += row.get('num_ordini_arretrati', 0) or 0
+            dest['totale'] += row.get('totale', 0) or 0
+            dest['soglia'] += row.get('soglia', 0) or 0
+
+            for idx, sett in enumerate(row.get('settimane', [])):
+                if idx >= len(dest['settimane']):
+                    continue
+                dest['settimane'][idx]['tempo'] += sett.get('tempo', 0) or 0
+                dest['settimane'][idx]['num_ordini'] += sett.get('num_ordini', 0) or 0
+                dest['settimane'][idx]['soglia'] += sett.get('soglia', 0) or 0
+
+        result = []
+        for name in order:
+            item = aggregated[name]
+            item['arretrato'] = round(item['arretrato'], 2)
+            item['totale'] = round(item['totale'], 2)
+            item['soglia'] = round(item['soglia'], 2)
+
+            for sett in item['settimane']:
+                sett['tempo'] = round(sett['tempo'], 2)
+                sett['soglia'] = round(sett['soglia'], 2)
+                sett['percentuale'] = round((sett['tempo'] / sett['soglia'] * 100), 1) if sett['soglia'] > 0 else 0
+
+            result.append(item)
+
+        return result
+
+    pianificazione = aggregate_pianificazione_for_export(pianificazione)
 
     # ---- palette colori Bootstrap ----
     C_HEADER     = "0A5796"   # blu scuro — titolo e intestazioni
@@ -800,7 +925,7 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
         col = 1
 
         # Area
-        c = ws.cell(row=row_idx, column=col, value=item['area'].area)
+        c = ws.cell(row=row_idx, column=col, value=item['area_label'])
         c.font = font(bold=True, size=10)
         c.alignment = align(h="left")
         c.border = border
@@ -898,6 +1023,80 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     # ---- Blocca riquadri: intestazioni fisse ----
     ws.freeze_panes = "B6"
 
+    # ---- Sheet 2: Commesse bloccate ----
+    commesse_bloccate = _get_commesse_bloccate_for_export()
+    ws_blocked = wb.create_sheet(title="Commesse Bloccate")
+
+    ws_blocked.merge_cells("A1:E1")
+    ws_blocked["A1"] = "COMMESSE BLOCCATE"
+    ws_blocked["A1"].fill = fill(C_HEADER)
+    ws_blocked["A1"].font = font(bold=True, color=C_WHITE, size=14)
+    ws_blocked["A1"].alignment = align()
+    ws_blocked.row_dimensions[1].height = 28
+
+    ws_blocked.merge_cells("A2:E2")
+    ws_blocked["A2"] = (
+        f"Generato il {oggi.strftime('%d/%m/%Y')} | "
+        "Criteri: Stato in INS/LAV/SPP e note contenenti "
+        "Manca, Mancante, Bloccato, Bloccata"
+    )
+    ws_blocked["A2"].fill = fill(C_SUBHDR)
+    ws_blocked["A2"].font = font(size=10, color="1F3864")
+    ws_blocked["A2"].alignment = align(h="left")
+    ws_blocked.row_dimensions[2].height = 20
+
+    blocked_headers = [
+        "Commessa",
+        "Stato",
+        "Data Scadenza",
+        "Area",
+        "Note Bloccanti",
+    ]
+    for idx, h in enumerate(blocked_headers, start=1):
+        c = ws_blocked.cell(row=4, column=idx, value=h)
+        c.fill = fill(C_HEADER)
+        c.font = font(bold=True, color=C_WHITE, size=10)
+        c.alignment = align()
+        c.border = border
+
+    if commesse_bloccate:
+        for row_idx, item in enumerate(commesse_bloccate, start=5):
+            c = ws_blocked.cell(row=row_idx, column=1, value=item['riferimento'])
+            c.alignment = align(h="left")
+            c.border = border
+
+            c = ws_blocked.cell(row=row_idx, column=2, value=item['stato'])
+            c.alignment = align()
+            c.border = border
+
+            c = ws_blocked.cell(row=row_idx, column=3, value=item['data_scadenza'])
+            c.number_format = 'DD/MM/YYYY'
+            c.alignment = align()
+            c.border = border
+
+            c = ws_blocked.cell(row=row_idx, column=4, value=item['reparto'])
+            c.alignment = align(h="left")
+            c.border = border
+
+            c = ws_blocked.cell(row=row_idx, column=5, value=item['note'])
+            c.alignment = align(h="left", wrap=True)
+            c.border = border
+    else:
+        ws_blocked.merge_cells("A5:E5")
+        c = ws_blocked["A5"]
+        c.value = "Nessuna commessa bloccata trovata con i criteri selezionati."
+        c.fill = fill(C_SECONDARY_LT)
+        c.font = font(italic=True, color=C_SECONDARY)
+        c.alignment = align(h="left")
+        c.border = border
+
+    ws_blocked.column_dimensions["A"].width = 24
+    ws_blocked.column_dimensions["B"].width = 12
+    ws_blocked.column_dimensions["C"].width = 16
+    ws_blocked.column_dimensions["D"].width = 22
+    ws_blocked.column_dimensions["E"].width = 90
+    ws_blocked.freeze_panes = "A5"
+
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)
@@ -931,9 +1130,15 @@ def send_pianificazione_report_email(request):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Metodo non consentito'}, status=405)
 
-    to = request.POST.get('to', '').strip()
-    if not to:
+    to_raw = request.POST.get('to', '').strip()
+    if not to_raw:
         return JsonResponse({'status': 'error', 'message': 'Destinatario mancante'}, status=400)
+
+    # Supporta separatori multipli: ";" e ",".
+    recipients = [addr.strip() for addr in to_raw.replace(';', ',').split(',') if addr.strip()]
+    if not recipients:
+        return JsonResponse({'status': 'error', 'message': 'Destinatari non validi'}, status=400)
+    to = ', '.join(recipients)
 
     subject = request.POST.get('subject', 'Report Pianificazione Produzione')
     user_message = request.POST.get('message', '').strip()
@@ -943,38 +1148,41 @@ def send_pianificazione_report_email(request):
     except Configuration.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Configurazione email mittente mancante'}, status=500)
 
-    pianificazione, settimane, oggi = _build_pianificazione_data()
-    output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
-
-    # Corpo email con link alla pagina e messaggio opzionale dell'utente
-    periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
-               f"&ndash; {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
-    body_parts = []
-    if user_message:
-        body_parts.append(f"<p>{user_message}</p>")
-    body_parts.append(
-        f"<p>In allegato il report di pianificazione produzione "
-        f"per il periodo <strong>{periodo}</strong>, "
-        f"generato il <strong>{oggi.strftime('%d/%m/%Y')}</strong>.</p>"
-    )
-    body_parts.append(
-        f'<p>Puoi visualizzare la pianificazione aggiornata in tempo reale al seguente link:<br>'
-        f'<a href="{PIANIFICAZIONE_URL}">{PIANIFICAZIONE_URL}</a></p>'
-    )
-    body_parts.append(
-        "<p style='color:#888;font-size:12px;'>-- METODO | Gekotecnologie --</p>"
-    )
-    message_body = "\n".join(body_parts)
-
-    # sendEmail supporta solo file su disco: scrivi su temp file e poi rimuovi
-    tmp_fd, tmp_path = tempfile.mkstemp(suffix='.xlsx')
     try:
-        with os.fdopen(tmp_fd, 'wb') as tmp_file:
-            tmp_file.write(output.getvalue())
-        sendEmail(subject, message_body, from_addr, to, from_addr,
-                  attachment_path=tmp_path, filename=filename)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+        pianificazione, settimane, oggi = _build_pianificazione_data()
+        output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
+
+        # Corpo email con link alla pagina e messaggio opzionale dell'utente
+        periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
+                   f"&ndash; {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
+        body_parts = []
+        if user_message:
+            body_parts.append(f"<p>{user_message}</p>")
+        body_parts.append(
+            f"<p>In allegato il report di pianificazione produzione "
+            f"per il periodo <strong>{periodo}</strong>, "
+            f"generato il <strong>{oggi.strftime('%d/%m/%Y')}</strong>.</p>"
+        )
+        body_parts.append(
+            f'<p>Puoi visualizzare la pianificazione aggiornata in tempo reale al seguente link:<br>'
+            f'<a href="{PIANIFICAZIONE_URL}">{PIANIFICAZIONE_URL}</a></p>'
+        )
+        body_parts.append(
+            "<p style='color:#888;font-size:12px;'>-- METODO | Gekotecnologie --</p>"
+        )
+        message_body = "\n".join(body_parts)
+
+        # sendEmail supporta solo file su disco: scrivi su temp file e poi rimuovi
+        tmp_fd, tmp_path = tempfile.mkstemp(suffix='.xlsx')
+        try:
+            with os.fdopen(tmp_fd, 'wb') as tmp_file:
+                tmp_file.write(output.getvalue())
+            sendEmail(subject, message_body, from_addr, to, from_addr,
+                      attachment_path=tmp_path, filename=filename)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': f'Errore invio email: {str(e)}'}, status=500)
 
     return JsonResponse({'status': 'ok', 'message': 'Email inviata con successo'})
