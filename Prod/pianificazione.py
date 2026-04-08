@@ -663,11 +663,27 @@ def _get_commesse_bloccate_for_export():
         if not note_rilevanti:
             continue
 
+        # Calcola il numero totale di oggetti dalle linee dell'ordine
+        num_oggetti = Linea.objects.filter(
+            rif_ordine=ordine.rif_ordine,
+            serie=ordine.serie,
+            appendice=ordine.appendice,
+            anno=ordine.anno
+        ).exclude(
+            annullata=True
+        ).exclude(
+            duplicata=True
+        ).exclude(
+            emessa_bolla=True
+        ).aggregate(
+            totale_qta=Sum('qta')
+        )['totale_qta'] or 0
+
         commesse.append({
             'riferimento': riferimento,
             'stato': ordine.stato,
             'data_scadenza': ordine.data_scadenza,
-            'reparto': ordine.location.area if ordine.location else '',
+            'num_oggetti': num_oggetti,
             'note': ' | '.join(note_rilevanti),
         })
 
@@ -1049,7 +1065,7 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
         "Commessa",
         "Stato",
         "Data Scadenza",
-        "Area",
+        "N° Oggetti",
         "Note Bloccanti",
     ]
     for idx, h in enumerate(blocked_headers, start=1):
@@ -1074,8 +1090,8 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
             c.alignment = align()
             c.border = border
 
-            c = ws_blocked.cell(row=row_idx, column=4, value=item['reparto'])
-            c.alignment = align(h="left")
+            c = ws_blocked.cell(row=row_idx, column=4, value=item['num_oggetti'])
+            c.alignment = align()
             c.border = border
 
             c = ws_blocked.cell(row=row_idx, column=5, value=item['note'])
@@ -1093,7 +1109,7 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     ws_blocked.column_dimensions["A"].width = 24
     ws_blocked.column_dimensions["B"].width = 12
     ws_blocked.column_dimensions["C"].width = 16
-    ws_blocked.column_dimensions["D"].width = 22
+    ws_blocked.column_dimensions["D"].width = 12
     ws_blocked.column_dimensions["E"].width = 90
     ws_blocked.freeze_panes = "A5"
 
