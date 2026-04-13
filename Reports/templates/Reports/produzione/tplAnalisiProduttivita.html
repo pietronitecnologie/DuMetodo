@@ -61,6 +61,10 @@
                                     <th>Altre<br><small>DDT / Linee</small></th>
                                     <th>Ore Lavorate</th>
                                     <th>Prezzo Totale</th>
+                                    <th>€ T</th>
+                                    <th>€ R</th>
+                                    <th>€ CL</th>
+                                    <th>€ Altre</th>
                                     <th>€/Ora</th>
                                     <th>Produttività<br><small>(Obj/Ora)</small></th>
                                 </tr>
@@ -78,6 +82,10 @@
                                     <td>{{week.objects_other|floatformat:0}} <small>/ {{week.objects_other_linee|floatformat:0}}</small></td>
                                     <td>{{week.total_hours}} h</td>
                                     <td>€ {{week.total_price|floatformat:2}}</td>
+                                    <td>€ {{week.price_t|floatformat:2}}</td>
+                                    <td>€ {{week.price_r|floatformat:2}}</td>
+                                    <td>€ {{week.price_cl|floatformat:2}}</td>
+                                    <td>€ {{week.price_other|floatformat:2}}</td>
                                     <td>€ {{week.price_per_hour|floatformat:2}}</td>
                                     <td>
                                         {% if week.total_hours > 0 %}
@@ -95,94 +103,25 @@
                             <tfoot class="table-secondary">
                                 <tr>
                                     <th colspan="3">TOTALE (5 settimane)</th>
+                                    <th>{{weeks_totals.total_objects|floatformat:0}} <small>/ {{weeks_totals.total_objects_linee|floatformat:0}}</small></th>
+                                    <th>{{weeks_totals.objects_t|floatformat:0}} <small>/ {{weeks_totals.objects_t_linee|floatformat:0}}</small></th>
+                                    <th>{{weeks_totals.objects_r|floatformat:0}} <small>/ {{weeks_totals.objects_r_linee|floatformat:0}}</small></th>
+                                    <th>{{weeks_totals.objects_cl|floatformat:0}} <small>/ {{weeks_totals.objects_cl_linee|floatformat:0}}</small></th>
+                                    <th>{{weeks_totals.objects_other|floatformat:0}} <small>/ {{weeks_totals.objects_other_linee|floatformat:0}}</small></th>
+                                    <th>{{weeks_totals.total_hours|floatformat:2}} h</th>
+                                    <th>€ {{weeks_totals.total_price|floatformat:2}}</th>
+                                    <th>€ {{weeks_totals.price_t|floatformat:2}}</th>
+                                    <th>€ {{weeks_totals.price_r|floatformat:2}}</th>
+                                    <th>€ {{weeks_totals.price_cl|floatformat:2}}</th>
+                                    <th>€ {{weeks_totals.price_other|floatformat:2}}</th>
+                                    <th>€ {{weeks_totals.price_per_hour|floatformat:2}}</th>
                                     <th>
-                                        {% widthratio weeks_data|length 1 1 as num_weeks %}
-                                        {% with total=0 total_linee=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.total_objects 1 1 as obj %}
-                                                {% widthratio total 1 1 as current %}
-                                                {% widthratio current|add:obj 1 1 as total %}
-                                                {% widthratio week.total_objects_linee 1 1 as obj_linee %}
-                                                {% widthratio total_linee 1 1 as current_linee %}
-                                                {% widthratio current_linee|add:obj_linee 1 1 as total_linee %}
-                                            {% endfor %}
-                                            {{total|floatformat:0}} <small>/ {{total_linee|floatformat:0}}</small>
-                                        {% endwith %}
+                                        {% if weeks_totals.total_hours > 0 %}
+                                            {{weeks_totals.productivity|floatformat:2}}
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
                                     </th>
-                                    <th>
-                                        {% with total_t=0 total_t_linee=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.objects_t 1 1 as obj_t %}
-                                                {% widthratio total_t 1 1 as current %}
-                                                {% widthratio current|add:obj_t 1 1 as total_t %}
-                                                {% widthratio week.objects_t_linee 1 1 as obj_t_linee %}
-                                                {% widthratio total_t_linee 1 1 as current_linee %}
-                                                {% widthratio current_linee|add:obj_t_linee 1 1 as total_t_linee %}
-                                            {% endfor %}
-                                            {{total_t|floatformat:0}} <small>/ {{total_t_linee|floatformat:0}}</small>
-                                        {% endwith %}
-                                    </th>
-                                    <th>
-                                        {% with total_r=0 total_r_linee=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.objects_r 1 1 as obj_r %}
-                                                {% widthratio total_r 1 1 as current %}
-                                                {% widthratio current|add:obj_r 1 1 as total_r %}
-                                                {% widthratio week.objects_r_linee 1 1 as obj_r_linee %}
-                                                {% widthratio total_r_linee 1 1 as current_linee %}
-                                                {% widthratio current_linee|add:obj_r_linee 1 1 as total_r_linee %}
-                                            {% endfor %}
-                                            {{total_r|floatformat:0}} <small>/ {{total_r_linee|floatformat:0}}</small>
-                                        {% endwith %}
-                                    </th>
-                                    <th>
-                                        {% with total_cl=0 total_cl_linee=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.objects_cl 1 1 as obj_cl %}
-                                                {% widthratio total_cl 1 1 as current %}
-                                                {% widthratio current|add:obj_cl 1 1 as total_cl %}
-                                                {% widthratio week.objects_cl_linee 1 1 as obj_cl_linee %}
-                                                {% widthratio total_cl_linee 1 1 as current_linee %}
-                                                {% widthratio current_linee|add:obj_cl_linee 1 1 as total_cl_linee %}
-                                            {% endfor %}
-                                            {{total_cl|floatformat:0}} <small>/ {{total_cl_linee|floatformat:0}}</small>
-                                        {% endwith %}
-                                    </th>
-                                    <th>
-                                        {% with total_other=0 total_other_linee=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.objects_other 1 1 as obj_other %}
-                                                {% widthratio total_other 1 1 as current %}
-                                                {% widthratio current|add:obj_other 1 1 as total_other %}
-                                                {% widthratio week.objects_other_linee 1 1 as obj_other_linee %}
-                                                {% widthratio total_other_linee 1 1 as current_linee %}
-                                                {% widthratio current_linee|add:obj_other_linee 1 1 as total_other_linee %}
-                                            {% endfor %}
-                                            {{total_other|floatformat:0}} <small>/ {{total_other_linee|floatformat:0}}</small>
-                                        {% endwith %}
-                                    </th>
-                                    <th>
-                                        {% with total_hours=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.total_hours 1 1 as hours %}
-                                                {% widthratio total_hours 1 1 as current %}
-                                                {% widthratio current|add:hours 1 1 as total_hours %}
-                                            {% endfor %}
-                                            {{total_hours|floatformat:0}} h
-                                        {% endwith %}
-                                    </th>
-                                    <th>
-                                        {% with total_price=0 %}
-                                            {% for week in weeks_data %}
-                                                {% widthratio week.total_price 1 1 as price %}
-                                                {% widthratio total_price 1 1 as current %}
-                                                {% widthratio current|add:price 1 1 as total_price %}
-                                            {% endfor %}
-                                            € {{total_price|floatformat:0}}
-                                        {% endwith %}
-                                    </th>
-                                    <th></th>
-                                    <th></th>
                                 </tr>
                             </tfoot>
                         </table>
@@ -213,6 +152,10 @@
                                     <th>Altre<br><small>DDT / Linee</small></th>
                                     <th>Ore Lavorate</th>
                                     <th>Prezzo Totale</th>
+                                    <th>€ T</th>
+                                    <th>€ R</th>
+                                    <th>€ CL</th>
+                                    <th>€ Altre</th>
                                     <th>€/Ora</th>
                                     <th>Produttività<br><small>(Obj/Ora)</small></th>
                                 </tr>
@@ -227,6 +170,10 @@
                                     <td>{{compare_data.objects_other|floatformat:0}} <small>/ {{compare_data.objects_other_linee|floatformat:0}}</small></td>
                                     <td>{{compare_data.total_hours}} h</td>
                                     <td>€ {{compare_data.total_price|floatformat:2}}</td>
+                                    <td>€ {{compare_data.price_t|floatformat:2}}</td>
+                                    <td>€ {{compare_data.price_r|floatformat:2}}</td>
+                                    <td>€ {{compare_data.price_cl|floatformat:2}}</td>
+                                    <td>€ {{compare_data.price_other|floatformat:2}}</td>
                                     <td>€ {{compare_data.price_per_hour|floatformat:2}}</td>
                                     <td>
                                         {% if compare_data.total_hours > 0 %}
