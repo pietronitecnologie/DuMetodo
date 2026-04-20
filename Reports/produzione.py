@@ -1130,7 +1130,12 @@ def vwAnalisiProduttivita(request):
         except (ValueError, AttributeError):
             return 0
 
-    def summarize_line_values(linee_queryset):
+    def normalize_key(value):
+        if value is None:
+            return ''
+        return str(value).strip()
+
+    def summarize_delivered_values(ddt_queryset):
         totals = {
             'total_price': 0,
             'price_t': 0,
@@ -1139,11 +1144,92 @@ def vwAnalisiProduttivita(request):
             'price_other': 0,
         }
 
+        ddt_rows = list(ddt_queryset.values(
+            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'qta'
+        ))
+
+        if not ddt_rows:
+            return totals
+
+        order_set = {normalize_key(row['rif_ordine']) for row in ddt_rows if normalize_key(row['rif_ordine'])}
+        if not order_set:
+            return totals
+
+        serie_set = {normalize_key(row['serie']) for row in ddt_rows if normalize_key(row['serie'])}
+        appendice_set = {normalize_key(row['appendice']) for row in ddt_rows if normalize_key(row['appendice'])}
+        anno_set = {normalize_key(row['anno']) for row in ddt_rows if normalize_key(row['anno'])}
+        articolo_set = {normalize_key(row['articolo']) for row in ddt_rows if normalize_key(row['articolo'])}
+
+        linee_queryset = Linea.objects.filter(
+            rif_ordine__in=order_set
+        ).filter(
+            ~Q(annullata=True),
+            ~Q(duplicata=True)
+        )
+
+        if serie_set:
+            linee_queryset = linee_queryset.filter(serie__in=serie_set)
+        if appendice_set:
+            linee_queryset = linee_queryset.filter(appendice__in=appendice_set)
+        if anno_set:
+            linee_queryset = linee_queryset.filter(anno__in=anno_set)
+        if articolo_set:
+            linee_queryset = linee_queryset.filter(articolo__in=articolo_set)
+
+        linee_queryset = linee_queryset.values(
+            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'prezzo_ea'
+        )
+
+        linee_price_map = {}
+        linee_price_map_no_row = {}
+
         for linea in linee_queryset:
-            line_total = parse_price(linea.prezzo_ea) * (linea.qta or 0)
+            key_exact = (
+                normalize_key(linea['rif_ordine']),
+                normalize_key(linea['serie']),
+                normalize_key(linea['appendice']),
+                normalize_key(linea['anno']),
+                normalize_key(linea['n_riga']),
+                normalize_key(linea['articolo']),
+            )
+
+            key_no_row = (
+                normalize_key(linea['rif_ordine']),
+                normalize_key(linea['serie']),
+                normalize_key(linea['appendice']),
+                normalize_key(linea['anno']),
+                normalize_key(linea['articolo']),
+            )
+
+            unit_price = parse_price(linea['prezzo_ea'])
+            if key_exact not in linee_price_map:
+                linee_price_map[key_exact] = unit_price
+            if key_no_row not in linee_price_map_no_row:
+                linee_price_map_no_row[key_no_row] = unit_price
+
+        for ddt_row in ddt_rows:
+            key_exact = (
+                normalize_key(ddt_row['rif_ordine']),
+                normalize_key(ddt_row['serie']),
+                normalize_key(ddt_row['appendice']),
+                normalize_key(ddt_row['anno']),
+                normalize_key(ddt_row['n_riga']),
+                normalize_key(ddt_row['articolo']),
+            )
+
+            key_no_row = (
+                normalize_key(ddt_row['rif_ordine']),
+                normalize_key(ddt_row['serie']),
+                normalize_key(ddt_row['appendice']),
+                normalize_key(ddt_row['anno']),
+                normalize_key(ddt_row['articolo']),
+            )
+
+            unit_price = linee_price_map.get(key_exact, linee_price_map_no_row.get(key_no_row, 0))
+            line_total = unit_price * (ddt_row['qta'] or 0)
             totals['total_price'] += line_total
 
-            appendice = (linea.appendice or '').upper()
+            appendice = (ddt_row['appendice'] or '').upper()
             if 'CL' in appendice:
                 totals['price_cl'] += line_total
             elif 'T' in appendice:
@@ -1180,7 +1266,7 @@ def vwAnalisiProduttivita(request):
         objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
         objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
 
-        price_data = summarize_line_values(linee_week)
+        price_data = summarize_delivered_values(ddt_week)
 
         timbrature_week = Timbratura.objects.filter(
             date__range=[week_start, week_end],

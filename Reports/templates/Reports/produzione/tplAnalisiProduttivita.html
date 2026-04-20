@@ -261,6 +261,19 @@
             </div>
         </div>
     </div>
+
+    <div class="row mt-3">
+        <div class="col-12">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Totale Euro per Area (Ultime 5 Settimane)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="euroByAreaChart" style="max-height: 400px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 {% endblock %}
@@ -278,7 +291,11 @@
             r: {{week.objects_r}},
             cl: {{week.objects_cl}},
             other: {{week.objects_other}},
-            hours: {{week.total_hours}}
+            hours: {{week.total_hours}},
+            priceT: {{week.price_t|default:0}},
+            priceR: {{week.price_r|default:0}},
+            priceCL: {{week.price_cl|default:0}},
+            priceOther: {{week.price_other|default:0}}
         }{% if not forloop.last %},{% endif %}
         {% endfor %}
     ];
@@ -349,6 +366,86 @@
                     title: {
                         display: true,
                         text: 'Numero Oggetti'
+                    }
+                }
+            }
+        }
+    });
+
+    const euroByAreaCtx = document.getElementById('euroByAreaChart').getContext('2d');
+    const euroByAreaChart = new Chart(euroByAreaCtx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Appendice T',
+                    data: weeks.map(w => w.priceT),
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Appendice R',
+                    data: weeks.map(w => w.priceR),
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Appendice CL',
+                    data: weeks.map(w => w.priceCL),
+                    backgroundColor: 'rgba(255, 206, 86, 0.7)',
+                    borderColor: 'rgba(255, 206, 86, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Altre',
+                    data: weeks.map(w => w.priceOther),
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Euro per Settimana (stack per area)'
+                },
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const value = context.parsed.y || 0;
+                            return ' € ' + value.toLocaleString('it-IT', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            });
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Euro'
+                    },
+                    ticks: {
+                        callback: function(value) {
+                            return '€ ' + Number(value).toLocaleString('it-IT');
+                        }
                     }
                 }
             }
