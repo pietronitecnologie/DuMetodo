@@ -795,45 +795,39 @@ def vwListaArticoli(request):
     search_executed = request.GET.get('search', False)
     
     linee = None
+    page_obj = None
+    per_page = 100  # Numero di articoli per pagina
     
+
     if search_executed:
+        # Ottimizzazione: join diretto con Ordine tramite ForeignKey (se esiste) o filtri correlati
+        variante = request.GET.get('variante', '').strip()
+        linee = Linea.objects.select_related('ordine').filter(data_scadenza__range=[dtsFrom, dtsTo])
+        # Applica filtri sugli ordini correlati
+        from Prod.models import Ordine
+        ordini_qs = Ordine.objects.filter(data_scadenza__range=[dtsFrom, dtsTo])
         if stato == "notCon":
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+            ordini_qs = ordini_qs.filter(stato__in=["INS", "LAV", "SPP"])
         elif stato == 'con':
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-        else:
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-
-        linee = Linea.objects
+            ordini_qs = ordini_qs.filter(stato__in=["CON", "SPP"])
+        ordini_qs = ordini_qs.exclude(stato="ANN")
+        ordini_keys = list(ordini_qs.values_list("rif_ordine", "anno", "appendice", "serie"))
+        # Costruisci Q OR per tutte le chiavi
+        q_filter = Q()
+        for rif_ordine, anno, appendice, serie in ordini_keys:
+            q_filter |= Q(rif_ordine=rif_ordine, anno=anno, appendice=appendice, serie=serie)
+        if ordini_keys:
+            linee = linee.filter(q_filter)
         if stato == "notCon":
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True), ~Q(emessa_bolla=True)
-            )
+            linee = linee.exclude(annullata=True).exclude(duplicata=True).exclude(emessa_bolla=True)
         elif stato == 'con':
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True), Q(emessa_bolla=True)
-            )
+            linee = linee.filter(emessa_bolla=True).exclude(annullata=True).exclude(duplicata=True)
         else:
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True)
-            )
-        
-        # Filtro per articolo se specificato
+            linee = linee.exclude(annullata=True).exclude(duplicata=True)
         if articolo:
             linee = linee.filter(articolo__icontains=articolo)
-
-        # Filtro per articolo se specificato
-        if articolo:
-            linee = linee.filter(articolo__icontains=articolo)
+        if variante:
+            linee = linee.filter(variante__icontains=variante)
 
         # OTTIMIZZAZIONE: Pre-carica dati anagrafica in memoria
         # Crea dizionario articolo -> (area, um)
@@ -846,27 +840,24 @@ def vwListaArticoli(request):
                     'um': anag['um']
                 }
 
-        # Recupera le linee senza subquery
+        # Recupera tutte le linee senza limiti per l'export, ma paginazione per la vista
         linee_qs = linee.values(
             "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza", "qta"
-        )[:5000]  # Limita per performance
-        
+        )
+
         # Processa in memoria e aggrega
         linee_dict = {}
         for linea in linee_qs:
             articolo_key = linea['articolo']
             anag_data = articolo_map.get(articolo_key, {'area': None, 'um': None})
-            
             # Applica filtro area se specificato
             if area and (not anag_data['area'] or area.lower() not in anag_data['area'].lower()):
                 continue
-            
             # Crea chiave per aggregazione
             key = (
                 linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'],
                 linea['articolo'], linea['variante'], linea['data_scadenza']
             )
-            
             if key not in linee_dict:
                 linee_dict[key] = {
                     'id': linea['id'],
@@ -882,7 +873,6 @@ def vwListaArticoli(request):
                     'totale': 0,
                     'metraggio': 0
                 }
-            
             # Calcola totale e metraggio
             um = anag_data['um']
             qta = linea['qta'] or 0
@@ -891,20 +881,31 @@ def vwListaArticoli(request):
                 linee_dict[key]['metraggio'] += qta
             else:
                 linee_dict[key]['totale'] += qta
-        
         # Converti dizionario in lista
-        linee = list(linee_dict.values())
+        linee_list = list(linee_dict.values())
+
+        # Se export, restituisci tutti i risultati
+        if request.GET.get("export"):
+            linee = linee_list
+        else:
+            # Applica paginazione solo per la visualizzazione
+            paginator = Paginator(linee_list, per_page)
+            page_number = request.GET.get('page', 1)
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            linee = page_obj.object_list
 
 
     if request.GET.get("export"):
-
-        # create the HttpResponse object ...
+        # Export: linee contiene già tutti i risultati
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = "attachment; filename=ListArticoli.xlsx"
-        
         wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
         ws = wb.add_worksheet()
-
         row = 1
         ws.write(0,0,"Serie")
         ws.write(0,1,"Ordine")
@@ -916,7 +917,6 @@ def vwListaArticoli(request):
         ws.write(0,7,"Quantita")
         ws.write(0,8,"Metri")
         ws.write(0,9,"Area")
-
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,instance['serie'])
@@ -929,16 +929,14 @@ def vwListaArticoli(request):
             ws.write(row,7,instance['totale'])
             ws.write(row,8,instance['metraggio'])
             ws.write(row,9,instance['area'])
-            row = row +1
-
-        
+            row = row + 1
         wb.close()
         return response
 
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Lista Articoli',
+        'pageTitle': 'Lista Articoli',
         'linee': linee,
         'dtF': dtsFrom,
         'dtT': dtsTo,
@@ -946,8 +944,8 @@ def vwListaArticoli(request):
         'area': area,
         'aree': aree,
         'search_executed': search_executed,
-        }
-
+        'page_obj': page_obj,
+    }
     return render(request, template_name='Ordini/tplListaArticoli.html', context=context)
 
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))

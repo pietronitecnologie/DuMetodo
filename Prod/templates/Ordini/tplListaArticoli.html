@@ -21,6 +21,10 @@
                     <div class="card-body p-2">
                         <form method="GET">
                             <div class="mb-2">
+                                                            <div class="mb-2">
+                                                                <label class="form-label small mb-1">Variante</label>
+                                                                <input type="text" class="form-control form-control-sm" name="variante" value="{{ request.GET.variante }}" placeholder="Variante">
+                                                            </div>
                                 <label class="form-label small mb-1">Data Scad. Da</label>
                                 <input type="date" class="form-control form-control-sm" name="dtSFrom" value="{{dtF}}">
                             </div>
@@ -125,6 +129,37 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+                        {% if page_obj %}
+                        <nav aria-label="Paginazione articoli">
+                            <ul class="pagination justify-content-center my-2">
+                                {% if page_obj.has_previous %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" aria-label="Precedente">
+                                            <span aria-hidden="true">&laquo;</span>
+                                        </a>
+                                    </li>
+                                {% else %}
+                                    <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+                                {% endif %}
+                                {% for num in page_obj.paginator.page_range %}
+                                    {% if page_obj.number == num %}
+                                        <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                        <li class="page-item"><a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+                                {% if page_obj.has_next %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?{% for key, value in request.GET.items %}{% if key != 'page' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" aria-label="Successiva">
+                                            <span aria-hidden="true">&raquo;</span>
+                                        </a>
+                                    </li>
+                                {% else %}
+                                    <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                        {% endif %}
                     </div>
                 </div>
             </div>
