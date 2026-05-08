@@ -479,6 +479,7 @@ class SentEmail(models.Model):
     body = models.TextField()
     from_address = models.EmailField()
     to_address = models.EmailField()
+    cc_address = models.CharField(max_length=500, blank=True, null=True)
     reply_address = models.EmailField(blank=True, null=True)
     sent_at = models.DateTimeField(auto_now_add=True)
     attachment_path = models.CharField(max_length=512, blank=True, null=True)

@@ -5,6 +5,7 @@ from .orders import scFetchOrderByMail, scImporthOrderByMail, scSyncOrders
 from .migrateDb import scLoadOrderFromGeko
 from .maintenance import scMaintenance
 from .console import scAddDescriptionFromOrders
+from .pianificazione import scSendPianificazioneReportEmail
 
 scheduler = BackgroundScheduler()
 
@@ -15,5 +16,6 @@ def StartScheduler():
     scheduler.add_job(scImporthOrderByMail, 'interval', hours=1, name='ImporthOrderByMail')
    # scheduler.add_job(scAddDescriptionFromOrders, 'interval', hours=20, name='ImporthOrderByMail')
     scheduler.add_job(scMaintenance, 'interval', hours=10, name='Maintenance')
+    scheduler.add_job(scSendPianificazioneReportEmail, 'cron', hour=6, minute=0, name='SendPianificazioneReportEmail')
     scheduler.start()
 

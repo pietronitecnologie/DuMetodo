@@ -1,6 +1,6 @@
 ﻿import io
 import os
-import tempfile
+import logging
 import openpyxl
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -11,6 +11,8 @@ from datetime import datetime, timedelta
 from Plan.models import Location
 from .models import Ordine, Configuration, Linea, Anagrafica
 from .mailing import sendEmail
+
+loggerScheduler = logging.getLogger('schedule')
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -357,13 +359,19 @@ def vwPianificazione(request):
     can_manage_soglie = isGeko(request.user)
     # Suggerisci destinatari email da Configuration
     suggested_emails = []
-    for key in ["EMAIL_PRODUZIONE_DMG", "EMAIL_MAGAZZINO_DMG_2"]:
-        try:
-            email = Configuration.objects.get(chiave=key).valore
-            if email:
-                suggested_emails.append(email)
-        except Configuration.DoesNotExist:
-            pass
+    try:
+        to_raw = Configuration.objects.get(chiave="EMAIL_REPORT_PRODUZIONE_TO").valore
+    except Configuration.DoesNotExist:
+        to_raw = ''
+    suggested_emails = [addr for addr in [e.strip() for e in to_raw.replace(';', ',').split(',')] if addr]
+    suggested_to = ';'.join(suggested_emails)
+
+    try:
+        cc_raw = Configuration.objects.get(chiave="EMAIL_REPORT_PRODUZIONE_CC").valore
+    except Configuration.DoesNotExist:
+        cc_raw = ''
+    suggested_cc = ';'.join([addr for addr in [e.strip() for e in cc_raw.replace(';', ',').split(',')] if addr])
+
     context = {
         'site': 'METODO',
         'app': 'Production',
@@ -375,6 +383,8 @@ def vwPianificazione(request):
         'soglie_per_area': soglie_per_area,  # Soglie indicizzate per area_id
         'can_manage_soglie': can_manage_soglie,
         'suggested_emails': suggested_emails,
+        'suggested_to': suggested_to,
+        'suggested_cc': suggested_cc,
     }
     return render(request, template_name='Pianificazione/tplPianificazione.html', context=context)
 
@@ -1134,6 +1144,109 @@ def export_pianificazione_xlsx(request):
 
 
 PIANIFICAZIONE_URL = "https://metodo.gekotecnologie.com/PRODUZIONE/vwPianificazione"
+PIANIFICAZIONE_REPLY_TO = "geko.sas@gmail.com"
+
+
+def _parse_recipient_list(raw_value):
+    if not raw_value:
+        return []
+    return [addr.strip() for addr in raw_value.replace(';', ',').split(',') if addr.strip()]
+
+
+def _get_pianificazione_report_recipients(override_to=None):
+    to_recipients = _parse_recipient_list(override_to)
+    if not to_recipients:
+        try:
+            to_raw = Configuration.objects.get(chiave="EMAIL_REPORT_PRODUZIONE_TO").valore
+        except Configuration.DoesNotExist:
+            to_raw = ''
+        to_recipients.extend(_parse_recipient_list(to_raw))
+
+    cc_recipients = []
+    try:
+        cc_raw = Configuration.objects.get(chiave="EMAIL_REPORT_PRODUZIONE_CC").valore
+    except Configuration.DoesNotExist:
+        cc_raw = ''
+    cc_recipients.extend(_parse_recipient_list(cc_raw))
+
+    to_recipients = list(dict.fromkeys(to_recipients))
+    cc_recipients = [addr for addr in dict.fromkeys(cc_recipients) if addr not in to_recipients]
+    return to_recipients, cc_recipients
+
+
+def _send_pianificazione_report_email(to_override=None, subject='Report Pianificazione Produzione', user_message=''):
+    to_recipients, cc_recipients = _get_pianificazione_report_recipients(to_override)
+    if not to_recipients:
+        raise ValueError('Destinatari principali non configurati')
+
+    try:
+        from_addr = Configuration.objects.get(chiave="EMAIL_METODO_USER").valore
+    except Configuration.DoesNotExist as exc:
+        raise ValueError('Configurazione email mittente mancante') from exc
+
+    pianificazione, settimane, oggi = _build_pianificazione_data()
+    output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
+
+    periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
+               f"&ndash; {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
+    body_parts = []
+    if user_message:
+        body_parts.append(f"<p>{user_message}</p>")
+    body_parts.append(
+        f"<p>In allegato il report di pianificazione produzione "
+        f"per il periodo <strong>{periodo}</strong>, "
+        f"generato il <strong>{oggi.strftime('%d/%m/%Y')}</strong>.</p>"
+    )
+    body_parts.append(
+        f'<p>Puoi visualizzare la pianificazione aggiornata in tempo reale al seguente link:<br>'
+        f'<a href="{PIANIFICAZIONE_URL}">{PIANIFICAZIONE_URL}</a></p>'
+    )
+    body_parts.append(
+        "<p style='color:#888;font-size:12px;'>-- METODO | Gekotecnologie --</p>"
+    )
+    message_body = "\n".join(body_parts)
+
+    reports_dir = os.path.join('Metodo', 'media', 'mailAttachments', 'pianificazione_reports')
+    os.makedirs(reports_dir, exist_ok=True)
+    safe_filename = f"pianificazione_{oggi.strftime('%Y%m%d')}_{datetime.now().strftime('%H%M%S')}.xlsx"
+    report_path = os.path.join(reports_dir, safe_filename)
+
+    try:
+        with open(report_path, 'wb') as report_file:
+            report_file.write(output.getvalue())
+        sendEmail(
+            subject,
+            message_body,
+            from_addr,
+            ', '.join(to_recipients),
+            PIANIFICAZIONE_REPLY_TO,
+            attachment_path=report_path,
+            filename=safe_filename,
+            ccAddress=', '.join(cc_recipients) if cc_recipients else None,
+        )
+    except Exception:
+        if os.path.exists(report_path):
+            os.remove(report_path)
+        raise
+
+    return {
+        'to': to_recipients,
+        'cc': cc_recipients,
+        'filename': safe_filename,
+    }
+
+
+def scSendPianificazioneReportEmail():
+    try:
+        result = _send_pianificazione_report_email()
+        loggerScheduler.info(
+            "Report pianificazione inviato automaticamente. To: %s | Cc: %s | File: %s",
+            ', '.join(result['to']),
+            ', '.join(result['cc']) or '-',
+            result['filename'],
+        )
+    except Exception as exc:
+        loggerScheduler.error("Errore invio automatico report pianificazione: %s", str(exc))
 
 
 @user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
@@ -1150,54 +1263,17 @@ def send_pianificazione_report_email(request):
     if not to_raw:
         return JsonResponse({'status': 'error', 'message': 'Destinatario mancante'}, status=400)
 
-    # Supporta separatori multipli: ";" e ",".
-    recipients = [addr.strip() for addr in to_raw.replace(';', ',').split(',') if addr.strip()]
-    if not recipients:
-        return JsonResponse({'status': 'error', 'message': 'Destinatari non validi'}, status=400)
-    to = ', '.join(recipients)
-
     subject = request.POST.get('subject', 'Report Pianificazione Produzione')
     user_message = request.POST.get('message', '').strip()
 
     try:
-        from_addr = Configuration.objects.get(chiave="EMAIL_METODO_USER").valore
-    except Configuration.DoesNotExist:
-        return JsonResponse({'status': 'error', 'message': 'Configurazione email mittente mancante'}, status=500)
-
-    try:
-        pianificazione, settimane, oggi = _build_pianificazione_data()
-        output, filename = _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi)
-
-        # Corpo email con link alla pagina e messaggio opzionale dell'utente
-        periodo = (f"{settimane[0]['inizio'].strftime('%d/%m/%Y')} "
-                   f"&ndash; {settimane[-1]['fine'].strftime('%d/%m/%Y')}")
-        body_parts = []
-        if user_message:
-            body_parts.append(f"<p>{user_message}</p>")
-        body_parts.append(
-            f"<p>In allegato il report di pianificazione produzione "
-            f"per il periodo <strong>{periodo}</strong>, "
-            f"generato il <strong>{oggi.strftime('%d/%m/%Y')}</strong>.</p>"
+        _send_pianificazione_report_email(
+            to_override=to_raw,
+            subject=subject,
+            user_message=user_message,
         )
-        body_parts.append(
-            f'<p>Puoi visualizzare la pianificazione aggiornata in tempo reale al seguente link:<br>'
-            f'<a href="{PIANIFICAZIONE_URL}">{PIANIFICAZIONE_URL}</a></p>'
-        )
-        body_parts.append(
-            "<p style='color:#888;font-size:12px;'>-- METODO | Gekotecnologie --</p>"
-        )
-        message_body = "\n".join(body_parts)
-
-        # sendEmail supporta solo file su disco: scrivi su temp file e poi rimuovi
-        tmp_fd, tmp_path = tempfile.mkstemp(suffix='.xlsx')
-        try:
-            with os.fdopen(tmp_fd, 'wb') as tmp_file:
-                tmp_file.write(output.getvalue())
-            sendEmail(subject, message_body, from_addr, to, from_addr,
-                      attachment_path=tmp_path, filename=filename)
-        finally:
-            if os.path.exists(tmp_path):
-                os.remove(tmp_path)
+    except ValueError as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=400)
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': f'Errore invio email: {str(e)}'}, status=500)
 

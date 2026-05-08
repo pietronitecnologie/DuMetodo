@@ -216,7 +216,11 @@
         <form id="formSendReport">
           <div class="mb-3">
             <label for="toEmail" class="form-label">Destinatario</label>
-            <input type="email" class="form-control" id="toEmail" name="to" required value="{% if suggested_emails %}{{ suggested_emails.0 }};{{ suggested_emails.1 }}{% endif %}">
+                        <input type="text" class="form-control" id="toEmail" name="to" required value="{{ suggested_to|default:'' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="ccEmail" class="form-label">CC (da configurazione)</label>
+                        <input type="text" class="form-control" id="ccEmail" value="{{ suggested_cc|default:'' }}" readonly>
           </div>
           <div class="mb-3">
             <label for="subject" class="form-label">Oggetto</label>

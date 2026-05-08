@@ -1,4 +1,7 @@
 from django.contrib import admin
+import os
+from django.conf import settings
+from django.utils.html import format_html
 from .models import *
 
 from import_export import resources
@@ -153,8 +156,30 @@ class RichiestaMaterialiAdmin(ImportExportModelAdmin):
 
 @admin.register(SentEmail)
 class SentEmailAdmin(ImportExportModelAdmin):
-    list_display = ["subject","to_address", 'sent_at']
-    search_fields =  ["subject","to_address", 'sent_at']
+    list_display = ["subject", "to_address", "cc_address", "attachment_link", 'sent_at']
+    search_fields =  ["subject", "to_address", "cc_address", 'sent_at']
+
+    def attachment_link(self, obj):
+        if not obj.attachment_path:
+            return "-"
+
+        normalized = obj.attachment_path.replace('\\', '/')
+        marker = '/Metodo/media/'
+
+        if normalized.startswith('/media/'):
+            url = normalized
+        elif marker in normalized:
+            url = '/media/' + normalized.split(marker, 1)[1]
+        elif os.path.isabs(obj.attachment_path) and settings.MEDIA_ROOT.replace('\\', '/') in normalized:
+            rel = os.path.relpath(obj.attachment_path, settings.MEDIA_ROOT).replace('\\', '/')
+            url = f"{settings.MEDIA_URL}{rel}"
+        else:
+            return obj.attachment_path
+
+        label = obj.attachment_name or 'Allegato'
+        return format_html('<a href="{}" target="_blank">{}</a>', url, label)
+
+    attachment_link.short_description = "File"
 
 
 class MaterialeIngressoInline(admin.TabularInline):
