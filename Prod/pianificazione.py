@@ -13,6 +13,7 @@ from .models import Ordine, Configuration, Linea, Anagrafica
 from .mailing import sendEmail
 
 loggerScheduler = logging.getLogger('schedule')
+NUM_SETTIMANE_REPORT = 4
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -25,7 +26,7 @@ def isCustomerAnalisi(user):
 def vwPianificazione(request):
     """
     Vista per la pianificazione della produzione.
-    Mostra il tempo di produzione teorico per area per le prossime 3 settimane.
+    Mostra il tempo di produzione teorico per area per le prossime 4 settimane.
     
     Criteri di calcolo:
     - Esclude linee annullate, duplicate e giÃ  consegnate (emessa_bolla=True)
@@ -35,12 +36,12 @@ def vwPianificazione(request):
     - Calcola le ore in base al prezzo totale della linea diviso per la resa oraria
     """
     
-    # Calcola le date per le prossime 3 settimane
+    # Calcola le date per le prossime 4 settimane
     oggi = datetime.now().date()
     inizio_settimana_1 = oggi - timedelta(days=oggi.weekday())  # LunedÃ¬ di questa settimana
     
     settimane = []
-    for i in range(3):
+    for i in range(NUM_SETTIMANE_REPORT):
         inizio = inizio_settimana_1 + timedelta(weeks=i)
         fine = inizio + timedelta(days=6)
         settimane.append({
@@ -127,7 +128,7 @@ def vwPianificazione(request):
         key = (ordine['rif_ordine'], ordine['serie'], ordine['appendice'], ordine['anno'])
         ordine_key_stato_map[key] = ordine['stato']
     
-    # Calcola tutte le date range per le 3 settimane
+    # Calcola tutte le date range per le 4 settimane
     data_inizio_totale = settimane[0]['inizio']
     data_fine_totale = settimane[-1]['fine']
     
@@ -184,7 +185,7 @@ def vwPianificazione(request):
         arretrati_per_area[location_id]['tempo'] += tempo
         arretrati_per_area[location_id]['ordini'].add(ordine_key_str)
     
-    # QUERY UNICA: Recupera tutte le linee delle prossime 3 settimane con calcolo tempo
+    # QUERY UNICA: Recupera tutte le linee delle prossime 4 settimane con calcolo tempo
     # Applica gli stessi filtri degli arretrati per garantire coerenza con i tabulati settimanali
     linee_aggregate_qs = Linea.objects.filter(
         data_scadenza__gte=data_inizio_totale,
@@ -241,9 +242,7 @@ def vwPianificazione(request):
         
         if location_id not in dati_per_area:
             dati_per_area[location_id] = {
-                1: {'tempo': 0, 'ordini': set()},
-                2: {'tempo': 0, 'ordini': set()},
-                3: {'tempo': 0, 'ordini': set()}
+                idx: {'tempo': 0, 'ordini': set()} for idx in range(1, len(settimane) + 1)
             }
         
         dati_per_area[location_id][settimana_num]['tempo'] += tempo
@@ -278,11 +277,10 @@ def vwPianificazione(request):
         area_data['num_ordini_arretrati'] = len(arretrato_dati['ordini'])
         
         # Recupera i dati pre-calcolati per questa area
-        area_dati = dati_per_area.get(area.id, {
-            1: {'tempo': 0, 'ordini': set()},
-            2: {'tempo': 0, 'ordini': set()},
-            3: {'tempo': 0, 'ordini': set()}
-        })
+        area_dati = dati_per_area.get(
+            area.id,
+            {idx: {'tempo': 0, 'ordini': set()} for idx in range(1, len(settimane) + 1)}
+        )
         
         # La soglia configurata Ã¨ giÃ  su base settimanale (45 ore)
         soglia_settimanale = area_data['soglia']
@@ -324,15 +322,15 @@ def vwPianificazione(request):
         
         area_data['totale'] = round(area_data['totale'], 2)
         
-        # Calcola lo stato (OK, Warning, Critico) basato sulla soglia totale (3 settimane)
+        # Calcola lo stato (OK, Warning, Critico) basato sulla soglia totale (4 settimane)
         # Include anche gli arretrati nel calcolo dello stato
         # Per la soglia totale, considera la settimana corrente riproporzionata
         soglia_sett_1_riproporzionata = (ore_rimanenti_settimana_corrente / 45) * area_data['soglia'] if area_data['soglia'] > 0 else 0
-        soglia_totale_3_settimane = soglia_sett_1_riproporzionata + (area_data['soglia'] * 2) if area_data['soglia'] > 0 else 0
+        soglia_totale_4_settimane = soglia_sett_1_riproporzionata + (area_data['soglia'] * (len(settimane) - 1)) if area_data['soglia'] > 0 else 0
         totale_con_arretrati = area_data['totale'] + area_data['arretrato']
         
-        if soglia_totale_3_settimane > 0:
-            percentuale = (totale_con_arretrati / soglia_totale_3_settimane) * 100
+        if soglia_totale_4_settimane > 0:
+            percentuale = (totale_con_arretrati / soglia_totale_4_settimane) * 100
             if percentuale > 100:
                 area_data['stato'] = 'danger'
                 area_data['stato_label'] = 'Critico'
@@ -349,7 +347,7 @@ def vwPianificazione(request):
             area_data['percentuale'] = 0
         
         # Aggiorna la soglia visualizzata nel totale (con settimana 1 riproporzionata)
-        area_data['soglia'] = round(soglia_totale_3_settimane, 2)
+        area_data['soglia'] = round(soglia_totale_4_settimane, 2)
         
         # Aggiungi solo se ha ordini (inclusi arretrati)
         if area_data['totale'] > 0 or area_data['arretrato'] > 0:
@@ -450,7 +448,7 @@ def _build_pianificazione_data():
     inizio_settimana_1 = oggi - timedelta(days=oggi.weekday())
 
     settimane = []
-    for i in range(3):
+    for i in range(NUM_SETTIMANE_REPORT):
         inizio = inizio_settimana_1 + timedelta(weeks=i)
         fine = inizio + timedelta(days=6)
         settimane.append({
@@ -566,9 +564,9 @@ def _build_pianificazione_data():
             continue
         location_id = loc_info['location_id']
         if location_id not in dati_per_area:
-            dati_per_area[location_id] = {1: {'tempo': 0, 'ordini': set()},
-                                           2: {'tempo': 0, 'ordini': set()},
-                                           3: {'tempo': 0, 'ordini': set()}}
+            dati_per_area[location_id] = {
+                idx: {'tempo': 0, 'ordini': set()} for idx in range(1, len(settimane) + 1)
+            }
         dati_per_area[location_id][settimana_num]['tempo'] += tempo
         dati_per_area[location_id][settimana_num]['ordini'].add(
             f"{linea['rif_ordine']}|{linea['serie']}|{linea['appendice']}|{linea['anno']}"
@@ -593,9 +591,10 @@ def _build_pianificazione_data():
         area_data['arretrato'] = round(arretrato_dati['tempo'], 2)
         area_data['num_ordini_arretrati'] = len(arretrato_dati['ordini'])
 
-        area_dati = dati_per_area.get(area.id, {1: {'tempo': 0, 'ordini': set()},
-                                                  2: {'tempo': 0, 'ordini': set()},
-                                                  3: {'tempo': 0, 'ordini': set()}})
+        area_dati = dati_per_area.get(
+            area.id,
+            {idx: {'tempo': 0, 'ordini': set()} for idx in range(1, len(settimane) + 1)}
+        )
         soglia_settimanale = area_data['soglia']
 
         for i, settimana in enumerate(settimane, start=1):
@@ -618,8 +617,8 @@ def _build_pianificazione_data():
 
         area_data['totale'] = round(area_data['totale'], 2)
         soglia_sett_1_riproporzionata = (ore_rimanenti_settimana_corrente / 45) * area_data['soglia'] if area_data['soglia'] > 0 else 0
-        soglia_totale_3_settimane = soglia_sett_1_riproporzionata + area_data['soglia'] * 2 if area_data['soglia'] > 0 else 0
-        area_data['soglia'] = round(soglia_totale_3_settimane, 2)
+        soglia_totale_4_settimane = soglia_sett_1_riproporzionata + area_data['soglia'] * (len(settimane) - 1) if area_data['soglia'] > 0 else 0
+        area_data['soglia'] = round(soglia_totale_4_settimane, 2)
 
         if area_data['totale'] > 0 or area_data['arretrato'] > 0:
             pianificazione.append(area_data)
@@ -886,7 +885,7 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     end_tot   = get_column_letter(col_off + FIXED_RIGHT - 1)
     ws.merge_cells(f"{start_tot}4:{end_tot}4")
     cell = ws[f"{start_tot}4"]
-    cell.value     = "Riepilogo Totale (3 settimane)"
+    cell.value     = "Riepilogo Totale (4 settimane)"
     cell.fill      = fill(C_SUBHDR)
     cell.font      = font(bold=True, color="1F3864", size=10)
     cell.alignment = align()
@@ -919,11 +918,11 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
              "Verde ≤ 80% | Giallo 80–100% | Rosso > 100%"),
         ]
     HEADERS += [
-        ("Totale 3\nSett. (h)",
-         "Somma delle ore pianificate nelle 3 settimane future"),
+        ("Totale 4\nSett. (h)",
+         "Somma delle ore pianificate nelle 4 settimane future"),
         ("Capacità\nTot. (h)",
-         "Somma delle capacità disponibili nelle 3 settimane\n"
-         "(settimana corrente proporzionata + 2 settimane intere)"),
+         "Somma delle capacità disponibili nelle 4 settimane\n"
+         "(settimana corrente proporzionata + 3 settimane intere)"),
         ("Stato\nComplessivo",
          "Stato calcolato su (Totale + Arretrato) rispetto alla Capacità Totale.\n"
          "OK / ATTENZIONE / CRITICO"),
