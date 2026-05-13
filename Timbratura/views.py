@@ -8,11 +8,42 @@ import pytz
 import openpyxl
 
 from datetime import datetime
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Case, When, Value, Subquery, OuterRef, Count, Window
 from django.db.models import Q
+from django.db.models.functions import RowNumber, Lead
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
+
+
+def isGekoAdmin(user):
+    return user.groups.filter(name='Geko Admin').exists()
+
+
+def get_current_presence_queryset(path_code=None):
+    # Determine current status from the latest timestamp per resource.
+    # Important: a backdated timbratura inserted later may have higher id,
+    # so we must order by date desc first, then id desc as tie-break.
+    qs = Timbratura.objects.annotate(
+        row_number=Window(
+            expression=RowNumber(),
+            partition_by=[F('resource_id')],
+            order_by=[F('date').desc(), F('id').desc()],
+        )
+    ).filter(
+        row_number=1,
+        duration__isnull=True
+    ).exclude(
+        location__path__code='GK01-OUT'
+    ).select_related('resource', 'location', 'location__path')
+
+    if path_code and path_code not in ('GK01-IN', 'GK01-OUT'):
+        qs = qs.filter(location__path__code=path_code)
+
+    if path_code == 'GK01-OUT':
+        return Timbratura.objects.none()
+
+    return qs
 
 
 @user_passes_test(isGeko)
@@ -21,29 +52,16 @@ def TimbraturaView(request):
     
     location = ''
     path_code = request.GET.get('path', 'GK01-IN')
-    print(f"DEBUG: path_code={path_code}, HX-Request={request.headers.get('HX-Request')}")
     
     try:
         instLoc = Location.objects.get(path__code=path_code)
         location = instLoc.area
-        print(f"DEBUG: location={location}")
     except:
         instLoc = Location.objects.get(path__code="GK01-IN")
         location = instLoc.area
-        print(f"DEBUG: fallback location={location}")
         
 
-    if instLoc.path.code == "GK01-IN":
-        # Mostra tutte le risorse presenti in qualsiasi zona tranne uscita
-        tt = Timbratura.objects.filter(
-            duration__isnull=True
-        ).exclude(
-            location__path__code="GK01-OUT"
-        )
-    elif not instLoc.path.code == "GK01-OUT":
-        tt = Timbratura.objects.filter(location = instLoc).filter(duration__isnull=True )
-    else:
-        tt= []
+    tt = get_current_presence_queryset(instLoc.path.code)
 
     resources = Resource.objects.filter(active=True)
     view_type = request.GET.get('view', 'desktop')
@@ -53,17 +71,16 @@ def TimbraturaView(request):
                 "app": "TIMBRATURA",
                 "tt":tt,
                 "resources":resources,
+                "is_geko_admin": isGekoAdmin(request.user),
                 "view_type":view_type}
 
     # Se è una richiesta HTMX e richiede un aggiornamento parziale (ha il parametro path)
     if request.headers.get('HX-Request') and request.GET.get('path'):
-        print(f"DEBUG: Returning partial template, mode={request.GET.get('mode')}")
         if request.GET.get("mode") == "clean":
             return render(request, 'timbratura/timbratura_partial_clean.html', context)    
         return render(request, 'timbratura/timbratura_partial.html', context)
     
     # Altrimenti restituisci la pagina completa (incluse richieste HTMX iniziali senza path)
-    print(f"DEBUG: Returning full template, mode={request.GET.get('mode')}")
     if request.GET.get("mode") == "clean":
         return render(request, 'timbratura/timbratura_form_clean.html', context)    
 
@@ -87,18 +104,6 @@ def create_timbratura(request):
         it = Timbratura(location=l, resource = r, date = datetime.now(tzRome))
         it.save()
 
-        # Ottieni la lista aggiornata delle persone presenti
-        if l.path.code == "GK01-IN":
-            tt = Timbratura.objects.filter(
-                duration__isnull=True
-            ).exclude(
-                location__path__code="GK01-OUT"
-            )
-        elif not l.path.code == "GK01-OUT":
-            tt = Timbratura.objects.filter(location = l).filter(duration__isnull=True )
-        else:
-            tt = []
-        
         # Determina quale location usare per il reload
         reload_path = request.POST.get('reload_path')
         if reload_path:
@@ -111,17 +116,8 @@ def create_timbratura(request):
             # Caso: form submit - usa la location della timbratura appena creata
             reload_location = l
         
-        # Ricalcola la lista per l'area da visualizzare
-        if reload_location.path.code == "GK01-IN":
-            tt = Timbratura.objects.filter(
-                duration__isnull=True
-            ).exclude(
-                location__path__code="GK01-OUT"
-            )
-        elif not reload_location.path.code == "GK01-OUT":
-            tt = Timbratura.objects.filter(location=reload_location).filter(duration__isnull=True)
-        else:
-            tt = []
+        # Ricalcola la lista per l'area da visualizzare usando solo lo stato corrente
+        tt = get_current_presence_queryset(reload_location.path.code)
         
         resources = Resource.objects.filter(active=True)
         context = {
@@ -130,7 +126,8 @@ def create_timbratura(request):
             'app': 'TIMBRATURA',
             'location': reload_location,
             'resources': resources,
-            'tt': tt
+            'tt': tt,
+            'is_geko_admin': isGekoAdmin(request.user),
         }
         
         # Se è la versione clean, aggiungi view_type e restituisci partial clean
@@ -167,3 +164,75 @@ def upload_file(request):
                 pass
 
     return render(request, 'timbratura/upload.html')
+
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def timbratura_diagnostics(request):
+    stale_open_qs = Timbratura.objects.annotate(
+        next_date=Window(
+            expression=Lead('date', default=None),
+            partition_by=[F('resource_id')],
+            order_by=[F('date').asc(), F('id').asc()],
+        )
+    ).filter(
+        duration__isnull=True
+    ).exclude(
+        location__path__code='GK01-OUT'
+    ).filter(
+        next_date__isnull=False
+    )
+
+    fixed_count = 0
+    if request.method == 'POST' and request.POST.get('action') == 'fix_stale':
+        for entry in stale_open_qs.only('id', 'date'):
+            if entry.next_date and entry.next_date > entry.date:
+                entry.duration = entry.next_date - entry.date
+                entry.save(update_fields=['duration'])
+                fixed_count += 1
+
+        stale_open_qs = Timbratura.objects.annotate(
+            next_date=Window(
+                expression=Lead('date', default=None),
+                partition_by=[F('resource_id')],
+                order_by=[F('date').asc(), F('id').asc()],
+            )
+        ).filter(
+            duration__isnull=True
+        ).exclude(
+            location__path__code='GK01-OUT'
+        ).filter(
+            next_date__isnull=False
+        )
+
+    stale_open_entries = stale_open_qs.select_related(
+        'resource', 'location', 'location__path'
+    ).order_by(
+        'resource__lastname', 'resource__name', 'date'
+    )[:200]
+
+    multiple_open_resources = Timbratura.objects.filter(
+        duration__isnull=True
+    ).exclude(
+        location__path__code='GK01-OUT'
+    ).values(
+        'resource_id', 'resource__name', 'resource__lastname'
+    ).annotate(
+        open_count=Count('id')
+    ).filter(
+        open_count__gt=1
+    ).order_by('-open_count', 'resource__lastname')
+
+    latest_presence = get_current_presence_queryset('GK01-IN')
+
+    context = {
+        'site': 'Metodo',
+        'app': 'TIMBRATURA',
+        'pageTitle': 'Diagnostica Timbrature',
+        'fixed_count': fixed_count,
+        'stale_open_count': stale_open_qs.count(),
+        'stale_open_entries': stale_open_entries,
+        'multiple_open_resources': multiple_open_resources,
+        'current_presence': latest_presence,
+    }
+    return render(request, 'timbratura/diagnostics.html', context)

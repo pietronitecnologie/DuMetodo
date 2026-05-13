@@ -88,6 +88,14 @@
   </div>
 
   <!-- Contenuto Dinamico -->
+  {% if is_geko_admin %}
+  <div class="mb-3 text-end">
+    <a href="{% url 'timbratura-diagnostics' %}" class="btn btn-sm btn-outline-dark">
+      <i class="bi bi-activity"></i> Diagnostica Timbrature (Admin)
+    </a>
+  </div>
+  {% endif %}
+
   <div id="tmb-content">
     {% include 'timbratura/timbratura_partial.html' %}
   </div>
