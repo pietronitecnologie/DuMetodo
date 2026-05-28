@@ -1846,55 +1846,85 @@ def vwInserimentoManuale(request):
     ordiniCount = 0
     lineeScadenze = []
     linee = []
+    allowed_series = ('40', '41', '42', '43', '01')
+    allowed_appendici = ('T1', 'T2', 'R1', 'R2', 'CL')
+    current_year = str(datetime.date.today().year)
+    form_data = {
+        'rif_ordine': '',
+        'serie': '',
+        'anno': current_year,
+        'appendice': '',
+        'dataScadenza': '',
+    }
 
     #GENERA TANTI ORDINI QUANTI SONO LE LINEE CON SACENDENZA DIVERSE, GLI ORDINI SARANNO NOMINATI SERIE.ORDINE.APPENDICE.ANNO:DATA
     if request.POST:
+        form_data = {
+            'rif_ordine': (request.POST.get('rif_ordine', '') or '').strip(),
+            'serie': (request.POST.get('serie', '') or '').strip(),
+            'anno': (request.POST.get('anno', '') or '').strip(),
+            'appendice': (request.POST.get('appendice', '') or '').strip().upper(),
+            'dataScadenza': (request.POST.get('dataScadenza', '') or '').strip(),
+        }
 
+        rif_ordine = form_data['rif_ordine']
+        serie = form_data['serie']
+        anno = form_data['anno']
+        appendice = form_data['appendice']
 
-        rif_ordine = request.POST.get('rif_ordine', False)
-        serie = request.POST.get('serie', False)
-        anno = request.POST.get('anno', False)
-        appendice = request.POST.get('appendice', False)
-        dataScadenza = request.POST.get('dataScadenza', False) 
+        validation_errors = []
 
-        ordiniCount = 1
+        if serie not in allowed_series:
+            validation_errors.append("Il campo Serie deve essere uno tra: 40, 41, 42, 43, 01.")
 
-        #linee
-        for r in range(0,50):
-            n_riga = request.POST.get(f'n_riga_{r}',False)
-            articolo = request.POST.get(f'articolo_{r}',False)
-            variante = request.POST.get(f'variante_{r}',False)
-            qta = request.POST.get(f'qta_{r}',False)
-            prezzo = request.POST.get(f'prezzo_{r}',False)
-            scadenza = request.POST.get(f'scadenza_{r}', False) 
+        if appendice not in allowed_appendici:
+            validation_errors.append("Il campo Appendice deve essere uno tra: T1, T2, R1, R2, CL.")
 
-            #numero di linee
-            if articolo:
-                lineeCount += 1
+        if not (anno.isdigit() and len(anno) == 4):
+            validation_errors.append("Il campo Anno deve contenere esattamente 4 cifre.")
 
-            #numero di ordini e popolo le linee
-            if scadenza:
-                if scadenza not in lineeScadenze:
-                    lineeScadenze.append(scadenza)
+        if validation_errors:
+            for err in validation_errors:
+                messages.error(request, err)
+        else:
+            ordiniCount = 1
 
-                linee.append({'n_riga':n_riga, 'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
-            
-        ordiniCount = len(lineeScadenze)
-            
-        #creo gli ordini
-        for l in linee:
-            if ordiniCount > 1:
-                orderName = f"{l['rif_ordine'].zfill(7)}_{l['scadenza']}" 
-            else:
-                orderName = l['rif_ordine'].zfill(7)
+            #linee
+            for r in range(0,50):
+                n_riga = request.POST.get(f'n_riga_{r}',False)
+                articolo = request.POST.get(f'articolo_{r}',False)
+                variante = request.POST.get(f'variante_{r}',False)
+                qta = request.POST.get(f'qta_{r}',False)
+                prezzo = request.POST.get(f'prezzo_{r}',False)
+                scadenza = request.POST.get(f'scadenza_{r}', False) 
 
-            serie = l['serie'].zfill(5)
+                #numero di linee
+                if articolo:
+                    lineeCount += 1
 
-            #creo linee
-            insertLinea(n_riga=l['n_riga'], ordine=orderName, articolo=l['articolo'], 
-                        variante=l['variante'], qta=l['qta'], prezzo_ea=l['prezzo'], data_scadenza=l['scadenza'], 
-                        serie=serie, anno=l['anno'], appendice=l['appendice'],
-                        data_consegna=None, sconto=None, magazzino=None, cliente=None, stato='INS')
+                #numero di ordini e popolo le linee
+                if scadenza:
+                    if scadenza not in lineeScadenze:
+                        lineeScadenze.append(scadenza)
+
+                    linee.append({'n_riga':n_riga, 'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
+                
+            ordiniCount = len(lineeScadenze)
+                
+            #creo gli ordini
+            for l in linee:
+                if ordiniCount > 1:
+                    orderName = f"{l['rif_ordine'].zfill(7)}_{l['scadenza']}" 
+                else:
+                    orderName = l['rif_ordine'].zfill(7)
+
+                serie = l['serie'].zfill(5)
+
+                #creo linee
+                insertLinea(n_riga=l['n_riga'], ordine=orderName, articolo=l['articolo'], 
+                            variante=l['variante'], qta=l['qta'], prezzo_ea=l['prezzo'], data_scadenza=l['scadenza'], 
+                            serie=serie, anno=l['anno'], appendice=l['appendice'],
+                            data_consegna=None, sconto=None, magazzino=None, cliente=None, stato='INS')
 
 
     context = {
@@ -1904,6 +1934,10 @@ def vwInserimentoManuale(request):
         'lineeCount': lineeCount,
         'ordiniCount': ordiniCount,
         'lineeDict': linee,
+        'allowed_series': allowed_series,
+        'allowed_appendici': allowed_appendici,
+        'current_year': current_year,
+        'form_data': form_data,
     }
     return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
 
