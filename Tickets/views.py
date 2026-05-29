@@ -168,6 +168,43 @@ def ticket_create(request):
 
 
 @login_required
+def ticket_create_from_order(request):
+    if request.method != "POST":
+        return redirect("ticket_create")
+
+    rif = (request.POST.get("ordine", "") or "").strip()
+    serie = (request.POST.get("serie", "") or "").strip()
+    anno = (request.POST.get("anno", "") or "").strip()
+    appendice = (request.POST.get("appendice", "") or "").strip()
+
+    if not all([rif, serie, anno, appendice]):
+        return redirect("ticket_create")
+
+    from Prod.models import Ordine
+
+    ordine = get_object_or_404(
+        Ordine,
+        rif_ordine=rif,
+        serie=serie,
+        anno=anno,
+        appendice=appendice,
+    )
+
+    user_label = (request.user.get_full_name() or request.user.get_username()).strip()
+    commessa = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}.{ordine.anno}"
+    note_texts = [nota.testo.strip() for nota in ordine.note.all() if getattr(nota, "testo", "") and nota.testo.strip()]
+
+    ticket = Ticket.objects.create(
+        titolo=f"{user_label} - Problema {commessa}",
+        corpo="\n".join(note_texts),
+        mittente=user_label,
+        ordine=commessa,
+        created_by=request.user,
+    )
+    return redirect("ticket_detail", pk=ticket.pk)
+
+
+@login_required
 def ticket_fetch_now(request):
     """Manual trigger for the mail fetch."""
     count = 0

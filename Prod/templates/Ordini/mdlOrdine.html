@@ -64,6 +64,14 @@
                                 Salva Nota</button>
                             </div>
                             </form>
+                            <form method="post" action="{% url 'ticket_create_from_order' %}" class="mt-2" target="_blank">
+                                {% csrf_token %}
+                                <input type="hidden" name="ordine" value="{{ordine.rif_ordine}}" />
+                                <input type="hidden" name="serie" value="{{ordine.serie}}" />
+                                <input type="hidden" name="anno" value="{{ordine.anno}}" />
+                                <input type="hidden" name="appendice" value="{{ordine.appendice}}" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Apri Ticket</button>
+                            </form>
                         </td></tr>
                     </table>
                 </div>

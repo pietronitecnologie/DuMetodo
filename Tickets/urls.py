@@ -8,6 +8,7 @@ urlpatterns = [
     path("mese/", views.ticket_month, name="ticket_month"),
     path("export/", views.ticket_export_list, name="ticket_export_list"),
     path("nuovo/", views.ticket_create, name="ticket_create"),
+    path("nuovo-da-commessa/", views.ticket_create_from_order, name="ticket_create_from_order"),
     path("fetch/", views.ticket_fetch_now, name="ticket_fetch_now"),
     path("bar/", views.ticket_bar, name="ticket_bar"),
     path("<int:pk>/", views.ticket_detail, name="ticket_detail"),
