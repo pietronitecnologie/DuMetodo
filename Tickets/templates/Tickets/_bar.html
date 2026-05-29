@@ -1,0 +1,22 @@
+{# Snippet caricato da HTMX nel footer di tplCore.html. #}
+<div class="tk-bar-inner" data-count="{{ tickets|length }}">
+    <div class="tk-bar-label">
+        <span class="tk-bar-icon">!</span>
+        <span class="tk-bar-text">Ticket aperti</span>
+        <span class="tk-bar-count">{{ tickets|length }}</span>
+    </div>
+    <div class="tk-bar-list">
+        {% for t in tickets %}
+            <div class="tk-bar-item" data-tid="{{ t.id }}">
+                <a class="tk-bar-link" href="{% url 'ticket_detail' t.pk %}" title="{{ t.titolo }}">
+                    <span class="tk-bar-id">#{{ t.id }}</span>
+                    <span class="tk-bar-title">{{ t.titolo|truncatechars:50 }}</span>
+                </a>
+                <button type="button" class="tk-bar-close" onclick="tkDismiss({{ t.id }})" title="Rimuovi dalla barra">&times;</button>
+            </div>
+        {% empty %}
+            <div class="tk-bar-empty">Nessun ticket in attesa.</div>
+        {% endfor %}
+    </div>
+    <a href="{% url 'ticket_list' %}?stato=INS" class="tk-bar-all">Vedi tutti</a>
+</div>

@@ -112,6 +112,15 @@
                         <li><a class="dropdown-item" href="/admin">Administration</a></li>
                     </ul>
                 </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Ticket</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'ticket_list' %}">Lista Ticket</a></li>
+                        <li><a class="dropdown-item" href="{% url 'ticket_month' %}">Vista per Mese</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'ticket_create' %}">Nuovo Ticket</a></li>
+                    </ul>
+                </li>
                 {% if user.is_authenticated%}
                 <li class="nav-item">
                   <a class="nav-link" href="/logout/PRODUZIONE">Logout</a>     
@@ -135,6 +144,95 @@
     <div class="container-fluid">
         {% block contents %}{% endblock  %}
     </div>
+
+    <!-- Barra Ticket in attesa (caricata via HTMX, refresh ogni 60s) -->
+    {% if user.is_authenticated %}
+    <style>
+        body { padding-bottom: 46px; }
+        #tk-bar {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 1040;
+            background: #212529; color: #f8f9fa;
+            border-top: 2px solid #ffc107;
+            box-shadow: 0 -2px 10px rgba(0,0,0,.15);
+            font-size: 12.5px;
+        }
+        .tk-bar-inner { display: flex; align-items: center; gap: 10px; padding: 6px 12px; max-width: 100%; }
+        .tk-bar-inner[data-count="0"] { display: none; }
+        .tk-bar-label { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
+        .tk-bar-icon {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 18px; height: 18px; border-radius: 50%;
+            background: #ffc107; color: #212529; font-weight: 700; font-size: 11px;
+        }
+        .tk-bar-count {
+            background: #ffc107; color: #212529; border-radius: 10px;
+            padding: 1px 7px; font-size: 11px; font-weight: 700;
+        }
+        .tk-bar-list {
+            display: flex; gap: 6px; overflow-x: auto; flex: 1;
+            scrollbar-width: thin; scrollbar-color: #495057 transparent;
+        }
+        .tk-bar-list::-webkit-scrollbar { height: 4px; }
+        .tk-bar-list::-webkit-scrollbar-thumb { background: #495057; border-radius: 2px; }
+        .tk-bar-item {
+            display: inline-flex; align-items: center;
+            background: #343a40; border: 1px solid #495057; border-radius: 14px;
+            padding: 1px 2px 1px 10px; white-space: nowrap;
+        }
+        .tk-bar-link {
+            color: #f8f9fa; text-decoration: none; display: inline-flex; gap: 6px; align-items: center;
+        }
+        .tk-bar-link:hover { color: #ffc107; text-decoration: none; }
+        .tk-bar-id { font-family: ui-monospace, monospace; color: #adb5bd; font-size: 11px; }
+        .tk-bar-title { font-size: 12px; }
+        .tk-bar-close {
+            border: none; background: transparent; color: #adb5bd; cursor: pointer;
+            font-size: 16px; line-height: 1; padding: 0 7px; margin-left: 4px;
+            border-radius: 50%;
+        }
+        .tk-bar-close:hover { color: #fff; background: #dc3545; }
+        .tk-bar-empty { color: #adb5bd; font-style: italic; flex: 1; }
+        .tk-bar-all {
+            margin-left: auto; color: #ffc107; text-decoration: none; font-weight: 600;
+            white-space: nowrap; padding: 2px 8px; border: 1px solid #495057; border-radius: 4px;
+        }
+        .tk-bar-all:hover { background: #ffc107; color: #212529; text-decoration: none; }
+    </style>
+    <div id="tk-bar"
+         hx-get="/TICKETS/bar/"
+         hx-trigger="load, every 60s"
+         hx-swap="innerHTML"
+         hx-on::after-swap="tkApplyDismissed()"></div>
+    <script>
+        function tkDismissed() {
+            try { return JSON.parse(localStorage.getItem('tk_dismissed') || '[]'); }
+            catch (e) { return []; }
+        }
+        function tkSaveDismissed(arr) {
+            localStorage.setItem('tk_dismissed', JSON.stringify(arr.slice(-500)));
+        }
+        function tkDismiss(id) {
+            var arr = tkDismissed();
+            if (arr.indexOf(id) === -1) { arr.push(id); tkSaveDismissed(arr); }
+            tkApplyDismissed();
+        }
+        function tkApplyDismissed() {
+            var arr = tkDismissed();
+            var inner = document.querySelector('#tk-bar .tk-bar-inner');
+            if (!inner) return;
+            var items = inner.querySelectorAll('.tk-bar-item');
+            var visible = 0;
+            items.forEach(function (el) {
+                var id = parseInt(el.getAttribute('data-tid'), 10);
+                if (arr.indexOf(id) !== -1) { el.remove(); }
+                else { visible++; }
+            });
+            inner.setAttribute('data-count', visible);
+            var cnt = inner.querySelector('.tk-bar-count');
+            if (cnt) cnt.textContent = visible;
+        }
+    </script>
+    {% endif %}
 
     <script src="{% static 'bootstrap-table.min.js' %}"></script>
     <script src="{% static 'htmx.min.js' %}"></script>

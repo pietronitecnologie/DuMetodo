@@ -1,0 +1,479 @@
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count, Q, Sum
+from django.db.models.functions import TruncMonth
+from django.http import HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+import datetime
+
+import xlsxwriter
+
+from .fetcher import fetch_tickets_from_mail
+from .forms import (
+    TicketCloseForm,
+    TicketCreateForm,
+    TicketLinkOrdineForm,
+    TicketReplyForm,
+)
+from .models import Ticket
+
+
+def is_geko(user):
+    return user.is_authenticated and user.groups.filter(name="Geko").exists()
+
+
+def is_geko_admin(user):
+    return user.is_authenticated and user.groups.filter(name="Geko Admin").exists()
+
+
+@login_required
+def ticket_list(request):
+    qs = Ticket.objects.all().select_related("assigned_to")
+    stato = request.GET.get("stato", "")
+    q = request.GET.get("q", "").strip()
+
+    if stato:
+        qs = qs.filter(stato=stato)
+    if q:
+        qs = qs.filter(titolo__icontains=q)
+
+    paginator = Paginator(qs, 25)
+    page = paginator.get_page(request.GET.get("page"))
+
+    counts = {
+        "INS": Ticket.objects.filter(stato="INS").count(),
+        "LAV": Ticket.objects.filter(stato="LAV").count(),
+        "CLO": Ticket.objects.filter(stato="CLO").count(),
+        "ALL": Ticket.objects.count(),
+    }
+
+    return render(
+        request,
+        "Tickets/list.html",
+        {
+            "site": "Metodo",
+            "app": "TICKET",
+            "page": page,
+            "tickets": page.object_list,
+            "stato": stato,
+            "q": q,
+            "counts": counts,
+            "is_geko": is_geko(request.user),
+        },
+    )
+
+
+@login_required
+def ticket_detail(request, pk):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    reply_form = TicketReplyForm()
+    close_form = TicketCloseForm(instance=ticket)
+    link_form = TicketLinkOrdineForm(instance=ticket)
+
+    return render(
+        request,
+        "Tickets/detail.html",
+        {
+            "site": "Metodo",
+            "app": "TICKET",
+            "ticket": ticket,
+            "replies": ticket.replies.select_related("user").all(),
+            "reply_form": reply_form,
+            "close_form": close_form,
+            "link_form": link_form,
+            "is_geko": is_geko(request.user),
+            "is_geko_admin": is_geko_admin(request.user),
+        },
+    )
+
+
+@login_required
+def ticket_reply(request, pk):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if request.method != "POST":
+        return redirect("ticket_detail", pk=pk)
+
+    form = TicketReplyForm(request.POST)
+    if form.is_valid():
+        reply = form.save(commit=False)
+        reply.ticket = ticket
+        reply.user = request.user
+        reply.is_email = False
+        reply.save()
+    return redirect("ticket_detail", pk=pk)
+
+
+@login_required
+def ticket_change_state(request, pk, new_state):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if request.method != "POST":
+        return redirect("ticket_detail", pk=pk)
+
+    new_state = new_state.upper()
+    if new_state not in {"INS", "LAV", "CLO"}:
+        return HttpResponseForbidden("Stato non valido")
+
+    now = timezone.now()
+    if new_state == "LAV":
+        ticket.stato = "LAV"
+        if not ticket.data_lavorazione:
+            ticket.data_lavorazione = now
+        if not ticket.assigned_to:
+            ticket.assigned_to = request.user
+        ticket.save()
+
+    elif new_state == "CLO":
+        # If user is Geko, accept num_persone / num_ore from the form before closing
+        if is_geko(request.user):
+            form = TicketCloseForm(request.POST, instance=ticket)
+            if form.is_valid():
+                ticket = form.save(commit=False)
+        ticket.stato = "CLO"
+        if not ticket.data_lavorazione:
+            ticket.data_lavorazione = now
+        ticket.data_chiusura = now
+        ticket.save()
+
+    elif new_state == "INS":
+        ticket.stato = "INS"
+        ticket.save()
+
+    return redirect("ticket_detail", pk=pk)
+
+
+@login_required
+def ticket_link_ordine(request, pk):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if request.method == "POST":
+        form = TicketLinkOrdineForm(request.POST, instance=ticket)
+        if form.is_valid():
+            form.save()
+    return redirect("ticket_detail", pk=pk)
+
+
+@login_required
+def ticket_create(request):
+    if request.method == "POST":
+        form = TicketCreateForm(request.POST)
+        if form.is_valid():
+            ticket = form.save(commit=False)
+            ticket.created_by = request.user
+            ticket.save()
+            return redirect("ticket_detail", pk=ticket.pk)
+    else:
+        form = TicketCreateForm()
+    return render(request, "Tickets/create.html", {"site": "Metodo", "app": "TICKET", "form": form})
+
+
+@login_required
+def ticket_fetch_now(request):
+    """Manual trigger for the mail fetch."""
+    count = 0
+    try:
+        count = fetch_tickets_from_mail()
+    except Exception:
+        pass
+    return redirect("ticket_list")
+
+
+@login_required
+def ticket_bar(request):
+    """HTML snippet renderizzato per la barra inferiore: ticket in stato INS."""
+    tickets = Ticket.objects.filter(stato="INS").order_by("-data_inserimento")[:50]
+    return render(request, "Tickets/_bar.html", {"tickets": tickets})
+
+
+@login_required
+def ticket_delete(request, pk):
+    """Eliminazione ticket: riservata al gruppo 'Geko Admin'."""
+    if not is_geko_admin(request.user):
+        return HttpResponseForbidden("Operazione non consentita")
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if request.method == "POST":
+        ticket.delete()
+        return redirect("ticket_list")
+    return redirect("ticket_detail", pk=pk)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _format_tempo(delta):
+    """Format a timedelta as 'HH:MM' or '-'."""
+    if not delta:
+        return "-"
+    total_minutes = int(delta.total_seconds() // 60)
+    hours, minutes = divmod(total_minutes, 60)
+    return f"{hours:02d}:{minutes:02d}"
+
+
+def _ticket_row(t):
+    """Return a serializable row for a ticket export."""
+    tempo = None
+    if t.data_chiusura and t.data_inserimento:
+        tempo = t.data_chiusura - t.data_inserimento
+    return {
+        "id": t.id,
+        "data": t.data_inserimento,
+        "ora": t.data_inserimento.strftime("%H:%M") if t.data_inserimento else "",
+        "mittente": t.mittente or "",
+        "titolo": t.titolo or "",
+        "oggetto": t.oggetto_mail or "",
+        "stato": dict(t._meta.get_field("stato").choices).get(t.stato, t.stato),
+        "ordine": t.ordine or "",
+        "persone": t.num_persone if t.num_persone is not None else "",
+        "ore": float(t.num_ore) if t.num_ore is not None else "",
+        "tempo": _format_tempo(tempo),
+        "data_chiusura": t.data_chiusura,
+        "assegnato": str(t.assigned_to) if t.assigned_to else "",
+    }
+
+
+def _filtered_qs(request):
+    qs = Ticket.objects.all().select_related("assigned_to")
+    stato = request.GET.get("stato", "")
+    q = request.GET.get("q", "").strip()
+    mese = request.GET.get("mese", "")  # 'YYYY-MM'
+    if stato:
+        qs = qs.filter(stato=stato)
+    if q:
+        qs = qs.filter(titolo__icontains=q)
+    if mese:
+        try:
+            year, month = mese.split("-")
+            qs = qs.filter(data_inserimento__year=int(year), data_inserimento__month=int(month))
+        except (ValueError, TypeError):
+            pass
+    return qs
+
+
+# ---------------------------------------------------------------------------
+# Vista per mese
+# ---------------------------------------------------------------------------
+
+MONTH_NAMES_IT = [
+    "", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+    "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
+]
+
+
+@login_required
+def ticket_month(request):
+    """Vista raggruppata per mese con statistiche."""
+    today = timezone.now().date()
+    mese_param = request.GET.get("mese", "")
+    if mese_param:
+        try:
+            year, month = mese_param.split("-")
+            selected_year, selected_month = int(year), int(month)
+        except (ValueError, TypeError):
+            selected_year, selected_month = today.year, today.month
+    else:
+        selected_year, selected_month = today.year, today.month
+
+    # Statistiche aggregate per mese (ultimi 12 mesi)
+    one_year_ago = today.replace(day=1) - datetime.timedelta(days=365)
+    months_qs = (
+        Ticket.objects.filter(data_inserimento__date__gte=one_year_ago)
+        .annotate(month=TruncMonth("data_inserimento"))
+        .values("month")
+        .annotate(
+            totale=Count("id"),
+            chiusi=Count("id", filter=Q(stato="CLO")),
+            ore_tot=Sum("num_ore"),
+            persone_avg=Avg("num_persone"),
+        )
+        .order_by("-month")
+    )
+
+    months_list = []
+    for row in months_qs:
+        d = row["month"]
+        months_list.append({
+            "key": d.strftime("%Y-%m"),
+            "label": f"{MONTH_NAMES_IT[d.month]} {d.year}",
+            "year": d.year,
+            "month": d.month,
+            "totale": row["totale"],
+            "chiusi": row["chiusi"],
+            "ore_tot": float(row["ore_tot"]) if row["ore_tot"] is not None else 0,
+            "persone_avg": float(row["persone_avg"]) if row["persone_avg"] is not None else 0,
+            "active": d.year == selected_year and d.month == selected_month,
+        })
+
+    # Ticket del mese selezionato
+    tickets_qs = (
+        Ticket.objects.filter(
+            data_inserimento__year=selected_year,
+            data_inserimento__month=selected_month,
+        )
+        .select_related("assigned_to")
+        .order_by("-data_inserimento")
+    )
+
+    rows = [_ticket_row(t) for t in tickets_qs]
+
+    totals = {
+        "count": tickets_qs.count(),
+        "chiusi": tickets_qs.filter(stato="CLO").count(),
+        "ore": tickets_qs.aggregate(s=Sum("num_ore"))["s"] or 0,
+        "persone_avg": tickets_qs.aggregate(a=Avg("num_persone"))["a"] or 0,
+    }
+
+    return render(
+        request,
+        "Tickets/month.html",
+        {
+            "site": "Metodo",
+            "app": "TICKET",
+            "months": months_list,
+            "selected_label": f"{MONTH_NAMES_IT[selected_month]} {selected_year}",
+            "selected_key": f"{selected_year:04d}-{selected_month:02d}",
+            "rows": rows,
+            "totals": totals,
+            "is_geko": is_geko(request.user),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Export
+# ---------------------------------------------------------------------------
+
+@login_required
+def ticket_export_list(request):
+    """Esporta la lista filtrata in XLSX."""
+    qs = _filtered_qs(request).order_by("-data_inserimento")
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    filename = "tickets_" + timezone.now().strftime("%Y%m%d_%H%M") + ".xlsx"
+    response["Content-Disposition"] = f"attachment; filename={filename}"
+
+    wb = xlsxwriter.Workbook(response, {"in_memory": True, "remove_timezone": True})
+    ws = wb.add_worksheet("Tickets")
+
+    header_fmt = wb.add_format({
+        "bold": True, "bg_color": "#343a40", "font_color": "white",
+        "align": "left", "valign": "vcenter", "border": 1,
+    })
+    date_fmt = wb.add_format({"num_format": "dd/mm/yyyy hh:mm"})
+    cell_fmt = wb.add_format({"valign": "top"})
+
+    headers = ["ID", "Data", "Ora", "Mittente", "Titolo/Oggetto", "Stato",
+               "Ordine", "Persone", "Ore", "Tempo (hh:mm)", "Chiusura", "Assegnato"]
+    for col, h in enumerate(headers):
+        ws.write(0, col, h, header_fmt)
+
+    widths = [6, 17, 7, 32, 50, 14, 14, 9, 8, 14, 17, 18]
+    for i, w in enumerate(widths):
+        ws.set_column(i, i, w)
+
+    for r, t in enumerate(qs, start=1):
+        row = _ticket_row(t)
+        ws.write(r, 0, row["id"], cell_fmt)
+        if row["data"]:
+            ws.write_datetime(r, 1, row["data"], date_fmt)
+        else:
+            ws.write(r, 1, "", cell_fmt)
+        ws.write(r, 2, row["ora"], cell_fmt)
+        ws.write(r, 3, row["mittente"], cell_fmt)
+        ws.write(r, 4, row["titolo"], cell_fmt)
+        ws.write(r, 5, row["stato"], cell_fmt)
+        ws.write(r, 6, row["ordine"], cell_fmt)
+        ws.write(r, 7, row["persone"], cell_fmt)
+        ws.write(r, 8, row["ore"], cell_fmt)
+        ws.write(r, 9, row["tempo"], cell_fmt)
+        if row["data_chiusura"]:
+            ws.write_datetime(r, 10, row["data_chiusura"], date_fmt)
+        else:
+            ws.write(r, 10, "", cell_fmt)
+        ws.write(r, 11, row["assegnato"], cell_fmt)
+
+    ws.freeze_panes(1, 0)
+    ws.autofilter(0, 0, max(qs.count(), 1), len(headers) - 1)
+    wb.close()
+    return response
+
+
+@login_required
+def ticket_export_detail(request, pk):
+    """Esporta un singolo ticket (dettagli + conversazione) in XLSX."""
+    ticket = get_object_or_404(Ticket, pk=pk)
+    row = _ticket_row(ticket)
+
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f"attachment; filename=ticket_{ticket.pk}.xlsx"
+
+    wb = xlsxwriter.Workbook(response, {"in_memory": True, "remove_timezone": True})
+
+    title_fmt = wb.add_format({"bold": True, "font_size": 13, "bg_color": "#f1f3f5"})
+    label_fmt = wb.add_format({"bold": True, "bg_color": "#f8f9fa", "valign": "top"})
+    cell_fmt = wb.add_format({"valign": "top", "text_wrap": True})
+    date_fmt = wb.add_format({"num_format": "dd/mm/yyyy hh:mm", "valign": "top"})
+    header_fmt = wb.add_format({
+        "bold": True, "bg_color": "#343a40", "font_color": "white", "valign": "top",
+    })
+
+    # --- Foglio dettagli ---
+    ws = wb.add_worksheet("Dettagli")
+    ws.set_column(0, 0, 18)
+    ws.set_column(1, 1, 80)
+
+    ws.merge_range(0, 0, 0, 1, f"Ticket #{ticket.pk} – {ticket.titolo}", title_fmt)
+
+    pairs = [
+        ("Stato", row["stato"]),
+        ("Data", row["data"]),
+        ("Ora", row["ora"]),
+        ("Mittente", row["mittente"]),
+        ("Destinatari", ticket.destinatari or ""),
+        ("CC", ticket.cc or ""),
+        ("Oggetto", row["oggetto"]),
+        ("Titolo", row["titolo"]),
+        ("Ordine", row["ordine"]),
+        ("Assegnato", row["assegnato"]),
+        ("Inizio Lavorazione", ticket.data_lavorazione),
+        ("Chiusura", row["data_chiusura"]),
+        ("Tempo (hh:mm)", row["tempo"]),
+        ("Persone", row["persone"]),
+        ("Ore", row["ore"]),
+    ]
+    r = 2
+    for label, val in pairs:
+        ws.write(r, 0, label, label_fmt)
+        if isinstance(val, datetime.datetime):
+            ws.write_datetime(r, 1, val, date_fmt)
+        else:
+            ws.write(r, 1, val if val != "" and val is not None else "", cell_fmt)
+        r += 1
+
+    r += 1
+    ws.write(r, 0, "Corpo", label_fmt)
+    ws.write(r, 1, ticket.corpo or "", cell_fmt)
+    ws.set_row(r, 200)
+
+    # --- Foglio conversazione ---
+    replies = list(ticket.replies.select_related("user").all())
+    if replies:
+        ws2 = wb.add_worksheet("Conversazione")
+        for col, w in enumerate([18, 22, 8, 70]):
+            ws2.set_column(col, col, w)
+        for col, h in enumerate(["Data", "Autore", "Tipo", "Messaggio"]):
+            ws2.write(0, col, h, header_fmt)
+        for i, rep in enumerate(replies, start=1):
+            ws2.write_datetime(i, 0, rep.data, date_fmt)
+            author = rep.user.username if rep.user else (rep.from_email or "Sistema")
+            ws2.write(i, 1, author, cell_fmt)
+            ws2.write(i, 2, "Email" if rep.is_email else "Utente", cell_fmt)
+            ws2.write(i, 3, rep.body or "", cell_fmt)
+        ws2.freeze_panes(1, 0)
+
+    wb.close()
+    return response

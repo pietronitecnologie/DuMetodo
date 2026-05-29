@@ -1,0 +1,130 @@
+{% extends "tplCore.html" %}
+
+{% block title %}Ticket per Mese{% endblock %}
+
+{% block contents %}
+<style>
+    .tk-wrap { max-width: 1400px; margin: 12px auto; font-size: 13px; }
+    .tk-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .tk-header h2 { font-size: 18px; font-weight: 600; margin: 0; color: #212529; }
+
+    .tk-month-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 8px; margin-bottom: 14px;
+    }
+    .tk-month-card {
+        display: block; background: #fff; border: 1px solid #e9ecef; border-radius: 6px;
+        padding: 9px 11px; text-decoration: none; color: #495057;
+        transition: all .15s;
+    }
+    .tk-month-card:hover { border-color: #0d6efd; box-shadow: 0 1px 3px rgba(0,0,0,.06); color: #212529; text-decoration: none; }
+    .tk-month-card.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+    .tk-month-card .name { font-weight: 600; font-size: 13px; }
+    .tk-month-card .stats { display: flex; justify-content: space-between; font-size: 11px; margin-top: 4px; opacity: .85; }
+    .tk-month-card.active .stats { opacity: .95; }
+
+    .tk-stats-bar {
+        display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+        background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: 10px 14px;
+    }
+    .tk-stat { display: flex; flex-direction: column; }
+    .tk-stat .v { font-size: 17px; font-weight: 700; color: #212529; line-height: 1; }
+    .tk-stat .l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; color: #6c757d; margin-top: 3px; }
+
+    .tk-table { width: 100%; background: #fff; border: 1px solid #e9ecef; border-radius: 6px; overflow: hidden; }
+    .tk-table table { width: 100%; border-collapse: collapse; }
+    .tk-table thead th {
+        background: #f1f3f5; color: #495057; font-size: 11.5px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .3px;
+        padding: 7px 10px; text-align: left; border-bottom: 1px solid #dee2e6;
+    }
+    .tk-table tbody td { padding: 6px 10px; border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
+    .tk-table tbody tr:hover { background: #f8f9fa; cursor: pointer; }
+    .tk-id { font-family: ui-monospace, SFMono-Regular, monospace; color: #6c757d; font-size: 12px; }
+    .tk-muted { color: #adb5bd; }
+    .tk-badge {
+        display: inline-block; padding: 2px 8px; border-radius: 10px;
+        font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tk-empty { padding: 30px; text-align: center; color: #adb5bd; font-style: italic; }
+</style>
+
+<div class="tk-wrap">
+    <div class="tk-header">
+        <h2>Ticket — {{ selected_label }}</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'ticket_list' %}" class="btn btn-sm btn-outline-secondary">Vista Lista</a>
+            <a href="{% url 'ticket_export_list' %}?mese={{ selected_key }}" class="btn btn-sm btn-outline-success">Esporta Mese</a>
+        </div>
+    </div>
+
+    <!-- Selettore mesi -->
+    <div class="tk-month-grid">
+        {% for m in months %}
+            <a href="?mese={{ m.key }}" class="tk-month-card {% if m.active %}active{% endif %}">
+                <div class="name">{{ m.label }}</div>
+                <div class="stats">
+                    <span>{{ m.totale }} tk</span>
+                    <span>{{ m.chiusi }} chiusi</span>
+                </div>
+            </a>
+        {% empty %}
+            <div class="text-muted">Nessun dato disponibile.</div>
+        {% endfor %}
+    </div>
+
+    <!-- Statistiche del mese -->
+    <div class="tk-stats-bar">
+        <div class="tk-stat"><div class="v">{{ totals.count }}</div><div class="l">Ticket</div></div>
+        <div class="tk-stat"><div class="v">{{ totals.chiusi }}</div><div class="l">Chiusi</div></div>
+        {% if is_geko %}
+            <div class="tk-stat"><div class="v">{{ totals.ore|floatformat:1 }}</div><div class="l">Ore Totali</div></div>
+            <div class="tk-stat"><div class="v">{{ totals.persone_avg|floatformat:1 }}</div><div class="l">Persone (media)</div></div>
+        {% endif %}
+    </div>
+
+    <!-- Tabella ticket del mese -->
+    <div class="tk-table">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 60px;">#</th>
+                    <th style="width: 100px;">Data</th>
+                    <th style="width: 55px;">Ora</th>
+                    <th style="width: 220px;">Mittente</th>
+                    <th>Titolo / Oggetto</th>
+                    <th style="width: 100px;">Stato</th>
+                    {% if is_geko %}
+                    <th style="width: 70px;">Persone</th>
+                    <th style="width: 60px;">Ore</th>
+                    {% endif %}
+                    <th style="width: 80px;">Tempo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr onclick="window.location='{% url 'ticket_detail' r.id %}'">
+                    <td class="tk-id">#{{ r.id }}</td>
+                    <td class="tk-muted">{{ r.data|date:"d/m/y" }}</td>
+                    <td class="tk-muted">{{ r.ora }}</td>
+                    <td>{{ r.mittente|truncatechars:35|default:"—" }}</td>
+                    <td>{{ r.titolo|truncatechars:90 }}</td>
+                    <td>
+                        {% if r.stato == 'Chiuso' %}<span class="tk-badge" style="background:#e6f4ea;color:#1e7e34;">Chiuso</span>
+                        {% elif r.stato == 'In Lavorazione' %}<span class="tk-badge" style="background:#fff4e0;color:#b76e00;">Lavorazione</span>
+                        {% else %}<span class="tk-badge" style="background:#e7f1ff;color:#0d6efd;">Inserito</span>{% endif %}
+                    </td>
+                    {% if is_geko %}
+                    <td>{{ r.persone|default:"—" }}</td>
+                    <td>{{ r.ore|default:"—" }}</td>
+                    {% endif %}
+                    <td class="tk-id">{{ r.tempo }}</td>
+                </tr>
+                {% empty %}
+                    <tr><td colspan="{% if is_geko %}9{% else %}7{% endif %}" class="tk-empty">Nessun ticket in questo mese.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
