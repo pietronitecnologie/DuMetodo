@@ -16,7 +16,7 @@
                 <div class="card-body">
                     <div class="row mb-3">
                         <div class="col-md-8">
-                            <p class="text-muted mb-0">Visualizzazione dell'anagrafica dei prodotti finiti con informazioni su reparto, risorse e prezzi.</p>
+                            <p class="text-muted mb-0">Visualizzazione dell'anagrafica dei prodotti finiti con filtri per colonna.</p>
                         </div>
                         <div class="col-md-4 text-end">
                             <a href="/admin/Prod/anagrafica/add/" class="btn btn-success" target="_blank">
@@ -25,27 +25,12 @@
                         </div>
                     </div>
 
-                    <!-- Barra di ricerca -->
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <form method="get" action="{% url 'Anagrafica Finiti' %}">
-                                <div class="input-group">
-                                    <input type="text" class="form-control" name="search" placeholder="Cerca per codice articolo o descrizione..." value="{{ search }}">
-                                    <button class="btn btn-outline-secondary" type="submit">
-                                        <i class="bi bi-search"></i> Cerca
-                                    </button>
-                                    {% if search %}
-                                    <a href="{% url 'Anagrafica Finiti' %}" class="btn btn-outline-danger">
-                                        <i class="bi bi-x-circle"></i>
-                                    </a>
-                                    {% endif %}
-                                </div>
-                            </form>
-                        </div>
+                    <div class="alert alert-light border mb-3 py-2">
+                        <small class="text-muted">Usa i filtri direttamente nella riga sotto le intestazioni della tabella.</small>
                     </div>
 
                     <!-- Lista articoli -->
-                    <div id="list" hx-get="/PRODUZIONE/vwAnagraficaFiniti/?uixList=1{% if search %}&search={{ search }}{% endif %}" hx-trigger='load'></div>
+                    <div id="list" hx-get="/PRODUZIONE/vwAnagraficaFiniti/?uixList=1{% if filtro_articolo %}&f_articolo={{ filtro_articolo }}{% endif %}{% if filtro_descrizione %}&f_descrizione={{ filtro_descrizione }}{% endif %}{% if filtro_area %}&f_area={{ filtro_area }}{% endif %}{% if filtro_um %}&f_um={{ filtro_um }}{% endif %}{% if filtro_nuovo %}&nuovo={{ filtro_nuovo }}{% endif %}" hx-trigger='load'></div>
                 </div>
             </div>
         </div>

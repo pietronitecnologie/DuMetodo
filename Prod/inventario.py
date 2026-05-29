@@ -1523,18 +1523,72 @@ def vwAnagraficaComponenti(request):
 @login_required
 def vwAnagraficaFiniti(request):
     """Vista per visualizzare l'anagrafica dei codici finiti"""
+
+    if request.method == 'POST':
+        articolo_id = request.POST.get('articolo_id', '')
+        nuova_descrizione = request.POST.get('description', '').strip()
+        area_id = request.POST.get('location_id', '').strip()
+        azione = request.POST.get('azione', '').strip()
+
+        if articolo_id:
+            try:
+                articolo = Anagrafica.objects.get(id=articolo_id)
+                if azione == 'toggle_nuovo':
+                    articolo.nuovo_articolo = not articolo.nuovo_articolo
+                    articolo.save(update_fields=['nuovo_articolo'])
+                    stato = 'Nuovo' if articolo.nuovo_articolo else 'Non nuovo'
+                    messages.success(request, f"Articolo {articolo.articolo} impostato come {stato}")
+                else:
+                    articolo.description = nuova_descrizione if nuova_descrizione else None
+
+                    if area_id:
+                        try:
+                            articolo.location = Location.objects.get(id=area_id)
+                        except Location.DoesNotExist:
+                            articolo.location = None
+                    else:
+                        articolo.location = None
+
+                    articolo.save(update_fields=['description', 'location'])
+                    messages.success(request, f"Articolo {articolo.articolo} aggiornato")
+            except Anagrafica.DoesNotExist:
+                messages.error(request, 'Articolo non trovato')
     
     # Recupera tutti gli articoli finiti
-    search = request.GET.get('search', '')
+    search = request.GET.get('search', request.POST.get('search', ''))
+    filtro_articolo = request.GET.get('f_articolo', request.POST.get('f_articolo', '')).strip()
+    filtro_descrizione = request.GET.get('f_descrizione', request.POST.get('f_descrizione', '')).strip()
+    filtro_area = request.GET.get('f_area', request.POST.get('f_area', '')).strip()
+    filtro_um = request.GET.get('f_um', request.POST.get('f_um', '')).strip()
+    filtro_nuovo = request.GET.get('nuovo', request.POST.get('nuovo', 'all'))
+
+    articoli = Anagrafica.objects.all()
+
     if search:
-        articoli = Anagrafica.objects.filter(
-            models.Q(articolo__icontains=search) | 
+        articoli = articoli.filter(
+            models.Q(articolo__icontains=search) |
             models.Q(description__icontains=search)
-        ).select_related('location', 'risorsa_1', 'risorsa_2', 'risorsa_3').order_by('articolo')
-    else:
-        articoli = Anagrafica.objects.all().select_related(
-            'location', 'risorsa_1', 'risorsa_2', 'risorsa_3'
-        ).order_by('articolo')
+        )
+
+    if filtro_articolo:
+        articoli = articoli.filter(articolo__icontains=filtro_articolo)
+
+    if filtro_descrizione:
+        articoli = articoli.filter(description__icontains=filtro_descrizione)
+
+    if filtro_area:
+        articoli = articoli.filter(location_id=filtro_area)
+
+    if filtro_um:
+        articoli = articoli.filter(um=filtro_um)
+
+    if filtro_nuovo == '1':
+        articoli = articoli.filter(nuovo_articolo=True)
+    elif filtro_nuovo == '0':
+        articoli = articoli.filter(nuovo_articolo=False)
+
+    articoli = articoli.select_related('location').order_by('articolo')
+    aree = Location.objects.select_related('path').all().order_by('area', 'path__code')
     
     context = {
         'site': 'METODO',
@@ -1542,6 +1596,13 @@ def vwAnagraficaFiniti(request):
         'pageTitle': 'Anagrafica Codici Finiti',
         'articoli': articoli,
         'search': search,
+        'filtro_articolo': filtro_articolo,
+        'filtro_descrizione': filtro_descrizione,
+        'filtro_area': filtro_area,
+        'filtro_um': filtro_um,
+        'filtro_nuovo': filtro_nuovo,
+        'aree': aree,
+        'list_um': LIST_UM,
     }
     
     if request.GET.get('uixList', False):

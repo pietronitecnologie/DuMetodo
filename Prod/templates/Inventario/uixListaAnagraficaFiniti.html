@@ -2,49 +2,97 @@
     <table class="table table-hover table-sm">
         <thead class="table-light sticky-top">
             <tr>
-                <th style="width: 12%">Articolo</th>
-                <th style="width: 25%">Descrizione</th>
-                <th style="width: 15%">Reparto</th>
-                <th style="width: 12%">Risorsa 1</th>
-                <th style="width: 10%">UM</th>
+                <th style="width: 11%">Articolo</th>
+                <th style="width: 28%">Descrizione</th>
+                <th style="width: 14%">Area</th>
+                <th style="width: 9%">UM</th>
                 <th style="width: 10%">Prezzo</th>
-                <th style="width: 8%">Tabulato</th>
-                <th style="width: 5%">Nuovo</th>
-                <th style="width: 3%">Azioni</th>
+                <th style="width: 12%">Prezzo ricalcolato</th>
+                <th style="width: 7%">Nuovo</th>
+                <th style="width: 9%">Azioni</th>
+            </tr>
+            <tr>
+                <th>
+                    <input form="filtri-colonna" type="text" class="form-control form-control-sm" name="f_articolo" value="{{ filtro_articolo }}" placeholder="Filtra...">
+                </th>
+                <th>
+                    <input form="filtri-colonna" type="text" class="form-control form-control-sm" name="f_descrizione" value="{{ filtro_descrizione }}" placeholder="Filtra...">
+                </th>
+                <th>
+                    <select form="filtri-colonna" class="form-select form-select-sm" name="f_area">
+                        <option value="">Tutte</option>
+                        {% for area in aree %}
+                        <option value="{{ area.id }}" {% if filtro_area == area.id|stringformat:"s" %}selected{% endif %}>{{ area.area }}{% if area.path %} - {{ area.path.code }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </th>
+                <th>
+                    <select form="filtri-colonna" class="form-select form-select-sm" name="f_um">
+                        <option value="">Tutte</option>
+                        {% for um in list_um %}
+                        <option value="{{ um.0 }}" {% if filtro_um == um.0 %}selected{% endif %}>{{ um.1 }}</option>
+                        {% endfor %}
+                    </select>
+                </th>
+                <th></th>
+                <th></th>
+                <th>
+                    <select form="filtri-colonna" class="form-select form-select-sm" name="nuovo">
+                        <option value="all" {% if filtro_nuovo == 'all' %}selected{% endif %}>Tutti</option>
+                        <option value="1" {% if filtro_nuovo == '1' %}selected{% endif %}>Nuovi</option>
+                        <option value="0" {% if filtro_nuovo == '0' %}selected{% endif %}>Non nuovi</option>
+                    </select>
+                </th>
+                <th class="text-nowrap">
+                    <form id="filtri-colonna" method="get" action="{% url 'Anagrafica Finiti' %}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Applica filtri">
+                            <i class="bi bi-funnel"></i>
+                        </button>
+                        <a href="{% url 'Anagrafica Finiti' %}" class="btn btn-sm btn-outline-danger py-0 px-2" title="Reset filtri">
+                            <i class="bi bi-x-circle"></i>
+                        </a>
+                    </form>
+                </th>
             </tr>
         </thead>
         <tbody>
             {% for art in articoli %}
             <tr>
-                <td><strong>{{ art.articolo }}</strong></td>
-                <td><small>{{ art.description|truncatewords:12|default:"-" }}</small></td>
                 <td>
-                    {% if art.location %}
-                    <span class="badge bg-secondary">{{ art.location.name }}</span>
-                    {% else %}
-                    <span class="text-muted">-</span>
-                    {% endif %}
+                    <strong>{{ art.articolo }}</strong>
+                    <form id="form-art-{{ art.id }}" method="post" action="{% url 'Anagrafica Finiti' %}" class="d-none">
+                        {% csrf_token %}
+                        <input type="hidden" name="articolo_id" value="{{ art.id }}">
+                        <input type="hidden" name="search" value="{{ search }}">
+                        <input type="hidden" name="f_articolo" value="{{ filtro_articolo }}">
+                        <input type="hidden" name="f_descrizione" value="{{ filtro_descrizione }}">
+                        <input type="hidden" name="f_area" value="{{ filtro_area }}">
+                        <input type="hidden" name="f_um" value="{{ filtro_um }}">
+                        <input type="hidden" name="nuovo" value="{{ filtro_nuovo }}">
+                    </form>
                 </td>
                 <td>
-                    {% if art.risorsa_1 %}
-                    <small>{{ art.risorsa_1.name }}</small>
-                    {% else %}
-                    <span class="text-muted">-</span>
-                    {% endif %}
+                    <input type="text" form="form-art-{{ art.id }}" name="description" class="form-control form-control-sm" value="{{ art.description|default:'' }}" placeholder="Descrizione...">
+                </td>
+                <td>
+                    <select form="form-art-{{ art.id }}" name="location_id" class="form-select form-select-sm">
+                        <option value="">-</option>
+                        {% for area in aree %}
+                        <option value="{{ area.id }}" {% if art.location_id == area.id %}selected{% endif %}>{{ area.area }}{% if area.path %} - {{ area.path.code }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
                 </td>
                 <td>{{ art.get_um_display }}</td>
                 <td>
-                    {% if art.prezzo_ricalcolato %}
-                    <span class="badge bg-success">€ {{ art.prezzo_ricalcolato|floatformat:2 }}</span>
-                    {% elif art.prezzo %}
+                    {% if art.prezzo %}
                     <span class="badge bg-info">€ {{ art.prezzo|floatformat:2 }}</span>
                     {% else %}
                     <span class="text-muted">-</span>
                     {% endif %}
                 </td>
                 <td>
-                    {% if art.tabulato != "0" %}
-                    <span class="badge bg-primary">Tab. {{ art.tabulato }}</span>
+                    {% if art.prezzo_ricalcolato %}
+                    <span class="badge bg-success">€ {{ art.prezzo_ricalcolato|floatformat:2 }}</span>
                     {% else %}
                     <span class="text-muted">-</span>
                     {% endif %}
@@ -55,19 +103,25 @@
                     {% else %}
                     <span class="text-muted">No</span>
                     {% endif %}
+                    <button type="submit" name="azione" value="toggle_nuovo" form="form-art-{{ art.id }}" class="btn btn-sm btn-outline-warning py-0 px-1 ms-1" title="Cambia stato nuovo/non nuovo">
+                        <i class="bi bi-arrow-repeat">Toggle</i>
+                    </button>
                 </td>
                 <td>
+                    <button type="submit" form="form-art-{{ art.id }}" class="btn btn-sm btn-outline-success py-0 px-2" title="Salva descrizione e area">
+                        <i class="bi bi-check2"></i> Salva
+                    </button>
                     <a href="/admin/Prod/anagrafica/{{ art.id }}/change/" class="btn btn-sm btn-outline-primary py-0 px-1" title="Modifica" target="_blank">
-                        <i class="bi bi-pencil"></i>Apri
+                        <i class="bi bi-pencil"></i> Admin
                     </a>
                 </td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="9" class="text-center text-muted py-4">
+                <td colspan="8" class="text-center text-muted py-4">
                     <i class="bi bi-inbox" style="font-size: 2rem;"></i>
                     <p class="mb-0 mt-2">Nessun articolo trovato</p>
-                    {% if search %}
+                    {% if filtro_articolo or filtro_descrizione or filtro_area or filtro_um or filtro_nuovo != 'all' %}
                     <small>Prova a modificare i criteri di ricerca</small>
                     {% endif %}
                 </td>
