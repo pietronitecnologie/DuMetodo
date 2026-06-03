@@ -85,7 +85,15 @@
                                     </label>
                                 </div>
                             </div>
-                            
+                                                        <div class="mb-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="ordini_malformati" id="checkMalformed"
+                                        {% if search_params.ordini_malformati %}checked{% endif %}>
+                                    <label class="form-check-label small" for="checkMalformed">
+                                        Ordini malformati
+                                    </label>
+                                </div>
+                            </div>
                             <button type="submit" class="btn btn-primary btn-sm w-100">Filtra</button>
                         </form>
                         
@@ -104,6 +112,7 @@
                             <input type="hidden" name="state" id="exportState">
                             <input type="hidden" name="cliente" id="exportCliente">
                             <input type="hidden" name="stati" id="exportStati">
+                            <input type="hidden" name="ordini_malformati" id="exportOrdiniMalformati">
                             
                             <button type="submit" class="btn btn-success btn-sm w-100">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark-spreadsheet" viewBox="0 0 16 16">
@@ -449,6 +458,7 @@
         $('#exportState').val($('input[name="state"]').val());
         $('#exportCliente').val($('input[name="cliente"]').val());
         $('#exportStati').val($('input[name="stati"]:checked').val() || '');
+        $('#exportOrdiniMalformati').val($('input[name="ordini_malformati"]:checked').val() || '');
     });
     
     // Toggle collapsed columns

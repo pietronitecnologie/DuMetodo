@@ -122,6 +122,7 @@ def vwListaOrdini(request):
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
+        ordini_malformati = request.POST.get('ordini_malformati', None)
         
         # Salva i parametri di ricerca in session per la paginazione
         request.session['search_params'] = {
@@ -138,6 +139,7 @@ def vwListaOrdini(request):
             'appendice': appendice,
             'cliente': cliente,
             'stati': multistati,
+            'ordini_malformati': ordini_malformati,
         }
 
         ordini = Ordine.objects
@@ -180,6 +182,14 @@ def vwListaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -263,6 +273,7 @@ def vwListaOrdini(request):
         appendice = params.get('appendice')
         cliente = params.get('cliente')
         multistati = params.get('stati')
+        ordini_malformati = params.get('ordini_malformati')
         
         ordini = Ordine.objects
 
@@ -304,6 +315,14 @@ def vwListaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -415,6 +434,7 @@ def vwEsportaOrdini(request):
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
+        ordini_malformati = request.POST.get('ordini_malformati', None)
 
         ordini = Ordine.objects
 
@@ -456,6 +476,14 @@ def vwEsportaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -1105,10 +1133,23 @@ def vwloadOrders(request):
 @user_passes_test(isGeko)
 @login_required
 def setOrdine(request):
-    rif = request.GET.get('ordine', None)
-    appendice = request.GET.get('appendice', None)
-    serie = request.GET.get('serie', None)
-    anno = request.GET.get('anno', None)
+    def _normalize_key_value(value):
+        if value is None:
+            return None
+        normalized = str(value).strip()
+        if normalized == '' or normalized.lower() in ['none', 'null']:
+            return None
+        return normalized
+
+    def _nullable_q(field_name, value):
+        if value is None:
+            return Q(**{f"{field_name}__isnull": True}) | Q(**{field_name: ''})
+        return Q(**{field_name: value})
+
+    rif = _normalize_key_value(request.GET.get('ordine', None))
+    appendice = _normalize_key_value(request.GET.get('appendice', None))
+    serie = _normalize_key_value(request.GET.get('serie', None))
+    anno = _normalize_key_value(request.GET.get('anno', None))
     action = request.GET.get("a", None)
     idLinea = request.GET.get('idLinea', False)
     blocca = request.GET.get('blocca', False)
@@ -1117,7 +1158,12 @@ def setOrdine(request):
     duplica = request.GET.get('duplica', False)
     dividiQta = request.POST.get('dividiQta', False)
 
-    ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+    ordine_filter = Q(rif_ordine=rif, anno=anno) & _nullable_q('appendice', appendice) & _nullable_q('serie', serie)
+    ordine = Ordine.objects.filter(ordine_filter).first()
+    if not ordine:
+        return HttpResponse("Ordine non trovato", status=404)
+
+    linee_filter = Q(rif_ordine=rif, anno=anno) & _nullable_q('appendice', appendice) & _nullable_q('serie', serie)
     
 
     #CAMBIO STATO LINEE
@@ -1125,7 +1171,9 @@ def setOrdine(request):
         stato = request.GET.get('s')
             
         if idLinea:
-            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            linea = Linea.objects.filter(linee_filter, id=idLinea).first()
+            if not linea:
+                return HttpResponse("Linea non trovata", status=404)
         
             if evadi:
                 linea.blocca_linea = False
@@ -1146,9 +1194,9 @@ def setOrdine(request):
 
         # se stato in spedizione (SPE) ed esiste una linea bloccata, allora lo sato diventa spedizione parziale. (SPP)
         if stato == 'SPE':
-            blockedLine = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, blocca_linea=True).exists()
+            blockedLine = Linea.objects.filter(linee_filter, blocca_linea=True).exists()
             if blockedLine:
-                linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+                linee = Linea.objects.filter(linee_filter)
                 for l in linee:
                     if not l.blocca_linea:
                         if not l.emessa_bolla:
@@ -1162,7 +1210,9 @@ def setOrdine(request):
         #DIVISIONE DELLE LINEE PER MODIFICA QUANTITA
     if action == 'dividi':
         if idLinea:
-            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            linea = Linea.objects.filter(linee_filter, id=idLinea).first()
+            if not linea:
+                return HttpResponse("Linea non trovata", status=404)
             dataScadenzaOriginale = request.GET.get('dataScadenzaOriginale', None)
             
             #é stata inviata anche la quantita da dividere?

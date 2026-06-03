@@ -248,7 +248,7 @@ class Ordine(models.Model):
     
 class Tracciabilita(models.Model):
     stored_item = models.ForeignKey("Prod.Stored_Item", verbose_name=_("Item"), on_delete=models.DO_NOTHING, null=True, blank=True)
-    rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.DO_NOTHING, null=True, blank=True)
+    rif_ordine = models.ForeignKey("Prod.Ordine", verbose_name=_("Ordine"), on_delete=models.SET_NULL, null=True, blank=True)
     data_inserimento = models.DateTimeField(_("Date"), auto_now=True, auto_now_add=False)
     data = models.DateTimeField(_("Data"), auto_now=False, auto_now_add=False, null=True, blank=True)
     chiave = models.CharField(_("Chiave"), max_length=50)
@@ -257,7 +257,9 @@ class Tracciabilita(models.Model):
     asset = models.ForeignKey(Asset, verbose_name=_("Asset"), on_delete=models.DO_NOTHING, null=True, blank=True)
     
     def __str__(self):
-        return  self.rif_ordine.rif_ordine or self.chiave
+        if self.rif_ordine:
+            return self.rif_ordine.rif_ordine or self.chiave
+        return self.chiave
     
     def get_absolute_url(self):
         return reverse("Tracciabilita_detail", kwargs={"pk": self.pk})
