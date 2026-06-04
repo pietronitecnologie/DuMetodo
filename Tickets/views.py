@@ -247,11 +247,30 @@ def _format_tempo(delta):
     return f"{hours:02d}:{minutes:02d}"
 
 
+def _tempo_hours_decimal(delta):
+    """Convert a timedelta to decimal hours."""
+    if not delta:
+        return None
+    return round(delta.total_seconds() / 3600, 2)
+
+
+def _ticket_tempo_speso(t):
+    """Compute total spent time as person-time for a ticket."""
+    persone = t.num_persone if t.num_persone and t.num_persone > 0 else 1
+
+    if t.num_ore is not None:
+        total_minutes = int(round(float(t.num_ore) * persone * 60))
+        return datetime.timedelta(minutes=total_minutes)
+
+    if t.data_lavorazione and t.data_chiusura:
+        return (t.data_chiusura - t.data_lavorazione) * persone
+
+    return None
+
+
 def _ticket_row(t):
     """Return a serializable row for a ticket export."""
-    tempo_speso = None
-    if t.data_chiusura and t.data_lavorazione:
-        tempo_speso = t.data_chiusura - t.data_lavorazione
+    tempo_speso = _ticket_tempo_speso(t)
     return {
         "id": t.id,
         "data": t.data_inserimento,
@@ -266,6 +285,7 @@ def _ticket_row(t):
         "persone": t.num_persone if t.num_persone is not None else "",
         "ore": float(t.num_ore) if t.num_ore is not None else "",
         "tempo_speso": _format_tempo(tempo_speso),
+        "tempo_speso_ore": _tempo_hours_decimal(tempo_speso),
         "tempo": _format_tempo(tempo_speso),
         "data_chiusura": t.data_chiusura,
         "ora_chiusura": t.data_chiusura.strftime("%H:%M") if t.data_chiusura else "",
@@ -403,6 +423,9 @@ def ticket_export_list(request):
         "align": "left", "valign": "vcenter", "border": 1,
     })
     date_fmt = wb.add_format({"num_format": "dd/mm/yyyy hh:mm"})
+    decimal_fmt = wb.add_format({"num_format": "0.00", "valign": "top"})
+    subtotal_label_fmt = wb.add_format({"bold": True, "bg_color": "#f1f3f5", "valign": "top"})
+    subtotal_value_fmt = wb.add_format({"bold": True, "bg_color": "#f1f3f5", "num_format": "0.00", "valign": "top"})
     cell_fmt = wb.add_format({"valign": "top"})
 
     headers = [
@@ -413,7 +436,7 @@ def ticket_export_list(request):
         "Ora Lavorazione",
         "Data Chiusura",
         "Ora Chiusura",
-        "Tempo Speso (hh:mm)",
+        "Tempo Speso (ore)",
         "Mittente",
         "Titolo/Oggetto",
         "Stato",
@@ -447,7 +470,12 @@ def ticket_export_list(request):
         else:
             ws.write(r, 5, "", cell_fmt)
         ws.write(r, 6, row["ora_chiusura"], cell_fmt)
-        ws.write(r, 7, row["tempo_speso"], cell_fmt)
+        excel_row = r + 1
+        formula = (
+            f'=IF(N{excel_row}<>"",N{excel_row}*IF(M{excel_row}>0,M{excel_row},1),'
+            f'IF(AND(D{excel_row}<>"",F{excel_row}<>""),(F{excel_row}-D{excel_row})*24*IF(M{excel_row}>0,M{excel_row},1),""))'
+        )
+        ws.write_formula(r, 7, formula, decimal_fmt)
         ws.write(r, 8, row["mittente"], cell_fmt)
         ws.write(r, 9, row["titolo"], cell_fmt)
         ws.write(r, 10, row["stato"], cell_fmt)
@@ -457,7 +485,13 @@ def ticket_export_list(request):
         ws.write(r, 14, row["assegnato"], cell_fmt)
 
     ws.freeze_panes(1, 0)
-    ws.autofilter(0, 0, max(qs.count(), 1), len(headers) - 1)
+    data_count = qs.count()
+    if data_count > 0:
+        subtotal_row = data_count + 1
+        ws.write(subtotal_row, 6, "Subtotale", subtotal_label_fmt)
+        ws.write_formula(subtotal_row, 7, f"=SUBTOTAL(9,H2:H{data_count + 1})", subtotal_value_fmt)
+
+    ws.autofilter(0, 0, max(data_count, 1), len(headers) - 1)
     wb.close()
     return response
 
@@ -503,7 +537,7 @@ def ticket_export_detail(request, pk):
         ("Assegnato", row["assegnato"]),
         ("Inizio Lavorazione", ticket.data_lavorazione),
         ("Chiusura", row["data_chiusura"]),
-        ("Tempo Speso (hh:mm)", row["tempo_speso"]),
+        ("Tempo Speso (ore)", row["tempo_speso_ore"] if row["tempo_speso_ore"] is not None else ""),
         ("Persone", row["persone"]),
         ("Ore", row["ore"]),
     ]
