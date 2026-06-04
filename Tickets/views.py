@@ -249,13 +249,15 @@ def _format_tempo(delta):
 
 def _ticket_row(t):
     """Return a serializable row for a ticket export."""
-    tempo = None
-    if t.data_chiusura and t.data_inserimento:
-        tempo = t.data_chiusura - t.data_inserimento
+    tempo_speso = None
+    if t.data_chiusura and t.data_lavorazione:
+        tempo_speso = t.data_chiusura - t.data_lavorazione
     return {
         "id": t.id,
         "data": t.data_inserimento,
         "ora": t.data_inserimento.strftime("%H:%M") if t.data_inserimento else "",
+        "data_lavorazione": t.data_lavorazione,
+        "ora_lavorazione": t.data_lavorazione.strftime("%H:%M") if t.data_lavorazione else "",
         "mittente": t.mittente or "",
         "titolo": t.titolo or "",
         "oggetto": t.oggetto_mail or "",
@@ -263,8 +265,10 @@ def _ticket_row(t):
         "ordine": t.ordine or "",
         "persone": t.num_persone if t.num_persone is not None else "",
         "ore": float(t.num_ore) if t.num_ore is not None else "",
-        "tempo": _format_tempo(tempo),
+        "tempo_speso": _format_tempo(tempo_speso),
+        "tempo": _format_tempo(tempo_speso),
         "data_chiusura": t.data_chiusura,
+        "ora_chiusura": t.data_chiusura.strftime("%H:%M") if t.data_chiusura else "",
         "assegnato": str(t.assigned_to) if t.assigned_to else "",
     }
 
@@ -401,12 +405,27 @@ def ticket_export_list(request):
     date_fmt = wb.add_format({"num_format": "dd/mm/yyyy hh:mm"})
     cell_fmt = wb.add_format({"valign": "top"})
 
-    headers = ["ID", "Data", "Ora", "Mittente", "Titolo/Oggetto", "Stato",
-               "Ordine", "Persone", "Ore", "Tempo (hh:mm)", "Chiusura", "Assegnato"]
+    headers = [
+        "ID",
+        "Data Inserimento",
+        "Ora Inserimento",
+        "Data Lavorazione",
+        "Ora Lavorazione",
+        "Data Chiusura",
+        "Ora Chiusura",
+        "Tempo Speso (hh:mm)",
+        "Mittente",
+        "Titolo/Oggetto",
+        "Stato",
+        "Ordine",
+        "Persone",
+        "Ore",
+        "Assegnato",
+    ]
     for col, h in enumerate(headers):
         ws.write(0, col, h, header_fmt)
 
-    widths = [6, 17, 7, 32, 50, 14, 14, 9, 8, 14, 17, 18]
+    widths = [6, 17, 12, 17, 12, 17, 12, 16, 32, 50, 14, 14, 9, 8, 18]
     for i, w in enumerate(widths):
         ws.set_column(i, i, w)
 
@@ -418,18 +437,24 @@ def ticket_export_list(request):
         else:
             ws.write(r, 1, "", cell_fmt)
         ws.write(r, 2, row["ora"], cell_fmt)
-        ws.write(r, 3, row["mittente"], cell_fmt)
-        ws.write(r, 4, row["titolo"], cell_fmt)
-        ws.write(r, 5, row["stato"], cell_fmt)
-        ws.write(r, 6, row["ordine"], cell_fmt)
-        ws.write(r, 7, row["persone"], cell_fmt)
-        ws.write(r, 8, row["ore"], cell_fmt)
-        ws.write(r, 9, row["tempo"], cell_fmt)
-        if row["data_chiusura"]:
-            ws.write_datetime(r, 10, row["data_chiusura"], date_fmt)
+        if row["data_lavorazione"]:
+            ws.write_datetime(r, 3, row["data_lavorazione"], date_fmt)
         else:
-            ws.write(r, 10, "", cell_fmt)
-        ws.write(r, 11, row["assegnato"], cell_fmt)
+            ws.write(r, 3, "", cell_fmt)
+        ws.write(r, 4, row["ora_lavorazione"], cell_fmt)
+        if row["data_chiusura"]:
+            ws.write_datetime(r, 5, row["data_chiusura"], date_fmt)
+        else:
+            ws.write(r, 5, "", cell_fmt)
+        ws.write(r, 6, row["ora_chiusura"], cell_fmt)
+        ws.write(r, 7, row["tempo_speso"], cell_fmt)
+        ws.write(r, 8, row["mittente"], cell_fmt)
+        ws.write(r, 9, row["titolo"], cell_fmt)
+        ws.write(r, 10, row["stato"], cell_fmt)
+        ws.write(r, 11, row["ordine"], cell_fmt)
+        ws.write(r, 12, row["persone"], cell_fmt)
+        ws.write(r, 13, row["ore"], cell_fmt)
+        ws.write(r, 14, row["assegnato"], cell_fmt)
 
     ws.freeze_panes(1, 0)
     ws.autofilter(0, 0, max(qs.count(), 1), len(headers) - 1)
@@ -478,7 +503,7 @@ def ticket_export_detail(request, pk):
         ("Assegnato", row["assegnato"]),
         ("Inizio Lavorazione", ticket.data_lavorazione),
         ("Chiusura", row["data_chiusura"]),
-        ("Tempo (hh:mm)", row["tempo"]),
+        ("Tempo Speso (hh:mm)", row["tempo_speso"]),
         ("Persone", row["persone"]),
         ("Ore", row["ore"]),
     ]
@@ -511,6 +536,21 @@ def ticket_export_detail(request, pk):
             ws2.write(i, 2, "Email" if rep.is_email else "Utente", cell_fmt)
             ws2.write(i, 3, rep.body or "", cell_fmt)
         ws2.freeze_panes(1, 0)
+
+    # --- Foglio commenti aggiuntivi (solo commenti utente) ---
+    extra_comments = [rep for rep in replies if not rep.is_email and (rep.body or "").strip()]
+    if extra_comments:
+        ws3 = wb.add_worksheet("Commenti Aggiuntivi")
+        for col, w in enumerate([18, 22, 70]):
+            ws3.set_column(col, col, w)
+        for col, h in enumerate(["Data", "Autore", "Commento"]):
+            ws3.write(0, col, h, header_fmt)
+        for i, rep in enumerate(extra_comments, start=1):
+            ws3.write_datetime(i, 0, rep.data, date_fmt)
+            author = rep.user.username if rep.user else (rep.from_email or "Sistema")
+            ws3.write(i, 1, author, cell_fmt)
+            ws3.write(i, 2, rep.body or "", cell_fmt)
+        ws3.freeze_panes(1, 0)
 
     wb.close()
     return response
