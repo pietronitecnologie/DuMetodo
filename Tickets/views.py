@@ -380,7 +380,7 @@ def ticket_month(request):
     totals = {
         "count": tickets_qs.count(),
         "chiusi": tickets_qs.filter(stato="CLO").count(),
-        "ore": tickets_qs.aggregate(s=Sum("num_ore"))["s"] or 0,
+        "ore": sum((r["tempo_speso_ore"] or 0) for r in rows),
         "persone_avg": tickets_qs.aggregate(a=Avg("num_persone"))["a"] or 0,
     }
 
