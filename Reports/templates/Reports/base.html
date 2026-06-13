@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% load static %}
-{% load bootstrap5 %}
+{% load django_bootstrap5 %}
 {% bootstrap_css %}
 {% bootstrap_javascript %}
 
@@ -54,6 +54,7 @@
             <li><a class="dropdown-item" href="{% url 'AnalisiDDT' %}">Analisi DDT</a></li>
             <li><a class="dropdown-item" href="{% url 'LineeOrdine' %}">Linee Ordine</a></li>
             <li><a class="dropdown-item" href="{% url 'AnalisiProduttivita' %}">Analisi Produttività</a></li>
+            <li><a class="dropdown-item" href="{% url 'DatiFatturazione' %}">Dati Fatturazione</a></li>
           </ul>
         </li>
 

@@ -5,8 +5,8 @@ from django.http import HttpResponse
 from datetime import datetime
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q
-from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
+from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q, Exists
+from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace, Coalesce
 from django.core.paginator import Paginator
 import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
@@ -1109,6 +1109,229 @@ def vwLineeOrdine(request):
 
 @user_passes_test(isGekoAdmin)
 @login_required
+def vwDatiFatturazione(request):
+    today = datetime.date.today()
+    start_of_year = datetime.date(today.year, 1, 1)
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle': 'Dati Fatturazione',
+        'period_from': start_of_year,
+        'period_to': today,
+    }
+
+    return render(request, "Reports/produzione/tplDatiFatturazione.html", context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def exportTimbratureFatturazione(request):
+    from Timbratura.models import Timbratura
+
+    today = datetime.date.today()
+    start_of_year = datetime.date(today.year, 1, 1)
+    dt_start = datetime.datetime.combine(start_of_year, datetime.time.min)
+    dt_end = datetime.datetime.combine(today, datetime.time.max)
+
+    subquery = (
+        Timbratura.objects
+        .filter(resource=OuterRef('resource'))
+        .filter(location__area='Mensa')
+        .filter(date__date=OuterRef('date__date'))
+        .values('resource')
+        .annotate(score=Sum('duration'))
+        .values('score')
+    )
+
+    timbrature_inout = (
+        Timbratura.objects
+        .filter(date__range=[dt_start, dt_end])
+        .values('resource', 'date__date', 'resource__name', 'resource__lastname', 'resource__code')
+        .annotate(
+            first_timbratura=ExpressionWrapper(Min('date'), output_field=fields.DateTimeField()),
+            last_timbratura=ExpressionWrapper(Max('date'), output_field=fields.DateTimeField()),
+            time_difference=ExpressionWrapper(F('last_timbratura') - F('first_timbratura'), output_field=fields.DurationField()),
+            time_mensa=Subquery(subquery)
+        )
+        .order_by('date__date')
+    )
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename=Timbrture.xlsx'
+
+    wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+    ws = wb.add_worksheet('Timbrature')
+
+    date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+    datetime_format = wb.add_format({'num_format': 'dd/mm/yyyy hh:mm:ss'})
+    duration_format = wb.add_format({'num_format': 'hh:mm:ss'})
+
+    headers = [
+        'Nome',
+        'Cognome',
+        'Codice',
+        'Data',
+        'Prima Timbratura',
+        'Ultima Timbratura',
+        'Ore Totali',
+        'Ore in Mensa',
+    ]
+
+    for col, header in enumerate(headers):
+        ws.write(0, col, header)
+
+    row = 1
+    for timbratura in timbrature_inout:
+        ws.write(row, 0, timbratura.get('resource__name', ''))
+        ws.write(row, 1, timbratura.get('resource__lastname', ''))
+        ws.write(row, 2, timbratura.get('resource__code', ''))
+
+        date_val = timbratura.get('date__date')
+        if date_val:
+            ws.write_datetime(row, 3, datetime.datetime.combine(date_val, datetime.time.min), date_format)
+        else:
+            ws.write(row, 3, '')
+
+        first_t = timbratura.get('first_timbratura')
+        if first_t:
+            ws.write_datetime(row, 4, first_t, datetime_format)
+        else:
+            ws.write(row, 4, '')
+
+        last_t = timbratura.get('last_timbratura')
+        if last_t:
+            ws.write_datetime(row, 5, last_t, datetime_format)
+        else:
+            ws.write(row, 5, '')
+
+        time_diff = timbratura.get('time_difference')
+        if time_diff:
+            ws.write(row, 6, time_diff, duration_format)
+        else:
+            ws.write(row, 6, '')
+
+        time_mensa = timbratura.get('time_mensa')
+        if time_mensa:
+            ws.write(row, 7, time_mensa, duration_format)
+        else:
+            ws.write(row, 7, '')
+
+        row += 1
+
+    wb.close()
+    return response
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def exportOrdiniFatturazione(request):
+    today = datetime.date.today()
+    start_of_year = datetime.date(today.year, 1, 1)
+
+    articoli_subquery = (
+        Linea.objects
+        .filter(
+            rif_ordine=OuterRef('rif_ordine'),
+            serie=OuterRef('serie'),
+            anno=OuterRef('anno'),
+            appendice=OuterRef('appendice'),
+            emessa_bolla=True,
+        )
+        .values('rif_ordine')
+        .annotate(num_articoli=Sum('qta'))
+        .values('num_articoli')
+    )
+
+    valore_commessa_subquery = (
+        Linea.objects
+        .filter(
+            rif_ordine=OuterRef('rif_ordine'),
+            serie=OuterRef('serie'),
+            anno=OuterRef('anno'),
+            appendice=OuterRef('appendice'),
+            emessa_bolla=True,
+        )
+        .annotate(prezzo_float=Cast(Replace(F('prezzo_ea'), Value(','), Value('.')), FloatField()))
+        .annotate(valore_linea=F('qta') * F('prezzo_float'))
+        .values('rif_ordine')
+        .annotate(valore_commessa=Sum('valore_linea'))
+        .values('valore_commessa')
+    )
+
+    linee_con_bolla = Linea.objects.filter(
+        rif_ordine=OuterRef('rif_ordine'),
+        serie=OuterRef('serie'),
+        anno=OuterRef('anno'),
+        appendice=OuterRef('appendice'),
+        emessa_bolla=True,
+    )
+
+    ordini = Ordine.objects.filter(
+        stato='CON',
+        data_consegna__range=[start_of_year, today],
+    ).filter(
+        Exists(linee_con_bolla)
+    ).annotate(
+        num_articoli=Subquery(articoli_subquery),
+        valore_commessa=Subquery(valore_commessa_subquery)
+    ).order_by('data_consegna', 'serie', 'rif_ordine', 'appendice', 'anno')
+
+    response = HttpResponse(content_type='application/vnd.ms-excel')
+    response['Content-Disposition'] = 'attachment; filename=Ordini.xls'
+
+    wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+    ws = wb.add_worksheet('Ordini')
+
+    date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+    value_format = wb.add_format({'num_format': '0.00'})
+
+    headers = [
+        'Serie',
+        'Ordine',
+        'Appendice',
+        'Anno',
+        'Numero Articoli',
+        'Valore Commessa',
+        'Stato',
+        'Data Consegna',
+        'Data Scadenza',
+        'Data Inserimento',
+    ]
+
+    for col, header in enumerate(headers):
+        ws.write(0, col, header)
+
+    row = 1
+    for ordine in ordini:
+        ws.write(row, 0, ordine.serie or '')
+        ws.write(row, 1, ordine.rif_ordine or '')
+        ws.write(row, 2, ordine.appendice or '')
+        ws.write(row, 3, ordine.anno or '')
+        ws.write(row, 4, ordine.num_articoli or 0)
+        ws.write_number(row, 5, float(ordine.valore_commessa or 0), value_format)
+        ws.write(row, 6, ordine.stato or '')
+
+        if ordine.data_consegna:
+            ws.write_datetime(row, 7, datetime.datetime.combine(ordine.data_consegna, datetime.time.min), date_format)
+        else:
+            ws.write(row, 7, '')
+
+        if ordine.data_scadenza:
+            ws.write_datetime(row, 8, datetime.datetime.combine(ordine.data_scadenza, datetime.time.min), date_format)
+        else:
+            ws.write(row, 8, '')
+
+        if ordine.data_inserimento:
+            ws.write_datetime(row, 9, ordine.data_inserimento, date_format)
+        else:
+            ws.write(row, 9, '')
+
+        row += 1
+
+    wb.close()
+    return response
+
+@user_passes_test(isGekoAdmin)
+@login_required
 def vwAnalisiProduttivita(request):
     """
     Analisi della produttività settimanale:
@@ -1123,23 +1346,67 @@ def vwAnalisiProduttivita(request):
     # Parametri per la settimana di confronto
     compare_week = request.GET.get('compare_week', '')
     compare_year = request.GET.get('compare_year', '')
+    debug_mode = request.GET.get('debug', '') in ('1', 'true', 'True')
+
+    # Contenitore per dati di debug raw
+    debug_info = {
+        'today': str(datetime.date.today()),
+        'sources': {},
+        'anchor': {},
+        'weeks': [],
+    }
     
-    # Calcola le ultime 5 settimane
+    # Calcola le ultime 5 settimane ancorandosi all'ultimo dato disponibile.
     today = datetime.date.today()
+    last_ddt = DocumentiTrasporto.objects.annotate(
+        data_rif=Coalesce('data_ddt', 'data_inserimento')
+    ).aggregate(max_date=Max('data_rif'))['max_date']
+    last_linea = Linea.objects.annotate(
+        data_rif=Coalesce('data_consegna', 'data_scadenza')
+    ).aggregate(max_date=Max('data_rif'))['max_date']
+    last_timbratura_dt = Timbratura.objects.aggregate(max_date=Max('date'))['max_date']
+    # L'ancoraggio delle "ultime settimane" deve seguire i dati di produzione,
+    # non le timbrature, altrimenti si ottengono settimane recenti con ore ma senza produzione.
+    available_dates = [d for d in [last_ddt, last_linea] if d]
+    anchor_date = max(available_dates) if available_dates else today
+
+    if debug_mode:
+        debug_info['sources'] = {
+            'last_ddt_data': str(last_ddt) if last_ddt else None,
+            'last_linea_data': str(last_linea) if last_linea else None,
+            'last_timbratura_date': str(last_timbratura_dt) if last_timbratura_dt else None,
+            'count_ddt_total': DocumentiTrasporto.objects.count(),
+            'count_linee_total': Linea.objects.count(),
+            'count_linee_valide': Linea.objects.filter(
+                ~Q(annullata=True), ~Q(duplicata=True)
+            ).count(),
+            'count_linee_emessa_bolla': Linea.objects.filter(emessa_bolla=True).count(),
+            'count_timbrature_total': Timbratura.objects.count(),
+        }
+        debug_info['anchor'] = {
+            'anchor_date': str(anchor_date),
+            'anchor_weekday': anchor_date.weekday(),
+        }
+
     weeks_data = []
     
     for i in range(4, -1, -1):  # Da 4 settimane fa a questa settimana
         # Calcola l'inizio della settimana (lunedì)
-        week_start = today - datetime.timedelta(days=today.weekday() + (i * 7))
+        week_start = anchor_date - datetime.timedelta(days=anchor_date.weekday() + (i * 7))
         week_end = week_start + datetime.timedelta(days=6)
+        week_start_dt = datetime.datetime.combine(week_start, datetime.time.min)
+        week_end_dt = datetime.datetime.combine(week_end, datetime.time.max)
         
         # Ottieni numero settimana e anno
         week_num = week_start.isocalendar()[1]
-        year_num = week_start.year
+        year_num = week_start.isocalendar()[0]
         
-        # Query per oggetti consegnati in questa settimana
-        ddt_week = DocumentiTrasporto.objects.filter(
-            data_ddt__range=[week_start, week_end]
+        # Query per oggetti consegnati in questa settimana.
+        # Se data_ddt manca, usa data_inserimento.
+        ddt_week = DocumentiTrasporto.objects.annotate(
+            data_rif=Coalesce('data_ddt', 'data_inserimento')
+        ).filter(
+            data_rif__range=[week_start, week_end]
         )
         
         # Totale oggetti
@@ -1158,9 +1425,12 @@ def vwAnalisiProduttivita(request):
         # Altre appendici (tutto ciò che non è T, R o CL)
         objects_other = total_objects - (objects_t + objects_r + objects_cl)
         
-        # Oggetti totali dalle Linee (non annullate e non duplicate)
-        linee_week = Linea.objects.filter(
-            data_scadenza__range=[week_start, week_end]
+        # Oggetti totali dalle Linee.
+        # Se data_consegna manca, usa data_scadenza come fallback.
+        linee_week = Linea.objects.annotate(
+            data_rif=Coalesce('data_consegna', 'data_scadenza')
+        ).filter(
+            data_rif__range=[week_start, week_end]
         ).filter(
             ~Q(annullata=True), ~Q(duplicata=True)
         )
@@ -1186,7 +1456,7 @@ def vwAnalisiProduttivita(request):
         
         # Calcola ore lavorate dai dipendenti in questa settimana
         timbrature_week = Timbratura.objects.filter(
-            date__range=[week_start, week_end],
+            date__range=[week_start_dt, week_end_dt],
             duration__isnull=False
         )
         
@@ -1246,25 +1516,17 @@ def vwAnalisiProduttivita(request):
             compare_week_int = int(compare_week)
             compare_year_int = int(compare_year)
             
-            # Trova il primo giorno della settimana specificata
-            # Il primo giorno dell'anno
-            jan_1 = datetime.date(compare_year_int, 1, 1)
-            # Trova il primo lunedì dell'anno
-            days_to_monday = (7 - jan_1.weekday()) % 7
-            if jan_1.weekday() == 0:
-                days_to_monday = 0
-            else:
-                days_to_monday = 7 - jan_1.weekday()
-            
-            first_monday = jan_1 + datetime.timedelta(days=days_to_monday)
-            
-            # Calcola il lunedì della settimana richiesta
-            compare_week_start = first_monday + datetime.timedelta(weeks=compare_week_int - 1)
+            # Calcolo ISO corretto della settimana richiesta
+            compare_week_start = datetime.date.fromisocalendar(compare_year_int, compare_week_int, 1)
             compare_week_end = compare_week_start + datetime.timedelta(days=6)
+            compare_week_start_dt = datetime.datetime.combine(compare_week_start, datetime.time.min)
+            compare_week_end_dt = datetime.datetime.combine(compare_week_end, datetime.time.max)
             
-            # Query per la settimana di confronto
-            ddt_compare = DocumentiTrasporto.objects.filter(
-                data_ddt__range=[compare_week_start, compare_week_end]
+            # Query per la settimana di confronto con fallback su data inserimento
+            ddt_compare = DocumentiTrasporto.objects.annotate(
+                data_rif=Coalesce('data_ddt', 'data_inserimento')
+            ).filter(
+                data_rif__range=[compare_week_start, compare_week_end]
             )
             
             compare_total = ddt_compare.aggregate(total=Sum('qta'))['total'] or 0
@@ -1273,9 +1535,11 @@ def vwAnalisiProduttivita(request):
             compare_cl = ddt_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other = compare_total - (compare_t + compare_r + compare_cl)
             
-            # Oggetti totali dalle Linee (non annullate e non duplicate) per confronto
-            linee_compare = Linea.objects.filter(
-                data_scadenza__range=[compare_week_start, compare_week_end]
+            # Oggetti totali dalle Linee per confronto
+            linee_compare = Linea.objects.annotate(
+                data_rif=Coalesce('data_consegna', 'data_scadenza')
+            ).filter(
+                data_rif__range=[compare_week_start, compare_week_end]
             ).filter(
                 ~Q(annullata=True), ~Q(duplicata=True)
             )
@@ -1301,7 +1565,7 @@ def vwAnalisiProduttivita(request):
             
             # Ore lavorate nella settimana di confronto
             timbrature_compare = Timbratura.objects.filter(
-                date__range=[compare_week_start, compare_week_end],
+                date__range=[compare_week_start_dt, compare_week_end_dt],
                 duration__isnull=False
             )
             
