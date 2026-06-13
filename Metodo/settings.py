@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "Permission",
     "Timbratura",
     "Prod",
+    "Tickets",
     "django_bootstrap5",
     "import_export",
     'widget_tweaks',

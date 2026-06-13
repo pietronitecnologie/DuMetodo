@@ -19,7 +19,7 @@ def extractBodyText(email_message):
                 body_text += payload.decode('utf-8', 'ignore')
     return body_text
 
-def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment_path=None, filename=None):
+def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment_path=None, filename=None, ccAddress=None):
     # Connect to SMTP server
     smtp_username = Configuration.objects.get(chiave="EMAIL_METODO_USER").valore
     smtp_password = Configuration.objects.get(chiave="EMAIL_METODO_PASSWORD").valore
@@ -29,10 +29,13 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment
     sender_email = fromAddress
     reply_to_email = replyAddress
     recipient_email = toAddress
+    cc_email = ccAddress
 
     msg = MIMEMultipart()
     msg['From'] = sender_email
     msg['To'] = recipient_email
+    if cc_email:
+        msg['Cc'] = cc_email
     msg['Subject'] = subject
     msg.add_header('reply-to', reply_to_email)
     msg.attach(MIMEText(message, 'html'))
@@ -49,7 +52,7 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment
     with smtplib.SMTP(smtp_server, smtp_port) as server:
         server.starttls()
         server.login(smtp_username, smtp_password)
-        server.send_message(msg)
+        server.send_message(msg, to_addrs=[addr.strip() for addr in f"{recipient_email},{cc_email or ''}".split(',') if addr.strip()])
         server.quit()
     
 
@@ -58,9 +61,11 @@ def sendEmail(subject, message, fromAddress, toAddress, replyAddress, attachment
         body=message,
         from_address=fromAddress,
         to_address=toAddress,
+        cc_address=ccAddress,
         reply_address=replyAddress,
         attachment_path=attachment_path,
         attachment_name=filename,
+        success=True,
     )
     email_record.save()
     

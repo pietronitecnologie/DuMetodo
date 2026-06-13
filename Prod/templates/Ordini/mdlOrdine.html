@@ -8,84 +8,181 @@
     
     <div class="container-fluid">
         <div class="container-fluid">
-            <div class="row">
-                <div class="col">
-                    <table class"table small">
-                        <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
-                        <tr class="small">
-                            <td><b>Data Scadenza: </b></td>
-                            <td>
-                                {% if data_scadenza_originale and data_scadenza_originale != ordine.data_scadenza %}
-                                    <small class="text-muted"><s>{{data_scadenza_originale|date:"d-m-Y"}}</s></small><br>
+            <div class="row g-3 align-items-start mb-3">
+                <div class="col-12 col-xl-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                            <span class="small fw-bold text-uppercase">Testata</span>
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#orderHeaderSection" aria-expanded="true" aria-controls="orderHeaderSection">-</button>
+                        </div>
+                        <div class="collapse show" id="orderHeaderSection">
+                            <div class="card-body p-2">
+                                <table class="table table-sm small mb-0">
+                                    <tr><td><b>Ordine:</b></td><td>{{ordine.rif_ordine}}</td></tr>
+                                    <tr>
+                                        <td><b>Data Scadenza:</b></td>
+                                        <td>
+                                            {% if data_scadenza_originale and data_scadenza_originale != ordine.data_scadenza %}
+                                                <small class="text-muted"><s>{{data_scadenza_originale|date:"d-m-Y"}}</s></small><br>
+                                            {% endif %}
+                                            {{ordine.data_scadenza|date:"d-m-Y"}}
+                                        </td>
+                                    </tr>
+                                    <tr><td><b>Data Inserimento:</b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
+                                    <tr><td><b>Articoli:</b></td><td>{{lineeSum.qta__sum}}</td></tr>
+                                    <tr><td><b>Tempo Prod. Teorico:</b></td><td><span class="badge bg-info">{{ordine|calcola_tempo_produzione}} ore</span></td></tr>
+                                    <tr><td><b>Serie:</b></td><td>{{ordine.serie}}</td></tr>
+                                    <tr><td><b>Appendice:</b></td><td>{{ordine.appendice}}</td></tr>
+                                    <tr><td><b>Stato:</b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
+                                </table>
+                                {% if request.user|has_group:"Geko Admin" or request.user|has_group:"GekoCapRep" %}
+                                <a type="button" class="btn btn-secondary btn-sm mt-2" href="/PRODUZIONE/vwOrdine?manage=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Gestisci</a>
                                 {% endif %}
-                                {{ordine.data_scadenza|date:"d-m-Y"}}
-                            </td>
-                        </tr>
-                        <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
-                        <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
-                        <tr class="small"><td><b>Tempo Prod. Teorico: </b></td><td><span class="badge bg-info">{{ordine|calcola_tempo_produzione}} ore</span></td></tr>
-                        <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
-                        <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
-                        <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
-                        {% if request.user|has_group:"Geko Admin" or request.user|has_group:"GekoCapRep" %}
-                        <tr class="small"><td>    
-                        <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?manage=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Gestisci</a>
-                        </td></tr>
-                        {% endif %}
-                    </table>
-                </div>
-                <div class="col">
-                    <table class"table" id="note">
-                        {% for nota in ordine.note.all %}
-                        <tr><td class='small small'>
-                            <div class="container border w-100 small">
-                                <b class="small">{{nota.user.username}} - {{nota.data|date:"d-m-Y h:i"}}</b><br>{{nota.testo}}
                             </div>
-                        </td>
-                        {% if request.user|has_group:"Geko Admin" %}
-                        <td><a class="btn btn-sm btn-danger" 
-                            hx-get="/PRODUZIONE/vwDeleteNote?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&nota={{nota.id}}">
-                            X</a>
-                        </td>
-                        {% endif %}
-                    </tr>
-                        {% endfor %}
-                        <tr><td>
-                            <form method="POST">
-                                {% csrf_token %}
-                            <div class="form-floating m-0 p-0 small w-100">
-                                <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
-                                <input type="text" value="{{ordine.serie}}" name="serie" hidden />
-                                <input type="text" value="{{ordine.anno}}" name="anno" hidden />
-                                <input type="text" value="{{ordine.appendice}}" name="appendice" hidden />
-                              <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea" name="nota"  style="height: 100px; width:100%"></textarea>
-                              <label for="floatingTextarea">Note</label>
-                              <button type="button" class="btn btn-outline-primary btn-sm mt-1"  hx-post="/PRODUZIONE/vwOrdine" hx-target="#note">
-                                Salva Nota</button>
-                            </div>
-                            </form>
-                        </td></tr>
-                    </table>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="col-3">
-                        <form method="post">
-                        {% csrf_token %}
-                            <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
-                            <input type="text" value="{{ordine.serie}}" name="serie" hidden />
-                            <input type="text" value="{{ordine.anno}}" name="anno" hidden />
-                            <input type="text" value="{{ordine.appendice}}" name="appendice" hidden />
-                            <input type="text" class="form-control" id="lotto" aria-describedby="ordineHelp" name='lotto' placeholder="Lotto Produzione">
-                            <input type="text" class="form-control" id="busta" aria-describedby="ordineHelp" name='busta' placeholder="Busta"> 
+                <div class="col-12 col-xl-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                            <span class="small fw-bold text-uppercase">Note</span>
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#orderNotesSection" aria-expanded="true" aria-controls="orderNotesSection">-</button>
+                        </div>
+                        <div class="collapse show" id="orderNotesSection">
+                            <div class="card-body p-2">
+                                <div id="note">
+                                    <table class="table table-sm mb-0">
+                                        {% for nota in ordine.note.all %}
+                                        <tr>
+                                            <td class="small">
+                                                <div class="border rounded p-2 small">
+                                                    <b class="small">{{nota.user.username}} - {{nota.data|date:"d-m-Y h:i"}}</b><br>{{nota.testo}}
+                                                </div>
+                                            </td>
+                                            {% if request.user|has_group:"Geko Admin" %}
+                                            <td class="align-top">
+                                                <a class="btn btn-sm btn-danger" hx-get="/PRODUZIONE/vwDeleteNote?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}&nota={{nota.id}}">X</a>
+                                            </td>
+                                            {% endif %}
+                                        </tr>
+                                        {% endfor %}
+                                        <tr>
+                                            <td colspan="2">
+                                                <form method="POST">
+                                                    {% csrf_token %}
+                                                    <div class="form-floating m-0 p-0 small w-100">
+                                                        <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
+                                                        <input type="text" value="{{ordine.serie}}" name="serie" hidden />
+                                                        <input type="text" value="{{ordine.anno}}" name="anno" hidden />
+                                                        <input type="text" value="{{ordine.appendice}}" name="appendice" hidden />
+                                                        <textarea class="form-control" placeholder="Leave a comment here" id="floatingTextarea" name="nota" style="height: 100px; width:100%"></textarea>
+                                                        <label for="floatingTextarea">Note</label>
+                                                        <button type="button" class="btn btn-outline-primary btn-sm mt-1" hx-post="/PRODUZIONE/vwOrdine" hx-target="#note">Salva Nota</button>
+                                                    </div>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                        <button type="button" class="btn btn-outline-primary btn-sm mt-1"  hx-post="{% url 'CreaLottoCommessa' %}" hx-target="#LottoResults">
-                            Salva Lotto</button>
-                        </form>
-                        <div class="small" id="LottoResults"></div>
+                <div class="col-12 col-xl-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                            <span class="small fw-bold text-uppercase">Ticket</span>
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#orderTicketsSection" aria-expanded="true" aria-controls="orderTicketsSection">-</button>
+                        </div>
+                        <div class="collapse show" id="orderTicketsSection">
+                            <div class="card-body p-2">
+                                <form method="post" action="{% url 'ticket_create_from_order' %}" hx-post="{% url 'ticket_create_from_order' %}" hx-target="#uxModal" hx-swap="innerHTML" class="mb-3">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="ordine" value="{{ordine.rif_ordine}}" />
+                                    <input type="hidden" name="serie" value="{{ordine.serie}}" />
+                                    <input type="hidden" name="anno" value="{{ordine.anno}}" />
+                                    <input type="hidden" name="appendice" value="{{ordine.appendice}}" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Apri Ticket</button>
+                                </form>
+                                <div class="small fw-bold mb-2">Ticket collegati alla commessa</div>
+                                {% if tickets_commessa %}
+                                    {% for ticket in tickets_commessa %}
+                                    <div class="border rounded p-2 mb-2 small">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <a href="{% url 'ticket_detail' ticket.pk %}" target="_blank" class="fw-bold text-decoration-none">#{{ ticket.pk }} - {{ ticket.titolo }}</a>
+                                                <div class="text-muted">{{ ticket.data_inserimento|date:"d-m-Y H:i" }}</div>
+                                            </div>
+                                            <div>
+                                                {% if ticket.stato == 'INS' %}
+                                                <span class="badge bg-secondary">Inserito</span>
+                                                {% elif ticket.stato == 'LAV' %}
+                                                <span class="badge bg-warning text-dark">In Lavorazione</span>
+                                                {% else %}
+                                                <span class="badge bg-success">Chiuso</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        {% if ticket.stato != 'CLO' %}
+                                        <form method="post" action="{% url 'ticket_close_from_order' ticket.pk %}" hx-post="{% url 'ticket_close_from_order' ticket.pk %}" hx-target="#uxModal" hx-swap="innerHTML" class="mt-2">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="ordine" value="{{ordine.rif_ordine}}" />
+                                            <input type="hidden" name="serie" value="{{ordine.serie}}" />
+                                            <input type="hidden" name="anno" value="{{ordine.anno}}" />
+                                            <input type="hidden" name="appendice" value="{{ordine.appendice}}" />
+                                            {% if request.user|has_group:"Geko" %}
+                                            <div class="row g-2 mb-2">
+                                                <div class="col-6">
+                                                    <label class="form-label small mb-1">Persone</label>
+                                                    <input type="number" name="num_persone" min="0" class="form-control form-control-sm" value="{{ ticket.num_persone|default:'' }}">
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label small mb-1">Ore</label>
+                                                    <input type="number" name="num_ore" min="0" step="0.25" class="form-control form-control-sm" value="{{ ticket.num_ore|default:'' }}">
+                                                </div>
+                                            </div>
+                                            {% endif %}
+                                            <button type="submit" class="btn btn-success btn-sm" hx-confirm="Vuoi davvero chiudere il ticket #{{ ticket.pk }} per la commessa {{ commessa_ticket }}?">Chiudi Ticket</button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
+                                    {% endfor %}
+                                {% else %}
+                                <div class="text-muted small">Nessun ticket collegato alla commessa {{ commessa_ticket }}.</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-xl-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                            <span class="small fw-bold text-uppercase">Lotto / Busta</span>
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#orderLotSection" aria-expanded="true" aria-controls="orderLotSection">-</button>
+                        </div>
+                        <div class="collapse show" id="orderLotSection">
+                            <div class="card-body p-2">
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <input type="text" value="{{ordine.rif_ordine}}" name="ordine" hidden />
+                                    <input type="text" value="{{ordine.serie}}" name="serie" hidden />
+                                    <input type="text" value="{{ordine.anno}}" name="anno" hidden />
+                                    <input type="text" value="{{ordine.appendice}}" name="appendice" hidden />
+                                    <input type="text" class="form-control mb-2" id="lotto" aria-describedby="ordineHelp" name="lotto" placeholder="Lotto Produzione">
+                                    <input type="text" class="form-control" id="busta" aria-describedby="ordineHelp" name="busta" placeholder="Busta">
+                                    <button type="button" class="btn btn-outline-primary btn-sm mt-2" hx-post="{% url 'CreaLottoCommessa' %}" hx-target="#LottoResults">Salva Lotto</button>
+                                </form>
+                                <div class="small mt-2" id="LottoResults"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="container mt-3">
+        <div class="container-fluid px-0 mt-3">
             <div class="row mt-2">
                 <div class="col align-bottom">
                     <h6 class="small m-0 pt-3">Lista Articoli</h6>
@@ -106,168 +203,176 @@
                 </div>
             </div>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table table-articoli text-start small">
-                <thead>
-                    <tr>
-                        <th>Articolo</th>
-                        <th>Variante</th>
-                        <th>Quantità</th>
-                        <th>Descrizione</th>
-                        <th class="collapsible-column d-none">Data Inserimento</th>
-                        <th class="collapsible-column d-none">Data Consegna</th>
-                        <th class="collapsible-column d-none">Riga</th>
-                        <th class="collapsible-column d-none">Cliente</th>
-                        {% if request.user|has_group:"Geko Admin" %}
-                        <th class="collapsible-column d-none">Prezzo DMG</th>
-                        {% endif %}
-                        <th>Comandi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for linea in linee%}
-                    {% if not linea.annullata %}
-                        {% if linea.emessa_bolla == True %}
-                            <tr class="linea-evasa">
-                        {% elif linea.evasione_parziale == True %}
-                            <tr class="linea-spedizione">
-                        {% elif linea.blocca_linea == True %}
-                            <tr class="linea-bloccata">
-                        {% else %}
-                            <tr class="">
-                        {% endif %}
-                        <td style="color:{{linea.colore}};" data-bs-toggle="tooltip" data-bs-placement="top" title="{{linea.description|default:'Nessuna descrizione disponibile'}}">{{linea.articolo}}</td>
-                        <td>{{linea.variante}}</td>
-                        <td>{{linea.qta}}</td>
-                        <td class="small">{{linea.description|default:""|truncatechars:50}}</td>
-                        <td class="collapsible-column d-none">{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td class="collapsible-column d-none">{{linea.data_consegna|date:"d-m-Y"}}</td>
-                        <td class="collapsible-column d-none" {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
-                            {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
-                        </td>
-                        <td class="collapsible-column d-none">{{linea.cliente}}</td>
-                        {% if request.user|has_group:"Geko Admin" %}
-                        <td class="collapsible-column d-none">{{linea.prezzo_ea}}</td>
-                        {% endif %}
-                        <td>
-                            {% if not ordine.stato == 'SPE'%}
-                                {% if not linea.evasione_parziale %} 
-                                    {% if not ordine.stato == 'CON'%}
-                                        {% if request.user|has_group:"Geko" %}
-                                        <button type="button" class="btn btn-warning btn-sm m-1"
-                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
-                                            hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
-                                            {% if not linea.blocca_linea %}
-                                            <button type="button" class="btn btn-danger btn-sm m-1"
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
-                                                hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
-                                            {% endif %}
-                                            {% if request.user|has_group:"Geko Admin" %}
-                                            <button type="button" class="btn btn-secondary btn-sm m-1"
-                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
-                                            hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
-                                            <button type="button" class="btn btn-secondary btn-sm m-1"
-                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&annulla=1"
-                                            hx-confirm="Vuoi davvero annullare la linea {{linea.articolo}}?">Annulla</button>
+            <div class="table-responsive">
+                <table class="table table-articoli text-start small w-100">
+                    <thead>
+                        <tr>
+                            <th>Articolo</th>
+                            <th>Variante</th>
+                            <th>Quantità</th>
+                            <th>Descrizione</th>
+                            <th class="collapsible-column d-none">Data Inserimento</th>
+                            <th class="collapsible-column d-none">Data Consegna</th>
+                            <th class="collapsible-column d-none">Riga</th>
+                            <th class="collapsible-column d-none">Cliente</th>
+                            {% if request.user|has_group:"Geko Admin" %}
+                            <th class="collapsible-column d-none">Prezzo DMG</th>
+                            {% endif %}
+                            <th>Comandi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for linea in linee%}
+                        {% if not linea.annullata %}
+                            {% if linea.emessa_bolla == True %}
+                                <tr class="linea-evasa">
+                            {% elif linea.evasione_parziale == True %}
+                                <tr class="linea-spedizione">
+                            {% elif linea.blocca_linea == True %}
+                                <tr class="linea-bloccata">
+                            {% else %}
+                                <tr class="">
+                            {% endif %}
+                            <td style="color:{{linea.colore}};" data-bs-toggle="tooltip" data-bs-placement="top" title="{{linea.description|default:'Nessuna descrizione disponibile'}}">{{linea.articolo}}</td>
+                            <td>{{linea.variante}}</td>
+                            <td>{{linea.qta}}</td>
+                            <td class="small">{{linea.description|default:""|truncatechars:50}}</td>
+                            <td class="collapsible-column d-none">{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                            <td class="collapsible-column d-none">{{linea.data_consegna|date:"d-m-Y"}}</td>
+                            <td class="collapsible-column d-none" {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                                {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
+                            </td>
+                            <td class="collapsible-column d-none">{{linea.cliente}}</td>
+                            {% if request.user|has_group:"Geko Admin" %}
+                            <td class="collapsible-column d-none">{{linea.prezzo_ea}}</td>
+                            {% endif %}
+                            <td>
+                                {% if not ordine.stato == 'SPE'%}
+                                    {% if not linea.evasione_parziale %} 
+                                        {% if not ordine.stato == 'CON'%}
+                                            {% if request.user|has_group:"Geko" %}
+                                            <button type="button" class="btn btn-warning btn-sm m-1"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
+                                                hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
+                                                {% if not linea.blocca_linea %}
+                                                <button type="button" class="btn btn-danger btn-sm m-1"
+                                                    hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
+                                                    hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
+                                                {% endif %}
+                                                {% if request.user|has_group:"Geko Admin" %}
+                                                <button type="button" class="btn btn-secondary btn-sm m-1"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
+                                                hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
+                                                <button type="button" class="btn btn-secondary btn-sm m-1"
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&annulla=1"
+                                                hx-confirm="Vuoi davvero annullare la linea {{linea.articolo}}?">Annulla</button>
+                                                {% endif %}
                                             {% endif %}
                                         {% endif %}
-                                    {% endif %}
-                                {% else %}
-                                    {%if linea.emessa_bolla %}
-                                        Linea Evasa
                                     {% else %}
-                                        Linea in Spedizione
+                                        {%if linea.emessa_bolla %}
+                                            Linea Evasa
+                                        {% else %}
+                                            Linea in Spedizione
+                                        {% endif %}
                                     {% endif %}
                                 {% endif %}
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endif %}
-                    {% endfor %}
-                </tbody>
-            </table>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="container mt-5">
+        <div class="container-fluid px-0 mt-5">
             <h6 class="small mb-0">Tracciabilità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Oggetto</td>
-                        <td>Codice Materia Prima</td>
-                        <td>Ordine</td>
-                        <td>Data Inserimento</td>
-                        <td>Data Riferimento</td>
-                        <td>Chiave</td>
-                        <td>Valore</td>
-                        <td>Reparto</td>
-                        <td>Asset</td>
-                    </tr>
-                    {% for t in tracce %}
-                    <tr class="small">
-                        <td>{{t.stored_item}}</td>
-                        <td>{{t.stored_item.codice.rawMaterialCode}}</td>
-                        <td>{{t.rif_ordine}}</td>
-                        <td>{{t.data_inserimento|date:"d-m-Y h:i:s"}} </td>
-                        <td>{{t.data|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{t.chiave}}</td>
-                        <td>{{t.valore}}</td>
-                        <td>{{t.location}}</td>
-                        <td>{{t.asset}}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table text-start small table-success table-striped w-100">
+                    <tbody>
+                        <tr class="small">
+                            <td>Oggetto</td>
+                            <td>Codice Materia Prima</td>
+                            <td>Ordine</td>
+                            <td>Data Inserimento</td>
+                            <td>Data Riferimento</td>
+                            <td>Chiave</td>
+                            <td>Valore</td>
+                            <td>Reparto</td>
+                            <td>Asset</td>
+                        </tr>
+                        {% for t in tracce %}
+                        <tr class="small">
+                            <td>{{t.stored_item}}</td>
+                            <td>{{t.stored_item.codice.rawMaterialCode}}</td>
+                            <td>{{t.rif_ordine}}</td>
+                            <td>{{t.data_inserimento|date:"d-m-Y h:i:s"}} </td>
+                            <td>{{t.data|date:"d-m-Y h:i:s"}}</td>
+                            <td>{{t.chiave}}</td>
+                            <td>{{t.valore}}</td>
+                            <td>{{t.location}}</td>
+                            <td>{{t.asset}}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="container mt-5">
+        <div class="container-fluid px-0 mt-5">
             <h6 class="small mb-0">Controlli Qualità</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Riferimento</td>
-                        <td>Data</td>
-                        <td>File</td>
-                        <td>Data</td>
-                        <td>Quantità in Ordine</td>
-                        <td>Campione</td>
-                        <td>Ko</td>
-                    </tr>
-                    {% for q in qlta %}
-                    <tr class="small">
-                        <td>{{q.ordine}}</td>
-                        <td>{{q.codiceProdotto}}</td>
-                        <td>{{q.check_rif}}</td>
-                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{q.qtaInOrdine}}</td>
-                        <td>{{q.campione}}</td>
-                        <td>{{q.ko}}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table text-start small table-success table-striped w-100">
+                    <tbody>
+                        <tr class="small">
+                            <td>Riferimento</td>
+                            <td>Data</td>
+                            <td>File</td>
+                            <td>Data</td>
+                            <td>Quantità in Ordine</td>
+                            <td>Campione</td>
+                            <td>Ko</td>
+                        </tr>
+                        {% for q in qlta %}
+                        <tr class="small">
+                            <td>{{q.ordine}}</td>
+                            <td>{{q.codiceProdotto}}</td>
+                            <td>{{q.check_rif}}</td>
+                            <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
+                            <td>{{q.qtaInOrdine}}</td>
+                            <td>{{q.campione}}</td>
+                            <td>{{q.ko}}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div class="container mt-5">
+        <div class="container-fluid px-0 mt-5">
             <h6 class="small mb-0">Files</h6>
             <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Riferimento</td>
-                        <td>Data</td>
-                        <td>File</td>
-                    </tr>
-                    {% for q in files %}
-                    <tr class="small">
-                        <td>{{q.rif_ordine}}</td>
-                        <td>{{q.data_inserimento}}</td>
-                        <td><a href="{{q.file.url}}" download>{{q.file}}</a></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            <div class="table-responsive">
+                <table class="table text-start small table-success table-striped w-100">
+                    <tbody>
+                        <tr class="small">
+                            <td>Riferimento</td>
+                            <td>Data</td>
+                            <td>File</td>
+                        </tr>
+                        {% for q in files %}
+                        <tr class="small">
+                            <td>{{q.rif_ordine}}</td>
+                            <td>{{q.data_inserimento}}</td>
+                            <td><a href="{{q.file.url}}" download>{{q.file}}</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 

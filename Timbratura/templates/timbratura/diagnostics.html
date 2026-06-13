@@ -1,0 +1,147 @@
+{% extends "timbratura/base.html" %}
+
+{% block title %}{{site}}@{{app}} - {{pageTitle}}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-activity"></i> {{pageTitle}}</h4>
+    <a href="{% url 'timbratura' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Torna a Timbratura
+    </a>
+  </div>
+
+  {% if fixed_count %}
+  <div class="alert alert-success py-2">
+    Correzione completata: {{fixed_count}} timbrature storiche aperte sono state chiuse in automatico.
+  </div>
+  {% endif %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card border-warning h-100">
+        <div class="card-body">
+          <h6 class="card-title text-warning mb-1">Ingressi Storici Aperti</h6>
+          <div class="display-6">{{stale_open_count}}</div>
+          <small class="text-muted">Timbrature non OUT con almeno una timbratura successiva della stessa risorsa.</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-danger h-100">
+        <div class="card-body">
+          <h6 class="card-title text-danger mb-1">Risorse Con Più Aperture</h6>
+          <div class="display-6">{{multiple_open_resources|length}}</div>
+          <small class="text-muted">Risorse con piu di una timbratura aperta non OUT.</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-success h-100">
+        <div class="card-body">
+          <h6 class="card-title text-success mb-1">Presenza Corrente Reale</h6>
+          <div class="display-6">{{current_presence|length}}</div>
+          <small class="text-muted">Calcolata solo sull'ultima timbratura per risorsa.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>Strumenti</strong>
+      <form method="post" class="m-0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="fix_stale">
+        <button type="submit" class="btn btn-sm btn-warning" {% if not stale_open_count %}disabled{% endif %}>
+          <i class="bi bi-wrench-adjustable"></i> Chiudi Aperture Storiche
+        </button>
+      </form>
+    </div>
+    <div class="card-body py-2">
+      <small class="text-muted">
+        Questo fix imposta la durata delle timbrature aperte storiche usando la timbratura successiva della stessa risorsa.
+        Non modifica la presenza corrente reale.
+      </small>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><strong>Anomalie: Ingressi Storici Aperti (max 200)</strong></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped mb-0">
+        <thead>
+          <tr>
+            <th>Risorsa</th>
+            <th>Area</th>
+            <th>Data Apertura</th>
+            <th>Data Successiva</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in stale_open_entries %}
+          <tr>
+            <td>{{t.resource.name}} {{t.resource.lastname}}</td>
+            <td>{{t.location.area}}</td>
+            <td>{{t.date|date:"d/m/Y H:i:s"}}</td>
+            <td>{{t.next_date|date:"d/m/Y H:i:s"}}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted">Nessuna anomalia trovata.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header"><strong>Anomalie: Risorse Con Aperture Multiple</strong></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped mb-0">
+        <thead>
+          <tr>
+            <th>Risorsa</th>
+            <th>Numero Aperture</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in multiple_open_resources %}
+          <tr>
+            <td>{{r.resource__name}} {{r.resource__lastname}}</td>
+            <td>{{r.open_count}}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="text-center text-muted">Nessuna risorsa con aperture multiple.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><strong>Presenza Corrente Reale</strong></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped mb-0">
+        <thead>
+          <tr>
+            <th>Risorsa</th>
+            <th>Area Corrente</th>
+            <th>Da Quando</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in current_presence %}
+          <tr>
+            <td>{{t.resource.name}} {{t.resource.lastname}}</td>
+            <td>{{t.location.area}}</td>
+            <td>{{t.date|date:"d/m/Y H:i:s"}}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="text-center text-muted">Nessuna persona presente.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@ from Prod.orders import *
 from Prod.console import *
 from Prod.etichette import *
 from Prod.allocazione import *
-from Prod.pianificazione import vwPianificazione, vwAggiornaSoglia
+from Prod.pianificazione import vwPianificazione, vwAggiornaSoglia, export_pianificazione_xlsx, send_pianificazione_report_email
 
 
 urlpatterns = [
@@ -70,4 +70,7 @@ urlpatterns = [
     path('ordine/<int:ordine_id>/posticipa-scadenza/', posticipa_scadenza_ordine, name='posticipa_scadenza_ordine'),
     path('ordine/<int:ordine_id>/storico-scadenze/', storico_scadenze_ordine, name='storico_scadenze_ordine'),
 
+    # URLs per esportazione e invio email report pianificazione
+    path('exportPianificazioneXLSX', export_pianificazione_xlsx, name="ExportPianificazioneXLSX"),
+    path('sendPianificazioneReportEmail', send_pianificazione_report_email, name="SendPianificazioneReportEmail"),
 ]

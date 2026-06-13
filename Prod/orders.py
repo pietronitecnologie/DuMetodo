@@ -122,6 +122,7 @@ def vwListaOrdini(request):
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
+        ordini_malformati = request.POST.get('ordini_malformati', None)
         
         # Salva i parametri di ricerca in session per la paginazione
         request.session['search_params'] = {
@@ -138,6 +139,7 @@ def vwListaOrdini(request):
             'appendice': appendice,
             'cliente': cliente,
             'stati': multistati,
+            'ordini_malformati': ordini_malformati,
         }
 
         ordini = Ordine.objects
@@ -180,6 +182,14 @@ def vwListaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -263,6 +273,7 @@ def vwListaOrdini(request):
         appendice = params.get('appendice')
         cliente = params.get('cliente')
         multistati = params.get('stati')
+        ordini_malformati = params.get('ordini_malformati')
         
         ordini = Ordine.objects
 
@@ -304,6 +315,14 @@ def vwListaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -415,6 +434,7 @@ def vwEsportaOrdini(request):
         appendice = request.POST.get('appendice', None)
         cliente = request.POST.get('cliente', None)
         multistati = request.POST.get('stati', None)
+        ordini_malformati = request.POST.get('ordini_malformati', None)
 
         ordini = Ordine.objects
 
@@ -456,6 +476,14 @@ def vwEsportaOrdini(request):
 
         if appendice:
             ordini = ordini.filter(appendice__icontains = appendice)
+
+        if ordini_malformati:
+            ordini = ordini.filter(
+                Q(serie__isnull=True) |
+                Q(serie='') |
+                Q(appendice__isnull=True) |
+                Q(appendice='')
+            )
 
         if cliente:
             ordList = Linea.objects.filter(cliente__icontains = cliente).values_list('rif_ordine', flat=True)
@@ -795,45 +823,39 @@ def vwListaArticoli(request):
     search_executed = request.GET.get('search', False)
     
     linee = None
+    page_obj = None
+    per_page = 100  # Numero di articoli per pagina
     
+
     if search_executed:
+        # Ottimizzazione: join diretto con Ordine tramite ForeignKey (se esiste) o filtri correlati
+        variante = request.GET.get('variante', '').strip()
+        linee = Linea.objects.select_related('ordine').filter(data_scadenza__range=[dtsFrom, dtsTo])
+        # Applica filtri sugli ordini correlati
+        from Prod.models import Ordine
+        ordini_qs = Ordine.objects.filter(data_scadenza__range=[dtsFrom, dtsTo])
         if stato == "notCon":
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="INS") | Q(stato="LAV") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
+            ordini_qs = ordini_qs.filter(stato__in=["INS", "LAV", "SPP"])
         elif stato == 'con':
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(Q(stato="CON") | Q(stato="SPP")).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-        else:
-            ordini = Ordine.objects.filter(data_scadenza__range = [dtsFrom, dtsTo]).filter(~Q(stato="ANN")).values_list("rif_ordine", flat=True)
-
-        linee = Linea.objects
+            ordini_qs = ordini_qs.filter(stato__in=["CON", "SPP"])
+        ordini_qs = ordini_qs.exclude(stato="ANN")
+        ordini_keys = list(ordini_qs.values_list("rif_ordine", "anno", "appendice", "serie"))
+        # Costruisci Q OR per tutte le chiavi
+        q_filter = Q()
+        for rif_ordine, anno, appendice, serie in ordini_keys:
+            q_filter |= Q(rif_ordine=rif_ordine, anno=anno, appendice=appendice, serie=serie)
+        if ordini_keys:
+            linee = linee.filter(q_filter)
         if stato == "notCon":
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True), ~Q(emessa_bolla=True)
-            )
+            linee = linee.exclude(annullata=True).exclude(duplicata=True).exclude(emessa_bolla=True)
         elif stato == 'con':
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True), Q(emessa_bolla=True)
-            )
+            linee = linee.filter(emessa_bolla=True).exclude(annullata=True).exclude(duplicata=True)
         else:
-            linee = linee.filter(
-                data_scadenza__range=[dtsFrom, dtsTo],
-                rif_ordine__in=ordini
-            ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True)
-            )
-        
-        # Filtro per articolo se specificato
+            linee = linee.exclude(annullata=True).exclude(duplicata=True)
         if articolo:
             linee = linee.filter(articolo__icontains=articolo)
-
-        # Filtro per articolo se specificato
-        if articolo:
-            linee = linee.filter(articolo__icontains=articolo)
+        if variante:
+            linee = linee.filter(variante__icontains=variante)
 
         # OTTIMIZZAZIONE: Pre-carica dati anagrafica in memoria
         # Crea dizionario articolo -> (area, um)
@@ -846,27 +868,24 @@ def vwListaArticoli(request):
                     'um': anag['um']
                 }
 
-        # Recupera le linee senza subquery
+        # Recupera tutte le linee senza limiti per l'export, ma paginazione per la vista
         linee_qs = linee.values(
             "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza", "qta"
-        )[:5000]  # Limita per performance
-        
+        )
+
         # Processa in memoria e aggrega
         linee_dict = {}
         for linea in linee_qs:
             articolo_key = linea['articolo']
             anag_data = articolo_map.get(articolo_key, {'area': None, 'um': None})
-            
             # Applica filtro area se specificato
             if area and (not anag_data['area'] or area.lower() not in anag_data['area'].lower()):
                 continue
-            
             # Crea chiave per aggregazione
             key = (
                 linea['rif_ordine'], linea['serie'], linea['appendice'], linea['anno'],
                 linea['articolo'], linea['variante'], linea['data_scadenza']
             )
-            
             if key not in linee_dict:
                 linee_dict[key] = {
                     'id': linea['id'],
@@ -882,7 +901,6 @@ def vwListaArticoli(request):
                     'totale': 0,
                     'metraggio': 0
                 }
-            
             # Calcola totale e metraggio
             um = anag_data['um']
             qta = linea['qta'] or 0
@@ -891,20 +909,31 @@ def vwListaArticoli(request):
                 linee_dict[key]['metraggio'] += qta
             else:
                 linee_dict[key]['totale'] += qta
-        
         # Converti dizionario in lista
-        linee = list(linee_dict.values())
+        linee_list = list(linee_dict.values())
+
+        # Se export, restituisci tutti i risultati
+        if request.GET.get("export"):
+            linee = linee_list
+        else:
+            # Applica paginazione solo per la visualizzazione
+            paginator = Paginator(linee_list, per_page)
+            page_number = request.GET.get('page', 1)
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            linee = page_obj.object_list
 
 
     if request.GET.get("export"):
-
-        # create the HttpResponse object ...
+        # Export: linee contiene già tutti i risultati
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = "attachment; filename=ListArticoli.xlsx"
-        
         wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
         ws = wb.add_worksheet()
-
         row = 1
         ws.write(0,0,"Serie")
         ws.write(0,1,"Ordine")
@@ -916,7 +945,6 @@ def vwListaArticoli(request):
         ws.write(0,7,"Quantita")
         ws.write(0,8,"Metri")
         ws.write(0,9,"Area")
-
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,instance['serie'])
@@ -929,16 +957,14 @@ def vwListaArticoli(request):
             ws.write(row,7,instance['totale'])
             ws.write(row,8,instance['metraggio'])
             ws.write(row,9,instance['area'])
-            row = row +1
-
-        
+            row = row + 1
         wb.close()
         return response
 
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle':'Lista Articoli',
+        'pageTitle': 'Lista Articoli',
         'linee': linee,
         'dtF': dtsFrom,
         'dtT': dtsTo,
@@ -946,8 +972,8 @@ def vwListaArticoli(request):
         'area': area,
         'aree': aree,
         'search_executed': search_executed,
-        }
-
+        'page_obj': page_obj,
+    }
     return render(request, template_name='Ordini/tplListaArticoli.html', context=context)
 
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))
@@ -997,6 +1023,10 @@ def vwOrdine(request):
     if rif:
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+        from Tickets.models import Ticket
+
+        commessa_ticket = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}.{ordine.anno}"
+        tickets_commessa = Ticket.objects.filter(ordine=commessa_ticket).order_by('-data_inserimento')
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
         
@@ -1038,6 +1068,8 @@ def vwOrdine(request):
 
     else:
         ordine = {}
+        commessa_ticket = ""
+        tickets_commessa = []
         tracce = []
         ctrQta = []
         linee = []
@@ -1056,6 +1088,8 @@ def vwOrdine(request):
         'linee': linee,
         'lineeSum': lineeSum,
         'files': files,
+        'commessa_ticket': commessa_ticket,
+        'tickets_commessa': tickets_commessa,
         'data_scadenza_originale': data_scadenza_originale,
         'tempo_produzione': tempo_produzione
     }
@@ -1107,10 +1141,23 @@ def vwloadOrders(request):
 @user_passes_test(isGeko)
 @login_required
 def setOrdine(request):
-    rif = request.GET.get('ordine', None)
-    appendice = request.GET.get('appendice', None)
-    serie = request.GET.get('serie', None)
-    anno = request.GET.get('anno', None)
+    def _normalize_key_value(value):
+        if value is None:
+            return None
+        normalized = str(value).strip()
+        if normalized == '' or normalized.lower() in ['none', 'null']:
+            return None
+        return normalized
+
+    def _nullable_q(field_name, value):
+        if value is None:
+            return Q(**{f"{field_name}__isnull": True}) | Q(**{field_name: ''})
+        return Q(**{field_name: value})
+
+    rif = _normalize_key_value(request.GET.get('ordine', None))
+    appendice = _normalize_key_value(request.GET.get('appendice', None))
+    serie = _normalize_key_value(request.GET.get('serie', None))
+    anno = _normalize_key_value(request.GET.get('anno', None))
     action = request.GET.get("a", None)
     idLinea = request.GET.get('idLinea', False)
     blocca = request.GET.get('blocca', False)
@@ -1119,7 +1166,12 @@ def setOrdine(request):
     duplica = request.GET.get('duplica', False)
     dividiQta = request.POST.get('dividiQta', False)
 
-    ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+    ordine_filter = Q(rif_ordine=rif, anno=anno) & _nullable_q('appendice', appendice) & _nullable_q('serie', serie)
+    ordine = Ordine.objects.filter(ordine_filter).first()
+    if not ordine:
+        return HttpResponse("Ordine non trovato", status=404)
+
+    linee_filter = Q(rif_ordine=rif, anno=anno) & _nullable_q('appendice', appendice) & _nullable_q('serie', serie)
     
 
     #CAMBIO STATO LINEE
@@ -1127,7 +1179,9 @@ def setOrdine(request):
         stato = request.GET.get('s')
             
         if idLinea:
-            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            linea = Linea.objects.filter(linee_filter, id=idLinea).first()
+            if not linea:
+                return HttpResponse("Linea non trovata", status=404)
         
             if evadi:
                 linea.blocca_linea = False
@@ -1148,9 +1202,9 @@ def setOrdine(request):
 
         # se stato in spedizione (SPE) ed esiste una linea bloccata, allora lo sato diventa spedizione parziale. (SPP)
         if stato == 'SPE':
-            blockedLine = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, blocca_linea=True).exists()
+            blockedLine = Linea.objects.filter(linee_filter, blocca_linea=True).exists()
             if blockedLine:
-                linee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+                linee = Linea.objects.filter(linee_filter)
                 for l in linee:
                     if not l.blocca_linea:
                         if not l.emessa_bolla:
@@ -1164,7 +1218,9 @@ def setOrdine(request):
         #DIVISIONE DELLE LINEE PER MODIFICA QUANTITA
     if action == 'dividi':
         if idLinea:
-            linea = Linea.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie, id = idLinea)
+            linea = Linea.objects.filter(linee_filter, id=idLinea).first()
+            if not linea:
+                return HttpResponse("Linea non trovata", status=404)
             dataScadenzaOriginale = request.GET.get('dataScadenzaOriginale', None)
             
             #é stata inviata anche la quantita da dividere?
@@ -1848,55 +1904,85 @@ def vwInserimentoManuale(request):
     ordiniCount = 0
     lineeScadenze = []
     linee = []
+    allowed_series = ('40', '41', '42', '43', '01')
+    allowed_appendici = ('T1', 'T2', 'R1', 'R2', 'CL')
+    current_year = str(datetime.date.today().year)
+    form_data = {
+        'rif_ordine': '',
+        'serie': '',
+        'anno': current_year,
+        'appendice': '',
+        'dataScadenza': '',
+    }
 
     #GENERA TANTI ORDINI QUANTI SONO LE LINEE CON SACENDENZA DIVERSE, GLI ORDINI SARANNO NOMINATI SERIE.ORDINE.APPENDICE.ANNO:DATA
     if request.POST:
+        form_data = {
+            'rif_ordine': (request.POST.get('rif_ordine', '') or '').strip(),
+            'serie': (request.POST.get('serie', '') or '').strip(),
+            'anno': (request.POST.get('anno', '') or '').strip(),
+            'appendice': (request.POST.get('appendice', '') or '').strip().upper(),
+            'dataScadenza': (request.POST.get('dataScadenza', '') or '').strip(),
+        }
 
+        rif_ordine = form_data['rif_ordine']
+        serie = form_data['serie']
+        anno = form_data['anno']
+        appendice = form_data['appendice']
 
-        rif_ordine = request.POST.get('rif_ordine', False)
-        serie = request.POST.get('serie', False)
-        anno = request.POST.get('anno', False)
-        appendice = request.POST.get('appendice', False)
-        dataScadenza = request.POST.get('dataScadenza', False) 
+        validation_errors = []
 
-        ordiniCount = 1
+        if serie not in allowed_series:
+            validation_errors.append("Il campo Serie deve essere uno tra: 40, 41, 42, 43, 01.")
 
-        #linee
-        for r in range(0,50):
-            n_riga = request.POST.get(f'n_riga_{r}',False)
-            articolo = request.POST.get(f'articolo_{r}',False)
-            variante = request.POST.get(f'variante_{r}',False)
-            qta = request.POST.get(f'qta_{r}',False)
-            prezzo = request.POST.get(f'prezzo_{r}',False)
-            scadenza = request.POST.get(f'scadenza_{r}', False) 
+        if appendice not in allowed_appendici:
+            validation_errors.append("Il campo Appendice deve essere uno tra: T1, T2, R1, R2, CL.")
 
-            #numero di linee
-            if articolo:
-                lineeCount += 1
+        if not (anno.isdigit() and len(anno) == 4):
+            validation_errors.append("Il campo Anno deve contenere esattamente 4 cifre.")
 
-            #numero di ordini e popolo le linee
-            if scadenza:
-                if scadenza not in lineeScadenze:
-                    lineeScadenze.append(scadenza)
+        if validation_errors:
+            for err in validation_errors:
+                messages.error(request, err)
+        else:
+            ordiniCount = 1
 
-                linee.append({'n_riga':n_riga, 'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
-            
-        ordiniCount = len(lineeScadenze)
-            
-        #creo gli ordini
-        for l in linee:
-            if ordiniCount > 1:
-                orderName = f"{l['rif_ordine'].zfill(7)}_{l['scadenza']}" 
-            else:
-                orderName = l['rif_ordine'].zfill(7)
+            #linee
+            for r in range(0,50):
+                n_riga = request.POST.get(f'n_riga_{r}',False)
+                articolo = request.POST.get(f'articolo_{r}',False)
+                variante = request.POST.get(f'variante_{r}',False)
+                qta = request.POST.get(f'qta_{r}',False)
+                prezzo = request.POST.get(f'prezzo_{r}',False)
+                scadenza = request.POST.get(f'scadenza_{r}', False) 
 
-            serie = l['serie'].zfill(5)
+                #numero di linee
+                if articolo:
+                    lineeCount += 1
 
-            #creo linee
-            insertLinea(n_riga=l['n_riga'], ordine=orderName, articolo=l['articolo'], 
-                        variante=l['variante'], qta=l['qta'], prezzo_ea=l['prezzo'], data_scadenza=l['scadenza'], 
-                        serie=serie, anno=l['anno'], appendice=l['appendice'],
-                        data_consegna=None, sconto=None, magazzino=None, cliente=None, stato='INS')
+                #numero di ordini e popolo le linee
+                if scadenza:
+                    if scadenza not in lineeScadenze:
+                        lineeScadenze.append(scadenza)
+
+                    linee.append({'n_riga':n_riga, 'articolo':articolo, 'variante':variante, 'qta':qta, 'prezzo':prezzo, 'scadenza':scadenza, 'rif_ordine':rif_ordine, 'serie':serie, 'anno':anno, 'appendice': appendice})
+                
+            ordiniCount = len(lineeScadenze)
+                
+            #creo gli ordini
+            for l in linee:
+                if ordiniCount > 1:
+                    orderName = f"{l['rif_ordine'].zfill(7)}_{l['scadenza']}" 
+                else:
+                    orderName = l['rif_ordine'].zfill(7)
+
+                serie = l['serie'].zfill(5)
+
+                #creo linee
+                insertLinea(n_riga=l['n_riga'], ordine=orderName, articolo=l['articolo'], 
+                            variante=l['variante'], qta=l['qta'], prezzo_ea=l['prezzo'], data_scadenza=l['scadenza'], 
+                            serie=serie, anno=l['anno'], appendice=l['appendice'],
+                            data_consegna=None, sconto=None, magazzino=None, cliente=None, stato='INS')
 
 
     context = {
@@ -1906,6 +1992,10 @@ def vwInserimentoManuale(request):
         'lineeCount': lineeCount,
         'ordiniCount': ordiniCount,
         'lineeDict': linee,
+        'allowed_series': allowed_series,
+        'allowed_appendici': allowed_appendici,
+        'current_year': current_year,
+        'form_data': form_data,
     }
     return render(request, template_name='Ordini/tplInserimentoManuale.html', context=context)
 

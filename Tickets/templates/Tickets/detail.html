@@ -1,0 +1,211 @@
+{% extends "tplCore.html" %}
+
+{% block title %}Ticket #{{ ticket.pk }}{% endblock %}
+
+{% block contents %}
+<style>
+    .tk-wrap { max-width: 1400px; margin: 12px auto; font-size: 13px; }
+    .tk-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+    .tk-top .left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .tk-top h3 { font-size: 17px; font-weight: 600; margin: 0; color: #212529; }
+    .tk-top .id { color: #6c757d; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; }
+    .tk-badge {
+        display: inline-block; padding: 2px 9px; border-radius: 10px;
+        font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tk-badge.ins { background: #e7f1ff; color: #0d6efd; }
+    .tk-badge.lav { background: #fff4e0; color: #b76e00; }
+    .tk-badge.clo { background: #e6f4ea; color: #1e7e34; }
+
+    .tk-grid { display: grid; grid-template-columns: 1fr 320px; gap: 12px; }
+    @media (max-width: 992px) { .tk-grid { grid-template-columns: 1fr; } }
+
+    .tk-card {
+        background: #fff; border: 1px solid #e9ecef; border-radius: 6px;
+        margin-bottom: 10px;
+    }
+    .tk-card .head {
+        padding: 7px 12px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
+        font-size: 11.5px; font-weight: 600; color: #495057;
+        text-transform: uppercase; letter-spacing: .3px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .tk-card .body { padding: 12px; }
+
+    .tk-meta { display: grid; grid-template-columns: 1fr; gap: 6px; font-size: 12.5px; }
+    .tk-meta .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #f1f3f5; margin: 0; }
+    .tk-meta .row:last-child { border-bottom: none; }
+    .tk-meta .lbl { color: #6c757d; font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; }
+    .tk-meta .val { color: #212529; text-align: right; word-break: break-word; }
+
+    .tk-body-text {
+        white-space: pre-wrap; word-wrap: break-word;
+        background: #fafbfc; border: 1px solid #f1f3f5; border-radius: 4px;
+        padding: 10px; font-size: 12.5px; max-height: 320px; overflow-y: auto;
+    }
+
+    .tk-chat { max-height: 480px; overflow-y: auto; padding-right: 4px; }
+    .tk-msg { display: flex; flex-direction: column; margin-bottom: 8px; }
+    .tk-msg .bubble {
+        max-width: 80%; padding: 7px 11px; border-radius: 10px;
+        font-size: 12.5px; white-space: pre-wrap; word-wrap: break-word;
+    }
+    .tk-msg .info { font-size: 10.5px; color: #adb5bd; margin-top: 2px; }
+    .tk-msg.in .bubble { background: #f1f3f5; color: #212529; border-top-left-radius: 2px; align-self: flex-start; }
+    .tk-msg.in .info { align-self: flex-start; }
+    .tk-msg.out .bubble { background: #0d6efd; color: #fff; border-top-right-radius: 2px; align-self: flex-end; }
+    .tk-msg.out .info { align-self: flex-end; }
+    .tk-msg .tag {
+        display: inline-block; padding: 0 5px; margin-left: 4px;
+        background: #dee2e6; color: #495057; border-radius: 6px; font-size: 9.5px;
+        text-transform: uppercase; letter-spacing: .3px;
+    }
+
+    .tk-reply { display: flex; gap: 8px; align-items: flex-end; }
+    .tk-reply textarea { flex: 1; min-height: 60px; resize: vertical; font-size: 12.5px; }
+
+    .tk-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tk-inline-form { display: flex; gap: 6px; align-items: end; margin: 0; }
+    .tk-inline-form .form-control, .tk-inline-form .form-select { height: 30px; font-size: 12.5px; padding: 2px 8px; width: 90px; }
+    .tk-inline-form label { font-size: 10.5px; color: #6c757d; text-transform: uppercase; letter-spacing: .3px; margin-bottom: 1px; display: block; }
+    .btn-tk { padding: 3px 11px; font-size: 12.5px; }
+</style>
+
+<div class="tk-wrap">
+
+    <div class="tk-top">
+        <div class="left">
+            <a href="{% url 'ticket_list' %}" class="btn btn-sm btn-outline-secondary btn-tk">&larr; Lista</a>
+            <a href="{% url 'ticket_export_detail' ticket.pk %}" class="btn btn-sm btn-outline-success btn-tk" title="Esporta in XLSX">Esporta</a>
+            <span class="id">#{{ ticket.pk }}</span>
+            <h3>{{ ticket.titolo }}</h3>
+            {% if ticket.stato == 'INS' %}<span class="tk-badge ins">Inserito</span>
+            {% elif ticket.stato == 'LAV' %}<span class="tk-badge lav">In Lavorazione</span>
+            {% elif ticket.stato == 'CLO' %}<span class="tk-badge clo">Chiuso</span>{% endif %}
+        </div>
+        <div class="tk-actions">
+            {% if ticket.stato == 'INS' %}
+                <form method="post" action="{% url 'ticket_change_state' ticket.pk 'LAV' %}" style="margin:0;">
+                    {% csrf_token %}
+                    <button class="btn btn-warning btn-tk">Prendi in Lavorazione</button>
+                </form>
+            {% endif %}
+            {% if ticket.stato != 'CLO' %}
+                <form method="post" action="{% url 'ticket_change_state' ticket.pk 'CLO' %}" class="tk-inline-form">
+                    {% csrf_token %}
+                    {% if is_geko %}
+                        <div>
+                            <label>Persone</label>
+                            {{ close_form.num_persone }}
+                        </div>
+                        <div>
+                            <label>Ore</label>
+                            {{ close_form.num_ore }}
+                        </div>
+                    {% endif %}
+                    <button class="btn btn-success btn-tk">Chiudi</button>
+                </form>
+            {% else %}
+                <form method="post" action="{% url 'ticket_change_state' ticket.pk 'LAV' %}" style="margin:0;">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-warning btn-tk">Riapri</button>
+                </form>
+            {% endif %}
+            {% if is_geko_admin %}
+                <form method="post" action="{% url 'ticket_delete' ticket.pk %}" style="margin:0;"
+                      onsubmit="return confirm('Eliminare definitivamente il ticket #{{ ticket.pk }}?');">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-danger btn-tk" title="Elimina ticket (Geko Admin)">Elimina</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="tk-grid">
+
+        <div>
+            <div class="tk-card">
+                <div class="head">
+                    <span>Corpo messaggio</span>
+                    <span class="text-muted" style="text-transform: none; font-weight: 400;">{{ ticket.oggetto_mail|default:"" }}</span>
+                </div>
+                <div class="body">
+                    <div class="tk-body-text">{{ ticket.corpo|default:"(nessun contenuto)" }}</div>
+                </div>
+            </div>
+
+            <div class="tk-card">
+                <div class="head">
+                    <span>Conversazione</span>
+                    <span class="text-muted" style="text-transform: none; font-weight: 400;">{{ replies|length }} messaggi</span>
+                </div>
+                <div class="body">
+                    <div class="tk-chat">
+                        {% for r in replies %}
+                            <div class="tk-msg {% if r.is_email %}in{% else %}out{% endif %}">
+                                <div class="bubble">{{ r.body }}</div>
+                                <div class="info">
+                                    {% if r.user %}{{ r.user.username }}{% else %}{{ r.from_email|default:"Sistema" }}{% endif %}
+                                    · {{ r.data|date:"d/m/y H:i" }}
+                                    {% if r.is_email %}<span class="tag">email</span>{% endif %}
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="text-muted text-center py-3" style="font-size: 12px;">Nessuna risposta ancora.</div>
+                        {% endfor %}
+                    </div>
+
+                    <hr class="my-2">
+
+                    <form method="post" action="{% url 'ticket_reply' ticket.pk %}" class="tk-reply">
+                        {% csrf_token %}
+                        {{ reply_form.body }}
+                        <button type="submit" class="btn btn-primary btn-tk">Invia</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="tk-card">
+                <div class="head">Dettagli</div>
+                <div class="body">
+                    <div class="tk-meta">
+                        <div class="row"><div class="lbl">Mittente</div><div class="val">{{ ticket.mittente|default:"—" }}</div></div>
+                        <div class="row"><div class="lbl">To</div><div class="val">{{ ticket.destinatari|default:"—" }}</div></div>
+                        <div class="row"><div class="lbl">CC</div><div class="val">{{ ticket.cc|default:"—" }}</div></div>
+                        <div class="row"><div class="lbl">Assegnato</div><div class="val">{{ ticket.assigned_to|default:"—" }}</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tk-card">
+                <div class="head">Tempi</div>
+                <div class="body">
+                    <div class="tk-meta">
+                        <div class="row"><div class="lbl">Inserito</div><div class="val">{{ ticket.data_inserimento|date:"d/m/y H:i" }}</div></div>
+                        <div class="row"><div class="lbl">Lavorazione</div><div class="val">{{ ticket.data_lavorazione|date:"d/m/y H:i"|default:"—" }}</div></div>
+                        <div class="row"><div class="lbl">Chiusura</div><div class="val">{{ ticket.data_chiusura|date:"d/m/y H:i"|default:"—" }}</div></div>
+                        {% if is_geko %}
+                            <div class="row"><div class="lbl">Persone</div><div class="val">{{ ticket.num_persone|default:"—" }}</div></div>
+                            <div class="row"><div class="lbl">Ore</div><div class="val">{{ ticket.num_ore|default:"—" }}</div></div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="tk-card">
+                <div class="head">Ordine collegato</div>
+                <div class="body">
+                    <form method="post" action="{% url 'ticket_link_ordine' ticket.pk %}" class="d-flex gap-2" style="margin:0;">
+                        {% csrf_token %}
+                        {{ link_form.ordine }}
+                        <button class="btn btn-primary btn-tk">Salva</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

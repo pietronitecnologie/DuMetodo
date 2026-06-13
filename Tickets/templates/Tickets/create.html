@@ -1,0 +1,52 @@
+{% extends "tplCore.html" %}
+
+{% block title %}Nuovo Ticket{% endblock %}
+
+{% block contents %}
+<style>
+    .tk-wrap { max-width: 820px; margin: 12px auto; font-size: 13px; }
+    .tk-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .tk-top h3 { font-size: 17px; font-weight: 600; margin: 0; }
+    .tk-card { background: #fff; border: 1px solid #e9ecef; border-radius: 6px; }
+    .tk-card .head {
+        padding: 7px 12px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;
+        font-size: 11.5px; font-weight: 600; color: #495057;
+        text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tk-card .body { padding: 14px; }
+    .tk-card .body .form-label {
+        font-size: 11px; text-transform: uppercase; letter-spacing: .3px;
+        color: #6c757d; font-weight: 600; margin-bottom: 3px;
+    }
+    .tk-card .body .form-control, .tk-card .body .form-select { font-size: 12.5px; }
+    .tk-foot { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid #e9ecef; background: #fafbfc; }
+    .btn-tk { padding: 4px 14px; font-size: 12.5px; }
+</style>
+
+<div class="tk-wrap">
+    <div class="tk-top">
+        <a href="{% url 'ticket_list' %}" class="btn btn-sm btn-outline-secondary btn-tk">&larr; Lista</a>
+        <h3>Nuovo Ticket</h3>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="tk-card">
+            <div class="head">Compila i dati</div>
+            <div class="body">
+                {% for field in form %}
+                    <div class="mb-2">
+                        <label class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:", " }}</div>{% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="tk-foot">
+                <a href="{% url 'ticket_list' %}" class="btn btn-outline-secondary btn-tk">Annulla</a>
+                <button class="btn btn-primary btn-tk">Crea Ticket</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,4 +1,11 @@
 <div class="py-2">
+  {% if is_geko_admin %}
+  <div class="mb-2 text-end">
+    <a href="{% url 'timbratura-diagnostics' %}" class="btn btn-sm btn-outline-dark">
+      <i class="bi bi-activity"></i> Diagnostica
+    </a>
+  </div>
+  {% endif %}
   
   <!-- Selettore Aree -->
   <div class="card mb-2">

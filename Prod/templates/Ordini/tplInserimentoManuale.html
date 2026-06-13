@@ -33,41 +33,49 @@
         <!-- Contenuto principale -->
         <div class="col-lg-10 col-xl-10" id="mainContent">
             <form method="POST" id="orderForm" class="form-control mb-2" action="/PRODUZIONE/vwInserimentoManuale/">
+                {% if messages %}
+                <div class="row mb-2">
+                    <div class="col-12">
+                        {% for message in messages %}
+                        <div class="alert alert-danger py-2 mb-2" role="alert">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
                 <div class="row mb-3">
                     {% csrf_token %}
                     <div class="col mb-3 form-floating">
-                        <input type="text" class="form-control" id="rif_ordine" name="rif_ordine" required>
+                        <input type="text" class="form-control" id="rif_ordine" name="rif_ordine" value="{{ form_data.rif_ordine }}" required>
                         <label for="rif_ordine" class="form-label ms-2">Ordine</label>
                     </div>
 
                     <div class="col mb-3 form-floating">
-                        <input type="text" class="form-control" id="serie" name="serie" list="serieList" required>
+                        <select class="form-select" id="serie" name="serie" required>
+                            <option value="" {% if not form_data.serie %}selected{% endif %}>Seleziona</option>
+                            {% for s in allowed_series %}
+                            <option value="{{ s }}" {% if form_data.serie == s %}selected{% endif %}>{{ s }}</option>
+                            {% endfor %}
+                        </select>
                         <label for="serie" class="form-label ms-2">Serie</label>
-                        <datalist id="serieList">
-                            <option value="40">
-                            <option value="42">
-                            <option value="43">
-                            <option value="01">
-                        </datalist>
                     </div>
 
                     <div class="col mb-3 form-floating">
-                        <input type="text" class="form-control" id="anno" name="anno" required>
+                        <input type="text" class="form-control" id="anno" name="anno" value="{{ form_data.anno }}" placeholder="{{ current_year }}" pattern="\d{4}" minlength="4" maxlength="4" inputmode="numeric" title="Inserire un anno di 4 cifre" required>
                         <label for="anno" class="form-label ms-2">Anno</label>
                     </div>
 
                     <div class="col mb-3 form-floating">
-                        <input type="text" class="form-control" id="appendice" name="appendice" list="appendiceList" required>
+                        <select class="form-select" id="appendice" name="appendice" required>
+                            <option value="" {% if not form_data.appendice %}selected{% endif %}>Seleziona</option>
+                            {% for a in allowed_appendici %}
+                            <option value="{{ a }}" {% if form_data.appendice == a %}selected{% endif %}>{{ a }}</option>
+                            {% endfor %}
+                        </select>
                         <label for="appendice" class="form-label ms-2">Appendice</label>
-                        <datalist id="appendiceList">
-                            <option value="T1">
-                            <option value="R1">
-                            <option value="CL">
-                        </datalist>
                     </div>
 
                     <div class="col mb-3 form-floating">
-                        <input type="date" class="form-control" id="dataScadenza" name="dataScadenza" required>
+                        <input type="date" class="form-control" id="dataScadenza" name="dataScadenza" value="{{ form_data.dataScadenza }}" required>
                         <label for="dataScadenza" class="form-label ms-2">Data Scadenza</label>
                     </div>
                 </div>

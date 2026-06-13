@@ -1,0 +1,131 @@
+{% extends "tplCore.html" %}
+
+{% block title %}Ticket{% endblock %}
+
+{% block contents %}
+<style>
+    .tk-wrap { max-width: 1400px; margin: 12px auto; font-size: 13px; }
+    .tk-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .tk-header h2 { font-size: 18px; font-weight: 600; margin: 0; color: #212529; }
+    .tk-toolbar {
+        display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+        background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px;
+        padding: 8px 10px; margin-bottom: 10px;
+    }
+    .tk-toolbar .form-control, .tk-toolbar .form-select { height: 30px; font-size: 12.5px; padding: 2px 8px; }
+    .tk-toolbar .btn { padding: 3px 10px; font-size: 12.5px; }
+    .tk-tabs { display: flex; gap: 0; margin-right: auto; border: 1px solid #dee2e6; border-radius: 5px; overflow: hidden; background: #fff; }
+    .tk-tabs a {
+        padding: 5px 12px; font-size: 12.5px; color: #495057; text-decoration: none;
+        border-right: 1px solid #dee2e6;
+    }
+    .tk-tabs a:last-child { border-right: none; }
+    .tk-tabs a.active { background: #0d6efd; color: #fff; font-weight: 600; }
+    .tk-tabs a:hover:not(.active) { background: #f1f3f5; }
+    .tk-tabs .count { opacity: .7; font-size: 11px; margin-left: 4px; }
+
+    .tk-table { width: 100%; background: #fff; border: 1px solid #e9ecef; border-radius: 6px; overflow: hidden; }
+    .tk-table table { width: 100%; border-collapse: collapse; }
+    .tk-table thead th {
+        background: #f1f3f5; color: #495057; font-size: 11.5px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .3px;
+        padding: 7px 10px; text-align: left; border-bottom: 1px solid #dee2e6;
+    }
+    .tk-table tbody td { padding: 6px 10px; border-bottom: 1px solid #f1f3f5; vertical-align: middle; }
+    .tk-table tbody tr:hover { background: #f8f9fa; cursor: pointer; }
+    .tk-table tbody tr:last-child td { border-bottom: none; }
+
+    .tk-id { font-family: ui-monospace, SFMono-Regular, monospace; color: #6c757d; font-size: 12px; }
+    .tk-badge {
+        display: inline-block; padding: 2px 8px; border-radius: 10px;
+        font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px;
+    }
+    .tk-badge.ins { background: #e7f1ff; color: #0d6efd; }
+    .tk-badge.lav { background: #fff4e0; color: #b76e00; }
+    .tk-badge.clo { background: #e6f4ea; color: #1e7e34; }
+
+    .tk-empty { padding: 30px; text-align: center; color: #adb5bd; font-style: italic; }
+    .tk-pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #6c757d; }
+    .tk-pager .controls a, .tk-pager .controls span {
+        display: inline-block; padding: 3px 9px; margin-left: 4px;
+        border: 1px solid #dee2e6; border-radius: 4px; background: #fff;
+        color: #495057; text-decoration: none;
+    }
+    .tk-pager .controls span.cur { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+    .tk-muted { color: #adb5bd; }
+</style>
+
+<div class="tk-wrap">
+    <div class="tk-header">
+        <h2>Ticket</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'ticket_month' %}" class="btn btn-sm btn-outline-secondary" title="Vista per mese">Per Mese</a>
+            <a href="{% url 'ticket_export_list' %}?stato={{ stato }}&q={{ q }}" class="btn btn-sm btn-outline-success" title="Esporta XLSX">Esporta</a>
+            <a href="{% url 'ticket_fetch_now' %}" class="btn btn-sm btn-outline-secondary" title="Forza lettura mailbox">Scarica Mail</a>
+            <a href="{% url 'ticket_create' %}" class="btn btn-sm btn-primary">+ Nuovo</a>
+        </div>
+    </div>
+
+    <form method="get" class="tk-toolbar">
+        <div class="tk-tabs">
+            <a href="?" class="{% if not stato %}active{% endif %}">Tutti <span class="count">{{ counts.ALL }}</span></a>
+            <a href="?stato=INS" class="{% if stato == 'INS' %}active{% endif %}">Inseriti <span class="count">{{ counts.INS }}</span></a>
+            <a href="?stato=LAV" class="{% if stato == 'LAV' %}active{% endif %}">In Lavorazione <span class="count">{{ counts.LAV }}</span></a>
+            <a href="?stato=CLO" class="{% if stato == 'CLO' %}active{% endif %}">Chiusi <span class="count">{{ counts.CLO }}</span></a>
+        </div>
+        <input type="hidden" name="stato" value="{{ stato }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Cerca titolo o mittente..." class="form-control" style="width: 240px;">
+        <button class="btn btn-outline-primary btn-sm" type="submit">Cerca</button>
+    </form>
+
+    <div class="tk-table">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 60px;">#</th>
+                    <th style="width: 110px;">Stato</th>
+                    <th>Titolo</th>
+                    <th style="width: 220px;">Mittente</th>
+                    <th style="width: 130px;">Ordine</th>
+                    <th style="width: 130px;">Inserito</th>
+                    <th style="width: 130px;">Chiuso</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tickets %}
+                <tr onclick="window.location='{% url 'ticket_detail' t.pk %}'">
+                    <td class="tk-id">#{{ t.id }}</td>
+                    <td>
+                        {% if t.stato == 'INS' %}<span class="tk-badge ins">Inserito</span>
+                        {% elif t.stato == 'LAV' %}<span class="tk-badge lav">Lavorazione</span>
+                        {% elif t.stato == 'CLO' %}<span class="tk-badge clo">Chiuso</span>{% endif %}
+                    </td>
+                    <td>{{ t.titolo|truncatechars:90 }}</td>
+                    <td class="tk-muted">{{ t.mittente|truncatechars:35|default:"—" }}</td>
+                    <td>{% if t.ordine %}<span class="tk-id">{{ t.ordine }}</span>{% else %}<span class="tk-muted">—</span>{% endif %}</td>
+                    <td class="tk-muted">{{ t.data_inserimento|date:"d/m/y H:i" }}</td>
+                    <td class="tk-muted">{% if t.data_chiusura %}{{ t.data_chiusura|date:"d/m/y H:i" }}{% else %}—{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="tk-empty">Nessun ticket trovato.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page.has_other_pages %}
+    <div class="tk-pager">
+        <div>Pagina {{ page.number }} di {{ page.paginator.num_pages }} · {{ page.paginator.count }} ticket</div>
+        <div class="controls">
+            {% if page.has_previous %}
+                <a href="?page={{ page.previous_page_number }}&stato={{ stato }}&q={{ q }}">&laquo; Prec</a>
+            {% endif %}
+            <span class="cur">{{ page.number }}</span>
+            {% if page.has_next %}
+                <a href="?page={{ page.next_page_number }}&stato={{ stato }}&q={{ q }}">Succ &raquo;</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

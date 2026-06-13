@@ -10,10 +10,18 @@
             <h3>Pianificazione Produzione - Prossime 3 Settimane</h3>
             <p class="text-muted small">Tempo di produzione teorico per area confrontato con le soglie settimanali</p>
         </div>
-        <div class="col-auto">
+        <div class="col-auto d-flex gap-2 align-items-center">
+            <a href="{% url 'ExportPianificazioneXLSX' %}" class="btn btn-success">
+                <i class="bi bi-file-earmark-excel"></i> Esporta XLSX
+            </a>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalSendReport">
+                <i class="bi bi-envelope"></i> Invia Report via Email
+            </button>
+            {% if can_manage_soglie %}
             <button class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalGestioneSoglie">
                 <i class="bi bi-gear"></i> Gestisci Soglie
             </button>
+            {% endif %}
         </div>
     </div>
 
@@ -142,6 +150,7 @@
     </div>
 </div>
 
+{% if can_manage_soglie %}
 <!-- Modal Gestione Soglie -->
 <div class="modal fade" id="modalGestioneSoglie" tabindex="-1" aria-labelledby="modalGestioneSoglieLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -193,10 +202,49 @@
         </div>
     </div>
 </div>
+{% endif %}
+
+<!-- Modal invio report -->
+<div class="modal fade" id="modalSendReport" tabindex="-1" aria-labelledby="modalSendReportLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalSendReportLabel">Invia Report Pianificazione</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="formSendReport">
+          <div class="mb-3">
+            <label for="toEmail" class="form-label">Destinatario</label>
+                        <input type="text" class="form-control" id="toEmail" name="to" required value="{{ suggested_to|default:'' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="ccEmail" class="form-label">CC (da configurazione)</label>
+                        <input type="text" class="form-control" id="ccEmail" value="{{ suggested_cc|default:'' }}" readonly>
+          </div>
+          <div class="mb-3">
+            <label for="subject" class="form-label">Oggetto</label>
+            <input type="text" class="form-control" id="subject" name="subject" value="Report Pianificazione Produzione">
+          </div>
+          <div class="mb-3">
+            <label for="message" class="form-label">Messaggio</label>
+            <textarea class="form-control" id="message" name="message" rows="3">In allegato il report di pianificazione produzione.</textarea>
+          </div>
+        </form>
+        <div id="alertSendReport"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+        <button type="button" class="btn btn-primary" onclick="sendReportEmail()">Invia</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 {% endblock %}
 
 {% block script %}
+{{ block.super }}
 <script>
     // Inizializza i tooltip
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
@@ -250,6 +298,30 @@
             alertDiv.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert">' +
                 '<i class="bi bi-exclamation-triangle"></i> Errore di connessione: ' + error +
                 '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+        });
+    }
+
+    function sendReportEmail() {
+        const form = document.getElementById('formSendReport');
+        const alertDiv = document.getElementById('alertSendReport');
+        const formData = new FormData(form);
+        fetch('{% url "SendPianificazioneReportEmail" %}', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: new URLSearchParams(formData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                alertDiv.innerHTML = '<div class="alert alert-success">Email inviata con successo!</div>';
+            } else {
+                alertDiv.innerHTML = '<div class="alert alert-danger">Errore: ' + (data.message || 'Impossibile inviare email') + '</div>';
+            }
+        })
+        .catch(error => {
+            alertDiv.innerHTML = '<div class="alert alert-danger">Errore di connessione: ' + error + '</div>';
         });
     }
 </script>

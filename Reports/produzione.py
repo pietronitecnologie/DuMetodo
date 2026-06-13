@@ -1339,6 +1339,15 @@ def vwAnalisiProduttivita(request):
     - Split per appendice (T, R, CL)
     - Comparazione con una settimana specifica
     - Ore di lavoro dipendenti per settimana
+
+    Metriche chiave:
+    - Totale DDT (total_objects): somma delle quantità presenti nei DocumentiTrasporto
+      nella settimana → oggetti effettivamente spediti/consegnati al cliente.
+    - Totale Linee (total_objects_linee): somma delle quantità delle Linea d'ordine
+      con data_scadenza nella settimana (escluse righe annullate e duplicate)
+      → oggetti pianificati/ordinati con scadenza in quella settimana.
+    Il confronto tra i due valori indica l'allineamento tra consegne pianificate
+    e consegne effettive: un DDT inferiore alle Linee segnala ritardi o inevasi.
     """
     from Timbratura.models import Timbratura
     from django.db.models.functions import TruncWeek
@@ -1346,6 +1355,7 @@ def vwAnalisiProduttivita(request):
     # Parametri per la settimana di confronto
     compare_week = request.GET.get('compare_week', '')
     compare_year = request.GET.get('compare_year', '')
+<<<<<<< HEAD
     debug_mode = request.GET.get('debug', '') in ('1', 'true', 'True')
 
     # Contenitore per dati di debug raw
@@ -1407,23 +1417,140 @@ def vwAnalisiProduttivita(request):
             data_rif=Coalesce('data_ddt', 'data_inserimento')
         ).filter(
             data_rif__range=[week_start, week_end]
+=======
+
+    def parse_price(value):
+        try:
+            return float(str(value).replace(',', '.').strip())
+        except (ValueError, AttributeError):
+            return 0
+
+    def normalize_key(value):
+        if value is None:
+            return ''
+        return str(value).strip()
+
+    def summarize_delivered_values(ddt_queryset):
+        totals = {
+            'total_price': 0,
+            'price_t': 0,
+            'price_r': 0,
+            'price_cl': 0,
+            'price_other': 0,
+        }
+
+        ddt_rows = list(ddt_queryset.values(
+            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'qta'
+        ))
+
+        if not ddt_rows:
+            return totals
+
+        order_set = {normalize_key(row['rif_ordine']) for row in ddt_rows if normalize_key(row['rif_ordine'])}
+        if not order_set:
+            return totals
+
+        serie_set = {normalize_key(row['serie']) for row in ddt_rows if normalize_key(row['serie'])}
+        appendice_set = {normalize_key(row['appendice']) for row in ddt_rows if normalize_key(row['appendice'])}
+        anno_set = {normalize_key(row['anno']) for row in ddt_rows if normalize_key(row['anno'])}
+        articolo_set = {normalize_key(row['articolo']) for row in ddt_rows if normalize_key(row['articolo'])}
+
+        linee_queryset = Linea.objects.filter(
+            rif_ordine__in=order_set
+        ).filter(
+            ~Q(annullata=True),
+            ~Q(duplicata=True)
         )
-        
-        # Totale oggetti
+
+        if serie_set:
+            linee_queryset = linee_queryset.filter(serie__in=serie_set)
+        if appendice_set:
+            linee_queryset = linee_queryset.filter(appendice__in=appendice_set)
+        if anno_set:
+            linee_queryset = linee_queryset.filter(anno__in=anno_set)
+        if articolo_set:
+            linee_queryset = linee_queryset.filter(articolo__in=articolo_set)
+
+        linee_queryset = linee_queryset.values(
+            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'prezzo_ea'
+        )
+
+        linee_price_map = {}
+        linee_price_map_no_row = {}
+
+        for linea in linee_queryset:
+            key_exact = (
+                normalize_key(linea['rif_ordine']),
+                normalize_key(linea['serie']),
+                normalize_key(linea['appendice']),
+                normalize_key(linea['anno']),
+                normalize_key(linea['n_riga']),
+                normalize_key(linea['articolo']),
+            )
+
+            key_no_row = (
+                normalize_key(linea['rif_ordine']),
+                normalize_key(linea['serie']),
+                normalize_key(linea['appendice']),
+                normalize_key(linea['anno']),
+                normalize_key(linea['articolo']),
+            )
+
+            unit_price = parse_price(linea['prezzo_ea'])
+            if key_exact not in linee_price_map:
+                linee_price_map[key_exact] = unit_price
+            if key_no_row not in linee_price_map_no_row:
+                linee_price_map_no_row[key_no_row] = unit_price
+
+        for ddt_row in ddt_rows:
+            key_exact = (
+                normalize_key(ddt_row['rif_ordine']),
+                normalize_key(ddt_row['serie']),
+                normalize_key(ddt_row['appendice']),
+                normalize_key(ddt_row['anno']),
+                normalize_key(ddt_row['n_riga']),
+                normalize_key(ddt_row['articolo']),
+            )
+
+            key_no_row = (
+                normalize_key(ddt_row['rif_ordine']),
+                normalize_key(ddt_row['serie']),
+                normalize_key(ddt_row['appendice']),
+                normalize_key(ddt_row['anno']),
+                normalize_key(ddt_row['articolo']),
+            )
+
+            unit_price = linee_price_map.get(key_exact, linee_price_map_no_row.get(key_no_row, 0))
+            line_total = unit_price * (ddt_row['qta'] or 0)
+            totals['total_price'] += line_total
+
+            appendice = (ddt_row['appendice'] or '').upper()
+            if 'CL' in appendice:
+                totals['price_cl'] += line_total
+            elif 'T' in appendice:
+                totals['price_t'] += line_total
+            elif 'R' in appendice:
+                totals['price_r'] += line_total
+            else:
+                totals['price_other'] += line_total
+
+        for key in totals:
+            totals[key] = round(totals[key], 2)
+
+        return totals
+
+    def build_week_summary(week_start, week_end, week_num, year_num):
+        ddt_week = DocumentiTrasporto.objects.filter(
+            data_ddt__range=[week_start, week_end]
+>>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
+        )
+
         total_objects = ddt_week.aggregate(total=Sum('qta'))['total'] or 0
-        
-        # Split per appendice
-        # T = appendici contenenti 'T'
         objects_t = ddt_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
-        
-        # R = appendici contenenti 'R'
         objects_r = ddt_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
-        
-        # CL = appendici contenenti 'CL'
         objects_cl = ddt_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
-        
-        # Altre appendici (tutto ciò che non è T, R o CL)
         objects_other = total_objects - (objects_t + objects_r + objects_cl)
+<<<<<<< HEAD
         
         # Oggetti totali dalle Linee.
         # Se data_consegna manca, usa data_scadenza come fallback.
@@ -1431,64 +1558,50 @@ def vwAnalisiProduttivita(request):
             data_rif=Coalesce('data_consegna', 'data_scadenza')
         ).filter(
             data_rif__range=[week_start, week_end]
+=======
+
+        linee_week = Linea.objects.filter(
+            data_scadenza__range=[week_start, week_end]
+>>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
         ).filter(
             ~Q(annullata=True), ~Q(duplicata=True)
         )
         total_objects_linee = linee_week.aggregate(total=Sum('qta'))['total'] or 0
-        
-        # Split per appendice anche per le Linee
         objects_t_linee = linee_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
         objects_r_linee = linee_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
         objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
         objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
-        
-        # Calcola il prezzo totale degli oggetti spediti (usando le Linee)
-        total_price = 0
-        for linea in linee_week:
-            if linea.prezzo_ea:
-                try:
-                    prezzo_str = linea.prezzo_ea.replace(',', '.').strip()
-                    prezzo_float = float(prezzo_str)
-                    total_price += prezzo_float * linea.qta
-                except (ValueError, AttributeError):
-                    pass
-        total_price = round(total_price, 2)
-        
-        # Calcola ore lavorate dai dipendenti in questa settimana
+
+        price_data = summarize_delivered_values(ddt_week)
+
         timbrature_week = Timbratura.objects.filter(
             date__range=[week_start_dt, week_end_dt],
             duration__isnull=False
         )
-        
-        # Somma totale delle durate
+
         total_duration = timbrature_week.aggregate(total=Sum('duration'))['total']
-        
-        # Converti timedelta in ore
         if total_duration:
             total_hours = total_duration.total_seconds() / 3600
         else:
             total_hours = 0
-        
-        # Raggruppa per risorsa per vedere le ore per dipendente
+
         hours_by_resource = timbrature_week.values(
             'resource__name', 'resource__lastname'
         ).annotate(
             total_duration=Sum('duration')
         ).order_by('resource__lastname', 'resource__name')
-        
-        # Converti le durate in ore
+
         for res in hours_by_resource:
             if res['total_duration']:
                 res['hours'] = res['total_duration'].total_seconds() / 3600
             else:
                 res['hours'] = 0
-        
-        # Calcola il rapporto ore/prezzo
+
         price_per_hour = 0
         if total_hours > 0:
-            price_per_hour = round(total_price / total_hours, 4)
-        
-        weeks_data.append({
+            price_per_hour = round(price_data['total_price'] / total_hours, 4)
+
+        return {
             'week_num': week_num,
             'year': year_num,
             'week_start': week_start,
@@ -1505,8 +1618,106 @@ def vwAnalisiProduttivita(request):
             'objects_other_linee': objects_other_linee,
             'total_hours': round(total_hours, 2),
             'hours_by_resource': hours_by_resource,
-            'total_price': total_price,
+            'total_price': price_data['total_price'],
+            'price_t': price_data['price_t'],
+            'price_r': price_data['price_r'],
+            'price_cl': price_data['price_cl'],
+            'price_other': price_data['price_other'],
             'price_per_hour': price_per_hour,
+        }
+
+    def aggregate_weeks(weeks):
+        totals = {
+            'total_objects': 0,
+            'total_objects_linee': 0,
+            'objects_t': 0,
+            'objects_t_linee': 0,
+            'objects_r': 0,
+            'objects_r_linee': 0,
+            'objects_cl': 0,
+            'objects_cl_linee': 0,
+            'objects_other': 0,
+            'objects_other_linee': 0,
+            'total_hours': 0,
+            'total_price': 0,
+            'price_t': 0,
+            'price_r': 0,
+            'price_cl': 0,
+            'price_other': 0,
+            'price_per_hour': 0,
+            'productivity': 0,
+        }
+
+        for week in weeks:
+            for key in [
+                'total_objects', 'total_objects_linee',
+                'objects_t', 'objects_t_linee',
+                'objects_r', 'objects_r_linee',
+                'objects_cl', 'objects_cl_linee',
+                'objects_other', 'objects_other_linee',
+                'total_hours', 'total_price',
+                'price_t', 'price_r', 'price_cl', 'price_other',
+            ]:
+                totals[key] += week[key]
+
+        totals['total_hours'] = round(totals['total_hours'], 2)
+        totals['total_price'] = round(totals['total_price'], 2)
+        totals['price_t'] = round(totals['price_t'], 2)
+        totals['price_r'] = round(totals['price_r'], 2)
+        totals['price_cl'] = round(totals['price_cl'], 2)
+        totals['price_other'] = round(totals['price_other'], 2)
+
+        if totals['total_hours'] > 0:
+            totals['price_per_hour'] = round(totals['total_price'] / totals['total_hours'], 4)
+            totals['productivity'] = round(totals['total_objects'] / totals['total_hours'], 2)
+
+        return totals
+    
+    # Calcola le ultime 5 settimane
+    today = datetime.date.today()
+    weeks_data = []
+    
+    for i in range(14, -1, -1):  # Da 14 settimane fa a questa settimana
+        # Calcola l'inizio della settimana (lunedì)
+        week_start = today - datetime.timedelta(days=today.weekday() + (i * 7))
+        week_end = week_start + datetime.timedelta(days=6)
+        
+        # Ottieni numero settimana e anno
+        week_num = week_start.isocalendar()[1]
+        year_num = week_start.isocalendar()[0]
+
+        weeks_data.append(build_week_summary(week_start, week_end, week_num, year_num))
+
+    weeks_totals = aggregate_weeks(weeks_data)
+
+    # Raggruppa le settimane per mese con subtotali
+    MESI_IT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+               'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
+    weeks_by_month = []
+    current_month_key = None
+    current_month_weeks = []
+    for week in weeks_data:
+        month_key = (week['week_start'].year, week['week_start'].month)
+        if month_key != current_month_key:
+            if current_month_weeks:
+                weeks_by_month.append({
+                    'month': f"{MESI_IT[current_month_key[1] - 1]} {current_month_key[0]}",
+                    'year': current_month_key[0],
+                    'month_num': current_month_key[1],
+                    'weeks': current_month_weeks,
+                    'subtotals': aggregate_weeks(current_month_weeks),
+                })
+            current_month_key = month_key
+            current_month_weeks = [week]
+        else:
+            current_month_weeks.append(week)
+    if current_month_weeks:
+        weeks_by_month.append({
+            'month': f"{MESI_IT[current_month_key[1] - 1]} {current_month_key[0]}",
+            'year': current_month_key[0],
+            'month_num': current_month_key[1],
+            'weeks': current_month_weeks,
+            'subtotals': aggregate_weeks(current_month_weeks),
         })
     
     # Dati per la settimana di confronto (se selezionata)
@@ -1522,6 +1733,7 @@ def vwAnalisiProduttivita(request):
             compare_week_start_dt = datetime.datetime.combine(compare_week_start, datetime.time.min)
             compare_week_end_dt = datetime.datetime.combine(compare_week_end, datetime.time.max)
             
+<<<<<<< HEAD
             # Query per la settimana di confronto con fallback su data inserimento
             ddt_compare = DocumentiTrasporto.objects.annotate(
                 data_rif=Coalesce('data_ddt', 'data_inserimento')
@@ -1599,6 +1811,14 @@ def vwAnalisiProduttivita(request):
                 'total_price': compare_total_price,
                 'price_per_hour': compare_price_per_hour,
             }
+=======
+            compare_data = build_week_summary(
+                compare_week_start,
+                compare_week_end,
+                compare_week_int,
+                compare_year_int,
+            )
+>>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
         except (ValueError, OverflowError):
             compare_data = None
     
@@ -1610,70 +1830,99 @@ def vwAnalisiProduttivita(request):
         wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
         ws = wb.add_worksheet('Produttività')
         
-        # Headers
-        ws.write(0, 0, "Settimana")
-        ws.write(0, 1, "Anno")
-        ws.write(0, 2, "Dal")
-        ws.write(0, 3, "Al")
-        ws.write(0, 4, "Totale Oggetti (DDT)")
-        ws.write(0, 5, "Totale Oggetti (Linee)")
-        ws.write(0, 6, "Appendice T (DDT)")
-        ws.write(0, 7, "Appendice T (Linee)")
-        ws.write(0, 8, "Appendice R (DDT)")
-        ws.write(0, 9, "Appendice R (Linee)")
-        ws.write(0, 10, "Appendice CL (DDT)")
-        ws.write(0, 11, "Appendice CL (Linee)")
-        ws.write(0, 12, "Altre (DDT)")
-        ws.write(0, 13, "Altre (Linee)")
-        ws.write(0, 14, "Ore Lavorate")
-        ws.write(0, 15, "Prezzo Totale")
-        ws.write(0, 16, "€/Ora")
-        
+        # Formati
         date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+        header_format = wb.add_format({'bold': True, 'bg_color': '#D9E1F2'})
+        subtotal_format = wb.add_format({'bold': True, 'bg_color': '#E2EFDA'})
+        
+        # Headers
+        headers = [
+            "Mese", "Settimana", "Anno", "Dal", "Al",
+            "Totale Oggetti (DDT)", "Totale Oggetti (Linee)",
+            "Appendice T (DDT)", "Appendice T (Linee)",
+            "Appendice R (DDT)", "Appendice R (Linee)",
+            "Appendice CL (DDT)", "Appendice CL (Linee)",
+            "Altre (DDT)", "Altre (Linee)",
+            "Ore Lavorate", "Prezzo Totale",
+            "€ T", "€ R", "€ CL", "€ Altre", "€/Ora",
+        ]
+        for col, h in enumerate(headers):
+            ws.write(0, col, h, header_format)
         
         row = 1
-        for week in weeks_data:
-            ws.write(row, 0, week['week_num'])
-            ws.write(row, 1, week['year'])
-            ws.write(row, 2, week['week_start'], date_format)
-            ws.write(row, 3, week['week_end'], date_format)
-            ws.write(row, 4, week['total_objects'])
-            ws.write(row, 5, week['total_objects_linee'])
-            ws.write(row, 6, week['objects_t'])
-            ws.write(row, 7, week['objects_t_linee'])
-            ws.write(row, 8, week['objects_r'])
-            ws.write(row, 9, week['objects_r_linee'])
-            ws.write(row, 10, week['objects_cl'])
-            ws.write(row, 11, week['objects_cl_linee'])
-            ws.write(row, 12, week['objects_other'])
-            ws.write(row, 13, week['objects_other_linee'])
-            ws.write(row, 14, week['total_hours'])
-            ws.write(row, 15, week['total_price'])
-            ws.write(row, 16, week['price_per_hour'])
+        for month_group in weeks_by_month:
+            for week in month_group['weeks']:
+                ws.write(row, 0, month_group['month'])
+                ws.write(row, 1, week['week_num'])
+                ws.write(row, 2, week['year'])
+                ws.write(row, 3, week['week_start'], date_format)
+                ws.write(row, 4, week['week_end'], date_format)
+                ws.write(row, 5, week['total_objects'])
+                ws.write(row, 6, week['total_objects_linee'])
+                ws.write(row, 7, week['objects_t'])
+                ws.write(row, 8, week['objects_t_linee'])
+                ws.write(row, 9, week['objects_r'])
+                ws.write(row, 10, week['objects_r_linee'])
+                ws.write(row, 11, week['objects_cl'])
+                ws.write(row, 12, week['objects_cl_linee'])
+                ws.write(row, 13, week['objects_other'])
+                ws.write(row, 14, week['objects_other_linee'])
+                ws.write(row, 15, week['total_hours'])
+                ws.write(row, 16, week['total_price'])
+                ws.write(row, 17, week['price_t'])
+                ws.write(row, 18, week['price_r'])
+                ws.write(row, 19, week['price_cl'])
+                ws.write(row, 20, week['price_other'])
+                ws.write(row, 21, week['price_per_hour'])
+                row += 1
+            # Subtotale mensile
+            sub = month_group['subtotals']
+            ws.write(row, 0, f"SUBTOTALE {month_group['month']}", subtotal_format)
+            ws.write(row, 5, sub['total_objects'], subtotal_format)
+            ws.write(row, 6, sub['total_objects_linee'], subtotal_format)
+            ws.write(row, 7, sub['objects_t'], subtotal_format)
+            ws.write(row, 8, sub['objects_t_linee'], subtotal_format)
+            ws.write(row, 9, sub['objects_r'], subtotal_format)
+            ws.write(row, 10, sub['objects_r_linee'], subtotal_format)
+            ws.write(row, 11, sub['objects_cl'], subtotal_format)
+            ws.write(row, 12, sub['objects_cl_linee'], subtotal_format)
+            ws.write(row, 13, sub['objects_other'], subtotal_format)
+            ws.write(row, 14, sub['objects_other_linee'], subtotal_format)
+            ws.write(row, 15, sub['total_hours'], subtotal_format)
+            ws.write(row, 16, sub['total_price'], subtotal_format)
+            ws.write(row, 17, sub['price_t'], subtotal_format)
+            ws.write(row, 18, sub['price_r'], subtotal_format)
+            ws.write(row, 19, sub['price_cl'], subtotal_format)
+            ws.write(row, 20, sub['price_other'], subtotal_format)
+            ws.write(row, 21, sub['price_per_hour'], subtotal_format)
             row += 1
         
         # Aggiungi dati di confronto se presenti
         if compare_data:
             row += 1
-            ws.write(row, 0, "CONFRONTO")
-            row += 1
-            ws.write(row, 0, compare_data['week_num'])
-            ws.write(row, 1, compare_data['year'])
-            ws.write(row, 2, compare_data['week_start'], date_format)
-            ws.write(row, 3, compare_data['week_end'], date_format)
-            ws.write(row, 4, compare_data['total_objects'])
-            ws.write(row, 5, compare_data['total_objects_linee'])
-            ws.write(row, 6, compare_data['objects_t'])
-            ws.write(row, 7, compare_data['objects_t_linee'])
-            ws.write(row, 8, compare_data['objects_r'])
-            ws.write(row, 9, compare_data['objects_r_linee'])
-            ws.write(row, 10, compare_data['objects_cl'])
-            ws.write(row, 11, compare_data['objects_cl_linee'])
-            ws.write(row, 12, compare_data['objects_other'])
-            ws.write(row, 13, compare_data['objects_other_linee'])
-            ws.write(row, 14, compare_data['total_hours'])
-            ws.write(row, 15, compare_data['total_price'])
-            ws.write(row, 16, compare_data['price_per_hour'])
+            compare_format = wb.add_format({'bold': True, 'bg_color': '#FFF2CC'})
+            ws.write(row, 0, f"CONFRONTO Sett. {compare_data['week_num']} / {compare_data['year']}", compare_format)
+            ws.write(row, 1, compare_data['week_num'], compare_format)
+            ws.write(row, 2, compare_data['year'], compare_format)
+            ws.write(row, 3, compare_data['week_start'], date_format)
+            ws.write(row, 4, compare_data['week_end'], date_format)
+            ws.write(row, 5, compare_data['total_objects'], compare_format)
+            ws.write(row, 6, compare_data['total_objects_linee'], compare_format)
+            ws.write(row, 7, compare_data['objects_t'], compare_format)
+            ws.write(row, 8, compare_data['objects_t_linee'], compare_format)
+            ws.write(row, 9, compare_data['objects_r'], compare_format)
+            ws.write(row, 10, compare_data['objects_r_linee'], compare_format)
+            ws.write(row, 11, compare_data['objects_cl'], compare_format)
+            ws.write(row, 12, compare_data['objects_cl_linee'], compare_format)
+            ws.write(row, 13, compare_data['objects_other'], compare_format)
+            ws.write(row, 14, compare_data['objects_other_linee'], compare_format)
+            ws.write(row, 15, compare_data['total_hours'], compare_format)
+            ws.write(row, 16, compare_data['total_price'], compare_format)
+            ws.write(row, 17, compare_data['price_t'], compare_format)
+            ws.write(row, 18, compare_data['price_r'], compare_format)
+            ws.write(row, 19, compare_data['price_cl'], compare_format)
+            ws.write(row, 20, compare_data['price_other'], compare_format)
+            ws.write(row, 21, compare_data['price_per_hour'], compare_format)
         
         wb.close()
         return response
@@ -1683,6 +1932,8 @@ def vwAnalisiProduttivita(request):
         'app': 'REPORTS',
         'pageTitle': 'Analisi Produttività',
         'weeks_data': weeks_data,
+        'weeks_by_month': weeks_by_month,
+        'weeks_totals': weeks_totals,
         'compare_data': compare_data,
         'compare_week': compare_week,
         'compare_year': compare_year,
