@@ -1023,6 +1023,10 @@ def vwOrdine(request):
     if rif:
         zif = rif.lstrip('0')
         ordine = Ordine.objects.get(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie)
+        from Tickets.models import Ticket
+
+        commessa_ticket = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}.{ordine.anno}"
+        tickets_commessa = Ticket.objects.filter(ordine=commessa_ticket).order_by('-data_inserimento')
         tracce = Tracciabilita.objects.filter(rif_ordine__rif_ordine__iregex = rf'[^1-9]{zif}$', rif_ordine__anno = anno, rif_ordine__serie =serie)
         maxLinee = Linea.objects.filter(rif_ordine= rif, anno=anno, appendice=appendice, serie=serie).aggregate(data = Max('data_inserimento'))
         
@@ -1064,6 +1068,8 @@ def vwOrdine(request):
 
     else:
         ordine = {}
+        commessa_ticket = ""
+        tickets_commessa = []
         tracce = []
         ctrQta = []
         linee = []
@@ -1082,6 +1088,8 @@ def vwOrdine(request):
         'linee': linee,
         'lineeSum': lineeSum,
         'files': files,
+        'commessa_ticket': commessa_ticket,
+        'tickets_commessa': tickets_commessa,
         'data_scadenza_originale': data_scadenza_originale,
         'tempo_produzione': tempo_produzione
     }

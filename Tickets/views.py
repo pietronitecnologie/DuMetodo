@@ -3,8 +3,10 @@ from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.http import HttpResponse, HttpResponseForbidden
+from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from urllib.parse import urlencode
 
 import datetime
 
@@ -26,6 +28,38 @@ def is_geko(user):
 
 def is_geko_admin(user):
     return user.is_authenticated and user.groups.filter(name="Geko Admin").exists()
+
+
+def _apply_ticket_state_change(request, ticket, new_state):
+    new_state = new_state.upper()
+    if new_state not in {"INS", "LAV", "CLO"}:
+        return HttpResponseForbidden("Stato non valido")
+
+    now = timezone.now()
+    if new_state == "LAV":
+        ticket.stato = "LAV"
+        if not ticket.data_lavorazione:
+            ticket.data_lavorazione = now
+        if not ticket.assigned_to:
+            ticket.assigned_to = request.user
+        ticket.save()
+        return None
+
+    if new_state == "CLO":
+        if is_geko(request.user):
+            form = TicketCloseForm(request.POST, instance=ticket)
+            if form.is_valid():
+                ticket = form.save(commit=False)
+        ticket.stato = "CLO"
+        if not ticket.data_lavorazione:
+            ticket.data_lavorazione = now
+        ticket.data_chiusura = now
+        ticket.save()
+        return None
+
+    ticket.stato = "INS"
+    ticket.save()
+    return None
 
 
 @login_required
@@ -111,36 +145,32 @@ def ticket_change_state(request, pk, new_state):
     if request.method != "POST":
         return redirect("ticket_detail", pk=pk)
 
-    new_state = new_state.upper()
-    if new_state not in {"INS", "LAV", "CLO"}:
-        return HttpResponseForbidden("Stato non valido")
-
-    now = timezone.now()
-    if new_state == "LAV":
-        ticket.stato = "LAV"
-        if not ticket.data_lavorazione:
-            ticket.data_lavorazione = now
-        if not ticket.assigned_to:
-            ticket.assigned_to = request.user
-        ticket.save()
-
-    elif new_state == "CLO":
-        # If user is Geko, accept num_persone / num_ore from the form before closing
-        if is_geko(request.user):
-            form = TicketCloseForm(request.POST, instance=ticket)
-            if form.is_valid():
-                ticket = form.save(commit=False)
-        ticket.stato = "CLO"
-        if not ticket.data_lavorazione:
-            ticket.data_lavorazione = now
-        ticket.data_chiusura = now
-        ticket.save()
-
-    elif new_state == "INS":
-        ticket.stato = "INS"
-        ticket.save()
+    response = _apply_ticket_state_change(request, ticket, new_state)
+    if response is not None:
+        return response
 
     return redirect("ticket_detail", pk=pk)
+
+
+@login_required
+def ticket_close_from_order(request, pk):
+    ticket = get_object_or_404(Ticket, pk=pk)
+    if request.method != "POST":
+        return redirect("ticket_detail", pk=pk)
+
+    response = _apply_ticket_state_change(request, ticket, "CLO")
+    if response is not None:
+        return response
+
+    query = urlencode(
+        {
+            "order": (request.POST.get("ordine", "") or "").strip(),
+            "serie": (request.POST.get("serie", "") or "").strip(),
+            "anno": (request.POST.get("anno", "") or "").strip(),
+            "appendice": (request.POST.get("appendice", "") or "").strip(),
+        }
+    )
+    return redirect(f"{reverse('ModalOrdine')}?{query}")
 
 
 @login_required
@@ -193,6 +223,7 @@ def ticket_create_from_order(request):
     user_label = (request.user.get_full_name() or request.user.get_username()).strip()
     commessa = f"{ordine.serie}.{ordine.rif_ordine}.{ordine.appendice}.{ordine.anno}"
     note_texts = [nota.testo.strip() for nota in ordine.note.all() if getattr(nota, "testo", "") and nota.testo.strip()]
+    now = timezone.now()
 
     ticket = Ticket.objects.create(
         titolo=f"{user_label} - Problema {commessa}",
@@ -200,8 +231,20 @@ def ticket_create_from_order(request):
         mittente=user_label,
         ordine=commessa,
         created_by=request.user,
+        assigned_to=request.user,
+        stato="LAV",
+        data_lavorazione=now,
     )
-    return redirect("ticket_detail", pk=ticket.pk)
+
+    query = urlencode(
+        {
+            "order": rif,
+            "serie": serie,
+            "anno": anno,
+            "appendice": appendice,
+        }
+    )
+    return redirect(f"{reverse('ModalOrdine')}?{query}")
 
 
 @login_required

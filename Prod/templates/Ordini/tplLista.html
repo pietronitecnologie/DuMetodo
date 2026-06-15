@@ -141,18 +141,28 @@
             {% endif %}
             
             {% if ordini.paginator %}
-            <div class="alert alert-warning py-2 px-3 mb-2" role="alert">
-                <small>
-                    <strong>ℹ️ Nota:</strong> I risultati sono visualizzati con paginazione (500 ordini per pagina). 
-                    Stai visualizzando la pagina {{ordini.number}} di {{ordini.paginator.num_pages}} (totale: {{ordini.paginator.count}} ordini).
-                    <br>
-                    L'esportazione Excel include <strong>TUTTI</strong> i risultati della ricerca.
-                    {% if ordini.paginator.count > 3000 %}
-                    <br>
-                    <strong>⚠️ Attenzione:</strong> Con più di 3000 ordini, riceverai un file ZIP contenente più file Excel (3000 ordini per file).
-                    {% endif %}
-                </small>
-            </div>
+                {% if request.user.is_authenticated and request.user|has_group:"Geko" %}
+                <div class="alert alert-danger border-2 border-danger shadow-sm py-3 px-3 mb-2" role="alert">
+                    <div class="fw-bold text-uppercase mb-1">Promemoria obbligatorio per richieste extra</div>
+                    <div>
+                        Tutte le richieste extra devono avere un ticket <strong>aperto e chiuso</strong>.
+                        Dalla pagina dell'ordine &egrave; possibile <strong>aprire e chiudere</strong> il ticket collegato alla commessa.
+                    </div>
+                </div>
+                {% else %}
+                <div class="alert alert-warning py-2 px-3 mb-2" role="alert">
+                    <small>
+                        <strong>ℹ️ Nota:</strong> I risultati sono visualizzati con paginazione (500 ordini per pagina). 
+                        Stai visualizzando la pagina {{ordini.number}} di {{ordini.paginator.num_pages}} (totale: {{ordini.paginator.count}} ordini).
+                        <br>
+                        L'esportazione Excel include <strong>TUTTI</strong> i risultati della ricerca.
+                        {% if ordini.paginator.count > 3000 %}
+                        <br>
+                        <strong>⚠️ Attenzione:</strong> Con pi� di 3000 ordini, riceverai un file ZIP contenente pi� file Excel (3000 ordini per file).
+                        {% endif %}
+                    </small>
+                </div>
+                {% endif %}
             {% endif %}
             
             <div class="card shadow-sm">
@@ -364,7 +374,7 @@
 
 <!-- Modal Ordine -->
 <div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
+        <div class="modal-dialog modal-xl" style="max-width: 96vw;">
       <div class="modal-content" id="uxModal">
         <h5 class='m-2'>Loading...</h5>
       </div>
