@@ -1,0 +1,25 @@
+{% extends "Reports/base.html" %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+<div class="container mt-3">
+    <div class="card shadow-sm">
+        <div class="card-header bg-white py-2">
+            <h5 class="mb-0">{{pageTitle}}</h5>
+            <small class="text-muted">
+                Periodo dati: dal {{period_from|date:'d/m/Y'}} al {{period_to|date:'d/m/Y'}}
+            </small>
+        </div>
+        <div class="card-body">
+            <p class="mb-3">
+                Esporta i file per la fatturazione da inizio anno a oggi.
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+                <a class="btn btn-success" href="{% url 'ExportTimbratureFatturazione' %}">Esporta Timbrature.xlsx</a>
+                <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}">Esporta Ordini.xls</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
