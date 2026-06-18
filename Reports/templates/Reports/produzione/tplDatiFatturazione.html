@@ -13,11 +13,11 @@
         </div>
         <div class="card-body">
             <p class="mb-3">
-                Esporta i file per la fatturazione da inizio anno a oggi.
+                Esporta i file per la fatturazione sul periodo selezionato.
             </p>
             <div class="d-flex gap-2 flex-wrap">
                 <a class="btn btn-success" href="{% url 'ExportTimbratureFatturazione' %}">Esporta Timbrature.xlsx</a>
-                <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}">Esporta Ordini.xls</a>
+                <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}">Esporta Ordini.xls</a>
             </div>
         </div>
     </div>

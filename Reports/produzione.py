@@ -1113,12 +1113,28 @@ def vwDatiFatturazione(request):
     today = datetime.date.today()
     start_of_year = datetime.date(today.year, 1, 1)
 
+    dtc_from_raw = request.GET.get('dtCFrom')
+    dtc_to_raw = request.GET.get('dtCTo')
+
+    try:
+        period_from = datetime.date.fromisoformat(dtc_from_raw) if dtc_from_raw else start_of_year
+    except (TypeError, ValueError):
+        period_from = start_of_year
+
+    try:
+        period_to = datetime.date.fromisoformat(dtc_to_raw) if dtc_to_raw else today
+    except (TypeError, ValueError):
+        period_to = today
+
+    if period_from > period_to:
+        period_from, period_to = period_to, period_from
+
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle': 'Dati Fatturazione',
-        'period_from': start_of_year,
-        'period_to': today,
+        'period_from': period_from,
+        'period_to': period_to,
     }
 
     return render(request, "Reports/produzione/tplDatiFatturazione.html", context)
@@ -1227,53 +1243,53 @@ def exportOrdiniFatturazione(request):
     today = datetime.date.today()
     start_of_year = datetime.date(today.year, 1, 1)
 
-    articoli_subquery = (
-        Linea.objects
-        .filter(
-            rif_ordine=OuterRef('rif_ordine'),
-            serie=OuterRef('serie'),
-            anno=OuterRef('anno'),
-            appendice=OuterRef('appendice'),
-            emessa_bolla=True,
-        )
-        .values('rif_ordine')
-        .annotate(num_articoli=Sum('qta'))
-        .values('num_articoli')
-    )
+    dtc_from_raw = request.GET.get('dtCFrom')
+    dtc_to_raw = request.GET.get('dtCTo')
 
-    valore_commessa_subquery = (
+    try:
+        dtc_from = datetime.date.fromisoformat(dtc_from_raw) if dtc_from_raw else start_of_year
+    except (TypeError, ValueError):
+        dtc_from = start_of_year
+
+    try:
+        dtc_to = datetime.date.fromisoformat(dtc_to_raw) if dtc_to_raw else today
+    except (TypeError, ValueError):
+        dtc_to = today
+
+    if dtc_from > dtc_to:
+        dtc_from, dtc_to = dtc_to, dtc_from
+
+    # Regola business: valore calcolato solo sulle linee consegnate nel periodo,
+    # escludendo annullate e duplicate, indipendentemente dallo stato ordine.
+    linee_consegnate = (
         Linea.objects
-        .filter(
-            rif_ordine=OuterRef('rif_ordine'),
-            serie=OuterRef('serie'),
-            anno=OuterRef('anno'),
-            appendice=OuterRef('appendice'),
-            emessa_bolla=True,
-        )
+        .filter(data_consegna__range=[dtc_from, dtc_to])
+        .exclude(annullata=True)
+        .exclude(duplicata=True)
         .annotate(prezzo_float=Cast(Replace(F('prezzo_ea'), Value(','), Value('.')), FloatField()))
         .annotate(valore_linea=F('qta') * F('prezzo_float'))
-        .values('rif_ordine')
-        .annotate(valore_commessa=Sum('valore_linea'))
-        .values('valore_commessa')
     )
 
-    linee_con_bolla = Linea.objects.filter(
+    ordine_ref = Ordine.objects.filter(
         rif_ordine=OuterRef('rif_ordine'),
         serie=OuterRef('serie'),
         anno=OuterRef('anno'),
         appendice=OuterRef('appendice'),
-        emessa_bolla=True,
-    )
+    ).order_by('-data_consegna', '-id')
 
-    ordini = Ordine.objects.filter(
-        stato='CON',
-        data_consegna__range=[start_of_year, today],
-    ).filter(
-        Exists(linee_con_bolla)
-    ).annotate(
-        num_articoli=Subquery(articoli_subquery),
-        valore_commessa=Subquery(valore_commessa_subquery)
-    ).order_by('data_consegna', 'serie', 'rif_ordine', 'appendice', 'anno')
+    ordini = (
+        linee_consegnate
+        .values('serie', 'rif_ordine', 'appendice', 'anno')
+        .annotate(
+            num_articoli=Sum('qta'),
+            valore_commessa=Sum('valore_linea'),
+            data_consegna=Max('data_consegna'),
+            stato=Subquery(ordine_ref.values('stato')[:1]),
+            data_scadenza=Subquery(ordine_ref.values('data_scadenza')[:1]),
+            data_inserimento=Subquery(ordine_ref.values('data_inserimento')[:1]),
+        )
+        .order_by('data_consegna', 'serie', 'rif_ordine', 'appendice', 'anno')
+    )
 
     response = HttpResponse(content_type='application/vnd.ms-excel')
     response['Content-Disposition'] = 'attachment; filename=Ordini.xls'
@@ -1302,26 +1318,26 @@ def exportOrdiniFatturazione(request):
 
     row = 1
     for ordine in ordini:
-        ws.write(row, 0, ordine.serie or '')
-        ws.write(row, 1, ordine.rif_ordine or '')
-        ws.write(row, 2, ordine.appendice or '')
-        ws.write(row, 3, ordine.anno or '')
-        ws.write(row, 4, ordine.num_articoli or 0)
-        ws.write_number(row, 5, float(ordine.valore_commessa or 0), value_format)
-        ws.write(row, 6, ordine.stato or '')
+        ws.write(row, 0, ordine.get('serie') or '')
+        ws.write(row, 1, ordine.get('rif_ordine') or '')
+        ws.write(row, 2, ordine.get('appendice') or '')
+        ws.write(row, 3, ordine.get('anno') or '')
+        ws.write(row, 4, ordine.get('num_articoli') or 0)
+        ws.write_number(row, 5, float(ordine.get('valore_commessa') or 0), value_format)
+        ws.write(row, 6, ordine.get('stato') or '')
 
-        if ordine.data_consegna:
-            ws.write_datetime(row, 7, datetime.datetime.combine(ordine.data_consegna, datetime.time.min), date_format)
+        if ordine.get('data_consegna'):
+            ws.write_datetime(row, 7, datetime.datetime.combine(ordine['data_consegna'], datetime.time.min), date_format)
         else:
             ws.write(row, 7, '')
 
-        if ordine.data_scadenza:
-            ws.write_datetime(row, 8, datetime.datetime.combine(ordine.data_scadenza, datetime.time.min), date_format)
+        if ordine.get('data_scadenza'):
+            ws.write_datetime(row, 8, datetime.datetime.combine(ordine['data_scadenza'], datetime.time.min), date_format)
         else:
             ws.write(row, 8, '')
 
-        if ordine.data_inserimento:
-            ws.write_datetime(row, 9, ordine.data_inserimento, date_format)
+        if ordine.get('data_inserimento'):
+            ws.write_datetime(row, 9, ordine['data_inserimento'], date_format)
         else:
             ws.write(row, 9, '')
 
@@ -1343,9 +1359,9 @@ def vwAnalisiProduttivita(request):
     Metriche chiave:
     - Totale DDT (total_objects): somma delle quantità presenti nei DocumentiTrasporto
       nella settimana → oggetti effettivamente spediti/consegnati al cliente.
-    - Totale Linee (total_objects_linee): somma delle quantità delle Linea d'ordine
-      con data_scadenza nella settimana (escluse righe annullate e duplicate)
-      → oggetti pianificati/ordinati con scadenza in quella settimana.
+        - Totale Linee (total_objects_linee): somma delle quantità delle Linea d'ordine
+            con data_consegna nella settimana (escluse righe annullate e duplicate)
+            → oggetti effettivamente consegnati in quella settimana.
     Il confronto tra i due valori indica l'allineamento tra consegne pianificate
     e consegne effettive: un DDT inferiore alle Linee segnala ritardi o inevasi.
     """
@@ -1355,7 +1371,6 @@ def vwAnalisiProduttivita(request):
     # Parametri per la settimana di confronto
     compare_week = request.GET.get('compare_week', '')
     compare_year = request.GET.get('compare_year', '')
-<<<<<<< HEAD
     debug_mode = request.GET.get('debug', '') in ('1', 'true', 'True')
 
     # Contenitore per dati di debug raw
@@ -1398,39 +1413,7 @@ def vwAnalisiProduttivita(request):
             'anchor_weekday': anchor_date.weekday(),
         }
 
-    weeks_data = []
-    
-    for i in range(4, -1, -1):  # Da 4 settimane fa a questa settimana
-        # Calcola l'inizio della settimana (lunedì)
-        week_start = anchor_date - datetime.timedelta(days=anchor_date.weekday() + (i * 7))
-        week_end = week_start + datetime.timedelta(days=6)
-        week_start_dt = datetime.datetime.combine(week_start, datetime.time.min)
-        week_end_dt = datetime.datetime.combine(week_end, datetime.time.max)
-        
-        # Ottieni numero settimana e anno
-        week_num = week_start.isocalendar()[1]
-        year_num = week_start.isocalendar()[0]
-        
-        # Query per oggetti consegnati in questa settimana.
-        # Se data_ddt manca, usa data_inserimento.
-        ddt_week = DocumentiTrasporto.objects.annotate(
-            data_rif=Coalesce('data_ddt', 'data_inserimento')
-        ).filter(
-            data_rif__range=[week_start, week_end]
-=======
-
-    def parse_price(value):
-        try:
-            return float(str(value).replace(',', '.').strip())
-        except (ValueError, AttributeError):
-            return 0
-
-    def normalize_key(value):
-        if value is None:
-            return ''
-        return str(value).strip()
-
-    def summarize_delivered_values(ddt_queryset):
+    def summarize_delivered_values(linee_queryset):
         totals = {
             'total_price': 0,
             'price_t': 0,
@@ -1439,92 +1422,17 @@ def vwAnalisiProduttivita(request):
             'price_other': 0,
         }
 
-        ddt_rows = list(ddt_queryset.values(
-            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'qta'
-        ))
-
-        if not ddt_rows:
-            return totals
-
-        order_set = {normalize_key(row['rif_ordine']) for row in ddt_rows if normalize_key(row['rif_ordine'])}
-        if not order_set:
-            return totals
-
-        serie_set = {normalize_key(row['serie']) for row in ddt_rows if normalize_key(row['serie'])}
-        appendice_set = {normalize_key(row['appendice']) for row in ddt_rows if normalize_key(row['appendice'])}
-        anno_set = {normalize_key(row['anno']) for row in ddt_rows if normalize_key(row['anno'])}
-        articolo_set = {normalize_key(row['articolo']) for row in ddt_rows if normalize_key(row['articolo'])}
-
-        linee_queryset = Linea.objects.filter(
-            rif_ordine__in=order_set
-        ).filter(
-            ~Q(annullata=True),
-            ~Q(duplicata=True)
-        )
-
-        if serie_set:
-            linee_queryset = linee_queryset.filter(serie__in=serie_set)
-        if appendice_set:
-            linee_queryset = linee_queryset.filter(appendice__in=appendice_set)
-        if anno_set:
-            linee_queryset = linee_queryset.filter(anno__in=anno_set)
-        if articolo_set:
-            linee_queryset = linee_queryset.filter(articolo__in=articolo_set)
-
-        linee_queryset = linee_queryset.values(
-            'rif_ordine', 'serie', 'appendice', 'anno', 'n_riga', 'articolo', 'prezzo_ea'
-        )
-
-        linee_price_map = {}
-        linee_price_map_no_row = {}
-
         for linea in linee_queryset:
-            key_exact = (
-                normalize_key(linea['rif_ordine']),
-                normalize_key(linea['serie']),
-                normalize_key(linea['appendice']),
-                normalize_key(linea['anno']),
-                normalize_key(linea['n_riga']),
-                normalize_key(linea['articolo']),
-            )
+            if not linea.prezzo_ea:
+                continue
 
-            key_no_row = (
-                normalize_key(linea['rif_ordine']),
-                normalize_key(linea['serie']),
-                normalize_key(linea['appendice']),
-                normalize_key(linea['anno']),
-                normalize_key(linea['articolo']),
-            )
+            try:
+                prezzo_float = float(linea.prezzo_ea.replace(',', '.').strip())
+                line_total = prezzo_float * linea.qta
+            except (ValueError, AttributeError, TypeError):
+                continue
 
-            unit_price = parse_price(linea['prezzo_ea'])
-            if key_exact not in linee_price_map:
-                linee_price_map[key_exact] = unit_price
-            if key_no_row not in linee_price_map_no_row:
-                linee_price_map_no_row[key_no_row] = unit_price
-
-        for ddt_row in ddt_rows:
-            key_exact = (
-                normalize_key(ddt_row['rif_ordine']),
-                normalize_key(ddt_row['serie']),
-                normalize_key(ddt_row['appendice']),
-                normalize_key(ddt_row['anno']),
-                normalize_key(ddt_row['n_riga']),
-                normalize_key(ddt_row['articolo']),
-            )
-
-            key_no_row = (
-                normalize_key(ddt_row['rif_ordine']),
-                normalize_key(ddt_row['serie']),
-                normalize_key(ddt_row['appendice']),
-                normalize_key(ddt_row['anno']),
-                normalize_key(ddt_row['articolo']),
-            )
-
-            unit_price = linee_price_map.get(key_exact, linee_price_map_no_row.get(key_no_row, 0))
-            line_total = unit_price * (ddt_row['qta'] or 0)
-            totals['total_price'] += line_total
-
-            appendice = (ddt_row['appendice'] or '').upper()
+            appendice = (linea.appendice or '').upper()
             if 'CL' in appendice:
                 totals['price_cl'] += line_total
             elif 'T' in appendice:
@@ -1534,15 +1442,23 @@ def vwAnalisiProduttivita(request):
             else:
                 totals['price_other'] += line_total
 
+            totals['total_price'] += line_total
+
         for key in totals:
             totals[key] = round(totals[key], 2)
 
         return totals
 
     def build_week_summary(week_start, week_end, week_num, year_num):
-        ddt_week = DocumentiTrasporto.objects.filter(
-            data_ddt__range=[week_start, week_end]
->>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
+        week_start_dt = datetime.datetime.combine(week_start, datetime.time.min)
+        week_end_dt = datetime.datetime.combine(week_end, datetime.time.max)
+
+        # Query per oggetti consegnati in questa settimana.
+        # Se data_ddt manca, usa data_inserimento.
+        ddt_week = DocumentiTrasporto.objects.annotate(
+            data_rif=Coalesce('data_ddt', 'data_inserimento')
+        ).filter(
+            data_rif__range=[week_start, week_end]
         )
 
         total_objects = ddt_week.aggregate(total=Sum('qta'))['total'] or 0
@@ -1550,19 +1466,10 @@ def vwAnalisiProduttivita(request):
         objects_r = ddt_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
         objects_cl = ddt_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
         objects_other = total_objects - (objects_t + objects_r + objects_cl)
-<<<<<<< HEAD
-        
-        # Oggetti totali dalle Linee.
-        # Se data_consegna manca, usa data_scadenza come fallback.
-        linee_week = Linea.objects.annotate(
-            data_rif=Coalesce('data_consegna', 'data_scadenza')
-        ).filter(
-            data_rif__range=[week_start, week_end]
-=======
 
+        # Oggetti totali dalle Linee: considera solo commesse consegnate nella settimana.
         linee_week = Linea.objects.filter(
-            data_scadenza__range=[week_start, week_end]
->>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
+            data_consegna__range=[week_start, week_end]
         ).filter(
             ~Q(annullata=True), ~Q(duplicata=True)
         )
@@ -1572,7 +1479,7 @@ def vwAnalisiProduttivita(request):
         objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
         objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
 
-        price_data = summarize_delivered_values(ddt_week)
+        price_data = summarize_delivered_values(linee_week)
 
         timbrature_week = Timbratura.objects.filter(
             date__range=[week_start_dt, week_end_dt],
@@ -1672,9 +1579,25 @@ def vwAnalisiProduttivita(request):
             totals['productivity'] = round(totals['total_objects'] / totals['total_hours'], 2)
 
         return totals
+
+    def month_range(year, month):
+        month_start = datetime.date(year, month, 1)
+        if month == 12:
+            month_end = datetime.date(year + 1, 1, 1) - datetime.timedelta(days=1)
+        else:
+            month_end = datetime.date(year, month + 1, 1) - datetime.timedelta(days=1)
+        return month_start, month_end
+
+    def month_price_subtotal(year, month):
+        month_start, month_end = month_range(year, month)
+        month_linee = Linea.objects.filter(
+            data_consegna__range=[month_start, month_end]
+        ).filter(
+            ~Q(annullata=True), ~Q(duplicata=True)
+        )
+        return summarize_delivered_values(month_linee)
     
-    # Calcola le ultime 5 settimane
-    today = datetime.date.today()
+    # Calcola settimana corrente e 14 precedenti (ancorate a oggi)
     weeks_data = []
     
     for i in range(14, -1, -1):  # Da 14 settimane fa a questa settimana
@@ -1707,6 +1630,17 @@ def vwAnalisiProduttivita(request):
                     'weeks': current_month_weeks,
                     'subtotals': aggregate_weeks(current_month_weeks),
                 })
+                month_subtotals = weeks_by_month[-1]['subtotals']
+                month_prices = month_price_subtotal(current_month_key[0], current_month_key[1])
+                month_subtotals['total_price'] = month_prices['total_price']
+                month_subtotals['price_t'] = month_prices['price_t']
+                month_subtotals['price_r'] = month_prices['price_r']
+                month_subtotals['price_cl'] = month_prices['price_cl']
+                month_subtotals['price_other'] = month_prices['price_other']
+                if month_subtotals['total_hours'] > 0:
+                    month_subtotals['price_per_hour'] = round(month_subtotals['total_price'] / month_subtotals['total_hours'], 4)
+                else:
+                    month_subtotals['price_per_hour'] = 0
             current_month_key = month_key
             current_month_weeks = [week]
         else:
@@ -1719,6 +1653,17 @@ def vwAnalisiProduttivita(request):
             'weeks': current_month_weeks,
             'subtotals': aggregate_weeks(current_month_weeks),
         })
+        month_subtotals = weeks_by_month[-1]['subtotals']
+        month_prices = month_price_subtotal(current_month_key[0], current_month_key[1])
+        month_subtotals['total_price'] = month_prices['total_price']
+        month_subtotals['price_t'] = month_prices['price_t']
+        month_subtotals['price_r'] = month_prices['price_r']
+        month_subtotals['price_cl'] = month_prices['price_cl']
+        month_subtotals['price_other'] = month_prices['price_other']
+        if month_subtotals['total_hours'] > 0:
+            month_subtotals['price_per_hour'] = round(month_subtotals['total_price'] / month_subtotals['total_hours'], 4)
+        else:
+            month_subtotals['price_per_hour'] = 0
     
     # Dati per la settimana di confronto (se selezionata)
     compare_data = None
@@ -1733,7 +1678,6 @@ def vwAnalisiProduttivita(request):
             compare_week_start_dt = datetime.datetime.combine(compare_week_start, datetime.time.min)
             compare_week_end_dt = datetime.datetime.combine(compare_week_end, datetime.time.max)
             
-<<<<<<< HEAD
             # Query per la settimana di confronto con fallback su data inserimento
             ddt_compare = DocumentiTrasporto.objects.annotate(
                 data_rif=Coalesce('data_ddt', 'data_inserimento')
@@ -1747,11 +1691,9 @@ def vwAnalisiProduttivita(request):
             compare_cl = ddt_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other = compare_total - (compare_t + compare_r + compare_cl)
             
-            # Oggetti totali dalle Linee per confronto
-            linee_compare = Linea.objects.annotate(
-                data_rif=Coalesce('data_consegna', 'data_scadenza')
-            ).filter(
-                data_rif__range=[compare_week_start, compare_week_end]
+            # Oggetti totali dalle Linee per confronto: solo consegnate nella settimana.
+            linee_compare = Linea.objects.filter(
+                data_consegna__range=[compare_week_start, compare_week_end]
             ).filter(
                 ~Q(annullata=True), ~Q(duplicata=True)
             )
@@ -1763,17 +1705,8 @@ def vwAnalisiProduttivita(request):
             compare_cl_linee = linee_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other_linee = compare_total_linee - (compare_t_linee + compare_r_linee + compare_cl_linee)
             
-            # Calcola il prezzo totale per la settimana di confronto
-            compare_total_price = 0
-            for linea in linee_compare:
-                if linea.prezzo_ea:
-                    try:
-                        prezzo_str = linea.prezzo_ea.replace(',', '.').strip()
-                        prezzo_float = float(prezzo_str)
-                        compare_total_price += prezzo_float * linea.qta
-                    except (ValueError, AttributeError):
-                        pass
-            compare_total_price = round(compare_total_price, 2)
+            compare_price_data = summarize_delivered_values(linee_compare)
+            compare_total_price = compare_price_data['total_price']
             
             # Ore lavorate nella settimana di confronto
             timbrature_compare = Timbratura.objects.filter(
@@ -1809,16 +1742,12 @@ def vwAnalisiProduttivita(request):
                 'objects_other_linee': compare_other_linee,
                 'total_hours': round(compare_hours, 2),
                 'total_price': compare_total_price,
+                'price_t': compare_price_data['price_t'],
+                'price_r': compare_price_data['price_r'],
+                'price_cl': compare_price_data['price_cl'],
+                'price_other': compare_price_data['price_other'],
                 'price_per_hour': compare_price_per_hour,
             }
-=======
-            compare_data = build_week_summary(
-                compare_week_start,
-                compare_week_end,
-                compare_week_int,
-                compare_year_int,
-            )
->>>>>>> 51957a86b41e488fdebd8bb6179d136f3a32779e
         except (ValueError, OverflowError):
             compare_data = None
     
