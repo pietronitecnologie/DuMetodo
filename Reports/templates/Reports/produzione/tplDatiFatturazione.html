@@ -8,16 +8,41 @@
         <div class="card-header bg-white py-2">
             <h5 class="mb-0">{{pageTitle}}</h5>
             <small class="text-muted">
-                Periodo dati: dal {{period_from|date:'d/m/Y'}} al {{period_to|date:'d/m/Y'}}
+                Periodo dati: dal {{period_from|date:'d/m/Y'}} al {{period_to|date:'d/m/Y'}} | Anno di riferimento: {{anno_riferimento}}
             </small>
         </div>
         <div class="card-body">
+            <div class="mb-3">
+                <label for="annoRiferimento" class="form-label">Anno di Riferimento</label>
+                <form method="GET" class="d-flex gap-2" id="annoForm">
+                    <input 
+                        type="number" 
+                        id="annoRiferimento" 
+                        name="anno" 
+                        class="form-control" 
+                        style="max-width: 120px;" 
+                        value="{{anno_riferimento}}"
+                        min="2000"
+                        max="2099"
+                    />
+                    <input type="hidden" id="dtCFrom" name="dtCFrom" />
+                    <input type="hidden" id="dtCTo" name="dtCTo" />
+                    <button type="submit" class="btn btn-sm btn-secondary">Aggiorna</button>
+                </form>
+            </div>
+            <script>
+                document.getElementById('annoForm').addEventListener('submit', function(e) {
+                    const anno = document.getElementById('annoRiferimento').value;
+                    document.getElementById('dtCFrom').value = anno + '-01-01';
+                    document.getElementById('dtCTo').value = anno + '-12-31';
+                });
+            </script>
             <p class="mb-3">
                 Esporta i file per la fatturazione sul periodo selezionato.
             </p>
             <div class="d-flex gap-2 flex-wrap">
-                <a class="btn btn-success" href="{% url 'ExportTimbratureFatturazione' %}">Esporta Timbrature.xlsx</a>
-                <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}">Esporta Ordini.xls</a>
+                <a class="btn btn-success" href="{% url 'ExportTimbratureFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Timbrature.xlsx</a>
+                <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Ordini.xls</a>
             </div>
         </div>
     </div>

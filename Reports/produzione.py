@@ -1115,6 +1115,7 @@ def vwDatiFatturazione(request):
 
     dtc_from_raw = request.GET.get('dtCFrom')
     dtc_to_raw = request.GET.get('dtCTo')
+    anno_raw = request.GET.get('anno')
 
     try:
         period_from = datetime.date.fromisoformat(dtc_from_raw) if dtc_from_raw else start_of_year
@@ -1129,12 +1130,18 @@ def vwDatiFatturazione(request):
     if period_from > period_to:
         period_from, period_to = period_to, period_from
 
+    try:
+        anno_riferimento = int(anno_raw) if anno_raw else today.year
+    except (TypeError, ValueError):
+        anno_riferimento = today.year
+
     context = {
         'site': 'METODO',
         'app': 'REPORTS',
         'pageTitle': 'Dati Fatturazione',
         'period_from': period_from,
         'period_to': period_to,
+        'anno_riferimento': anno_riferimento,
     }
 
     return render(request, "Reports/produzione/tplDatiFatturazione.html", context)
@@ -1145,9 +1152,28 @@ def exportTimbratureFatturazione(request):
     from Timbratura.models import Timbratura
 
     today = datetime.date.today()
-    start_of_year = datetime.date(today.year, 1, 1)
-    dt_start = datetime.datetime.combine(start_of_year, datetime.time.min)
-    dt_end = datetime.datetime.combine(today, datetime.time.max)
+    anno_raw = request.GET.get('anno')
+    dtc_from_raw = request.GET.get('dtCFrom')
+    dtc_to_raw = request.GET.get('dtCTo')
+    
+    try:
+        anno_riferimento = int(anno_raw) if anno_raw else today.year
+    except (TypeError, ValueError):
+        anno_riferimento = today.year
+    
+    # Usa il periodo selezionato se disponibile, altrimenti l'intero anno
+    try:
+        dt_start_date = datetime.date.fromisoformat(dtc_from_raw) if dtc_from_raw else datetime.date(anno_riferimento, 1, 1)
+    except (TypeError, ValueError):
+        dt_start_date = datetime.date(anno_riferimento, 1, 1)
+    
+    try:
+        dt_end_date = datetime.date.fromisoformat(dtc_to_raw) if dtc_to_raw else datetime.date(anno_riferimento, 12, 31)
+    except (TypeError, ValueError):
+        dt_end_date = datetime.date(anno_riferimento, 12, 31)
+    
+    dt_start = datetime.datetime.combine(dt_start_date, datetime.time.min)
+    dt_end = datetime.datetime.combine(dt_end_date, datetime.time.max)
 
     subquery = (
         Timbratura.objects
