@@ -12,54 +12,52 @@
         </div>
     </div>
 
-    <!-- Filtri -->
+    <!-- Filtri + Impostazioni -->
     <div class="row mb-2">
         <div class="col-12">
             <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white py-2">
-                    <h6 class="mb-0"><i class="bi bi-funnel"></i> Seleziona Risorsa e Periodo</h6>
-                </div>
-                <div class="card-body p-2">
-                    <form method="get" action="">
-                        <div class="row g-2">
-                            <div class="col-md-4">
-                                <label for="resource" class="form-label small mb-1"><strong>Risorsa</strong></label>
-                                <select name="resource" id="resource" class="form-select form-select-sm" required>
-                                    <option value="">-- Seleziona Risorsa --</option>
+                <div class="card-body py-2 px-3">
+                    {% if settings_saved %}
+                    <div class="alert alert-success alert-dismissible fade show py-1 mb-2" role="alert">
+                        <small><i class="bi bi-check-circle"></i> Configurazione salvata.</small>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex flex-wrap align-items-end gap-3">
+
+                        <!-- Form filtri (GET) -->
+                        <form method="get" action="" class="d-flex flex-wrap gap-2 align-items-end">
+                            <div>
+                                <label for="resource" class="form-label small mb-1">Risorsa</label>
+                                <select name="resource" id="resource" class="form-select form-select-sm" style="min-width:180px;" required>
+                                    <option value="">-- Risorsa --</option>
                                     {% for r in resources %}
-                                        <option value="{{r.id}}" {% if resource and resource.id == r.id %}selected{% endif %}>
-                                            {{r.name}} {{r.lastname}}
-                                        </option>
+                                        <option value="{{r.id}}" {% if resource and resource.id == r.id %}selected{% endif %}>{{r.name}} {{r.lastname}}</option>
                                     {% endfor %}
                                 </select>
                             </div>
-
-                            <div class="col-md-4">
-                                <label for="month" class="form-label small mb-1"><strong>Mese</strong></label>
-                                <select name="month" id="month" class="form-select form-select-sm" required>
-                                    <option value="">-- Seleziona Mese --</option>
-                                    <option value="1" {% if month == 1 %}selected{% endif %}>Gennaio</option>
-                                    <option value="2" {% if month == 2 %}selected{% endif %}>Febbraio</option>
-                                    <option value="3" {% if month == 3 %}selected{% endif %}>Marzo</option>
-                                    <option value="4" {% if month == 4 %}selected{% endif %}>Aprile</option>
-                                    <option value="5" {% if month == 5 %}selected{% endif %}>Maggio</option>
-                                    <option value="6" {% if month == 6 %}selected{% endif %}>Giugno</option>
-                                    <option value="7" {% if month == 7 %}selected{% endif %}>Luglio</option>
-                                    <option value="8" {% if month == 8 %}selected{% endif %}>Agosto</option>
-                                    <option value="9" {% if month == 9 %}selected{% endif %}>Settembre</option>
+                            <div>
+                                <label for="month" class="form-label small mb-1">Mese</label>
+                                <select name="month" id="month" class="form-select form-select-sm" style="min-width:115px;" required>
+                                    <option value="">-- Mese --</option>
+                                    <option value="1"  {% if month == 1  %}selected{% endif %}>Gennaio</option>
+                                    <option value="2"  {% if month == 2  %}selected{% endif %}>Febbraio</option>
+                                    <option value="3"  {% if month == 3  %}selected{% endif %}>Marzo</option>
+                                    <option value="4"  {% if month == 4  %}selected{% endif %}>Aprile</option>
+                                    <option value="5"  {% if month == 5  %}selected{% endif %}>Maggio</option>
+                                    <option value="6"  {% if month == 6  %}selected{% endif %}>Giugno</option>
+                                    <option value="7"  {% if month == 7  %}selected{% endif %}>Luglio</option>
+                                    <option value="8"  {% if month == 8  %}selected{% endif %}>Agosto</option>
+                                    <option value="9"  {% if month == 9  %}selected{% endif %}>Settembre</option>
                                     <option value="10" {% if month == 10 %}selected{% endif %}>Ottobre</option>
                                     <option value="11" {% if month == 11 %}selected{% endif %}>Novembre</option>
                                     <option value="12" {% if month == 12 %}selected{% endif %}>Dicembre</option>
                                 </select>
                             </div>
-
-                            <div class="col-md-4">
-                                <label for="year" class="form-label small mb-1"><strong>Anno</strong></label>
-                                <select name="year" id="year" class="form-select form-select-sm" required>
-                                    <option value="">-- Seleziona Anno --</option>
-                                    {% for y in "2024 2025 2026 2027"|make_list %}
-                                    <option value="202{{forloop.counter|add:3}}" {% if year == forloop.counter|add:2023 %}selected{% endif %}>202{{forloop.counter|add:3}}</option>
-                                    {% endfor %}
+                            <div>
+                                <label for="year" class="form-label small mb-1">Anno</label>
+                                <select name="year" id="year" class="form-select form-select-sm" style="min-width:85px;" required>
+                                    <option value="">--</option>
                                     <option value="2024" {% if year == 2024 %}selected{% endif %}>2024</option>
                                     <option value="2025" {% if year == 2025 %}selected{% endif %}>2025</option>
                                     <option value="2026" {% if year == 2026 %}selected{% endif %}>2026</option>
@@ -67,154 +65,101 @@
                                     <option value="2028" {% if year == 2028 %}selected{% endif %}>2028</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div class="row mt-2">
-                            <div class="col-12">
+                            <div class="d-flex gap-1">
                                 <button type="submit" class="btn btn-primary btn-sm">
                                     <i class="bi bi-search"></i> Visualizza
                                 </button>
                                 {% if resource %}
                                 <a href="?resource={{resource.id}}&month={{month}}&year={{year}}&export=1" class="btn btn-success btn-sm">
-                                    <i class="bi bi-file-earmark-excel"></i> Esporta Excel
+                                    <i class="bi bi-file-earmark-excel"></i> Excel
                                 </a>
                                 {% endif %}
                             </div>
-                        </div>
-                    </form>
+                        </form>
+
+                        {% if resource %}
+                        <div class="vr"></div>
+
+                        <!-- Form impostazioni risorsa (POST) -->
+                        <form method="post" action="" class="d-flex flex-wrap gap-2 align-items-end">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="save_settings">
+                            <input type="hidden" name="resource_id" value="{{resource.id}}">
+                            <div class="me-1">
+                                <small class="text-info fw-bold"><i class="bi bi-person-badge"></i> {{resource.name}} {{resource.lastname}}</small>
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1">€/ora</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">€</span>
+                                    <input type="number" class="form-control" style="width:70px" name="hourly_cost" step="0.01" min="0" value="{{hourly_cost}}" required>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1">Ore/g</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="number" class="form-control" style="width:55px" name="contracted_hours" step="0.25" min="0" max="24" value="{{contracted_hours}}" required>
+                                    <span class="input-group-text">h</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1">Trasferta</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">€</span>
+                                    <input type="number" class="form-control" style="width:70px" name="travel_allowance" step="0.01" min="0" value="{{travel_allowance|default:0}}" required>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1">Buono pasto</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">€</span>
+                                    <input type="number" class="form-control" style="width:60px" name="meal_voucher_value" step="0.01" min="0.01" value="{{meal_voucher_value|default:8}}" required>
+                                </div>
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-info btn-sm text-white">
+                                    <i class="bi bi-save"></i> Salva
+                                </button>
+                            </div>
+                        </form>
+                        {% endif %}
+
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     {% if resource %}
-    <!-- Info Risorsa e Configurazione -->
-    <div class="row mb-2">
-        <div class="col-12">
-            <div class="card shadow-sm border-info">
-                <div class="card-header bg-info text-white py-2">
-                    <h6 class="mb-0">
-                        <i class="bi bi-person-badge"></i> 
-                        {{resource.name}} {{resource.lastname}}
-                        <small class="ms-2">(Codice: {{resource.code}})</small>
-                    </h6>
-                </div>
-                <div class="card-body p-2">
-                    {% if settings_saved %}
-                    <div class="alert alert-success alert-dismissible fade show py-1" role="alert">
-                        <small><i class="bi bi-check-circle"></i> Configurazione salvata con successo!</small>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                    {% endif %}
-                    
-                    <form method="post" action="" class="mb-2">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="save_settings">
-                        <input type="hidden" name="resource_id" value="{{resource.id}}">
-                        
-                        <div class="row g-2 align-items-end">
-                            <div class="col-md-3">
-                                <label for="hourly_cost" class="form-label small mb-1">
-                                    <strong><i class="bi bi-currency-euro"></i> Costo Orario</strong>
-                                </label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text">€</span>
-                                    <input type="number" 
-                                           class="form-control" 
-                                           id="hourly_cost" 
-                                           name="hourly_cost" 
-                                           step="0.01" 
-                                           min="0" 
-                                           value="{{hourly_cost}}" 
-                                           required>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-3">
-                                <label for="contracted_hours" class="form-label small mb-1">
-                                    <strong><i class="bi bi-clock"></i> Ore Contrattuali/Giorno</strong>
-                                </label>
-                                <div class="input-group input-group-sm">
-                                    <input type="number" 
-                                           class="form-control" 
-                                           id="contracted_hours" 
-                                           name="contracted_hours" 
-                                           step="0.25" 
-                                           min="0" 
-                                           max="24" 
-                                           value="{{contracted_hours}}" 
-                                           required>
-                                    <span class="input-group-text">ore</span>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-3">
-                                <label for="travel_allowance" class="form-label small mb-1">
-                                    <strong><i class="bi bi-truck"></i> Contributo Trasferta/Mese</strong>
-                                </label>
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text">€</span>
-                                    <input type="number" 
-                                           class="form-control" 
-                                           id="travel_allowance" 
-                                           name="travel_allowance" 
-                                           step="0.01" 
-                                           min="0" 
-                                           value="{{travel_allowance|default:0}}" 
-                                           required>
-                                </div>
-                            </div>
-                            
-                            <div class="col-md-3">
-                                <button type="submit" class="btn btn-primary btn-sm w-100">
-                                    <i class="bi bi-save"></i> Salva
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                    
-                    <hr class="my-2">
-                    
-                    <div class="row text-center g-2">
-                        <div class="col-md-4">
-                            <div class="p-1 bg-light rounded">
-                                <small class="text-muted d-block" style="font-size: 0.75rem;">Costo Orario</small>
-                                <h6 class="mb-0 text-success">€{{hourly_cost|floatformat:2}}</h6>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="p-1 bg-light rounded">
-                                <small class="text-muted d-block" style="font-size: 0.75rem;">Ore Contrattuali/Giorno</small>
-                                <h6 class="mb-0 text-primary">{{contracted_hours|hours_to_hhmm}}</h6>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="p-1 bg-light rounded">
-                                <small class="text-muted d-block" style="font-size: 0.75rem;">Contributo Trasferta/Mese</small>
-                                <h6 class="mb-0 text-info">€{{travel_allowance|default:0|floatformat:2}}</h6>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Tabella dati -->
     {% if daily_data %}
     <div class="row">
         <div class="col-12">
             <div class="card shadow">
-                <div class="card-header bg-dark text-white py-2">
+                <div class="card-header bg-dark text-white py-2 d-flex justify-content-between align-items-center">
                     <h6 class="mb-0">
-                        <i class="bi bi-table"></i> 
-                        Tabulato Ore - 
+                        <i class="bi bi-table"></i>
+                        Tabulato Ore -
                         {% if month == 1 %}Gennaio{% elif month == 2 %}Febbraio{% elif month == 3 %}Marzo{% elif month == 4 %}Aprile{% elif month == 5 %}Maggio{% elif month == 6 %}Giugno{% elif month == 7 %}Luglio{% elif month == 8 %}Agosto{% elif month == 9 %}Settembre{% elif month == 10 %}Ottobre{% elif month == 11 %}Novembre{% elif month == 12 %}Dicembre{% endif %} {{year}}
                     </h6>
+                    <button type="submit" form="formGiustificativi" class="btn btn-sm btn-warning text-dark">
+                        <i class="bi bi-save"></i> Salva Giustificativi
+                    </button>
                 </div>
                 <div class="card-body p-0">
+                    {% if justifications_saved %}
+                    <div class="alert alert-success alert-dismissible fade show py-1 m-2" role="alert">
+                        <small><i class="bi bi-check-circle"></i> Giustificativi salvati con successo!</small>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endif %}
+                    <form id="formGiustificativi" method="post" action="">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_justifications">
+                        <input type="hidden" name="resource_id" value="{{resource.id}}">
                     <div class="table-responsive">
-                        <table class="table table-sm table-striped table-hover mb-0">
+                        <table class="table table-sm table-hover mb-0">
                             <thead class="table-dark">
                                 <tr style="font-size: 0.9rem;">
                                     <th>Data</th>
@@ -226,11 +171,21 @@
                                     <th class="text-end">Ore Lavorate</th>
                                     <th class="text-end">Straordinario</th>
                                     <th class="text-end">Recupero Ore</th>
+                                    <th>Giustificativo</th>
                                 </tr>
                             </thead>
                             <tbody style="font-size: 0.85rem;">
                                 {% for day in daily_data %}
-                                <tr>
+                                <tr {% if day.justification == 'malattia' %}style="--bs-table-bg:#FFCCCC;"
+                                    {% elif day.justification == 'ferie' %}style="--bs-table-bg:#C8F7C5;"
+                                    {% elif day.justification == 'h104' %}style="--bs-table-bg:#FFD9B3;"
+                                    {% elif day.justification == 'festivo' %}style="--bs-table-bg:#FFF0AA;"
+                                    {% elif day.justification == 'permesso' %}style="--bs-table-bg:#CCE5FF;"
+                                    {% elif day.justification == 'assenza' %}style="--bs-table-bg:#D8D8D8;"
+                                    {% elif day.justification == 'non_organico' %}style="--bs-table-bg:#C0C0C0;"
+                                    {% elif day.justification == 'permesso_lutto' %}style="--bs-table-bg:#E5CCFF;"
+                                    {% elif day.justification == 'recupero_ore' %}style="--bs-table-bg:#C5F5FF;"
+                                    {% endif %}>
                                     <td>{{day.date|date:"d/m/Y"}}</td>
                                     <td>
                                         {% if day.date.weekday == 0 %}Lunedì
@@ -273,6 +228,20 @@
                                             <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
+                                    <td>
+                                        <select name="just_{{day.date|date:'Y-m-d'}}" class="form-select form-select-sm" style="min-width: 120px; font-size: 0.75rem; padding: 1px 4px;">
+                                            <option value="">-</option>
+                                            <option value="malattia" {% if day.justification == 'malattia' %}selected{% endif %}>Malattia</option>
+                                            <option value="ferie" {% if day.justification == 'ferie' %}selected{% endif %}>Ferie</option>
+                                            <option value="h104" {% if day.justification == 'h104' %}selected{% endif %}>H104</option>
+                                            <option value="festivo" {% if day.justification == 'festivo' %}selected{% endif %}>Festivo</option>
+                                            <option value="permesso" {% if day.justification == 'permesso' %}selected{% endif %}>Permesso</option>
+                                            <option value="assenza" {% if day.justification == 'assenza' %}selected{% endif %}>Assenza</option>
+                                            <option value="non_organico" {% if day.justification == 'non_organico' %}selected{% endif %}>Non in Organico</option>
+                                            <option value="permesso_lutto" {% if day.justification == 'permesso_lutto' %}selected{% endif %}>Permesso Lutto/Studio</option>
+                                            <option value="recupero_ore" {% if day.justification == 'recupero_ore' %}selected{% endif %}>Recupero Ore</option>
+                                        </select>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -288,132 +257,69 @@
                                     <th class="text-end">
                                         <span class="badge bg-danger fs-6">{{total_recovery_hours|hours_to_hhmm}}</span>
                                     </th>
+                                    <th></th>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Tabella Riepilogativa Calcoli -->
-    <div class="row mt-4">
+    <!-- Riepilogo Calcoli -->
+    <div class="row mt-2">
         <div class="col-12">
-            <div class="card shadow border-success">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0">
-                        <i class="bi bi-calculator"></i> Riepilogo Calcoli - Buoni Pasto
-                    </h5>
+            <div class="card shadow-sm border-success">
+                <div class="card-header bg-success text-white py-1">
+                    <small><i class="bi bi-calculator"></i> <strong>Riepilogo Calcoli - Buoni Pasto</strong></small>
                 </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-bordered mb-0">
-                            <thead class="table-success">
-                                <tr>
-                                    <th class="text-center">Descrizione</th>
-                                    <th class="text-center">Valore</th>
-                                    <th class="text-center">Calcolo</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><strong>Ore Straordinario Totali</strong></td>
-                                    <td class="text-end fs-5"><span class="badge bg-warning text-dark">{{total_overtime_hours|hours_to_hhmm}}</span></td>
-                                    <td class="text-muted">-</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Ore Recupero Totali</strong></td>
-                                    <td class="text-end fs-5"><span class="badge bg-danger">{{total_recovery_hours|hours_to_hhmm}}</span></td>
-                                    <td class="text-muted">-</td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Ore Straordinario Nette</strong></td>
-                                    <td class="text-end fs-4"><span class="badge bg-primary">{{net_overtime_hours|hours_to_hhmm}}</span></td>
-                                    <td class="text-muted">{{total_overtime_hours|hours_to_hhmm}} - {{total_recovery_hours|hours_to_hhmm}}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Paga Oraria</strong></td>
-                                    <td class="text-end fs-5"><span class="text-success fw-bold">€{{hourly_cost|floatformat:2}}</span></td>
-                                    <td class="text-muted">-</td>
-                                </tr>
-                                <tr class="table-info">
-                                    <td><strong>Valore Straordinario Totale</strong></td>
-                                    <td class="text-end fs-4"><span class="text-primary fw-bold">€{{overtime_value|floatformat:2}}</span></td>
-                                    <td class="text-muted">{{net_overtime_hours|hours_to_hhmm}} × €{{hourly_cost|floatformat:2}}/ora</td>
-                                </tr>
-                                <tr class="table-warning">
-                                    <td><strong>Contributo Trasferta da Scalare</strong></td>
-                                    <td class="text-end fs-5"><span class="text-danger fw-bold">- €{{travel_allowance|default:0|floatformat:2}}</span></td>
-                                    <td class="text-muted">Contributo mensile trasferta</td>
-                                </tr>
-                                <tr class="table-success">
-                                    <td><strong>Valore Straordinario Netto</strong></td>
-                                    <td class="text-end fs-4"><span class="text-success fw-bold">€{{overtime_value_net|floatformat:2}}</span></td>
-                                    <td class="text-muted">€{{overtime_value|floatformat:2}} - €{{travel_allowance|default:0|floatformat:2}}</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Valore Buono Pasto</strong></td>
-                                    <td class="text-end fs-5"><span class="text-info fw-bold">€8.00</span></td>
-                                    <td class="text-muted">Valore fisso</td>
-                                </tr>
-                                <tr class="table-primary">
-                                    <td><strong>Numero Buoni Pasto Equivalenti</strong></td>
-                                    <td class="text-end fs-3"><span class="badge bg-success">{{meal_vouchers|floatformat:2}} buoni</span></td>
-                                    <td class="text-muted">€{{overtime_value_net|floatformat:2}} ÷ €8.00</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-2">
-                            <div class="card bg-light">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Straordinari</h6>
-                                    <h4 class="mb-0 text-warning">{{total_overtime_hours|hours_to_hhmm}}</h4>
-                                </div>
-                            </div>
+                <div class="card-body py-2 px-3">
+                    <div class="d-flex flex-wrap align-items-center gap-1 justify-content-center" style="font-size:0.85rem;">
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Straordinari</div>
+                            <span class="badge bg-warning text-dark fs-6">{{total_overtime_hours|hours_to_hhmm}}</span>
                         </div>
-                        <div class="col-md-2">
-                            <div class="card bg-light">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Recupero Ore</h6>
-                                    <h4 class="mb-0 text-danger">{{total_recovery_hours|hours_to_hhmm}}</h4>
-                                </div>
-                            </div>
+                        <span class="text-muted fw-bold">−</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Recupero Ore</div>
+                            <span class="badge bg-danger fs-6">{{total_recovery_hours|hours_to_hhmm}}</span>
                         </div>
-                        <div class="col-md-2">
-                            <div class="card bg-info text-white">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="mb-1" style="font-size: 0.8rem;">Straord. Netti</h6>
-                                    <h4 class="mb-0">{{net_overtime_hours|hours_to_hhmm}}</h4>
-                                </div>
-                            </div>
+                        <span class="text-muted fw-bold">=</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Straord. Netti</div>
+                            <span class="badge bg-primary fs-6">{{net_overtime_hours|hours_to_hhmm}}</span>
                         </div>
-                        <div class="col-md-2">
-                            <div class="card bg-light">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Valore Lordo</h6>
-                                    <h4 class="mb-0 text-primary">€{{overtime_value|floatformat:2}}</h4>
-                                </div>
-                            </div>
+                        <span class="text-muted fw-bold">×</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">€/ora</div>
+                            <span class="fw-bold text-success">€{{hourly_cost|floatformat:2}}</span>
                         </div>
-                        <div class="col-md-2">
-                            <div class="card bg-light">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="text-muted mb-1" style="font-size: 0.8rem;">Valore Netto</h6>
-                                    <h4 class="mb-0 text-success">€{{overtime_value_net|floatformat:2}}</h4>
-                                </div>
-                            </div>
+                        <span class="text-muted fw-bold">=</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Valore Lordo</div>
+                            <span class="fw-bold text-primary">€{{overtime_value|floatformat:2}}</span>
                         </div>
-                        <div class="col-md-2">
-                            <div class="card bg-success text-white">
-                                <div class="card-body text-center py-2">
-                                    <h6 class="mb-1" style="font-size: 0.8rem;">Buoni Pasto</h6>
-                                    <h4 class="mb-0">{{meal_vouchers|floatformat:2}}</h4>
-                                </div>
-                            </div>
+                        <span class="text-muted fw-bold">−</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Trasferta</div>
+                            <span class="fw-bold text-danger">€{{travel_allowance|default:0|floatformat:2}}</span>
+                        </div>
+                        <span class="text-muted fw-bold">=</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Valore Netto</div>
+                            <span class="fw-bold text-success">€{{overtime_value_net|floatformat:2}}</span>
+                        </div>
+                        <span class="text-muted fw-bold">÷</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">€/buono</div>
+                            <span class="fw-bold text-info">€{{meal_voucher_value|default:8|floatformat:2}}</span>
+                        </div>
+                        <span class="text-muted fw-bold">=</span>
+                        <div class="text-center px-2">
+                            <div class="text-muted" style="font-size:0.7rem;">Buoni Pasto</div>
+                            <span class="badge bg-success" style="font-size:1.1rem; padding:6px 12px;">{{meal_vouchers|floatformat:2}}</span>
                         </div>
                     </div>
                 </div>

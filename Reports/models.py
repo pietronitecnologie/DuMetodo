@@ -78,6 +78,7 @@ class ResourcePayrollSettings(models.Model):
     hourly_cost = models.DecimalField(_("Costo Orario"), max_digits=8, decimal_places=2, default=0.00)
     contracted_hours = models.DecimalField(_("Ore Contrattuali Giornaliere"), max_digits=5, decimal_places=2, default=8.00, help_text="Ore previste dal contratto per giorno lavorativo")
     travel_allowance = models.DecimalField(_("Contributo Trasferta Mensile"), max_digits=8, decimal_places=2, default=0.00, help_text="Importo mensile da scalare dal valore straordinario")
+    meal_voucher_value = models.DecimalField(_("Valore Buono Pasto"), max_digits=6, decimal_places=2, default=8.00, help_text="Valore unitario del buono pasto in euro")
 
     class Meta:
         verbose_name = _("Configurazione Busta Paga")
@@ -89,3 +90,30 @@ class ResourcePayrollSettings(models.Model):
 
     def get_absolute_url(self):
         return reverse("ResourcePayrollSettings_detail", kwargs={"pk": self.pk})
+
+
+class DayJustification(models.Model):
+    JUSTIFICATION_CHOICES = [
+        ('malattia', 'Malattia'),
+        ('ferie', 'Ferie'),
+        ('h104', 'H104'),
+        ('festivo', 'Festivo'),
+        ('permesso', 'Permesso'),
+        ('assenza', 'Assenza'),
+        ('non_organico', 'Non in Organico'),
+        ('permesso_lutto', 'Permesso Lutto/Studio'),
+        ('recupero_ore', 'Recupero Ore'),
+    ]
+
+    resource = models.ForeignKey(Resource, verbose_name=_("Risorsa"), on_delete=models.CASCADE, related_name='day_justifications')
+    date = models.DateField(_("Data"))
+    justification = models.CharField(_("Giustificativo"), max_length=20, choices=JUSTIFICATION_CHOICES)
+
+    class Meta:
+        unique_together = ('resource', 'date')
+        verbose_name = _("Giustificativo Giornata")
+        verbose_name_plural = _("Giustificativi Giornate")
+        app_label = 'Reports'
+
+    def __str__(self):
+        return f"{self.resource} - {self.date} - {self.get_justification_display()}"

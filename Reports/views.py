@@ -525,7 +525,7 @@ def timbrature(request):
 @user_passes_test(isGeko)
 @login_required
 def vwBustePaga(request):
-    from Reports.models import ResourcePayrollSettings
+    from Reports.models import ResourcePayrollSettings, DayJustification
     from datetime import timedelta
     
     context = {
@@ -540,20 +540,48 @@ def vwBustePaga(request):
         hourly_cost = request.POST.get("hourly_cost", 0.00)
         contracted_hours = request.POST.get("contracted_hours", 8.00)
         travel_allowance = request.POST.get("travel_allowance", 0.00)
-        
+        meal_voucher_value = request.POST.get("meal_voucher_value", 8.00)
+
         if resource_id:
             resource = Resource.objects.get(id=resource_id)
             payroll_settings, created = ResourcePayrollSettings.objects.get_or_create(
                 resource=resource,
-                defaults={'hourly_cost': hourly_cost, 'contracted_hours': contracted_hours, 'travel_allowance': travel_allowance}
+                defaults={
+                    'hourly_cost': hourly_cost,
+                    'contracted_hours': contracted_hours,
+                    'travel_allowance': travel_allowance,
+                    'meal_voucher_value': meal_voucher_value,
+                }
             )
             if not created:
                 payroll_settings.hourly_cost = hourly_cost
                 payroll_settings.contracted_hours = contracted_hours
                 payroll_settings.travel_allowance = travel_allowance
+                payroll_settings.meal_voucher_value = meal_voucher_value
                 payroll_settings.save()
-            
+
             context['settings_saved'] = True
+
+    if request.method == "POST" and request.POST.get("action") == "save_justifications":
+        resource_id = request.POST.get("resource_id")
+        if resource_id:
+            resource_obj = Resource.objects.get(id=resource_id)
+            for key, value in request.POST.items():
+                if key.startswith('just_'):
+                    date_str = key[5:]
+                    try:
+                        date_obj = datetime.date.fromisoformat(date_str)
+                        if value:
+                            DayJustification.objects.update_or_create(
+                                resource=resource_obj,
+                                date=date_obj,
+                                defaults={'justification': value}
+                            )
+                        else:
+                            DayJustification.objects.filter(resource=resource_obj, date=date_obj).delete()
+                    except (ValueError, Exception):
+                        pass
+            context['justifications_saved'] = True
     
     # Se ci sono parametri, elabora i dati
     resource_id = request.GET.get("resource", None)
@@ -567,11 +595,12 @@ def vwBustePaga(request):
             # Ottiene configurazione busta paga o crea una nuova
             payroll_settings, created = ResourcePayrollSettings.objects.get_or_create(
                 resource=resource,
-                defaults={'hourly_cost': 0.00, 'contracted_hours': 8.00, 'travel_allowance': 0.00}
+                defaults={'hourly_cost': 0.00, 'contracted_hours': 8.00, 'travel_allowance': 0.00, 'meal_voucher_value': 8.00}
             )
             hourly_cost = payroll_settings.hourly_cost
             contracted_hours = payroll_settings.contracted_hours
             travel_allowance = payroll_settings.travel_allowance
+            meal_voucher_value = payroll_settings.meal_voucher_value
             
             # Calcola primo e ultimo giorno del mese
             first_day = datetime.date(int(year), int(month), 1)
@@ -627,6 +656,15 @@ def vwBustePaga(request):
                     return td.total_seconds() / 3600
                 return 0
             
+            # Query giustificativi per il periodo
+            justifications_qs = DayJustification.objects.filter(
+                resource=resource,
+                date__gte=first_day,
+                date__lte=last_day
+            )
+            just_dict = {j.date: j.justification for j in justifications_qs}
+            justification_choices = dict(DayJustification.JUSTIFICATION_CHOICES)
+
             # Calcola ore lavorate e straordinario per ogni giorno lavorativo
             processed_days = []
             total_worked_hours = timedelta()
@@ -634,8 +672,10 @@ def vwBustePaga(request):
             total_overtime_hours = timedelta()
             total_recovery_hours = timedelta()
             contracted_time = timedelta(hours=float(contracted_hours))
-            
+
             for work_day in all_working_days:
+                just = just_dict.get(work_day, '')
+
                 # Verifica se ci sono timbrature per questo giorno
                 if work_day in timbrature_dict:
                     day_data = timbrature_dict[work_day]
@@ -649,16 +689,24 @@ def vwBustePaga(request):
                     mensa_time = timedelta()
                     first_timbratura = None
                     last_timbratura = None
-                
+
                 # Ore lavorate = tempo totale - tempo mensa
                 worked_time = total_time - mensa_time
-                
+
                 # Straordinario = ore lavorate - ore contrattuali (se positivo)
                 overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
-                
-                # Recupero = ore contrattuali - ore lavorate (se positivo, significa che ha lavorato meno)
-                recovery = contracted_time - worked_time if worked_time < contracted_time else timedelta()
-                
+
+                # Recupero ore:
+                # - Giorno con timbrature: calcolo normale (ore contrattuali - ore lavorate)
+                # - Recupero Ore esplicito: recupero = ore contrattuali (usa gli straordinari accumulati)
+                # - Qualsiasi altro giustificativo o giorno senza timbrature: recupero = 0
+                if work_day in timbrature_dict:
+                    recovery = contracted_time - worked_time if worked_time < contracted_time else timedelta()
+                elif just == 'recupero_ore':
+                    recovery = contracted_time
+                else:
+                    recovery = timedelta()
+
                 processed_days.append({
                     'date': work_day,
                     'first_timbratura': first_timbratura,
@@ -673,8 +721,10 @@ def vwBustePaga(request):
                     'overtime_hours': timedelta_to_hours(overtime),
                     'recovery': recovery,
                     'recovery_hours': timedelta_to_hours(recovery),
+                    'justification': just,
+                    'justification_display': justification_choices.get(just, ''),
                 })
-                
+
                 total_worked_hours += worked_time
                 total_mensa_hours += mensa_time
                 total_overtime_hours += overtime
@@ -691,8 +741,9 @@ def vwBustePaga(request):
             net_overtime_hrs = max(0, net_overtime_hrs)  # Non può essere negativo
             overtime_value = float(hourly_cost) * net_overtime_hrs
             overtime_value_net = overtime_value - float(travel_allowance)
-            meal_vouchers = overtime_value_net / 8.00 if overtime_value_net > 0 else 0
-            
+            meal_voucher_val = float(meal_voucher_value) if float(meal_voucher_value) > 0 else 8.00
+            meal_vouchers = overtime_value_net / meal_voucher_val if overtime_value_net > 0 else 0
+
             context.update({
                 'resource': resource,
                 'month': int(month),
@@ -700,6 +751,7 @@ def vwBustePaga(request):
                 'hourly_cost': hourly_cost,
                 'contracted_hours': contracted_hours,
                 'travel_allowance': travel_allowance,
+                'meal_voucher_value': meal_voucher_value,
                 'daily_data': processed_days,
                 'total_total_hours': total_total_hours,
                 'total_worked_hours': total_worked_hours.total_seconds() / 3600,
@@ -815,8 +867,21 @@ def vwBustePaga(request):
                     'border': 2
                 })
                 
+                # Mappa colori giustificativi (coerenti con il template HTML)
+                just_colors = {
+                    'malattia':       '#FFCCCC',
+                    'ferie':          '#C8F7C5',
+                    'h104':           '#FFD9B3',
+                    'festivo':        '#FFF0AA',
+                    'permesso':       '#CCE5FF',
+                    'assenza':        '#D8D8D8',
+                    'non_organico':   '#C0C0C0',
+                    'permesso_lutto': '#E5CCFF',
+                    'recupero_ore':   '#C5F5FF',
+                }
+
                 # === TITOLO PRINCIPALE ===
-                ws.merge_range('A1:H1', f'BUSTA PAGA - TABULATO ORE E CALCOLI', title_format)
+                ws.merge_range('A1:I1', f'BUSTA PAGA - TABULATO ORE E CALCOLI', title_format)
                 ws.set_row(0, 30)
                 
                 # === INFO RISORSA ===
@@ -837,9 +902,9 @@ def vwBustePaga(request):
                 
                 # === SEZIONE TABULATO ORE ===
                 header_row = 6
-                ws.merge_range(header_row, 0, header_row, 7, 'TABULATO ORE MENSILE', section_header_format)
+                ws.merge_range(header_row, 0, header_row, 8, 'TABULATO ORE MENSILE', section_header_format)
                 ws.set_row(header_row, 20)
-                
+
                 header_row += 1
                 ws.write(header_row, 0, 'Data', section_header_format)
                 ws.write(header_row, 1, 'Ingresso', section_header_format)
@@ -849,34 +914,46 @@ def vwBustePaga(request):
                 ws.write(header_row, 5, 'Ore Lavorate', section_header_format)
                 ws.write(header_row, 6, 'Straordinario', section_header_format)
                 ws.write(header_row, 7, 'Recupero Ore', section_header_format)
+                ws.write(header_row, 8, 'Giustificativo', section_header_format)
                 ws.set_row(header_row, 18)
-                
+
                 # Larghezza colonne
                 ws.set_column('A:A', 12)
                 ws.set_column('B:C', 10)
                 ws.set_column('D:H', 14)
-                
+                ws.set_column('I:I', 20)
+
                 # Dati giornalieri
                 data_start_row = header_row + 1
                 for idx, day_data in enumerate(processed_days):
                     row = data_start_row + idx
-                    ws.write(row, 0, day_data['date'], date_format)
-                    ws.write(row, 1, day_data['first_timbratura'], time_format)
-                    ws.write(row, 2, day_data['last_timbratura'], time_format)
-                    ws.write(row, 3, day_data['total_hours'], hours_format)
-                    ws.write(row, 4, day_data['mensa_hours'], hours_format)
-                    ws.write(row, 5, day_data['worked_hours'], hours_format)
-                    ws.write(row, 6, day_data['overtime_hours'], hours_format)
-                    ws.write(row, 7, day_data['recovery_hours'], hours_format)
-                
+                    just = day_data.get('justification', '')
+                    bg = just_colors.get(just)
+
+                    def fmt(base_props):
+                        if bg:
+                            return wb.add_format({**base_props, 'bg_color': bg})
+                        return wb.add_format(base_props)
+
+                    ws.write(row, 0, day_data['date'], fmt({'num_format': 'dd/mm/yyyy', 'align': 'center', 'border': 1}))
+                    ws.write(row, 1, day_data['first_timbratura'], fmt({'num_format': 'hh:mm', 'align': 'center', 'border': 1}))
+                    ws.write(row, 2, day_data['last_timbratura'], fmt({'num_format': 'hh:mm', 'align': 'center', 'border': 1}))
+                    ws.write(row, 3, day_data['total_hours'], fmt({'num_format': '0.00', 'align': 'right', 'border': 1}))
+                    ws.write(row, 4, day_data['mensa_hours'], fmt({'num_format': '0.00', 'align': 'right', 'border': 1}))
+                    ws.write(row, 5, day_data['worked_hours'], fmt({'num_format': '0.00', 'align': 'right', 'border': 1}))
+                    ws.write(row, 6, day_data['overtime_hours'], fmt({'num_format': '0.00', 'align': 'right', 'border': 1}))
+                    ws.write(row, 7, day_data['recovery_hours'], fmt({'num_format': '0.00', 'align': 'right', 'border': 1}))
+                    ws.write(row, 8, day_data.get('justification_display', ''), fmt({'align': 'center', 'border': 1, 'bold': bool(just)}))
+
                 # Riga Totali con FORMULE
                 total_row = data_start_row + len(processed_days)
-                ws.merge_range(total_row, 0, total_row, 3, 'TOTALI', total_label_format)
+                ws.merge_range(total_row, 0, total_row, 2, 'TOTALI', total_label_format)
                 ws.write_formula(total_row, 3, f'=SUM(D{data_start_row+1}:D{total_row})', total_value_format)
                 ws.write_formula(total_row, 4, f'=SUM(E{data_start_row+1}:E{total_row})', total_value_format)
                 ws.write_formula(total_row, 5, f'=SUM(F{data_start_row+1}:F{total_row})', total_value_format)
                 ws.write_formula(total_row, 6, f'=SUM(G{data_start_row+1}:G{total_row})', total_value_format)
                 ws.write_formula(total_row, 7, f'=SUM(H{data_start_row+1}:H{total_row})', total_value_format)
+                ws.write(total_row, 8, '', total_label_format)
                 
                 # === SEZIONE CALCOLI BUONI PASTO ===
                 calc_start = total_row + 3
@@ -961,7 +1038,7 @@ def vwBustePaga(request):
                 # Riga 8: Valore Buono Pasto
                 calc_row += 1
                 ws.write(calc_row, 0, 'Valore Buono Pasto', calc_label_format)
-                ws.write(calc_row, 1, 8.00, currency_format)
+                ws.write(calc_row, 1, float(meal_voucher_value), currency_format)
                 ws.write(calc_row, 2, '€/buono', info_value_format)
                 ws.write(calc_row, 3, 'Valore fisso buono pasto', info_value_format)
                 

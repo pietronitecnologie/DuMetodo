@@ -148,7 +148,13 @@
                             <tbody>
                                 {% for l in linee %}
                                 <tr {% if l.annullata %}class="table-danger"{% elif l.blocca_linea %}class="table-warning"{% elif l.emessa_bolla %}class="table-success"{% endif %}>
-                                    <td class="align-middle">{{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}</td>
+                                    <td class="align-middle">
+                                        <a href="#" class="link-primary" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#ModalOrder"
+                                            hx-trigger="click" hx-get="/PRODUZIONE/vwOrdine?order={{l.rif_ordine}}&appendice={{l.appendice}}&serie={{l.serie}}&anno={{l.anno}}"
+                                            hx-target="#uxModal">
+                                            {{l.serie}}.{{l.rif_ordine}}.{{l.appendice}}-{{l.anno}}
+                                        </a>
+                                    </td>
                                     <td class="align-middle">{{l.data_scadenza|date:'d/m/Y'}}</td>
                                     <td class="align-middle">{{l.data_consegna|date:'d/m/Y'|default:'-'}}</td>
                                     <td class="align-middle">{{l.n_riga}}</td>
@@ -253,6 +259,15 @@
                 {% endif %}
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Modal Ordine -->
+<div class="modal fade" id="ModalOrder" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content" id="uxModal">
+
+      </div>
     </div>
 </div>
 
