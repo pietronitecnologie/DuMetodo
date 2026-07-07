@@ -3,6 +3,7 @@ from urllib import response
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Q, Count, OuterRef, Subquery
+from collections import OrderedDict
 import os
 import logging
 
@@ -105,3 +106,50 @@ def generate_file(ddts, no_ddt):
         file.write(content)
 
     return (file_path, filename)
+
+@user_passes_test(isGeko)
+def vwGeneraBollaDaDDT(request):
+    # Solo download nel formato di vwConsegnaSingolo: non invia email e non modifica inviato/no_ddt/data_ddt.
+    if request.method != 'POST':
+        return redirect('DDT')
+
+    ddts = DocumentiTrasporto.objects.filter(inviato=False)
+
+    gruppi = OrderedDict()
+    for d in ddts:
+        cfr = f"linea_{d.pk}"
+        if request.POST.get(cfr, False):
+            chiave_ordine = (d.serie, d.rif_ordine, d.anno, d.appendice)
+            gruppi.setdefault(chiave_ordine, []).append(d)
+
+    content = ""
+    for (serie, rif_ordine, anno, appendice), righe in gruppi.items():
+        content += f"Riferimento |ordine {serie}.{rif_ordine}\r\n"
+        for d in righe:
+            linea = Linea.objects.filter(
+                rif_ordine=d.rif_ordine,
+                anno=d.anno,
+                appendice=d.appendice,
+                serie=d.serie,
+                articolo=d.articolo,
+                variante=d.variante,
+                n_riga=d.n_riga,
+            ).first()
+            prezzoLinea = linea.prezzo_ea if linea else ""
+
+            try:
+                variante = d.variante.replace("_", "")
+            except AttributeError:
+                variante = d.variante
+
+            if variante == "" or variante == None:
+                content += f"{d.articolo}||{int(d.qta)}|PZ|{prezzoLinea}\r\n"
+            else:
+                content += f"{d.articolo}.{variante}||{int(d.qta)}|PZ|{prezzoLinea}\r\n"
+
+    data = datetime.date.today().strftime("%Y%m%d")
+    filename = f"bolla-{data}.txt"
+
+    response = HttpResponse(content, content_type='text/plain')
+    response['Content-Disposition'] = 'attachment; filename={0}'.format(filename)
+    return response

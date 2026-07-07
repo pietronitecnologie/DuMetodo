@@ -24,9 +24,12 @@
                                 <label for="noDDT" class="form-label small">Numero DDT</label>
                                 <input type="text" class="form-control form-control-sm" id="noDDT" name="noDDT" placeholder="Es: 12345" required/>
                             </div>
-                            <div class="d-grid">
+                            <div class="d-grid gap-2">
                                 <button type="submit" class="btn btn-success btn-sm">
                                     <i class="bi bi-envelope me-1"></i>Genera e Invia
+                                </button>
+                                <button type="submit" formaction="{% url 'GeneraBollaDaDDT' %}" formnovalidate class="btn btn-outline-secondary btn-sm">
+                                    <i class="bi bi-download me-1"></i>Genera Bolla
                                 </button>
                             </div>
                         </form>

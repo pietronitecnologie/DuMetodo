@@ -1,6 +1,6 @@
 from django.urls import path, include
 
-from Prod.ddt import vwDDT
+from Prod.ddt import vwDDT, vwGeneraBollaDaDDT
 from Prod.files import vwCreaPhoto, vwListaPhoto
 from Prod.inventario import vwInventario, vwAddInventario, vwRichiestaMateriale, vwDistinteBase, vwAnagraficaComponenti, vwAnagraficaFiniti, vwInserimentoManualeDDT, vwMaterialiDDT, vwImportaDDTDaFile, vwImportaDDTDaXML
 from Prod.views import *
@@ -45,6 +45,7 @@ urlpatterns = [
     path('consegna', vwConsegna, name="Consegna"),
     path('consegnaSingolo', vwConsegnaSingolo, name="ConsegnaSingolo"),
     path('vwddt', vwDDT, name="DDT"),
+    path('vwddt/generaBolla', vwGeneraBollaDaDDT, name="GeneraBollaDaDDT"),
     path('vwCreaFoto/', vwCreaPhoto, name='CreaFoto'),
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
     path('vwEtichette/', vwEtichette, name='Etichette'),
