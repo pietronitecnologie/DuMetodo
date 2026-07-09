@@ -1,0 +1,25 @@
+{% load custom_filters %}
+<div class="order-card-pulsante d-flex align-items-center mb-1 px-2 py-1 bg-white border rounded cursor-pointer"
+     data-bs-toggle="modal" data-bs-target="#ModalOrder"
+     hx-trigger="click"
+     hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
+     hx-target="#uxModal"
+     style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;"
+     title="{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}">
+    <span class="fw-bold text-truncate me-2" style="flex: 1 1 auto; min-width: 0;">{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}</span>
+
+    <span class="stat-chip stat-pezzi" title="Numero articoli"><i class="bi bi-box-seam"></i> {{ ordine.numero_pezzi|floatformat:0 }}</span>
+    <span class="stat-chip stat-note" title="Numero note"><i class="bi bi-sticky"></i> {{ ordine.note_count }}</span>
+
+    {% if ordine.stato == 'INS' %}
+        <span class="badge bg-secondary stat-chip">Ins</span>
+    {% elif ordine.stato == 'LAV' %}
+        <span class="badge bg-info stat-chip">Lav</span>
+    {% elif ordine.stato == 'SPP' %}
+        <span class="badge bg-warning text-dark stat-chip">Parz</span>
+    {% else %}
+        <span class="badge bg-secondary stat-chip">{{ ordine.get_stato_display }}</span>
+    {% endif %}
+
+    <span class="stat-chip stat-data" title="Data scadenza">{{ordine.data_scadenza|date:"d/m"}}</span>
+</div>

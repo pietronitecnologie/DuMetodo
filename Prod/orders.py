@@ -2402,3 +2402,82 @@ def vwOrdiniBoard(request):
     }
     
     return render(request, 'Ordini/tplBoardOrdini.html', context)
+
+@user_passes_test(lambda u: isGeko(u) or isCustomer(u))
+@login_required
+def vwOrdiniBoardPulsanti(request):
+    """
+    Vista "Agenda Pulsanti": lavagna a 3 colonne (Scadute, Settimana Corrente, Settimana Prossima)
+    con solo le commesse di Appendice T non consegnate e non in spedizione.
+    Ogni colonna è divisa in Commesse Grandi (> SOGLIA_PEZZI) e Commesse Piccole (<= SOGLIA_PEZZI),
+    ordinate per data di scadenza.
+    """
+    from datetime import timedelta
+
+    SOGLIA_PEZZI = 60
+
+    oggi = datetime.date.today()
+    inizio_settimana_corrente = oggi - timedelta(days=oggi.weekday())  # Lunedì di questa settimana
+    fine_settimana_corrente = inizio_settimana_corrente + timedelta(days=6)  # Domenica
+
+    inizio_prossima_settimana = fine_settimana_corrente + timedelta(days=1)
+    fine_prossima_settimana = inizio_prossima_settimana + timedelta(days=6)
+
+    # Solo commesse di Appendice T, non consegnate e non in spedizione
+    ordini_query = Ordine.objects.filter(
+        Q(stato='INS') | Q(stato='LAV') | Q(stato='SPP')
+    ).filter(
+        appendice__icontains='T'
+    ).select_related('location').annotate(
+        note_count=Count('note')
+    ).order_by('data_scadenza', 'rif_ordine')
+
+    ordini = list(ordini_query)
+
+    # Calcola il numero di pezzi per ciascuna commessa con un'unica query aggregata su Linea
+    rif_list = set(o.rif_ordine for o in ordini)
+    pezzi_map = {}
+    if rif_list:
+        qty_rows = Linea.objects.filter(
+            rif_ordine__in=rif_list
+        ).exclude(annullata=True).exclude(duplicata=True).values(
+            'rif_ordine', 'serie', 'appendice', 'anno'
+        ).annotate(tot=Sum('qta'))
+        for row in qty_rows:
+            pezzi_map[(row['rif_ordine'], row['serie'], row['appendice'], row['anno'])] = row['tot'] or 0
+
+    for o in ordini:
+        o.numero_pezzi = pezzi_map.get((o.rif_ordine, o.serie, o.appendice, o.anno), 0)
+
+    def ordina(lista):
+        return sorted(lista, key=lambda o: (o.data_scadenza is None, o.data_scadenza))
+
+    def dividi_grandi_piccole(lista):
+        grandi = ordina([o for o in lista if o.numero_pezzi > SOGLIA_PEZZI])
+        piccole = ordina([o for o in lista if o.numero_pezzi <= SOGLIA_PEZZI])
+        return grandi, piccole
+
+    scadute = [o for o in ordini if o.data_scadenza and o.data_scadenza < inizio_settimana_corrente]
+    settimana_corrente = [o for o in ordini if o.data_scadenza and inizio_settimana_corrente <= o.data_scadenza <= fine_settimana_corrente]
+    settimana_prossima = [o for o in ordini if o.data_scadenza and inizio_prossima_settimana <= o.data_scadenza <= fine_prossima_settimana]
+
+    scadute_grandi, scadute_piccole = dividi_grandi_piccole(scadute)
+    corrente_grandi, corrente_piccole = dividi_grandi_piccole(settimana_corrente)
+    prossima_grandi, prossima_piccole = dividi_grandi_piccole(settimana_prossima)
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Agenda Pulsanti',
+        'scadute_grandi': scadute_grandi,
+        'scadute_piccole': scadute_piccole,
+        'corrente_grandi': corrente_grandi,
+        'corrente_piccole': corrente_piccole,
+        'prossima_grandi': prossima_grandi,
+        'prossima_piccole': prossima_piccole,
+        'label_settimana_corrente': "{} - {}".format(inizio_settimana_corrente.strftime('%d/%m'), fine_settimana_corrente.strftime('%d/%m')),
+        'label_settimana_prossima': "{} - {}".format(inizio_prossima_settimana.strftime('%d/%m'), fine_prossima_settimana.strftime('%d/%m')),
+        'soglia_pezzi': SOGLIA_PEZZI,
+    }
+
+    return render(request, 'Ordini/tplBoardOrdiniPulsanti.html', context)

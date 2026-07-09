@@ -22,6 +22,7 @@ urlpatterns = [
     path('wotHandle', wotHandle, name="GestioneWOT"),
     path('vwListaOrdini', vwListaOrdini, name="ListaOrdini"),
     path('vwOrdiniBoard', vwOrdiniBoard, name="OrdiniBoard"),
+    path('vwOrdiniBoardPulsanti', vwOrdiniBoardPulsanti, name="OrdiniBoardPulsanti"),
     path('vwEsportaOrdini', vwEsportaOrdini, name="EsportaOrdini"),
     path('vwPianificazione', vwPianificazione, name="Pianificazione"),
     path('vwAggiornaSoglia', vwAggiornaSoglia, name="AggiornaSoglia"),

@@ -37,132 +37,93 @@
 
 
 {% if action == 'ordine'  %}
-    <div class="container">
-        <div class="container">
-            <div class="row">
-                <div class="col">
-                    <table class"table small">
-                        <tr class="small"><td><b>Ordine: </b></td><td>{{ordine.rif_ordine}}</td></tr>
-                        <tr class="small"><td><b>Data Scadenza: </b></td><td>{{ordine.data_scadenza|date:"d-m-Y"}}</td></tr>
-                        <tr class="small"><td><b>Data Inserimento: </b></td><td>{{ordine.data_inserimento|date:"d-m-Y"}}</td></tr>
-                        <tr class="small"><td><b>Articoli: </b></td><td>{{lineeSum.qta__sum}}</td></tr>
-                        <tr class="small"><td><b>Serie: </b></td><td>{{ordine.serie}}</td></tr>
-                        <tr class="small"><td><b>Appendice: </b></td><td>{{ordine.appendice}}</td></tr>
-                        <tr class="small"><td><b>Stato: </b></td><td><b>{{ordine.get_stato_display}}</b></td></tr>
-                        <tr class="small"><td><b>Utente collegato: </b></td><td>{{ user.username }}</td></tr>
-                    </table>
-                </div>
-                <div class="col">
-                    <table class"table" id="note">
-                        {% for nota in ordine.note.all %}
-                        <tr><td class='small small'>
-                            <div class="container border w-100 small">
-                                <b class="small">{{nota.user.username}} - {{nota.data}}</b><br>{{nota.testo}}
-                            </div>
-                        </td></tr>
-                        {% endfor %}
-                    </table>
-                </div>
-            </div>
+    <style>
+        .print-compact { font-size: 0.78rem; }
+        .print-compact .header-strip { display: flex; flex-wrap: wrap; gap: 0 1.5rem; border-bottom: 1px solid #999; padding-bottom: 0.25rem; margin-bottom: 0.4rem; }
+        .print-compact .header-strip div { white-space: nowrap; }
+        .print-compact h6 { font-size: 0.85rem; margin: 0.4rem 0 0.15rem 0; }
+        .print-compact table { margin-bottom: 0.4rem; }
+        .print-compact table th, .print-compact table td { padding: 0.15rem 0.3rem; font-size: 0.75rem; vertical-align: middle; }
+        @media print {
+            .print-compact { font-size: 11px; }
+            .modal-footer { display: none; }
+        }
+    </style>
+    <div class="container-fluid print-compact">
+        <div class="header-strip">
+            <div><b>Ordine:</b> {{ordine.rif_ordine}}</div>
+            <div><b>Serie:</b> {{ordine.serie}}</div>
+            <div><b>Appendice:</b> {{ordine.appendice}}</div>
+            <div><b>Anno:</b> {{ordine.anno}}</div>
+            <div><b>Scadenza:</b> {{ordine.data_scadenza|date:"d-m-Y"}}</div>
+            <div><b>Inserimento:</b> {{ordine.data_inserimento|date:"d-m-Y"}}</div>
+            <div><b>Articoli:</b> {{lineeSum.qta__sum}}</div>
+            <div><b>Stato:</b> {{ordine.get_stato_display}}</div>
+            <div><b>Utente:</b> {{ user.username }}</div>
         </div>
-        <div class="container mt-3">
-            <h6 class="small mb-0">Lista Articoli</h6>
-            <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table table-striped text-start small">
-                <thead>
-                    <tr>
-                        <th>Articolo</th>
-                        <th>Variante</th>
-                        <th>Quantità</th>
-                        <th>Descrizione</th>
-                        <th>Riga</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for linea in linee%}
-                    {% if not linea.annullata %}
-                    {% if linea.evasione_parziale %}
-                        {%if linea.emessa_bolla %}
-                            <tr class="bg-success">
-                        {% else %}
-                            <tr class="bg-warning">
-                        {% endif %}
-                    {% elif linea.blocca_linea%}
-                        <tr class="bg-danger">
+
+        <h6 class="mb-0">Lista Articoli</h6>
+        <table class="table table-striped table-sm text-start">
+            <thead>
+                <tr>
+                    <th>Articolo</th>
+                    <th>Variante</th>
+                    <th>Quantità</th>
+                    <th>Descrizione</th>
+                    <th>Riga</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for linea in linee%}
+                {% if not linea.annullata %}
+                {% if linea.evasione_parziale %}
+                    {%if linea.emessa_bolla %}
+                        <tr class="bg-success">
                     {% else %}
-                        <tr class="">
+                        <tr class="bg-warning">
                     {% endif %}
-                        <td>{{linea.articolo}}</td>
-                        <td>{{linea.variante}}</td>
-                        <td>{{linea.qta}}</td>
-                        <td>{{linea.description|default:""}}</td>
-                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
-                            {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
-                        </td>
-                    </tr>
-                    {% endif %}
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                {% elif linea.blocca_linea%}
+                    <tr class="bg-danger">
+                {% else %}
+                    <tr class="">
+                {% endif %}
+                    <td>{{linea.articolo}}</td>
+                    <td>{{linea.variante}}</td>
+                    <td>{{linea.qta}}</td>
+                    <td>{{linea.description|default:""}}</td>
+                    <td {% if linea.duplicata %} class="bg-info text-wrap" {%endif%} >{{linea.n_riga}}
+                        {% if linea.duplicata %}<br><span>Attenzione Linea Duplicata</span>{%endif%}
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
 
-        <div class="container mt-5">
-            <h6 class="small mb-0">Controlli Qualità</h6>
-            <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Riferimento</td>
-                        <td>Data</td>
-                        <td>File</td>
-                        <td>Data</td>
-                        <td>Quantità in Ordine</td>
-                        <td>Campione</td>
-                        <td>Ko</td>
-                    </tr>
-                    {% for q in qlta %}
-                    <tr class="small">
-                        <td>{{q.ordine}}</td>
-                        <td>{{q.codiceProdotto}}</td>
-                        <td>{{q.check_rif}}</td>
-                        <td>{{q.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td>{{q.qtaInOrdine}}</td>
-                        <td>{{q.campione}}</td>
-                        <td>{{q.ko}}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div class="container mt-5">
-            <h6 class="small mb-0">Files</h6>
-            <hr class="border border-success border-1 opacity-75 mt-1">
-            <table class="table text-start small table-success table-striped">
-                <tbody>
-                    <tr class="small">
-                        <td>Riferimento</td>
-                        <td>Data</td>
-                        <td>File</td>
-                    </tr>
-                    {% for q in files %}
-                    <tr class="small">
-                        <td>{{q.rif_ordine}}</td>
-                        <td>{{q.data_inserimento}}</td>
-                        <td><a href="{{q.file.url}}" download>{{q.file}}</a></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+        {% if files %}
+        <h6 class="mb-0">Files</h6>
+        <table class="table table-striped table-sm text-start">
+            <tbody>
+                <tr>
+                    <td><b>Riferimento</b></td>
+                    <td><b>Data</b></td>
+                    <td><b>File</b></td>
+                </tr>
+                {% for q in files %}
+                <tr>
+                    <td>{{q.rif_ordine}}</td>
+                    <td>{{q.data_inserimento}}</td>
+                    <td><a href="{{q.file.url}}" download>{{q.file}}</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
     </div>
 
-    
-  </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
     <a type="button" class="btn btn-secondary" href="/PRODUZIONE/vwOrdine?print=1&order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}" target="blank">Stampa</a>
   </div>
-</div>
 
 {% endif %}

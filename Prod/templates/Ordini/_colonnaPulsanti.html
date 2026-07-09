@@ -1,0 +1,32 @@
+{% load custom_filters %}
+<div class="col-lg-4" style="display: flex; flex-direction: column; height: 100%;">
+    <div class="small fw-bold mb-1">{{ titolo }} <span class="text-muted fw-normal">{{ sottotitolo }}</span></div>
+
+    <div class="card mb-1" style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+        <div class="card-header {{ header_class }} text-white py-0 px-2 d-flex justify-content-between align-items-center">
+            <span class="small fw-bold">Commesse Grandi</span>
+            <span class="badge bg-light text-dark">{{ grandi|length }}</span>
+        </div>
+        <div class="card-body p-1" style="flex: 1; overflow-y: auto; min-height: 0;">
+            {% for ordine in grandi %}
+                {% include "Ordini/_cardCommessaPulsante.html" with ordine=ordine %}
+            {% empty %}
+                <p class="small text-muted text-center mb-0 py-1">Nessuna commessa</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card" style="flex: 1; display: flex; flex-direction: column; min-height: 0;">
+        <div class="card-header {{ header_class }} text-white py-0 px-2 d-flex justify-content-between align-items-center">
+            <span class="small fw-bold">Commesse Piccole</span>
+            <span class="badge bg-light text-dark">{{ piccole|length }}</span>
+        </div>
+        <div class="card-body p-1" style="flex: 1; overflow-y: auto; min-height: 0;">
+            {% for ordine in piccole %}
+                {% include "Ordini/_cardCommessaPulsante.html" with ordine=ordine %}
+            {% empty %}
+                <p class="small text-muted text-center mb-0 py-1">Nessuna commessa</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
