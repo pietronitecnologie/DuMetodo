@@ -11,6 +11,7 @@ from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count
 from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace
+from decimal import Decimal
 import datetime
 
 def isGeko(user):
@@ -566,21 +567,71 @@ def vwBustePaga(request):
         resource_id = request.POST.get("resource_id")
         if resource_id:
             resource_obj = Resource.objects.get(id=resource_id)
+            payroll_settings, _ = ResourcePayrollSettings.objects.get_or_create(
+                resource=resource_obj,
+                defaults={'hourly_cost': 0.00, 'contracted_hours': 8.00, 'travel_allowance': 0.00, 'meal_voucher_value': 8.00}
+            )
+            contracted_hours = payroll_settings.contracted_hours
+            contracted_time = timedelta(hours=float(contracted_hours))
+            balance_delta = Decimal('0')
+
+            def get_day_overtime_hours(date_obj):
+                day_timbrature = Timbratura.objects.filter(resource=resource_obj, date__date=date_obj)
+                agg = day_timbrature.aggregate(first=Min('date'), last=Max('date'))
+                if not agg['first'] or not agg['last']:
+                    return Decimal('0')
+                total_time = agg['last'] - agg['first']
+                mensa_time = day_timbrature.filter(location__area='Mensa').aggregate(total=Sum('duration'))['total'] or timedelta()
+                worked_time = total_time - mensa_time
+                overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
+                return Decimal(str(overtime.total_seconds() / 3600))
+
             for key, value in request.POST.items():
                 if key.startswith('just_'):
                     date_str = key[5:]
                     try:
                         date_obj = datetime.date.fromisoformat(date_str)
-                        if value:
-                            DayJustification.objects.update_or_create(
-                                resource=resource_obj,
-                                date=date_obj,
-                                defaults={'justification': value}
-                            )
-                        else:
-                            DayJustification.objects.filter(resource=resource_obj, date=date_obj).delete()
-                    except (ValueError, Exception):
-                        pass
+                    except ValueError:
+                        continue
+
+                    existing = DayJustification.objects.filter(resource=resource_obj, date=date_obj).first()
+                    old_just = existing.justification if existing else ''
+                    new_just = value
+
+                    if old_just == new_just:
+                        continue
+
+                    # L'importo accreditato/prelevato da Banca Ore dipende dallo straordinario
+                    # effettivo di quel giorno (invariato dal cambio di giustificativo)
+                    day_overtime_hours = None
+                    if old_just == 'banca_ore' or new_just == 'banca_ore':
+                        day_overtime_hours = get_day_overtime_hours(date_obj)
+
+                    # Annulla l'effetto sul saldo Banca Ore del vecchio giustificativo
+                    if old_just == 'banca_ore':
+                        balance_delta -= day_overtime_hours
+                    elif old_just == 'recupero_ore':
+                        balance_delta += contracted_hours
+
+                    # Applica l'effetto sul saldo Banca Ore del nuovo giustificativo
+                    if new_just == 'banca_ore':
+                        balance_delta += day_overtime_hours
+                    elif new_just == 'recupero_ore':
+                        balance_delta -= contracted_hours
+
+                    if new_just:
+                        DayJustification.objects.update_or_create(
+                            resource=resource_obj,
+                            date=date_obj,
+                            defaults={'justification': new_just}
+                        )
+                    elif existing:
+                        existing.delete()
+
+            if balance_delta != 0:
+                payroll_settings.hour_bank_balance += balance_delta
+                payroll_settings.save()
+
             context['justifications_saved'] = True
     
     # Se ci sono parametri, elabora i dati
@@ -601,7 +652,8 @@ def vwBustePaga(request):
             contracted_hours = payroll_settings.contracted_hours
             travel_allowance = payroll_settings.travel_allowance
             meal_voucher_value = payroll_settings.meal_voucher_value
-            
+            hour_bank_balance = payroll_settings.hour_bank_balance
+
             # Calcola primo e ultimo giorno del mese
             first_day = datetime.date(int(year), int(month), 1)
             if int(month) == 12:
@@ -671,6 +723,7 @@ def vwBustePaga(request):
             total_mensa_hours = timedelta()
             total_overtime_hours = timedelta()
             total_recovery_hours = timedelta()
+            total_banked_hours = timedelta()
             contracted_time = timedelta(hours=float(contracted_hours))
 
             for work_day in all_working_days:
@@ -694,7 +747,16 @@ def vwBustePaga(request):
                 worked_time = total_time - mensa_time
 
                 # Straordinario = ore lavorate - ore contrattuali (se positivo)
-                overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
+                raw_overtime = worked_time - contracted_time if worked_time > contracted_time else timedelta()
+
+                # Banca Ore: lo straordinario del giorno viene accreditato nel contatore
+                # invece di essere pagato, quindi per quel giorno lo straordinario si azzera
+                if just == 'banca_ore':
+                    banked_hours = raw_overtime
+                    overtime = timedelta()
+                else:
+                    banked_hours = timedelta()
+                    overtime = raw_overtime
 
                 # Recupero ore:
                 # - Giorno con timbrature: calcolo normale (ore contrattuali - ore lavorate)
@@ -721,6 +783,7 @@ def vwBustePaga(request):
                     'overtime_hours': timedelta_to_hours(overtime),
                     'recovery': recovery,
                     'recovery_hours': timedelta_to_hours(recovery),
+                    'banked_hours': timedelta_to_hours(banked_hours),
                     'justification': just,
                     'justification_display': justification_choices.get(just, ''),
                 })
@@ -729,10 +792,11 @@ def vwBustePaga(request):
                 total_mensa_hours += mensa_time
                 total_overtime_hours += overtime
                 total_recovery_hours += recovery
-            
+                total_banked_hours += banked_hours
+
             # Calcola totale ore totali
             total_total_hours = sum(day['total_hours'] for day in processed_days)
-            
+
             # Calcoli per buoni pasto
             total_overtime_hrs = total_overtime_hours.total_seconds() / 3600
             total_recovery_hrs = total_recovery_hours.total_seconds() / 3600
@@ -752,12 +816,14 @@ def vwBustePaga(request):
                 'contracted_hours': contracted_hours,
                 'travel_allowance': travel_allowance,
                 'meal_voucher_value': meal_voucher_value,
+                'hour_bank_balance': hour_bank_balance,
                 'daily_data': processed_days,
                 'total_total_hours': total_total_hours,
                 'total_worked_hours': total_worked_hours.total_seconds() / 3600,
                 'total_mensa_hours': total_mensa_hours.total_seconds() / 3600,
                 'total_overtime_hours': total_overtime_hrs,
                 'total_recovery_hours': total_recovery_hrs,
+                'total_banked_hours': total_banked_hours.total_seconds() / 3600,
                 'net_overtime_hours': net_overtime_hrs,
                 'overtime_value': overtime_value,
                 'overtime_value_net': overtime_value_net,
@@ -878,6 +944,7 @@ def vwBustePaga(request):
                     'non_organico':   '#C0C0C0',
                     'permesso_lutto': '#E5CCFF',
                     'recupero_ore':   '#C5F5FF',
+                    'banca_ore':      '#A9E8CC',
                 }
 
                 # === TITOLO PRINCIPALE ===
@@ -899,6 +966,9 @@ def vwBustePaga(request):
                 ws.write('D4', float(hourly_cost), wb.add_format({'num_format': '€#,##0.00', 'border': 1}))
                 ws.write('E4', 'Ore Contrattuali:', info_label_format)
                 ws.write('F4', float(contracted_hours), wb.add_format({'num_format': '0.00\" ore\"', 'border': 1}))
+
+                ws.write('A5', 'Saldo Banca Ore:', info_label_format)
+                ws.write('B5', float(hour_bank_balance), wb.add_format({'num_format': '0.00\" ore\"', 'border': 1, 'bold': True, 'bg_color': '#A9E8CC'}))
                 
                 # === SEZIONE TABULATO ORE ===
                 header_row = 6

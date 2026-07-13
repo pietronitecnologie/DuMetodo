@@ -79,6 +79,7 @@ class ResourcePayrollSettings(models.Model):
     contracted_hours = models.DecimalField(_("Ore Contrattuali Giornaliere"), max_digits=5, decimal_places=2, default=8.00, help_text="Ore previste dal contratto per giorno lavorativo")
     travel_allowance = models.DecimalField(_("Contributo Trasferta Mensile"), max_digits=8, decimal_places=2, default=0.00, help_text="Importo mensile da scalare dal valore straordinario")
     meal_voucher_value = models.DecimalField(_("Valore Buono Pasto"), max_digits=6, decimal_places=2, default=8.00, help_text="Valore unitario del buono pasto in euro")
+    hour_bank_balance = models.DecimalField(_("Saldo Banca Ore"), max_digits=8, decimal_places=2, default=0.00, help_text="Ore accumulate con il giustificativo Banca Ore, al netto degli utilizzi per Recupero Ore")
 
     class Meta:
         verbose_name = _("Configurazione Busta Paga")
@@ -103,6 +104,7 @@ class DayJustification(models.Model):
         ('non_organico', 'Non in Organico'),
         ('permesso_lutto', 'Permesso Lutto/Studio'),
         ('recupero_ore', 'Recupero Ore'),
+        ('banca_ore', 'Banca Ore'),
     ]
 
     resource = models.ForeignKey(Resource, verbose_name=_("Risorsa"), on_delete=models.CASCADE, related_name='day_justifications')

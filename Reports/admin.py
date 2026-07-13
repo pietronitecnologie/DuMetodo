@@ -14,6 +14,6 @@ class gekoSAS_ordersAdmin(ImportExportModelAdmin):
 
 @admin.register(ResourcePayrollSettings)
 class ResourcePayrollSettingsAdmin(admin.ModelAdmin):
-    list_display = ["resource", "hourly_cost", "contracted_hours", "travel_allowance"]
+    list_display = ["resource", "hourly_cost", "contracted_hours", "travel_allowance", "hour_bank_balance"]
     search_fields = ["resource__name", "resource__lastname"]
     list_filter = ["resource"]

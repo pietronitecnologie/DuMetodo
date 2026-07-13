@@ -143,9 +143,14 @@
                         Tabulato Ore -
                         {% if month == 1 %}Gennaio{% elif month == 2 %}Febbraio{% elif month == 3 %}Marzo{% elif month == 4 %}Aprile{% elif month == 5 %}Maggio{% elif month == 6 %}Giugno{% elif month == 7 %}Luglio{% elif month == 8 %}Agosto{% elif month == 9 %}Settembre{% elif month == 10 %}Ottobre{% elif month == 11 %}Novembre{% elif month == 12 %}Dicembre{% endif %} {{year}}
                     </h6>
-                    <button type="submit" form="formGiustificativi" class="btn btn-sm btn-warning text-dark">
-                        <i class="bi bi-save"></i> Salva Giustificativi
-                    </button>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" style="background-color:#A9E8CC; color:#0a3d2b;" title="Saldo Banca Ore del dipendente">
+                            <i class="bi bi-piggy-bank"></i> Banca Ore: {{hour_bank_balance|floatformat:2}} h
+                        </span>
+                        <button type="submit" form="formGiustificativi" class="btn btn-sm btn-warning text-dark">
+                            <i class="bi bi-save"></i> Salva Giustificativi
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     {% if justifications_saved %}
@@ -185,6 +190,7 @@
                                     {% elif day.justification == 'non_organico' %}style="--bs-table-bg:#C0C0C0;"
                                     {% elif day.justification == 'permesso_lutto' %}style="--bs-table-bg:#E5CCFF;"
                                     {% elif day.justification == 'recupero_ore' %}style="--bs-table-bg:#C5F5FF;"
+                                    {% elif day.justification == 'banca_ore' %}style="--bs-table-bg:#A9E8CC;"
                                     {% endif %}>
                                     <td>{{day.date|date:"d/m/Y"}}</td>
                                     <td>
@@ -217,6 +223,10 @@
                                     <td class="text-end">
                                         {% if day.overtime_hours > 0 %}
                                             <span class="badge bg-warning text-dark">{{day.overtime_hours|hours_to_hhmm}}</span>
+                                        {% elif day.banked_hours > 0 %}
+                                            <span class="badge" style="background-color:#A9E8CC; color:#0a3d2b;" title="Accreditato in Banca Ore">
+                                                <i class="bi bi-piggy-bank"></i> {{day.banked_hours|hours_to_hhmm}}
+                                            </span>
                                         {% else %}
                                             <span class="text-muted">-</span>
                                         {% endif %}
@@ -240,6 +250,7 @@
                                             <option value="non_organico" {% if day.justification == 'non_organico' %}selected{% endif %}>Non in Organico</option>
                                             <option value="permesso_lutto" {% if day.justification == 'permesso_lutto' %}selected{% endif %}>Permesso Lutto/Studio</option>
                                             <option value="recupero_ore" {% if day.justification == 'recupero_ore' %}selected{% endif %}>Recupero Ore</option>
+                                            <option value="banca_ore" {% if day.justification == 'banca_ore' %}selected{% endif %}>Banca Ore</option>
                                         </select>
                                     </td>
                                 </tr>
@@ -322,6 +333,15 @@
                             <span class="badge bg-success" style="font-size:1.1rem; padding:6px 12px;">{{meal_vouchers|floatformat:2}}</span>
                         </div>
                     </div>
+                    {% if total_banked_hours > 0 %}
+                    <div class="text-center mt-2">
+                        <small class="text-muted">
+                            <i class="bi bi-piggy-bank"></i>
+                            Accreditato in Banca Ore questo mese: <strong>{{total_banked_hours|hours_to_hhmm}}</strong>
+                            — Nuovo saldo: <strong>{{hour_bank_balance|floatformat:2}} h</strong>
+                        </small>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
