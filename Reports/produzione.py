@@ -10,6 +10,7 @@ from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, 
 from django.core.paginator import Paginator
 import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
+from Plan.models import Location
 from Timbratura.models import Timbratura
 
 def isGeko(user):
@@ -1970,3 +1971,174 @@ def vwAnalisiProduttivita(request):
     }
     
     return render(request, "Reports/produzione/tplAnalisiProduttivita.html", context)
+
+
+def _get_reparti_materiale():
+    """Elenco dei reparti (Location.area) assegnati come 'Reparto di Competenza' in Anagrafica."""
+    aree = Anagrafica.objects.exclude(location__isnull=True) \
+        .exclude(location__area__isnull=True) \
+        .values_list('location__area', flat=True).distinct()
+    return sorted(set(a for a in aree if a))
+
+
+def _build_materiale_week(reparti, week_start, week_end, fResa):
+    """
+    Ore teoriche a scadenza/consegnate nella settimana, per reparto (via Anagrafica.location).
+    Tempo (ore) = Sum(qta * prezzo_ea) / PREZZO_RESA_ORARIA, stesso calcolo usato in Analisi Produttivita'.
+    """
+    linee_base = Linea.objects.filter(~Q(annullata=True), ~Q(duplicata=True))
+
+    anag_area = Anagrafica.objects.filter(articolo=OuterRef('articolo')).values('location__area')[:1]
+
+    def ore_per_reparto(qs):
+        rows = qs.annotate(reparto=Subquery(anag_area)) \
+            .annotate(prezzoFloat=Cast(Replace(F('prezzo_ea'), Value(","), Value(".")), FloatField())) \
+            .annotate(prezzoLinea=F('qta') * F('prezzoFloat')) \
+            .values('reparto').annotate(tot_prezzo=Sum('prezzoLinea'))
+        return {
+            (r['reparto'] or 'Non Assegnato'): (round((r['tot_prezzo'] or 0) / fResa, 2) if fResa else 0)
+            for r in rows
+        }
+
+    scadenza_map = ore_per_reparto(linee_base.filter(data_scadenza__range=[week_start, week_end]))
+    consegnato_map = ore_per_reparto(linee_base.filter(data_consegna__range=[week_start, week_end]))
+
+    righe_reparto = []
+    tot_scadenza = 0
+    tot_consegnato = 0
+    for reparto in reparti:
+        sca = scadenza_map.get(reparto, 0)
+        con = consegnato_map.get(reparto, 0)
+        righe_reparto.append({'nome': reparto, 'scadenza': sca, 'consegnato': con})
+        tot_scadenza += sca
+        tot_consegnato += con
+
+    return {
+        'week_start': week_start,
+        'week_end': week_end,
+        'week_num': week_start.isocalendar()[1],
+        'year': week_start.isocalendar()[0],
+        'reparti': righe_reparto,
+        'tot_scadenza': round(tot_scadenza, 2),
+        'tot_consegnato': round(tot_consegnato, 2),
+    }
+
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwAnalisiMateriale(request):
+    """
+    Ore di materiale a scadenza e consegnato per reparto e per settimana.
+    - Scadenza: ore teoriche (qta*prezzo_ea / resa oraria) delle Linea con data_scadenza nella settimana
+    - Consegnato: ore teoriche delle Linea con data_consegna nella settimana
+    (in entrambi i casi si escludono le linee annullate/duplicate)
+    Il reparto e' determinato tramite Anagrafica.location (Reparto di Competenza dell'articolo).
+    Stesso calcolo ore (qta*prezzo_ea / PREZZO_RESA_ORARIA) usato in Analisi Produttivita'.
+    """
+    resa_oraria = Configuration.objects.get(chiave="PREZZO_RESA_ORARIA")
+    fResa = float(resa_oraria.valore.replace(",", "."))
+
+    today = datetime.date.today()
+    default_from = today - datetime.timedelta(days=60)
+
+    dtsFrom_raw = request.GET.get('dtSFrom', default_from.strftime("%Y-%m-%d"))
+    dtsTo_raw = request.GET.get('dtSTo', today.strftime("%Y-%m-%d"))
+
+    try:
+        dtsFrom = datetime.datetime.strptime(dtsFrom_raw, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        dtsFrom = default_from
+    try:
+        dtsTo = datetime.datetime.strptime(dtsTo_raw, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        dtsTo = today
+
+    reparti = _get_reparti_materiale()
+    reparti.append('Non Assegnato')
+
+    weeks_data = []
+    week_start = dtsFrom - datetime.timedelta(days=dtsFrom.weekday())
+    while week_start <= dtsTo:
+        week_end = week_start + datetime.timedelta(days=6)
+        weeks_data.append(_build_materiale_week(reparti, week_start, week_end, fResa))
+        week_start += datetime.timedelta(days=7)
+
+    totali_reparto = {reparto: {'scadenza': 0, 'consegnato': 0} for reparto in reparti}
+    tot_scadenza_generale = 0
+    tot_consegnato_generale = 0
+    for week in weeks_data:
+        for r in week['reparti']:
+            totali_reparto[r['nome']]['scadenza'] += r['scadenza']
+            totali_reparto[r['nome']]['consegnato'] += r['consegnato']
+        tot_scadenza_generale += week['tot_scadenza']
+        tot_consegnato_generale += week['tot_consegnato']
+
+    if request.GET.get("export"):
+        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response['Content-Disposition'] = "attachment; filename=MaterialeRepartoSettimana.xlsx"
+
+        wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+        ws = wb.add_worksheet('Materiale')
+
+        header_format = wb.add_format({'bold': True, 'bg_color': '#D9E1F2'})
+        total_format = wb.add_format({'bold': True, 'bg_color': '#E2EFDA'})
+        date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+        ore_format = wb.add_format({'num_format': '0.00'})
+        ore_total_format = wb.add_format({'bold': True, 'bg_color': '#E2EFDA', 'num_format': '0.00'})
+
+        col = 0
+        ws.write(0, col, "Settimana", header_format); col += 1
+        ws.write(0, col, "Anno", header_format); col += 1
+        ws.write(0, col, "Dal", header_format); col += 1
+        ws.write(0, col, "Al", header_format); col += 1
+        for reparto in reparti:
+            ws.write(0, col, f"{reparto} - Scadenza (ore)", header_format); col += 1
+            ws.write(0, col, f"{reparto} - Consegnato (ore)", header_format); col += 1
+        ws.write(0, col, "Totale Scadenza (ore)", header_format); col += 1
+        ws.write(0, col, "Totale Consegnato (ore)", header_format)
+
+        row = 1
+        for week in weeks_data:
+            col = 0
+            ws.write(row, col, week['week_num']); col += 1
+            ws.write(row, col, week['year']); col += 1
+            ws.write(row, col, week['week_start'], date_format); col += 1
+            ws.write(row, col, week['week_end'], date_format); col += 1
+            for r in week['reparti']:
+                ws.write_number(row, col, r['scadenza'], ore_format); col += 1
+                ws.write_number(row, col, r['consegnato'], ore_format); col += 1
+            ws.write_number(row, col, week['tot_scadenza'], ore_format); col += 1
+            ws.write_number(row, col, week['tot_consegnato'], ore_format)
+            row += 1
+
+        ws.write(row, 0, "TOTALE PERIODO", total_format)
+        col = 4
+        for reparto in reparti:
+            ws.write_number(row, col, totali_reparto[reparto]['scadenza'], ore_total_format); col += 1
+            ws.write_number(row, col, totali_reparto[reparto]['consegnato'], ore_total_format); col += 1
+        ws.write_number(row, col, tot_scadenza_generale, ore_total_format); col += 1
+        ws.write_number(row, col, tot_consegnato_generale, ore_total_format)
+
+        wb.close()
+        return response
+
+    totali_reparto_list = [
+        {'nome': reparto, 'scadenza': totali_reparto[reparto]['scadenza'], 'consegnato': totali_reparto[reparto]['consegnato']}
+        for reparto in reparti
+    ]
+
+    context = {
+        'site': 'METODO',
+        'app': 'REPORTS',
+        'pageTitle': 'Ore Materiale a Scadenza / Consegnato per Reparto',
+        'resaOraria': resa_oraria.valore,
+        'weeks_data': weeks_data,
+        'reparti': reparti,
+        'totali_reparto_list': totali_reparto_list,
+        'tot_scadenza_generale': tot_scadenza_generale,
+        'tot_consegnato_generale': tot_consegnato_generale,
+        'dtF': dtsFrom.strftime("%Y-%m-%d"),
+        'dtT': dtsTo.strftime("%Y-%m-%d"),
+    }
+
+    return render(request, "Reports/produzione/tplMaterialeReparto.html", context)

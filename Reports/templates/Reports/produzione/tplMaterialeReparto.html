@@ -1,0 +1,182 @@
+{% extends "Reports/base.html" %}
+
+{% block title %} {{pageTitle}} {% endblock %}
+
+{% block content %}
+
+<style>
+    .am-compact .card { margin-bottom: .75rem; }
+    .am-compact .card-header { padding: .4rem .75rem; }
+    .am-compact .card-body { padding: .5rem .75rem; }
+    .am-compact h5 { font-size: 1rem; }
+    .am-compact .form-label { margin-bottom: .15rem; font-size: .8rem; }
+    .am-compact .table { font-size: .8rem; margin-bottom: 0; }
+    .am-compact .table td, .am-compact .table th { padding: .3rem .5rem; vertical-align: middle; text-align: center; }
+    .am-compact .table thead th { font-size: .76rem; }
+    .am-compact .table td:first-child, .am-compact .table th:first-child,
+    .am-compact .table td:nth-child(2), .am-compact .table th:nth-child(2) { text-align: left; }
+</style>
+
+<div class="container-fluid mt-2 am-compact">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Materiale per Reparto e Settimana</h5>
+                </div>
+                <div class="card-body">
+                    <form method="GET" class="row g-2">
+                        <div class="col-md-3">
+                            <label class="form-label">Dal</label>
+                            <input type="date" class="form-control form-control-sm" name="dtSFrom" value="{{dtF}}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Al</label>
+                            <input type="date" class="form-control form-control-sm" name="dtSTo" value="{{dtT}}">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary btn-sm me-2">Filtra</button>
+                            <a href="{% url 'AnalisiMateriale' %}" class="btn btn-secondary btn-sm">Reset</a>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end justify-content-end">
+                            <a class='btn btn-success btn-sm' href="?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">
+                                <i class="bi bi-file-earmark-excel"></i> Esporta Excel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Ore Materiale a Scadenza / Consegnato per Reparto ({{weeks_data|length}} settimane)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="small text-muted mb-2">Confronto tra le ore teoriche (qta &times; prezzo / resa oraria{% if resaOraria %}: {{resaOraria}} &euro;/h{% endif %}) di materiale a scadenza (data_scadenza) e quelle effettivamente consegnate (data_consegna), per reparto e per settimana. Stesso calcolo usato in Analisi Produttività.</div>
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover table-sm table-bordered">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th rowspan="2">Settimana</th>
+                                    <th rowspan="2">Periodo</th>
+                                    {% for reparto in reparti %}
+                                    <th colspan="2">{{reparto}}</th>
+                                    {% endfor %}
+                                    <th colspan="2">Totale</th>
+                                </tr>
+                                <tr>
+                                    {% for reparto in reparti %}
+                                    <th>Scadenza (h)</th>
+                                    <th>Consegnato (h)</th>
+                                    {% endfor %}
+                                    <th>Scadenza (h)</th>
+                                    <th>Consegnato (h)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for week in weeks_data %}
+                                <tr>
+                                    <td><strong>S{{week.week_num}}</strong> / {{week.year}}</td>
+                                    <td>{{week.week_start|date:"d/m/Y"}} - {{week.week_end|date:"d/m/Y"}}</td>
+                                    {% for r in week.reparti %}
+                                    <td>{{r.scadenza|floatformat:2}}</td>
+                                    <td>{{r.consegnato|floatformat:2}}</td>
+                                    {% endfor %}
+                                    <td><strong>{{week.tot_scadenza|floatformat:2}}</strong></td>
+                                    <td><strong>{{week.tot_consegnato|floatformat:2}}</strong></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="100" class="text-center text-muted">Nessun dato disponibile nel periodo selezionato</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="table-secondary">
+                                <tr>
+                                    <th colspan="2">TOTALE PERIODO</th>
+                                    {% for tr in totali_reparto_list %}
+                                    <th>{{tr.scadenza|floatformat:2}}</th>
+                                    <th>{{tr.consegnato|floatformat:2}}</th>
+                                    {% endfor %}
+                                    <th>{{tot_scadenza_generale|floatformat:2}}</th>
+                                    <th>{{tot_consegnato_generale|floatformat:2}}</th>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Ore Scadenza vs Consegnato per Settimana (totale reparti)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="materialeChart" style="max-height: 350px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const weeks = [
+        {% for week in weeks_data %}
+        {
+            label: 'S{{week.week_num}}/{{week.year}}',
+            scadenza: {{week.tot_scadenza|default:0}},
+            consegnato: {{week.tot_consegnato|default:0}}
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    const labels = weeks.map(w => w.label);
+
+    const ctx = document.getElementById('materialeChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Scadenza',
+                    data: weeks.map(w => w.scadenza),
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Consegnato',
+                    data: weeks.map(w => w.consegnato),
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                title: { display: true, text: 'Ore materiale per settimana' },
+                legend: { position: 'top' }
+            },
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Ore' } }
+            }
+        }
+    });
+</script>
+{% endblock %}
