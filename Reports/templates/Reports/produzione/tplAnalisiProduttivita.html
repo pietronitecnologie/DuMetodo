@@ -4,32 +4,51 @@
 
 {% block content %}
 
-<div class="container-fluid mt-3">
+<style>
+    .ap-compact .card { margin-bottom: .75rem; }
+    .ap-compact .card-header { padding: .4rem .75rem; }
+    .ap-compact .card-body { padding: .5rem .75rem; }
+    .ap-compact h5 { font-size: 1rem; }
+    .ap-compact .form-label { margin-bottom: .15rem; font-size: .8rem; }
+    .ap-compact .table { font-size: .82rem; margin-bottom: 0; }
+    .ap-compact .table td, .ap-compact .table th { padding: .3rem .5rem; vertical-align: middle; }
+    .ap-compact .table thead th { font-size: .78rem; }
+    .ap-compact .week-row { cursor: pointer; }
+    .ap-compact .week-row:hover { background-color: rgba(0,0,0,.05); }
+    .ap-compact .week-row.table-active td { background-color: #cfe2ff; }
+    .ap-compact .week-caret { display: inline-block; width: 1em; }
+    .ap-compact .daily-detail-cell { padding: 0 !important; }
+    .ap-compact .daily-detail { background-color: #f8f9fa; padding: .5rem .75rem; }
+    .ap-compact .daily-detail .table { font-size: .8rem; }
+    .ap-compact .alert { padding: .4rem .75rem; font-size: .8rem; }
+</style>
+
+<div class="container-fluid mt-2 ap-compact">
     <div class="row">
         <!-- Card per il confronto settimana -->
         <div class="col-12">
-            <div class="card shadow-sm mb-3">
+            <div class="card shadow-sm">
                 <div class="card-header bg-primary text-white">
                     <h5 class="mb-0">Confronta con Settimana Specifica</h5>
                 </div>
                 <div class="card-body">
-                    <form method="GET" class="row g-3">
+                    <form method="GET" class="row g-2">
                         <div class="col-md-3">
                             <label class="form-label">Settimana (1-52)</label>
-                            <input type="number" class="form-control" name="compare_week" 
+                            <input type="number" class="form-control form-control-sm" name="compare_week"
                                    value="{{compare_week}}" min="1" max="52" placeholder="es. 8">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Anno</label>
-                            <input type="number" class="form-control" name="compare_year" 
+                            <input type="number" class="form-control form-control-sm" name="compare_year"
                                    value="{{compare_year}}" min="2020" max="2030" placeholder="es. 2024">
                         </div>
                         <div class="col-md-3 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary me-2">Confronta</button>
-                            <a href="{% url 'AnalisiProduttivita' %}" class="btn btn-secondary">Reset</a>
+                            <button type="submit" class="btn btn-primary btn-sm me-2">Confronta</button>
+                            <a href="{% url 'AnalisiProduttivita' %}" class="btn btn-secondary btn-sm">Reset</a>
                         </div>
                         <div class="col-md-3 d-flex align-items-end justify-content-end">
-                            <a class='btn btn-success' href="?export=1{% if compare_week and compare_year %}&compare_week={{compare_week}}&compare_year={{compare_year}}{% endif %}">
+                            <a class='btn btn-success btn-sm' href="?export=1{% if compare_week and compare_year %}&compare_week={{compare_week}}&compare_year={{compare_year}}{% endif %}">
                                 <i class="bi bi-file-earmark-excel"></i> Esporta Excel
                             </a>
                         </div>
@@ -39,21 +58,22 @@
         </div>
     </div>
 
-    <!-- Tabella Principali: Ultime 5 Settimane -->
+    <!-- Tabella Principale -->
     <div class="row">
         <div class="col-12">
-            <div class="card shadow-sm mb-4">
+            <div class="card shadow-sm">
                 <div class="card-header bg-success text-white">
                     <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Analisi Produttività - Ultime Settimane</h5>
+                        <h5 class="mb-0">Analisi Produttività - Ultimi 2 Mesi + Settimana Corrente</h5>
                         <button type="button" class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#hoursByWeekModal">
                             Ore per settimana
                         </button>
                     </div>
                 </div>
                 <div class="card-body">
+                    <div class="small text-muted mb-2">Clicca su una settimana per vedere il dettaglio giornaliero.</div>
                     <div class="table-responsive">
-                        <table class="table table-striped table-hover">
+                        <table class="table table-striped table-hover table-sm">
                             <thead class="table-dark">
                                 <tr>
                                     <th>Settimana</th>
@@ -80,8 +100,8 @@
                                     <td colspan="16"><strong>{{month_group.month}}</strong></td>
                                 </tr>
                                     {% for week in month_group.weeks %}
-                                    <tr>
-                                        <td><strong>{{week.week_num}}</strong></td>
+                                    <tr class="week-row" data-week-start="{{week.week_start|date:'Y-m-d'}}">
+                                        <td><span class="week-caret">▸</span><strong>{{week.week_num}}</strong></td>
                                         <td>{{week.year}}</td>
                                         <td>{{week.week_start|date:"d/m/Y"}} - {{week.week_end|date:"d/m/Y"}}</td>
                                         <td><strong>{{week.total_objects|floatformat:0}}</strong> <small>/ {{week.total_objects_linee|floatformat:0}}</small></td>
@@ -105,6 +125,11 @@
                                             {% else %}
                                                 N/A
                                             {% endif %}
+                                        </td>
+                                    </tr>
+                                    <tr class="week-detail-row d-none">
+                                        <td colspan="16" class="daily-detail-cell">
+                                            <div class="daily-detail"></div>
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -134,7 +159,7 @@
                             </tbody>
                             <tfoot class="table-secondary">
                                 <tr>
-                                    <th colspan="3">TOTALE (5 settimane)</th>
+                                    <th colspan="3">TOTALE ({{weeks_data|length}} settimane)</th>
                                     <th>{{weeks_totals.total_objects|floatformat:0}} <small>/ {{weeks_totals.total_objects_linee|floatformat:0}}</small></th>
                                     <th>{{weeks_totals.objects_t|floatformat:0}} <small>/ {{weeks_totals.objects_t_linee|floatformat:0}}</small></th>
                                     <th>{{weeks_totals.objects_r|floatformat:0}} <small>/ {{weeks_totals.objects_r_linee|floatformat:0}}</small></th>
@@ -167,13 +192,13 @@
     {% if compare_data %}
     <div class="row">
         <div class="col-12">
-            <div class="card shadow-sm mb-4 border-warning">
+            <div class="card shadow-sm border-warning">
                 <div class="card-header bg-warning text-dark">
                     <h5 class="mb-0">Settimana di Confronto - Settimana {{compare_data.week_num}} del {{compare_data.year}}</h5>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-bordered">
+                        <table class="table table-bordered table-sm">
                             <thead class="table-warning">
                                 <tr>
                                     <th>Periodo</th>
@@ -224,15 +249,6 @@
         </div>
     </div>
     {% endif %}
-
-    <!-- Dettaglio ore visibile solo tramite modal -->
-    <div class="row">
-        <div class="col-12">
-            <div class="alert alert-light border mb-4" role="alert">
-                Il dettaglio ore per dipendente/settimana e disponibile dal pulsante <strong>Ore per settimana</strong> nella tabella principale.
-            </div>
-        </div>
-    </div>
 
     <div class="modal fade" id="hoursByWeekModal" tabindex="-1" aria-labelledby="hoursByWeekModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -296,28 +312,14 @@
         </div>
     </div>
 
-    <!-- Grafici (Opzionale - placeholder per futuri miglioramenti) -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">Grafici</h5>
-                </div>
-                <div class="card-body">
-                    <canvas id="productivityChart" style="max-height: 400px;"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row mt-3">
+    <div class="row">
         <div class="col-12">
             <div class="card shadow-sm h-100">
                 <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0">Totale Euro per Area (Ultime 5 Settimane)</h5>
+                    <h5 class="mb-0">Totale Euro per Area ({{weeks_data|length}} Settimane)</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="euroByAreaChart" style="max-height: 400px;"></canvas>
+                    <canvas id="euroByAreaChart" style="max-height: 350px;"></canvas>
                 </div>
             </div>
         </div>
@@ -329,17 +331,11 @@
 {% block script %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    // Prepara i dati per il grafico
+    // Prepara i dati per il grafico Euro per Area
     const weeks = [
         {% for week in weeks_data %}
         {
             label: 'S{{week.week_num}}/{{week.year}}',
-            total: {{week.total_objects}},
-            t: {{week.objects_t}},
-            r: {{week.objects_r}},
-            cl: {{week.objects_cl}},
-            other: {{week.objects_other}},
-            hours: {{week.total_hours}},
             priceT: {{week.price_t|default:0}},
             priceR: {{week.price_r|default:0}},
             priceCL: {{week.price_cl|default:0}},
@@ -349,76 +345,6 @@
     ];
 
     const labels = weeks.map(w => w.label);
-    const totals = weeks.map(w => w.total);
-    const appendiceT = weeks.map(w => w.t);
-    const appendiceR = weeks.map(w => w.r);
-    const appendiceCL = weeks.map(w => w.cl);
-    const hours = weeks.map(w => w.hours);
-
-    // Crea il grafico
-    const ctx = document.getElementById('productivityChart').getContext('2d');
-    const chart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Appendice T',
-                    data: appendiceT,
-                    backgroundColor: 'rgba(255, 99, 132, 0.5)',
-                    borderColor: 'rgba(255, 99, 132, 1)',
-                    borderWidth: 1
-                },
-                {
-                    label: 'Appendice R',
-                    data: appendiceR,
-                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
-                    borderColor: 'rgba(54, 162, 235, 1)',
-                    borderWidth: 1
-                },
-                {
-                    label: 'Appendice CL',
-                    data: appendiceCL,
-                    backgroundColor: 'rgba(255, 206, 86, 0.5)',
-                    borderColor: 'rgba(255, 206, 86, 1)',
-                    borderWidth: 1
-                },
-                {
-                    label: 'Altre',
-                    data: weeks.map(w => w.other),
-                    backgroundColor: 'rgba(75, 192, 192, 0.5)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                title: {
-                    display: true,
-                    text: 'Oggetti Consegnati per Settimana (suddivisi per Appendice)'
-                },
-                legend: {
-                    position: 'top',
-                }
-            },
-            scales: {
-                x: {
-                    stacked: true,
-                },
-                y: {
-                    stacked: true,
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'Numero Oggetti'
-                    }
-                }
-            }
-        }
-    });
 
     const euroByAreaCtx = document.getElementById('euroByAreaChart').getContext('2d');
     const euroByAreaChart = new Chart(euroByAreaCtx, {
@@ -498,6 +424,63 @@
                 }
             }
         }
+    });
+
+    // Dettaglio giornaliero on-demand al click sulla riga della settimana
+    const dailyDetailUrl = "{% url 'AnalisiProduttivitaGiornaliero' %}";
+
+    function renderDailyTable(days) {
+        const rows = days.map(function(d) {
+            return '<tr>' +
+                '<td>' + d.day_name + '</td>' +
+                '<td>' + d.date_label + '</td>' +
+                '<td>' + d.total_objects + ' <small class="text-muted">/ ' + d.total_objects_linee + '</small></td>' +
+                '<td>' + d.total_hours + ' h</td>' +
+                '<td>€ ' + Number(d.total_price).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '</td>' +
+                '<td>€ ' + Number(d.price_per_hour).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '</td>' +
+                '</tr>';
+        }).join('');
+
+        return '<table class="table table-sm table-bordered mb-0">' +
+            '<thead class="table-light"><tr>' +
+            '<th>Giorno</th><th>Data</th><th>Tot. Oggetti<br><small>DDT / Linee</small></th><th>Ore</th><th>Prezzo</th><th>€/Ora</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rows + '</tbody>' +
+            '</table>';
+    }
+
+    document.querySelectorAll('.week-row').forEach(function(row) {
+        row.addEventListener('click', function() {
+            const detailRow = row.nextElementSibling;
+            const container = detailRow.querySelector('.daily-detail');
+            const isCurrentlyHidden = detailRow.classList.contains('d-none');
+
+            // Chiudi tutte le righe di dettaglio aperte
+            document.querySelectorAll('.week-detail-row').forEach(function(r) { r.classList.add('d-none'); });
+            document.querySelectorAll('.week-row').forEach(function(r) {
+                r.classList.remove('table-active');
+                r.querySelector('.week-caret').textContent = '▸';
+            });
+
+            if (isCurrentlyHidden) {
+                detailRow.classList.remove('d-none');
+                row.classList.add('table-active');
+                row.querySelector('.week-caret').textContent = '▾';
+
+                if (!container.dataset.loaded) {
+                    container.innerHTML = '<div class="text-center text-muted small py-2">Caricamento...</div>';
+                    fetch(dailyDetailUrl + '?week_start=' + row.dataset.weekStart)
+                        .then(function(resp) { return resp.json(); })
+                        .then(function(data) {
+                            container.innerHTML = renderDailyTable(data.days);
+                            container.dataset.loaded = '1';
+                        })
+                        .catch(function() {
+                            container.innerHTML = '<div class="text-danger small py-2">Errore nel caricamento del dettaglio giornaliero.</div>';
+                        });
+                }
+            }
+        });
     });
 </script>
 {% endblock %}

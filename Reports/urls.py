@@ -22,6 +22,7 @@ urlpatterns = [
     path('produzione/analisiDDT', produzione.vwAnalisiDDT, name="AnalisiDDT"),
     path('produzione/lineeOrdine', produzione.vwLineeOrdine, name="LineeOrdine"),
     path('produzione/analisiProduttivita', produzione.vwAnalisiProduttivita, name="AnalisiProduttivita"),
+    path('produzione/analisiProduttivita/giornaliero', produzione.vwAnalisiProduttivitaGiornaliero, name="AnalisiProduttivitaGiornaliero"),
     path('produzione/datiFatturazione', produzione.vwDatiFatturazione, name="DatiFatturazione"),
     path('produzione/datiFatturazione/exportTimbrature', produzione.exportTimbratureFatturazione, name="ExportTimbratureFatturazione"),
     path('produzione/datiFatturazione/exportOrdini', produzione.exportOrdiniFatturazione, name="ExportOrdiniFatturazione"),

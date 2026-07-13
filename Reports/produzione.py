@@ -1,7 +1,7 @@
 import stat
 from django.shortcuts import render, redirect
 import xlsxwriter
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from datetime import datetime
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -10,6 +10,7 @@ from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, 
 from django.core.paginator import Paginator
 import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
+from Timbratura.models import Timbratura
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -1372,12 +1373,170 @@ def exportOrdiniFatturazione(request):
     wb.close()
     return response
 
+
+def _summarize_delivered_values(linee_queryset):
+    """Somma i prezzi delle Linee (totale e per appendice T/R/CL/Altre)."""
+    totals = {
+        'total_price': 0,
+        'price_t': 0,
+        'price_r': 0,
+        'price_cl': 0,
+        'price_other': 0,
+    }
+
+    for linea in linee_queryset:
+        if not linea.prezzo_ea:
+            continue
+
+        try:
+            prezzo_float = float(linea.prezzo_ea.replace(',', '.').strip())
+            line_total = prezzo_float * linea.qta
+        except (ValueError, AttributeError, TypeError):
+            continue
+
+        appendice = (linea.appendice or '').upper()
+        if 'CL' in appendice:
+            totals['price_cl'] += line_total
+        elif 'T' in appendice:
+            totals['price_t'] += line_total
+        elif 'R' in appendice:
+            totals['price_r'] += line_total
+        else:
+            totals['price_other'] += line_total
+
+        totals['total_price'] += line_total
+
+    for key in totals:
+        totals[key] = round(totals[key], 2)
+
+    return totals
+
+
+def _build_period_summary(period_start, period_end, week_num, year_num):
+    """Aggrega DDT/Linee/ore/prezzi per l'intervallo [period_start, period_end] (una settimana o un singolo giorno)."""
+    period_start_dt = datetime.datetime.combine(period_start, datetime.time.min)
+    period_end_dt = datetime.datetime.combine(period_end, datetime.time.max)
+
+    # Query per oggetti consegnati nel periodo.
+    # Se data_ddt manca, usa data_inserimento.
+    ddt_period = DocumentiTrasporto.objects.annotate(
+        data_rif=Coalesce('data_ddt', 'data_inserimento')
+    ).filter(
+        data_rif__range=[period_start, period_end]
+    )
+
+    total_objects = ddt_period.aggregate(total=Sum('qta'))['total'] or 0
+    objects_t = ddt_period.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+    objects_r = ddt_period.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+    objects_cl = ddt_period.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+    objects_other = total_objects - (objects_t + objects_r + objects_cl)
+
+    # Oggetti totali dalle Linee: considera solo commesse consegnate nel periodo.
+    linee_period = Linea.objects.filter(
+        data_consegna__range=[period_start, period_end]
+    ).filter(
+        ~Q(annullata=True), ~Q(duplicata=True)
+    )
+    total_objects_linee = linee_period.aggregate(total=Sum('qta'))['total'] or 0
+    objects_t_linee = linee_period.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
+    objects_r_linee = linee_period.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
+    objects_cl_linee = linee_period.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
+    objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
+
+    price_data = _summarize_delivered_values(linee_period)
+
+    timbrature_period = Timbratura.objects.filter(
+        date__range=[period_start_dt, period_end_dt],
+        duration__isnull=False
+    )
+
+    total_duration = timbrature_period.aggregate(total=Sum('duration'))['total']
+    if total_duration:
+        total_hours = total_duration.total_seconds() / 3600
+    else:
+        total_hours = 0
+
+    hours_by_resource = timbrature_period.values(
+        'resource__name', 'resource__lastname'
+    ).annotate(
+        total_duration=Sum('duration')
+    ).order_by('resource__lastname', 'resource__name')
+
+    for res in hours_by_resource:
+        if res['total_duration']:
+            res['hours'] = res['total_duration'].total_seconds() / 3600
+        else:
+            res['hours'] = 0
+
+    price_per_hour = 0
+    if total_hours > 0:
+        price_per_hour = round(price_data['total_price'] / total_hours, 4)
+
+    return {
+        'week_num': week_num,
+        'year': year_num,
+        'week_start': period_start,
+        'week_end': period_end,
+        'total_objects': total_objects,
+        'total_objects_linee': total_objects_linee,
+        'objects_t': objects_t,
+        'objects_t_linee': objects_t_linee,
+        'objects_r': objects_r,
+        'objects_r_linee': objects_r_linee,
+        'objects_cl': objects_cl,
+        'objects_cl_linee': objects_cl_linee,
+        'objects_other': objects_other,
+        'objects_other_linee': objects_other_linee,
+        'total_hours': round(total_hours, 2),
+        'hours_by_resource': hours_by_resource,
+        'total_price': price_data['total_price'],
+        'price_t': price_data['price_t'],
+        'price_r': price_data['price_r'],
+        'price_cl': price_data['price_cl'],
+        'price_other': price_data['price_other'],
+        'price_per_hour': price_per_hour,
+    }
+
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwAnalisiProduttivitaGiornaliero(request):
+    """
+    Endpoint AJAX: dettaglio giornaliero di una settimana per il report
+    Analisi Produttività (click sulla riga di una settimana -> tabella giorni).
+    """
+    week_start_str = request.GET.get('week_start', '')
+    try:
+        week_start = datetime.datetime.strptime(week_start_str, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return JsonResponse({'error': 'Parametro week_start non valido (atteso YYYY-MM-DD)'}, status=400)
+
+    GIORNI_IT = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
+
+    days = []
+    for i in range(7):
+        day = week_start + datetime.timedelta(days=i)
+        summary = _build_period_summary(day, day, day.isocalendar()[1], day.isocalendar()[0])
+        days.append({
+            'date': day.strftime('%Y-%m-%d'),
+            'date_label': day.strftime('%d/%m/%Y'),
+            'day_name': GIORNI_IT[i],
+            'total_objects': summary['total_objects'],
+            'total_objects_linee': summary['total_objects_linee'],
+            'total_hours': summary['total_hours'],
+            'total_price': summary['total_price'],
+            'price_per_hour': summary['price_per_hour'],
+        })
+
+    return JsonResponse({'week_start': week_start.strftime('%Y-%m-%d'), 'days': days})
+
+
 @user_passes_test(isGekoAdmin)
 @login_required
 def vwAnalisiProduttivita(request):
     """
     Analisi della produttività settimanale:
-    - Totale oggetti consegnati per settimana (ultimi 5 settimane)
+    - Totale oggetti consegnati per settimana (ultimi 2 mesi + settimana corrente)
     - Split per appendice (T, R, CL)
     - Comparazione con una settimana specifica
     - Ore di lavoro dipendenti per settimana
@@ -1391,9 +1550,7 @@ def vwAnalisiProduttivita(request):
     Il confronto tra i due valori indica l'allineamento tra consegne pianificate
     e consegne effettive: un DDT inferiore alle Linee segnala ritardi o inevasi.
     """
-    from Timbratura.models import Timbratura
-    from django.db.models.functions import TruncWeek
-    
+
     # Parametri per la settimana di confronto
     compare_week = request.GET.get('compare_week', '')
     compare_year = request.GET.get('compare_year', '')
@@ -1407,7 +1564,6 @@ def vwAnalisiProduttivita(request):
         'weeks': [],
     }
     
-    # Calcola le ultime 5 settimane ancorandosi all'ultimo dato disponibile.
     today = datetime.date.today()
     last_ddt = DocumentiTrasporto.objects.annotate(
         data_rif=Coalesce('data_ddt', 'data_inserimento')
@@ -1437,126 +1593,6 @@ def vwAnalisiProduttivita(request):
         debug_info['anchor'] = {
             'anchor_date': str(anchor_date),
             'anchor_weekday': anchor_date.weekday(),
-        }
-
-    def summarize_delivered_values(linee_queryset):
-        totals = {
-            'total_price': 0,
-            'price_t': 0,
-            'price_r': 0,
-            'price_cl': 0,
-            'price_other': 0,
-        }
-
-        for linea in linee_queryset:
-            if not linea.prezzo_ea:
-                continue
-
-            try:
-                prezzo_float = float(linea.prezzo_ea.replace(',', '.').strip())
-                line_total = prezzo_float * linea.qta
-            except (ValueError, AttributeError, TypeError):
-                continue
-
-            appendice = (linea.appendice or '').upper()
-            if 'CL' in appendice:
-                totals['price_cl'] += line_total
-            elif 'T' in appendice:
-                totals['price_t'] += line_total
-            elif 'R' in appendice:
-                totals['price_r'] += line_total
-            else:
-                totals['price_other'] += line_total
-
-            totals['total_price'] += line_total
-
-        for key in totals:
-            totals[key] = round(totals[key], 2)
-
-        return totals
-
-    def build_week_summary(week_start, week_end, week_num, year_num):
-        week_start_dt = datetime.datetime.combine(week_start, datetime.time.min)
-        week_end_dt = datetime.datetime.combine(week_end, datetime.time.max)
-
-        # Query per oggetti consegnati in questa settimana.
-        # Se data_ddt manca, usa data_inserimento.
-        ddt_week = DocumentiTrasporto.objects.annotate(
-            data_rif=Coalesce('data_ddt', 'data_inserimento')
-        ).filter(
-            data_rif__range=[week_start, week_end]
-        )
-
-        total_objects = ddt_week.aggregate(total=Sum('qta'))['total'] or 0
-        objects_t = ddt_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
-        objects_r = ddt_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
-        objects_cl = ddt_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
-        objects_other = total_objects - (objects_t + objects_r + objects_cl)
-
-        # Oggetti totali dalle Linee: considera solo commesse consegnate nella settimana.
-        linee_week = Linea.objects.filter(
-            data_consegna__range=[week_start, week_end]
-        ).filter(
-            ~Q(annullata=True), ~Q(duplicata=True)
-        )
-        total_objects_linee = linee_week.aggregate(total=Sum('qta'))['total'] or 0
-        objects_t_linee = linee_week.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
-        objects_r_linee = linee_week.filter(appendice__icontains='R').aggregate(total=Sum('qta'))['total'] or 0
-        objects_cl_linee = linee_week.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
-        objects_other_linee = total_objects_linee - (objects_t_linee + objects_r_linee + objects_cl_linee)
-
-        price_data = summarize_delivered_values(linee_week)
-
-        timbrature_week = Timbratura.objects.filter(
-            date__range=[week_start_dt, week_end_dt],
-            duration__isnull=False
-        )
-
-        total_duration = timbrature_week.aggregate(total=Sum('duration'))['total']
-        if total_duration:
-            total_hours = total_duration.total_seconds() / 3600
-        else:
-            total_hours = 0
-
-        hours_by_resource = timbrature_week.values(
-            'resource__name', 'resource__lastname'
-        ).annotate(
-            total_duration=Sum('duration')
-        ).order_by('resource__lastname', 'resource__name')
-
-        for res in hours_by_resource:
-            if res['total_duration']:
-                res['hours'] = res['total_duration'].total_seconds() / 3600
-            else:
-                res['hours'] = 0
-
-        price_per_hour = 0
-        if total_hours > 0:
-            price_per_hour = round(price_data['total_price'] / total_hours, 4)
-
-        return {
-            'week_num': week_num,
-            'year': year_num,
-            'week_start': week_start,
-            'week_end': week_end,
-            'total_objects': total_objects,
-            'total_objects_linee': total_objects_linee,
-            'objects_t': objects_t,
-            'objects_t_linee': objects_t_linee,
-            'objects_r': objects_r,
-            'objects_r_linee': objects_r_linee,
-            'objects_cl': objects_cl,
-            'objects_cl_linee': objects_cl_linee,
-            'objects_other': objects_other,
-            'objects_other_linee': objects_other_linee,
-            'total_hours': round(total_hours, 2),
-            'hours_by_resource': hours_by_resource,
-            'total_price': price_data['total_price'],
-            'price_t': price_data['price_t'],
-            'price_r': price_data['price_r'],
-            'price_cl': price_data['price_cl'],
-            'price_other': price_data['price_other'],
-            'price_per_hour': price_per_hour,
         }
 
     def aggregate_weeks(weeks):
@@ -1621,21 +1657,30 @@ def vwAnalisiProduttivita(request):
         ).filter(
             ~Q(annullata=True), ~Q(duplicata=True)
         )
-        return summarize_delivered_values(month_linee)
-    
-    # Calcola settimana corrente e 14 precedenti (ancorate a oggi)
+        return _summarize_delivered_values(month_linee)
+
+    # Calcola le settimane degli ultimi 2 mesi + la settimana corrente (ancorate a oggi)
     weeks_data = []
-    
-    for i in range(14, -1, -1):  # Da 14 settimane fa a questa settimana
-        # Calcola l'inizio della settimana (lunedì)
-        week_start = today - datetime.timedelta(days=today.weekday() + (i * 7))
+
+    current_week_start = today - datetime.timedelta(days=today.weekday())
+
+    cutoff_month = today.month - 2
+    cutoff_year = today.year
+    while cutoff_month <= 0:
+        cutoff_month += 12
+        cutoff_year -= 1
+    weeks_cutoff = datetime.date(cutoff_year, cutoff_month, 1)
+
+    week_start = current_week_start
+    while week_start >= weeks_cutoff:
         week_end = week_start + datetime.timedelta(days=6)
-        
-        # Ottieni numero settimana e anno
         week_num = week_start.isocalendar()[1]
         year_num = week_start.isocalendar()[0]
 
-        weeks_data.append(build_week_summary(week_start, week_end, week_num, year_num))
+        weeks_data.append(_build_period_summary(week_start, week_end, week_num, year_num))
+        week_start -= datetime.timedelta(days=7)
+
+    weeks_data.reverse()
 
     weeks_totals = aggregate_weeks(weeks_data)
 
@@ -1731,7 +1776,7 @@ def vwAnalisiProduttivita(request):
             compare_cl_linee = linee_compare.filter(appendice__icontains='CL').aggregate(total=Sum('qta'))['total'] or 0
             compare_other_linee = compare_total_linee - (compare_t_linee + compare_r_linee + compare_cl_linee)
             
-            compare_price_data = summarize_delivered_values(linee_compare)
+            compare_price_data = _summarize_delivered_values(linee_compare)
             compare_total_price = compare_price_data['total_price']
             
             # Ore lavorate nella settimana di confronto
