@@ -100,8 +100,11 @@
                                     <td colspan="16"><strong>{{month_group.month}}</strong></td>
                                 </tr>
                                     {% for week in month_group.weeks %}
-                                    <tr class="week-row" data-week-start="{{week.week_start|date:'Y-m-d'}}">
-                                        <td><span class="week-caret">▸</span><strong>{{week.week_num}}</strong></td>
+                                    <tr class="week-row" data-week-start="{{week.iso_week_start|date:'Y-m-d'}}">
+                                        <td>
+                                            <span class="week-caret">▸</span><strong>{{week.week_num}}</strong>
+                                            {% if week.is_partial %}<span class="badge bg-warning text-dark" title="Settimana divisa tra due mesi">parziale</span>{% endif %}
+                                        </td>
                                         <td>{{week.year}}</td>
                                         <td>{{week.week_start|date:"d/m/Y"}} - {{week.week_end|date:"d/m/Y"}}</td>
                                         <td><strong>{{week.total_objects|floatformat:0}}</strong> <small>/ {{week.total_objects_linee|floatformat:0}}</small></td>

@@ -1659,6 +1659,35 @@ def vwAnalisiProduttivita(request):
         )
         return _summarize_delivered_values(month_linee)
 
+    def split_week_by_month(week):
+        """
+        Se la settimana ricade interamente in un mese, la ritorna così com'è
+        (in un elenco con un solo elemento). Se invece è a cavallo tra due mesi,
+        la taglia in due segmenti (uno per mese), ricalcolando i totali solo
+        sui giorni effettivamente compresi in ciascun mese.
+        """
+        week_start = week['week_start']
+        week_end = week['week_end']
+
+        if (week_start.year, week_start.month) == (week_end.year, week_end.month):
+            segment = dict(week)
+            segment['is_partial'] = False
+            segment['iso_week_start'] = week_start
+            return [segment]
+
+        _, first_month_end = month_range(week_start.year, week_start.month)
+        second_month_start = first_month_end + datetime.timedelta(days=1)
+
+        seg1 = _build_period_summary(week_start, first_month_end, week['week_num'], week['year'])
+        seg1['is_partial'] = True
+        seg1['iso_week_start'] = week_start
+
+        seg2 = _build_period_summary(second_month_start, week_end, week['week_num'], week['year'])
+        seg2['is_partial'] = True
+        seg2['iso_week_start'] = week_start
+
+        return [seg1, seg2]
+
     # Calcola le settimane degli ultimi 2 mesi + la settimana corrente (ancorate a oggi)
     weeks_data = []
 
@@ -1691,31 +1720,32 @@ def vwAnalisiProduttivita(request):
     current_month_key = None
     current_month_weeks = []
     for week in weeks_data:
-        month_key = (week['week_start'].year, week['week_start'].month)
-        if month_key != current_month_key:
-            if current_month_weeks:
-                weeks_by_month.append({
-                    'month': f"{MESI_IT[current_month_key[1] - 1]} {current_month_key[0]}",
-                    'year': current_month_key[0],
-                    'month_num': current_month_key[1],
-                    'weeks': current_month_weeks,
-                    'subtotals': aggregate_weeks(current_month_weeks),
-                })
-                month_subtotals = weeks_by_month[-1]['subtotals']
-                month_prices = month_price_subtotal(current_month_key[0], current_month_key[1])
-                month_subtotals['total_price'] = month_prices['total_price']
-                month_subtotals['price_t'] = month_prices['price_t']
-                month_subtotals['price_r'] = month_prices['price_r']
-                month_subtotals['price_cl'] = month_prices['price_cl']
-                month_subtotals['price_other'] = month_prices['price_other']
-                if month_subtotals['total_hours'] > 0:
-                    month_subtotals['price_per_hour'] = round(month_subtotals['total_price'] / month_subtotals['total_hours'], 4)
-                else:
-                    month_subtotals['price_per_hour'] = 0
-            current_month_key = month_key
-            current_month_weeks = [week]
-        else:
-            current_month_weeks.append(week)
+        for segment in split_week_by_month(week):
+            month_key = (segment['week_start'].year, segment['week_start'].month)
+            if month_key != current_month_key:
+                if current_month_weeks:
+                    weeks_by_month.append({
+                        'month': f"{MESI_IT[current_month_key[1] - 1]} {current_month_key[0]}",
+                        'year': current_month_key[0],
+                        'month_num': current_month_key[1],
+                        'weeks': current_month_weeks,
+                        'subtotals': aggregate_weeks(current_month_weeks),
+                    })
+                    month_subtotals = weeks_by_month[-1]['subtotals']
+                    month_prices = month_price_subtotal(current_month_key[0], current_month_key[1])
+                    month_subtotals['total_price'] = month_prices['total_price']
+                    month_subtotals['price_t'] = month_prices['price_t']
+                    month_subtotals['price_r'] = month_prices['price_r']
+                    month_subtotals['price_cl'] = month_prices['price_cl']
+                    month_subtotals['price_other'] = month_prices['price_other']
+                    if month_subtotals['total_hours'] > 0:
+                        month_subtotals['price_per_hour'] = round(month_subtotals['total_price'] / month_subtotals['total_hours'], 4)
+                    else:
+                        month_subtotals['price_per_hour'] = 0
+                current_month_key = month_key
+                current_month_weeks = [segment]
+            else:
+                current_month_weeks.append(segment)
     if current_month_weeks:
         weeks_by_month.append({
             'month': f"{MESI_IT[current_month_key[1] - 1]} {current_month_key[0]}",
