@@ -20,7 +20,8 @@ class WorkorderScheduleAdmin(ImportExportModelAdmin):
 
 @admin.register(Annunci)
 class AnnunciAdmin(ImportExportModelAdmin):
-    list_display = ["description", "date", "active" ]
+    list_display = ["description", "date", "active", "permanente", "activatedAt" ]
+    readonly_fields = ["activatedAt"]
 
 
 @admin.register(Asset)

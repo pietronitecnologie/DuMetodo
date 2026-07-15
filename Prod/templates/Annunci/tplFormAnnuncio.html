@@ -1,0 +1,107 @@
+{% extends "tplCore.html" %}
+
+{% block title %}{{pageTitle}}{% endblock %}
+
+{% block contents %}
+
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2>{{pageTitle}}</h2>
+            <hr>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0">Annuncio</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.date.id_for_label }}" class="form-label">{{ form.date.label }}</label>
+                            {{ form.date }}
+                            {% if form.date.errors %}<div class="text-danger mt-1">{{ form.date.errors }}</div>{% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">{{ form.description.label }}</label>
+                            <div class="border rounded">
+                                <div class="btn-toolbar bg-light border-bottom p-1" role="toolbar">
+                                    <div class="btn-group btn-group-sm me-1">
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="bold"><strong>B</strong></button>
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="italic"><em>I</em></button>
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="underline"><u>U</u></button>
+                                    </div>
+                                    <div class="btn-group btn-group-sm me-1">
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="insertUnorderedList">Elenco</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="insertOrderedList">Elenco Num.</button>
+                                    </div>
+                                    <div class="btn-group btn-group-sm me-1">
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="createLink" data-arg="prompt">Link</button>
+                                        <button type="button" class="btn btn-outline-secondary" data-cmd="removeFormat">Pulisci</button>
+                                    </div>
+                                </div>
+                                <div id="descriptionEditor" class="p-2" contenteditable="true" style="min-height: 180px;"></div>
+                            </div>
+                            {{ form.description }}
+                            {% if form.description.errors %}<div class="text-danger mt-1">{{ form.description.errors }}</div>{% endif %}
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            {{ form.active }}
+                            <label class="form-check-label" for="{{ form.active.id_for_label }}">{{ form.active.label }}</label>
+                            <div class="form-text">Se attivo, l'annuncio viene mostrato in un popup a tutti gli utenti del gruppo Geko all'apertura della pagina di Produzione, per 1 giorno dall'attivazione.</div>
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            {{ form.permanente }}
+                            <label class="form-check-label" for="{{ form.permanente.id_for_label }}">{{ form.permanente.label }}</label>
+                            <div class="form-text">Se spuntato, l'annuncio non scade dopo 1 giorno e resta visibile finché non lo disattivi manualmente.</div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success">Salva</button>
+                            <a href="{% url 'ListaAnnunci' %}" class="btn btn-secondary">Annulla</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+    (function () {
+        var editor = document.getElementById("descriptionEditor")
+        var textarea = document.getElementById("id_description")
+        var form = textarea.closest("form")
+
+        editor.innerHTML = textarea.value
+
+        document.querySelectorAll("[data-cmd]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                editor.focus()
+                var cmd = btn.getAttribute("data-cmd")
+                var arg = null
+                if (btn.getAttribute("data-arg") === "prompt") {
+                    arg = prompt("Inserisci URL")
+                    if (!arg) return
+                }
+                document.execCommand(cmd, false, arg)
+            })
+        })
+
+        form.addEventListener("submit", function () {
+            textarea.value = editor.innerHTML
+        })
+    })()
+</script>
+{% endblock %}

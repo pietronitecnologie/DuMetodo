@@ -3,11 +3,11 @@ from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from .forms import TracciabilitaForm, PosticipoScadenzaOrdineForm
 from .models import Tracciabilita, Stored_Item, Ordine, Linea, Configuration, WorkOrderTraccia, StoricoScadenza
-from Plan.models import Location, Asset, Coding
-import uuid 
+from Plan.models import Location, Asset, Coding, Annunci
+import uuid
 import xlsxwriter
 import datetime
-from django.db.models import Max
+from django.db.models import Max, Q
 from Plan.views import index
 from django.contrib.auth.decorators import login_required, user_passes_test
 
@@ -25,6 +25,16 @@ def vwProductionHome(request):
     }
 
     return render(request, template_name='tplProductionHome.html', context=context)
+
+
+def vwAnnuncioGeko(request):
+    annunci = []
+    if request.user.is_authenticated and isGeko(request.user):
+        soglia = datetime.datetime.now() - datetime.timedelta(days=1)
+        annunci = Annunci.objects.filter(active=True).filter(Q(permanente=True) | Q(activatedAt__gte=soglia))
+
+    context = {"annunci": annunci}
+    return render(request, 'annuncioGeko.html', context)
 
 
 @login_required

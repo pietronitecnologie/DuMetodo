@@ -1,5 +1,6 @@
 from django import forms
 from .models import Tracciabilita, Ordine, Linea
+from Plan.models import Annunci
 
 class TracciabilitaForm(forms.ModelForm):
     class Meta:
@@ -22,4 +23,22 @@ class PosticipoScadenzaOrdineForm(forms.Form):
         widget=forms.Textarea(attrs={'rows': 3, 'class': 'form-control', 'placeholder': 'Inserire il motivo del posticipo...'}),
         required=False
     )
+
+
+class AnnuncioForm(forms.ModelForm):
+    class Meta:
+        model = Annunci
+        fields = ['date', 'description', 'active', 'permanente']
+        widgets = {
+            'date': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'id': 'id_description', 'class': 'd-none'}),
+            'active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'permanente': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        labels = {
+            'date': 'Data Annuncio',
+            'description': 'Testo Annuncio',
+            'active': 'Attivo',
+            'permanente': 'Non scade (sempre visibile finché attivo)',
+        }
 

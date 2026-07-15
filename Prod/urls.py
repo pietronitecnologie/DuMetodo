@@ -10,10 +10,16 @@ from Prod.console import *
 from Prod.etichette import *
 from Prod.allocazione import *
 from Prod.pianificazione import vwPianificazione, vwAggiornaSoglia, export_pianificazione_xlsx, send_pianificazione_report_email
+from Prod.annunci import vwListaAnnunci, vwCreaAnnuncio, vwModificaAnnuncio, vwToggleAnnuncio
 
 
 urlpatterns = [
     path('', vwProductionHome, name='ProductionHome'),
+    path('annuncioGeko', vwAnnuncioGeko, name="AnnuncioGeko"),
+    path('annunci', vwListaAnnunci, name="ListaAnnunci"),
+    path('annunci/nuovo', vwCreaAnnuncio, name="CreaAnnuncio"),
+    path('annunci/<int:annuncio_id>/modifica', vwModificaAnnuncio, name="ModificaAnnuncio"),
+    path('annunci/<int:annuncio_id>/toggle', vwToggleAnnuncio, name="ToggleAnnuncio"),
     path('TracciaBatteria', vwTracciaBatteria, name="TracciaBatteria"),
     path('ListaBatterie', vwListBatterie, name="ListaBatterie"),
     path('ListaCavi', vwListCavi, name="ListaCavi"),

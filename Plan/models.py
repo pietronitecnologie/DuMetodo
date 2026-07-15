@@ -1,6 +1,8 @@
 from calendar import month
+import datetime
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.models import User
 
@@ -300,6 +302,21 @@ class Annunci(models.Model):
     date = models.DateField(_("Data Annuncio"), auto_now=False, auto_now_add=False)
     description = models.TextField(_("Descrizione"))
     active = models.BooleanField(_("Attiva"))
+    activatedAt = models.DateTimeField(_("Attivato il"), null=True, blank=True, editable=False)
+    permanente = models.BooleanField(_("Non scade (sempre visibile finché attivo)"), default=False)
+
+    def save(self, *args, **kwargs):
+        if self.active and not self.activatedAt:
+            self.activatedAt = timezone.now()
+        if not self.active:
+            self.activatedAt = None
+        super().save(*args, **kwargs)
+
+    @property
+    def isExpired(self):
+        if not self.active or not self.activatedAt or self.permanente:
+            return False
+        return timezone.now() >= self.activatedAt + datetime.timedelta(days=1)
 
 class AllocazionePersonale(models.Model):
     resources = models.ManyToManyField("Plan.Resource", verbose_name=_("Risorse"), blank=True)
