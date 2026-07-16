@@ -177,6 +177,7 @@
                                     <th class="text-end">Straordinario</th>
                                     <th class="text-end">Recupero Ore</th>
                                     <th>Giustificativo</th>
+                                    <th class="text-center">Timbrature</th>
                                 </tr>
                             </thead>
                             <tbody style="font-size: 0.85rem;">
@@ -253,6 +254,14 @@
                                             <option value="banca_ore" {% if day.justification == 'banca_ore' %}selected{% endif %}>Banca Ore</option>
                                         </select>
                                     </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
+                                            title="Aggiungi/Modifica timbrature"
+                                            hx-get="{% url 'bustepaga_timbratura' %}?resource={{resource.id}}&date={{day.date|date:'Y-m-d'}}&month={{month}}&year={{year}}"
+                                            hx-target="#dialog">
+                                            <i class="bi bi-pencil-square">Modifica</i>
+                                        </button>
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -268,6 +277,7 @@
                                     <th class="text-end">
                                         <span class="badge bg-danger fs-6">{{total_recovery_hours|hours_to_hhmm}}</span>
                                     </th>
+                                    <th></th>
                                     <th></th>
                                 </tr>
                             </tfoot>
@@ -369,15 +379,31 @@
 
 </div>
 
+<div id="modal" class="modal fade">
+    <div id="dialog" class="modal-dialog" hx-target="this"></div>
+</div>
+
 {% endblock %}
 
 {% block script %}
 <script>
+    const modalTimbrature = new bootstrap.Modal(document.getElementById("modal"))
+
+    htmx.on("htmx:afterSwap", (e) => {
+        if (e.detail.target.id == "dialog") {
+            modalTimbrature.show()
+        }
+    })
+
+    htmx.on("hidden.bs.modal", () => {
+        document.getElementById("dialog").innerHTML = ""
+    })
+
     // Script per pre-selezionare mese e anno corrente
     document.addEventListener('DOMContentLoaded', function() {
         const monthSelect = document.getElementById('month');
         const yearSelect = document.getElementById('year');
-        
+
         if (!monthSelect.value) {
             const currentMonth = new Date().getMonth() + 1;
             monthSelect.value = currentMonth;

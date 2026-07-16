@@ -1135,5 +1135,112 @@ def vwBustePaga(request):
                 
         except Resource.DoesNotExist:
             context['error'] = "Risorsa non trovata"
-    
+
     return render(request, "Reports/timbratura/tplBustePaga.html", context)
+
+
+def _recompute_timbrature_durations(resource, window_start, window_end):
+    """Ricalcola il campo duration delle timbrature di una risorsa in una finestra
+    temporale, replicando la logica del signal post_save (Timbratura.signals):
+    la duration di una timbratura è il tempo fino alla timbratura successiva della
+    stessa risorsa, tranne quando la timbratura è un'uscita (GK01-OUT)."""
+    entries = list(
+        Timbratura.objects
+        .filter(resource=resource, date__gte=window_start, date__lt=window_end)
+        .select_related('location__path')
+        .order_by('date', 'id')
+    )
+    for i, entry in enumerate(entries[:-1]):
+        next_entry = entries[i + 1]
+        new_duration = None
+        if entry.location.path.code != 'GK01-OUT':
+            new_duration = next_entry.date - entry.date
+        if entry.duration != new_duration:
+            entry.duration = new_duration
+            entry.save(update_fields=['duration'])
+
+
+@user_passes_test(isGeko)
+@login_required
+def vwBustePagaTimbratura(request):
+    """Modale per aggiungere/modificare/eliminare le timbrature di una risorsa
+    in un dato giorno, richiamata dal report Buste Paga."""
+    from django.urls import reverse
+    from django.utils import timezone as dj_timezone
+    from Plan.models import Location
+
+    resource_id = request.GET.get('resource') or request.POST.get('resource_id')
+    date_str = request.GET.get('date') or request.POST.get('date')
+    month = request.GET.get('month') or request.POST.get('month')
+    year = request.GET.get('year') or request.POST.get('year')
+
+    resource = Resource.objects.get(id=resource_id)
+    date_obj = datetime.date.fromisoformat(date_str)
+
+    if request.method == "POST":
+        # Le timbrature vengono confrontate/visualizzate ovunque nell'app usando il
+        # fuso orario corrente di Django (nessuna attivazione per-request => settings.TIME_ZONE).
+        # Per coerenza con quanto mostrato in tabella, l'orario digitato va combinato allo
+        # stesso modo, così l'orario salvato coincide con quello poi visualizzato.
+        def combine(time_str):
+            hh, mm = (int(p) for p in time_str.split(':')[:2])
+            naive = datetime.datetime.combine(date_obj, datetime.time(hh, mm))
+            return dj_timezone.make_aware(naive)
+
+        existing = Timbratura.objects.filter(resource=resource, date__date=date_obj)
+        for t in existing:
+            if request.POST.get(f'row_delete_{t.id}'):
+                t.delete()
+                continue
+
+            time_str = request.POST.get(f'row_time_{t.id}')
+            loc_id = request.POST.get(f'row_location_{t.id}')
+            changed = False
+
+            if time_str:
+                new_date = combine(time_str)
+                if t.date != new_date:
+                    t.date = new_date
+                    changed = True
+
+            if loc_id and str(t.location_id) != loc_id:
+                t.location_id = loc_id
+                changed = True
+
+            if changed:
+                t.save(update_fields=['date', 'location'])
+
+        new_indexes = {
+            key[len('new_time_'):]
+            for key in request.POST
+            if key.startswith('new_time_')
+        }
+        for idx in new_indexes:
+            time_str = request.POST.get(f'new_time_{idx}', '').strip()
+            loc_id = request.POST.get(f'new_location_{idx}', '').strip()
+            if time_str and loc_id:
+                Timbratura.objects.create(resource=resource, location_id=loc_id, date=combine(time_str))
+
+        window_start = dj_timezone.make_aware(datetime.datetime.combine(date_obj - datetime.timedelta(days=1), datetime.time.min))
+        window_end = dj_timezone.make_aware(datetime.datetime.combine(date_obj + datetime.timedelta(days=4), datetime.time.min))
+        _recompute_timbrature_durations(resource, window_start, window_end)
+
+        return redirect(f"{reverse('bustepaga')}?resource={resource.id}&month={month}&year={year}")
+
+    timbrature = (
+        Timbratura.objects
+        .filter(resource=resource, date__date=date_obj)
+        .select_related('location', 'location__path')
+        .order_by('date')
+    )
+    locations = Location.objects.select_related('path').order_by('area')
+
+    context = {
+        "resource": resource,
+        "date": date_obj,
+        "month": month,
+        "year": year,
+        "timbrature": timbrature,
+        "locations": locations,
+    }
+    return render(request, "Reports/timbratura/tplBustaPagaTimbraturaModal.html", context)

@@ -13,6 +13,7 @@ urlpatterns = [
     path('ricerca', views.ricerca,name="ricerca"),
     path('timbrature', views.timbrature, name="timbrature"),
     path('timbrature/bustepaga', views.vwBustePaga, name="bustepaga"),
+    path('timbrature/bustepaga/timbrature', views.vwBustePagaTimbratura, name="bustepaga_timbratura"),
     path('uxTotalizzatori', dashboard.vwTotalizzatori, name="totalizzatori"),
     path('uxAree', dashboard.vwAree, name="Aree"),
     path('produzione/controlloPrezzi', produzione.vwControlloPrezzi, name="ControlloPrezzi"),
