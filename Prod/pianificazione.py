@@ -18,10 +18,7 @@ NUM_SETTIMANE_REPORT = 4
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
 
-def isCustomerAnalisi(user):
-    return user.groups.filter(name='CustomerAnalisi').exists()
-
-@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
+@user_passes_test(isGeko)
 @login_required
 def vwPianificazione(request):
     """
@@ -1129,7 +1126,7 @@ def _build_pianificazione_xlsx_bytes(pianificazione, settimane, oggi):
     return output, filename
 
 
-@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
+@user_passes_test(isGeko)
 @login_required
 def export_pianificazione_xlsx(request):
     """
@@ -1248,7 +1245,7 @@ def scSendPianificazioneReportEmail():
         loggerScheduler.error("Errore invio automatico report pianificazione: %s", str(exc))
 
 
-@user_passes_test(lambda u: isGeko(u) or isCustomerAnalisi(u))
+@user_passes_test(isGeko)
 @login_required
 def send_pianificazione_report_email(request):
     """
