@@ -10,7 +10,11 @@
 
 <div class="container-fluid mt-1 px-2">
 
-    <div class="row g-1" id="boardOrdiniPulsanti" style="height: calc(100vh - 90px);">
+    <div class="d-flex justify-content-end mb-1">
+        {% include "Ordini/_agendaSearch.html" %}
+    </div>
+
+    <div class="row g-1" id="boardOrdiniPulsanti" style="height: calc(100vh - 120px);">
         {% include "Ordini/_colonnaPulsanti.html" with titolo="📦 Scadute" sottotitolo="scad. < questa settimana" header_class="bg-danger" grandi=scadute_grandi piccole=scadute_piccole %}
         {% include "Ordini/_colonnaPulsanti.html" with titolo="📅 Questa Settimana" sottotitolo=label_settimana_corrente header_class="bg-success" grandi=corrente_grandi piccole=corrente_piccole %}
         {% include "Ordini/_colonnaPulsanti.html" with titolo="➡️ Prossima Settimana" sottotitolo=label_settimana_prossima header_class="bg-info" grandi=prossima_grandi piccole=prossima_piccole %}
@@ -29,6 +33,7 @@
 {% endblock %}
 
 {% block script %}
+{% include "Ordini/_agendaSearchAssets.html" %}
 <script>
     $(document).ready(function() {
         htmx.process(htmx.find("#boardOrdiniPulsanti"));

@@ -408,6 +408,7 @@ def vwListaOrdini(request):
         'dtsTo':dtsTo,
         'paginator': paginator if 'paginator' in locals() else None,
         'search_params': request.session.get('search_params', {}),
+        'hide_ticket_bar': True,
     }
 
     return render(request, template_name='Ordini/tplLista.html', context=context)
@@ -2318,73 +2319,84 @@ def vwImportaOrdiniXML(request):
 @login_required
 def vwOrdiniBoard(request):
     """
-    Vista per visualizzare gli ordini in una lavagna con 4 colonne per settimana.
-    Filtra automaticamente ordini con stato "INS", "LAV" (Lavorazione) e "SPP" (Evasione Parziale)
+    Vista "Agenda Ordini": lavagna con 4 colonne per settimana (Backlog, Settimana Corrente,
+    Settimana Prossima, Fra Due Settimane). Filtra automaticamente ordini con stato "INS",
+    "LAV" (Lavorazione) e "SPP" (Evasione Parziale).
     """
     from datetime import timedelta
-    
+
     # Calcola l'inizio della settimana (lunedì)
     oggi = datetime.date.today()
     inizio_settimana_corrente = oggi - timedelta(days=oggi.weekday())  # Lunedì di questa settimana
     fine_settimana_corrente = inizio_settimana_corrente + timedelta(days=6)  # Domenica
-    
+
     inizio_prossima_settimana = fine_settimana_corrente + timedelta(days=1)  # Lunedì prossima settimana
     fine_prossima_settimana = inizio_prossima_settimana + timedelta(days=6)
-    
+
     inizio_due_settimane = fine_prossima_settimana + timedelta(days=1)
     fine_due_settimane = inizio_due_settimane + timedelta(days=6)
-    
+
     # Filtri
     rif_ordine = request.POST.get('ordine', '') or request.GET.get('ordine', '')
     serie = request.POST.get('serie', '') or request.GET.get('serie', '')
     appendice = request.POST.get('appendice', '') or request.GET.get('appendice', '')
     anno = request.POST.get('anno', '') or request.GET.get('anno', '')
-    
+
     # Inizializza liste vuote
     ordini_backlog = []
     ordini_settimana_corrente = []
     ordini_settimana_prossima = []
     ordini_due_settimane = []
-    
-    # Se ci sono filtri (POST), carica gli ordini
+
+    # Se ci sono filtri, carica gli ordini
     if request.POST or rif_ordine or serie or appendice or anno:
         # Query base: filtra ordini con stato INS, LAV ed SPP
         ordini_query = Ordine.objects.filter(
             Q(stato='INS') | Q(stato='LAV') | Q(stato='SPP')
-        ).select_related('location').order_by('data_scadenza', 'rif_ordine')
-        
+        ).select_related('location').annotate(
+            note_count=Count('note')
+        ).order_by('data_scadenza', 'rif_ordine')
+
         # Applica filtri
         if rif_ordine:
             ordini_query = ordini_query.filter(rif_ordine__icontains=rif_ordine)
-        
+
         if serie:
             ordini_query = ordini_query.filter(serie__icontains=serie)
-        
+
         if appendice:
             ordini_query = ordini_query.filter(appendice__icontains=appendice)
-        
+
         if anno:
             ordini_query = ordini_query.filter(anno__icontains=anno)
-        
+
+        ordini = list(ordini_query)
+
+        # Calcola il numero di pezzi per ciascuna commessa con un'unica query aggregata su Linea
+        rif_list = set(o.rif_ordine for o in ordini)
+        pezzi_map = {}
+        if rif_list:
+            qty_rows = Linea.objects.filter(
+                rif_ordine__in=rif_list
+            ).exclude(annullata=True).exclude(duplicata=True).values(
+                'rif_ordine', 'serie', 'appendice', 'anno'
+            ).annotate(tot=Sum('qta'))
+            for row in qty_rows:
+                pezzi_map[(row['rif_ordine'], row['serie'], row['appendice'], row['anno'])] = row['tot'] or 0
+
+        for o in ordini:
+            o.numero_pezzi = pezzi_map.get((o.rif_ordine, o.serie, o.appendice, o.anno), 0)
+
         # Organizza ordini per settimane
-        ordini_backlog = ordini_query.filter(data_scadenza__lt=inizio_settimana_corrente)
-        ordini_settimana_corrente = ordini_query.filter(
-            data_scadenza__gte=inizio_settimana_corrente,
-            data_scadenza__lte=fine_settimana_corrente
-        )
-        ordini_settimana_prossima = ordini_query.filter(
-            data_scadenza__gte=inizio_prossima_settimana,
-            data_scadenza__lte=fine_prossima_settimana
-        )
-        ordini_due_settimane = ordini_query.filter(
-            data_scadenza__gte=inizio_due_settimane,
-            data_scadenza__lte=fine_due_settimane
-        )
-    
+        ordini_backlog = [o for o in ordini if o.data_scadenza and o.data_scadenza < inizio_settimana_corrente]
+        ordini_settimana_corrente = [o for o in ordini if o.data_scadenza and inizio_settimana_corrente <= o.data_scadenza <= fine_settimana_corrente]
+        ordini_settimana_prossima = [o for o in ordini if o.data_scadenza and inizio_prossima_settimana <= o.data_scadenza <= fine_prossima_settimana]
+        ordini_due_settimane = [o for o in ordini if o.data_scadenza and inizio_due_settimane <= o.data_scadenza <= fine_due_settimane]
+
     context = {
         'site': 'METODO',
         'app': 'Production',
-        'pageTitle': 'Ordini Board',
+        'pageTitle': 'Agenda Ordini',
         'ordini_backlog': ordini_backlog,
         'ordini_settimana_corrente': ordini_settimana_corrente,
         'ordini_settimana_prossima': ordini_settimana_prossima,
@@ -2393,6 +2405,9 @@ def vwOrdiniBoard(request):
         'fine_settimana_corrente': fine_settimana_corrente,
         'inizio_prossima_settimana': inizio_prossima_settimana,
         'fine_prossima_settimana': fine_prossima_settimana,
+        'label_settimana_corrente': "{} - {}".format(inizio_settimana_corrente.strftime('%d/%m'), fine_settimana_corrente.strftime('%d/%m')),
+        'label_settimana_prossima': "{} - {}".format(inizio_prossima_settimana.strftime('%d/%m'), fine_prossima_settimana.strftime('%d/%m')),
+        'anno_corrente': oggi.year,
         'filtri': {
             'ordine': rif_ordine,
             'serie': serie,
@@ -2400,7 +2415,7 @@ def vwOrdiniBoard(request):
             'anno': anno,
         }
     }
-    
+
     return render(request, 'Ordini/tplBoardOrdini.html', context)
 
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))

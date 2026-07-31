@@ -5,7 +5,8 @@
      hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
      hx-target="#uxModal"
      style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;"
-     title="{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}">
+     title="{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}"
+     data-search="{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}">
     <span class="fw-bold text-truncate me-2" style="flex: 1 1 auto; min-width: 0;">{{ ordine.serie }}.{{ ordine.rif_ordine }}.{{ ordine.appendice }}.{{ ordine.anno }}</span>
 
     <span class="stat-chip stat-pezzi" title="Numero articoli"><i class="bi bi-box-seam"></i> {{ ordine.numero_pezzi|floatformat:0 }}</span>

@@ -11,16 +11,34 @@ class TracciabilitaForm(forms.ModelForm):
         }
 
 
-class PosticipoScadenzaOrdineForm(forms.Form):
-    """Form per posticipare la data di scadenza di un ordine"""
-    nuova_data_scadenza = forms.DateField(
-        label="Nuova Data Scadenza",
+class CambiaOrdineForm(forms.Form):
+    """Form per cambiare i dati identificativi di un ordine (numero, serie, appendice, scadenza),
+    propagati poi a tutte le linee della commessa."""
+    rif_ordine = forms.CharField(
+        label="Numero Ordine",
+        max_length=50,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    serie = forms.CharField(
+        label="Serie",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    appendice = forms.CharField(
+        label="Appendice",
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+    data_scadenza = forms.DateField(
+        label="Data Scadenza",
         widget=forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
-        required=True
+        required=False,
     )
     motivo = forms.CharField(
-        label="Motivo del Posticipo",
-        widget=forms.Textarea(attrs={'rows': 3, 'class': 'form-control', 'placeholder': 'Inserire il motivo del posticipo...'}),
+        label="Motivo della Modifica",
+        widget=forms.Textarea(attrs={'rows': 3, 'class': 'form-control', 'placeholder': 'Inserire il motivo della modifica...'}),
         required=False
     )
 

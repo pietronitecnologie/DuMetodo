@@ -214,8 +214,8 @@
                                         {% endif %}
                                         <strong>{{o.data_scadenza|date:"d/m/Y"}}</strong>
                                         {% if request.user|has_group:"Geko Admin" %}
-                                        <a href="{% url 'posticipa_scadenza_ordine' o.pk %}" class="btn btn-sm btn-outline-info ms-2" title="Posticipa Scadenza">
-                                            <i class="bi bi-calendar-plus"></i> Cambia
+                                        <a href="{% url 'cambia_ordine' o.pk %}" class="btn btn-sm btn-outline-warning ms-2" title="Cambia Ordine (Numero/Serie/Appendice/Scadenza)">
+                                            <i class="bi bi-pencil-square"></i> Cambia Ordine
                                         </a>
                                         {% endif %}
                                     </td>

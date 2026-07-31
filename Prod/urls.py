@@ -75,8 +75,8 @@ urlpatterns = [
     path('importaDDTXML/', vwImportaDDTDaXML, name='importa_ddt_xml'),
     
     # URLs per gestione scadenze ordini
-    path('ordine/<int:ordine_id>/posticipa-scadenza/', posticipa_scadenza_ordine, name='posticipa_scadenza_ordine'),
     path('ordine/<int:ordine_id>/storico-scadenze/', storico_scadenze_ordine, name='storico_scadenze_ordine'),
+    path('ordine/<int:ordine_id>/cambia-ordine/', vwCambiaOrdine, name='cambia_ordine'),
 
     # URLs per esportazione e invio email report pianificazione
     path('exportPianificazioneXLSX', export_pianificazione_xlsx, name="ExportPianificazioneXLSX"),

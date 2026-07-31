@@ -1,0 +1,56 @@
+<style>
+    .agenda-search-input {
+        max-width: 220px;
+    }
+
+    .order-card-highlight {
+        outline: 3px solid #ffc107;
+        box-shadow: 0 0 0 3px rgba(255, 193, 7, .45);
+        position: relative;
+        z-index: 2;
+    }
+</style>
+<script>
+    (function() {
+        function initAgendaSearch() {
+            var $toggle = $('.agenda-search-toggle');
+            var $input = $('.agenda-search-input');
+
+            $toggle.off('click.agendaSearch').on('click.agendaSearch', function() {
+                $input.toggleClass('d-none');
+                if (!$input.hasClass('d-none')) {
+                    $input.trigger('focus');
+                } else {
+                    $input.val('').trigger('input');
+                }
+            });
+
+            $input.off('input.agendaSearch').on('input.agendaSearch', function() {
+                var q = $(this).val().trim().toLowerCase();
+                var $cards = $('.order-card-pulsante');
+                $cards.removeClass('order-card-highlight');
+
+                if (!q) {
+                    return;
+                }
+
+                var $matches = $cards.filter(function() {
+                    return ($(this).data('search') || '').toString().toLowerCase().indexOf(q) !== -1;
+                });
+                $matches.addClass('order-card-highlight');
+
+                if ($matches.length) {
+                    $matches.get(0).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+
+            $input.off('keydown.agendaSearch').on('keydown.agendaSearch', function(e) {
+                if (e.key === 'Escape') {
+                    $(this).val('').trigger('input').addClass('d-none');
+                }
+            });
+        }
+
+        $(document).ready(initAgendaSearch);
+    })();
+</script>

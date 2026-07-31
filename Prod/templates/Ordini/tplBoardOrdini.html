@@ -13,8 +13,9 @@
     <div class="row mb-1">
         <div class="col-12">
             <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white py-1">
+                <div class="card-header bg-primary text-white py-1 d-flex justify-content-between align-items-center">
                     <h6 class="mb-0 small">Filtri Ricerca</h6>
+                    {% include "Ordini/_agendaSearch.html" %}
                 </div>
                 <div class="card-body p-2">
                     <form method="POST" class="row g-1 align-items-end">
@@ -40,6 +41,12 @@
                             <a href="{% url 'OrdiniBoard' %}" class="btn btn-secondary btn-sm">Reset</a>
                         </div>
                     </form>
+                    <div class="mt-2">
+                        <span class="small text-muted me-1">Vista rapida:</span>
+                        <a href="{% url 'OrdiniBoard' %}?appendice=CL&anno={{ anno_corrente }}" class="btn btn-outline-dark btn-sm">Conto Lavoro</a>
+                        <a href="{% url 'OrdiniBoard' %}?appendice=R&anno={{ anno_corrente }}" class="btn btn-outline-dark btn-sm">Elettronica</a>
+                        <a href="{% url 'OrdiniBoard' %}?appendice=T&anno={{ anno_corrente }}" class="btn btn-outline-dark btn-sm">Pulsanti</a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -52,7 +59,7 @@
             <div class="alert alert-info text-center py-5" role="alert">
                 <i class="bi bi-search" style="font-size: 2rem;"></i>
                 <h5 class="mt-3">Nessun ordine visualizzato</h5>
-                <p class="text-muted mb-0">Applica un filtro per visualizzare gli ordini in lavagna</p>
+                <p class="text-muted mb-0">Applica un filtro o una vista rapida per visualizzare gli ordini in lavagna</p>
             </div>
         </div>
     </div>
@@ -60,222 +67,11 @@
 
     <!-- Board con 4 colonne -->
     {% if ordini_backlog or ordini_settimana_corrente or ordini_settimana_prossima or ordini_due_settimane %}
-    <div class="row g-2" id="boardOrdini" style="height: calc(100vh - 150px);">
-        <!-- Colonna 1: Backlog -->
-        <div class="col-lg-3" style="display: flex; flex-direction: column; height: 100%;">
-            <div class="card bg-light" style="flex: 1; display: flex; flex-direction: column; height: 100%;">
-                <div class="card-header bg-danger text-white py-1">
-                    <h6 class="mb-0 small">📦 Backlog</h6>
-                    <small class="text-muted small">Scaduti</small>
-                </div>
-                <div class="card-body p-1" style="flex: 1; overflow-y: auto;">
-                    {% for ordine in ordini_backlog %}
-                        <div class="order-card mb-1 p-1 bg-white border rounded cursor-pointer"
-                             data-bs-toggle="modal" data-bs-target="#ModalOrder"
-                             hx-trigger="click" 
-                             hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
-                             hx-target="#uxModal"
-                             style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <h5 class="mb-0 fw-bold" style="font-size: 0.9rem;">{{ ordine.rif_ordine }}</h5>
-                                    <div class="small text-muted">
-                                        {% if ordine.serie != '0' %}
-                                            <span class="d-block">{{ ordine.serie }}</span>
-                                        {% endif %}
-                                        {% if ordine.appendice != '0' %}
-                                            <span class="d-block">App. {{ ordine.appendice }}</span>
-                                        {% endif %}
-                                        <span class="d-block">{{ ordine.anno }}</span>
-                                    </div>
-                                </div>
-                                <div class="text-end">
-                                    {% if ordine.stato == 'INS' %}
-                                        <span class="badge bg-secondary">Inserito</span>
-                                    {% elif ordine.stato == 'LAV' %}
-                                        <span class="badge bg-info">In Lav</span>
-                                    {% elif ordine.stato == 'SPP' %}
-                                        <span class="badge bg-warning text-dark">Ev. Parz</span>
-                                    {% else %}
-                                        <span class="badge bg-secondary">{{ ordine.get_stato_display }}</span>
-                                    {% endif %}
-                                    <div class="small text-muted mt-0">
-                                        {{ordine.data_scadenza|date:"d/m"}}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div class="text-center text-muted py-5">
-                            <i class="bi bi-inbox"></i>
-                            <p class="small">Nessun ordine</p>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Colonna 2: Settimana Corrente -->
-        <div class="col-lg-3" style="display: flex; flex-direction: column; height: 100%;">
-            <div class="card bg-light" style="flex: 1; display: flex; flex-direction: column; height: 100%;">
-                <div class="card-header bg-success text-white py-1">
-                    <h6 class="mb-0 small">📅 Questa Settimana</h6>
-                    <small class="text-muted small">{{ inizio_settimana_corrente|date:"d/m" }} - {{ fine_settimana_corrente|date:"d/m" }}</small>
-                </div>
-                <div class="card-body p-1" style="flex: 1; overflow-y: auto;">
-                    {% for ordine in ordini_settimana_corrente %}
-                        <div class="order-card mb-1 p-1 bg-white border rounded cursor-pointer"
-                             data-bs-toggle="modal" data-bs-target="#ModalOrder"
-                             hx-trigger="click" 
-                             hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
-                             hx-target="#uxModal"
-                             style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <h5 class="mb-0 fw-bold" style="font-size: 0.9rem;">{{ ordine.rif_ordine }}</h5>
-                                    <div class="small text-muted">
-                                        {% if ordine.serie != '0' %}
-                                            <span class="d-block">{{ ordine.serie }}</span>
-                                        {% endif %}
-                                        {% if ordine.appendice != '0' %}
-                                            <span class="d-block">App. {{ ordine.appendice }}</span>
-                                        {% endif %}
-                                        <span class="d-block">{{ ordine.anno }}</span>
-                                    </div>
-                                </div>
-                                <div class="text-end">
-                                    {% if ordine.stato == 'INS' %}
-                                        <span class="badge bg-secondary">Inserito</span>
-                                    {% elif ordine.stato == 'LAV' %}
-                                        <span class="badge bg-info">In Lav</span>
-                                    {% elif ordine.stato == 'SPP' %}
-                                        <span class="badge bg-warning text-dark">Ev. Parz</span>
-                                    {% else %}
-                                        <span class="badge bg-secondary">{{ ordine.get_stato_display }}</span>
-                                    {% endif %}
-                                    <div class="small text-muted mt-0">
-                                        {{ordine.data_scadenza|date:"d/m"}}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div class="text-center text-muted py-5">
-                            <i class="bi bi-inbox"></i>
-                            <p class="small">Nessun ordine</p>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Colonna 3: Settimana Prossima -->
-        <div class="col-lg-3" style="display: flex; flex-direction: column; height: 100%;">
-            <div class="card bg-light" style="flex: 1; display: flex; flex-direction: column; height: 100%;">
-                <div class="card-header bg-info text-white py-1">
-                    <h6 class="mb-0 small">➡️ Prossima Settimana</h6>
-                    <small class="text-muted small">{{ inizio_prossima_settimana|date:"d/m" }} - {{ fine_prossima_settimana|date:"d/m" }}</small>
-                </div>
-                <div class="card-body p-1" style="flex: 1; overflow-y: auto;">
-                    {% for ordine in ordini_settimana_prossima %}
-                        <div class="order-card mb-1 p-1 bg-white border rounded cursor-pointer"
-                             data-bs-toggle="modal" data-bs-target="#ModalOrder"
-                             hx-trigger="click" 
-                             hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
-                             hx-target="#uxModal"
-                             style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <h5 class="mb-0 fw-bold" style="font-size: 0.9rem;">{{ ordine.rif_ordine }}</h5>
-                                    <div class="small text-muted">
-                                        {% if ordine.serie != '0' %}
-                                            <span class="d-block">{{ ordine.serie }}</span>
-                                        {% endif %}
-                                        {% if ordine.appendice != '0' %}
-                                            <span class="d-block">App. {{ ordine.appendice }}</span>
-                                        {% endif %}
-                                        <span class="d-block">{{ ordine.anno }}</span>
-                                    </div>
-                                </div>
-                                <div class="text-end">
-                                    {% if ordine.stato == 'INS' %}
-                                        <span class="badge bg-secondary">Inserito</span>
-                                    {% elif ordine.stato == 'LAV' %}
-                                        <span class="badge bg-info">In Lav</span>
-                                    {% elif ordine.stato == 'SPP' %}
-                                        <span class="badge bg-warning text-dark">Ev. Parz</span>
-                                    {% else %}
-                                        <span class="badge bg-secondary">{{ ordine.get_stato_display }}</span>
-                                    {% endif %}
-                                    <div class="small text-muted mt-0">
-                                        {{ordine.data_scadenza|date:"d/m"}}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div class="text-center text-muted py-5">
-                            <i class="bi bi-inbox"></i>
-                            <p class="small">Nessun ordine</p>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Colonna 4: Fra due settimane -->
-        <div class="col-lg-3" style="display: flex; flex-direction: column; height: 100%;">
-            <div class="card bg-light" style="flex: 1; display: flex; flex-direction: column; height: 100%;">
-                <div class="card-header bg-secondary text-white py-1">
-                    <h6 class="mb-0 small">⏳ Fra Due Settimane</h6>
-                    <small class="text-muted small">2 settimane</small>
-                </div>
-                <div class="card-body p-1" style="flex: 1; overflow-y: auto;">
-                    {% for ordine in ordini_due_settimane %}
-                        <div class="order-card mb-1 p-1 bg-white border rounded cursor-pointer"
-                             data-bs-toggle="modal" data-bs-target="#ModalOrder"
-                             hx-trigger="click" 
-                             hx-get="/PRODUZIONE/vwOrdine?order={{ordine.rif_ordine}}&appendice={{ordine.appendice}}&serie={{ordine.serie}}&anno={{ordine.anno}}"
-                             hx-target="#uxModal"
-                             style="border-left: 4px solid {% if ordine.stato == 'LAV' %}#0dcaf0{% elif ordine.stato == 'SPP' %}#fd7e14{% else %}#000{% endif %}; cursor: pointer;">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <h5 class="mb-0 fw-bold" style="font-size: 0.9rem;">{{ ordine.rif_ordine }}</h5>
-                                    <div class="small text-muted">
-                                        {% if ordine.serie != '0' %}
-                                            <span class="d-block">{{ ordine.serie }}</span>
-                                        {% endif %}
-                                        {% if ordine.appendice != '0' %}
-                                            <span class="d-block">App. {{ ordine.appendice }}</span>
-                                        {% endif %}
-                                        <span class="d-block">{{ ordine.anno }}</span>
-                                    </div>
-                                </div>
-                                <div class="text-end">
-                                    {% if ordine.stato == 'INS' %}
-                                        <span class="badge bg-secondary">Inserito</span>
-                                    {% elif ordine.stato == 'LAV' %}
-                                        <span class="badge bg-info">In Lav</span>
-                                    {% elif ordine.stato == 'SPP' %}
-                                        <span class="badge bg-warning text-dark">Ev. Parz</span>
-                                    {% else %}
-                                        <span class="badge bg-secondary">{{ ordine.get_stato_display }}</span>
-                                    {% endif %}
-                                    <div class="small text-muted mt-0">
-                                        {{ordine.data_scadenza|date:"d/m"}}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    {% empty %}
-                        <div class="text-center text-muted py-5">
-                            <i class="bi bi-inbox"></i>
-                            <p class="small">Nessun ordine</p>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
+    <div class="row g-1" id="boardOrdini" style="height: calc(100vh - 150px);">
+        {% include "Ordini/_colonnaOrdini.html" with titolo="📦 Backlog" sottotitolo="scaduti" header_class="bg-danger" ordini=ordini_backlog %}
+        {% include "Ordini/_colonnaOrdini.html" with titolo="📅 Questa Settimana" sottotitolo=label_settimana_corrente header_class="bg-success" ordini=ordini_settimana_corrente %}
+        {% include "Ordini/_colonnaOrdini.html" with titolo="➡️ Prossima Settimana" sottotitolo=label_settimana_prossima header_class="bg-info" ordini=ordini_settimana_prossima %}
+        {% include "Ordini/_colonnaOrdini.html" with titolo="⏳ Fra Due Settimane" sottotitolo="2 settimane" header_class="bg-secondary" ordini=ordini_due_settimane %}
     </div>
     {% endif %}
 </div>
@@ -292,51 +88,77 @@
 {% endblock %}
 
 {% block script %}
+{% include "Ordini/_agendaSearchAssets.html" %}
 <script>
     $(document).ready(function() {
-        // Attiva HTMX processing
         htmx.process(htmx.find("#boardOrdini"));
-        
-        // Effetto hover sulle card
-        $('.order-card').hover(
+
+        $('.order-card-pulsante').hover(
             function() {
-                $(this).addClass('shadow-sm').css('transform', 'translateY(-2px)');
+                $(this).addClass('shadow-sm');
             },
             function() {
-                $(this).removeClass('shadow-sm').css('transform', 'translateY(0)');
+                $(this).removeClass('shadow-sm');
             }
         );
     });
 </script>
 <style>
-    .order-card {
-        transition: all 0.2s ease;
-        margin-bottom: 0.5rem;
+    .order-card-pulsante {
+        font-size: 0.85rem;
+        line-height: 1.3;
+        transition: background-color 0.15s ease;
     }
-    
-    .order-card:hover {
+
+    .order-card-pulsante:hover {
         background-color: #f8f9fa !important;
     }
-    
-    .order-card h5 {
-        color: #333;
-        line-height: 1.2;
-        font-size: 0.95rem;
-    }
-    
-    .order-card .small {
+
+    .order-card-pulsante .badge {
         font-size: 0.75rem;
+        padding: 0.25em 0.5em;
     }
-    
+
+    .order-card-pulsante .stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25em;
+        margin-left: 0.4rem;
+        padding: 0.15em 0.5em;
+        border-radius: 4px;
+        font-weight: 600;
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+
+    .order-card-pulsante .stat-pezzi {
+        background: #e7f1ff;
+        color: #0b5ed7;
+    }
+
+    .order-card-pulsante .stat-note {
+        background: #fff3cd;
+        color: #997404;
+    }
+
+    .order-card-pulsante .stat-data {
+        background: #e9ecef;
+        color: #495057;
+    }
+
+    #boardOrdini .card-header {
+        font-size: 0.8rem;
+    }
+
     @media (max-width: 1200px) {
-        .col-lg-3 {
+        #boardOrdini .col-lg-3 {
             flex: 0 0 50%;
             max-width: 50%;
         }
     }
 
     @media (max-width: 768px) {
-        .col-lg-3 {
+        #boardOrdini .col-lg-3 {
             flex: 0 0 100%;
             max-width: 100%;
         }

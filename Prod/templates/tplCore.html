@@ -102,8 +102,8 @@
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Toolbox</a>
                     <ul class="dropdown-menu">
-                        <li><h6 class="dropdown-header">Gestione Scadenze</h6></li>
-                        <li><a class="dropdown-item" href="{% url 'ListaOrdini' %}">Posticipa Scadenza Ordine</a></li>
+                        <li><h6 class="dropdown-header">Gestione Ordini</h6></li>
+                        <li><a class="dropdown-item" href="{% url 'ListaOrdini' %}">Cambia Ordine</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header">Stampe</h6></li>
                         <li><a class="dropdown-item" href="{% url 'RistampaEtichette' %}">Ristampa Etichette</a></li>
@@ -150,7 +150,7 @@
     </div>
 
     <!-- Barra Ticket in attesa (caricata via HTMX, refresh ogni 60s) -->
-    {% if user.is_authenticated %}
+    {% if user.is_authenticated and not hide_ticket_bar %}
     <style>
         body { padding-bottom: 46px; }
         #tk-bar {
