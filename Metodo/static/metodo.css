@@ -46,6 +46,11 @@
     color: white !important;
 }
 
+.table-articoli tbody tr.linea-scorporata td {
+    background-color: #17a2b8 !important;
+    color: white !important;
+}
+
 .table-articoli tbody tr:hover td {
     opacity: 0.9;
 }

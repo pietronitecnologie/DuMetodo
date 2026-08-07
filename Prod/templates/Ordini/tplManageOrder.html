@@ -1,20 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<title>{% block title %}{% endblock  %}</title>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-{% load static %}
-{% load django_bootstrap5 %}
-{% bootstrap_css %}
-{% bootstrap_javascript %}
-<link rel="stylesheet" href="{% static 'metodo.css' %}">
-<link rel="stylesheet" type="text/css" href="{% static 'metodo.css' %}" media="print">
-<script src="{% static 'htmx.min.js' %}"></script>
+{% extends "tplCore.html" %}
 {% load custom_filters %}
-</head>
-<body>
 
+{% block title %}Gestisci Ordine{% endblock %}
+
+{% block contents %}
 {% if action == 'ordine'  %}
 
  <div class="container-fluid">
@@ -37,7 +26,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="container-fluid mt-3">
             <div class="row mt-2">
                 <div class="col align-bottom">
@@ -78,28 +67,18 @@
                         <td>{{linea.variante}}</td>
                         <td>{{linea.qta}}</td>
                         <td>{{linea.data_inserimento|date:"d-m-Y h:i:s"}}</td>
-                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br /> 
+                        <td {% if linea.duplicata %} class="bg-info small text-wrap" {%endif%} >{{linea.n_riga}}<br />
                             {% if linea.duplicata %}<span class="small">Attenzione Linea Duplicata</span>{%endif%}
                         </td>
                         <td>{{linea.cliente}}</td>
                         <td>
                             {% if not ordine.stato == 'SPE'%}
-                                {% if not linea.evasione_parziale %} 
+                                {% if not linea.evasione_parziale %}
                                     {% if not ordine.stato == 'CON'%}
                                         {% if request.user|has_group:"Geko" %}
-                                        <button type="button" class="btn btn-warning btn-sm m-1"
-                                            hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
-                                            hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
-                                            {% if not linea.blocca_linea %}
-                                            <button type="button" class="btn btn-danger btn-sm m-1"
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
-                                                hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
-                                            {% endif %}
                                             {% if request.user|has_group:"Geko Admin" or request.user|has_group:"GekoCapRep" %}
                                                 <button type="button" class="btn btn-secondary btn-sm m-1"
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
-                                                hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
-                                                <button type="button" class="btn btn-secondary btn-sm m-1"
+                                                data-bs-toggle="tooltip" data-bs-placement="top" title="Divide la linea in due, permettendo di gestire separatamente quantita' e data di scadenza."
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=dividi&dataScadenzaOriginale={{linea.data_scadenza|date:'Y-m-d'}}"
                                                 hx-target="#manageContainer">Dividi</button>
                                             {% endif %}
@@ -123,8 +102,20 @@
         <div class="container-fluid" id="manageContainer">
         </div>
 
-    
+
 
     </div>
 
 {% endif %}
+{% endblock %}
+
+{% block script %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+</script>
+{% endblock %}

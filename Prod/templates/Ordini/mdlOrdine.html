@@ -230,6 +230,8 @@
                                 <tr class="linea-spedizione">
                             {% elif linea.blocca_linea == True %}
                                 <tr class="linea-bloccata">
+                            {% elif linea.scorporato == True %}
+                                <tr class="linea-scorporata">
                             {% else %}
                                 <tr class="">
                             {% endif %}
@@ -252,18 +254,29 @@
                                         {% if not ordine.stato == 'CON'%}
                                             {% if request.user|has_group:"Geko" %}
                                             <button type="button" class="btn btn-warning btn-sm m-1"
+                                                data-bs-toggle="tooltip" data-bs-placement="top" title="La linea viene messa in evasione parziale, pronta per essere inserita nella prossima bolla."
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&s=SPP&evadi=1"
                                                 hx-confirm="Vuoi davvero spedire la linea {{linea.articolo}}">Evadi</button>
                                                 {% if not linea.blocca_linea %}
                                                 <button type="button" class="btn btn-danger btn-sm m-1"
+                                                    data-bs-toggle="tooltip" data-bs-placement="top" title="La linea viene bloccata ed esclusa dalla spedizione/bolla finche' non viene sbloccata."
                                                     hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&blocca=1"
                                                     hx-confirm="Vuoi davvero bloccare la linea {{linea.articolo}}">Blocca</button>
                                                 {% endif %}
+                                                {% if linea.scorporato %}
+                                                <button type="button" class="btn btn-info btn-sm m-1"
+                                                data-bs-toggle="tooltip" data-bs-placement="top" title="La linea tornera' a contare per la fattura al prezzo pieno."
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&reincorpora=1"
+                                                hx-confirm="Vuoi davvero re-incorporare la linea {{linea.articolo}}?">Re-incorpora</button>
+                                                {% else %}
+                                                <button type="button" class="btn btn-info btn-sm m-1"
+                                                data-bs-toggle="tooltip" data-bs-placement="top" title="La linea verra' messa in bolla ma non contera' per la fattura. Usare per oggetti prelevati dal magazzino ad ore."
+                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&scorpora=1"
+                                                hx-confirm="Vuoi davvero scorporare la linea {{linea.articolo}}?">Scorpora</button>
+                                                {% endif %}
                                                 {% if request.user|has_group:"Geko Admin" %}
-                                                <button type="button" class="btn btn-secondary btn-sm m-1"
-                                                hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&duplica=1"
-                                                hx-confirm="Vuoi davvero impostare la linea {{linea.articolo}} come duplicata?">Duplicata</button>
-                                                <button type="button" class="btn btn-secondary btn-sm m-1"
+                                                <button type="button" class="btn btn-secondary btn-sm m-1 collapsible-column d-none"
+                                                data-bs-toggle="tooltip" data-bs-placement="top" title="Annulla definitivamente la linea: viene esclusa dall'ordine e non verra' spedita ne' fatturata."
                                                 hx-get="/PRODUZIONE/setOrdine?ordine={{linea.rif_ordine}}&appendice={{linea.appendice}}&serie={{linea.serie}}&anno={{linea.anno}}&idLinea={{linea.id}}&a=stato&annulla=1"
                                                 hx-confirm="Vuoi davvero annullare la linea {{linea.articolo}}?">Annulla</button>
                                                 {% endif %}

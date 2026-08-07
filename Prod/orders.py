@@ -1165,6 +1165,8 @@ def setOrdine(request):
     evadi = request.GET.get('evadi', False)
     annulla = request.GET.get('annulla', False)
     duplica = request.GET.get('duplica', False)
+    scorpora = request.GET.get('scorpora', False)
+    reincorpora = request.GET.get('reincorpora', False)
     dividiQta = request.POST.get('dividiQta', False)
 
     ordine_filter = Q(rif_ordine=rif, anno=anno) & _nullable_q('appendice', appendice) & _nullable_q('serie', serie)
@@ -1197,6 +1199,12 @@ def setOrdine(request):
             
             if annulla:
                 linea.annullata = True
+
+            if scorpora:
+                linea.scorporato = True
+
+            if reincorpora:
+                linea.scorporato = False
 
 
             linea.save()
@@ -2253,7 +2261,7 @@ def vwConsegnaSingolo(request):
                 variante = l.variante
 
             prezzoLinea = l.prezzo_ea
-            
+
             if variante == "" or variante == None:
                 content += f"{l.articolo}||{int(l.qta)}|PZ|{prezzoLinea}\r\n"
             else:

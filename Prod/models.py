@@ -95,6 +95,7 @@ class Linea(models.Model):
     blocca_linea = models.BooleanField(_("Blocca Linea"), null=True, blank=True)
     duplicata = models.BooleanField(_("Linea Duplicata"), null=True, blank=True)
     annullata = models.BooleanField(_("Linea Annullata"), null=True, blank=True)
+    scorporato = models.BooleanField(_("Scorporato"), null=True, blank=True, default=False)
     def __str__(self):
         return self.articolo + ": " +str(self.qta) or ''
 
