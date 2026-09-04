@@ -282,24 +282,28 @@
                                             <thead>
                                                 <tr>
                                                     <th>Dipendente</th>
-                                                    <th>Ore Lavorate</th>
+                                                    <th>Ore Timbrate</th>
+                                                    <th>% Oraria</th>
+                                                    <th>Ore Pesate</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 {% for resource in week.hours_by_resource %}
                                                 <tr>
                                                     <td>{{resource.resource__name}} {{resource.resource__lastname}}</td>
+                                                    <td>{{resource.raw_hours|floatformat:2}} h</td>
+                                                    <td>{{resource.percentuale|floatformat:0}}%</td>
                                                     <td>{{resource.hours|floatformat:2}} h</td>
                                                 </tr>
                                                 {% empty %}
                                                 <tr>
-                                                    <td colspan="2" class="text-center text-muted">Nessun dato disponibile</td>
+                                                    <td colspan="4" class="text-center text-muted">Nessun dato disponibile</td>
                                                 </tr>
                                                 {% endfor %}
                                             </tbody>
                                             <tfoot class="table-secondary">
                                                 <tr>
-                                                    <th>Totale</th>
+                                                    <th colspan="3">Totale (pesato)</th>
                                                     <th>{{week.total_hours}} h</th>
                                                 </tr>
                                             </tfoot>

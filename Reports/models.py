@@ -80,6 +80,7 @@ class ResourcePayrollSettings(models.Model):
     travel_allowance = models.DecimalField(_("Contributo Trasferta Mensile"), max_digits=8, decimal_places=2, default=0.00, help_text="Importo mensile da scalare dal valore straordinario")
     meal_voucher_value = models.DecimalField(_("Valore Buono Pasto"), max_digits=6, decimal_places=2, default=8.00, help_text="Valore unitario del buono pasto in euro")
     hour_bank_balance = models.DecimalField(_("Saldo Banca Ore"), max_digits=8, decimal_places=2, default=0.00, help_text="Ore accumulate con il giustificativo Banca Ore, al netto degli utilizzi per Recupero Ore")
+    percentuale_oraria = models.DecimalField(_("Percentuale Oraria"), max_digits=5, decimal_places=2, default=100.00, help_text="Percentuale di attività retribuita a ore (100 = interamente a ore, 0 = interamente a pezzo). Usata per pesare le ore nell'Analisi Produttività")
 
     class Meta:
         verbose_name = _("Configurazione Busta Paga")

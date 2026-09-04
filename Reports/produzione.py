@@ -12,6 +12,7 @@ import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
 from Plan.models import Location
 from Timbratura.models import Timbratura
+from Reports.models import ResourcePayrollSettings
 
 def isGeko(user):
     return user.groups.filter(name='Geko').exists()
@@ -1413,6 +1414,42 @@ def _summarize_delivered_values(linee_queryset):
     return totals
 
 
+def _weighted_hours_by_resource(period_start_dt, period_end_dt):
+    """
+    Ore lavorate nel periodo raggruppate per risorsa, pesate con la percentuale
+    oraria della risorsa (ResourcePayrollSettings.percentuale_oraria): una risorsa
+    al 100% conta tutte le ore fatte, una al 50% ne conta la metà.
+    Ritorna (total_hours_pesate, lista_per_risorsa).
+    """
+    timbrature_period = Timbratura.objects.filter(
+        date__range=[period_start_dt, period_end_dt],
+        duration__isnull=False
+    )
+
+    hours_by_resource = list(timbrature_period.values(
+        'resource', 'resource__name', 'resource__lastname'
+    ).annotate(
+        total_duration=Sum('duration')
+    ).order_by('resource__lastname', 'resource__name'))
+
+    percentuali = dict(
+        ResourcePayrollSettings.objects.filter(
+            resource_id__in=[r['resource'] for r in hours_by_resource]
+        ).values_list('resource_id', 'percentuale_oraria')
+    )
+
+    total_hours = 0
+    for res in hours_by_resource:
+        raw_hours = res['total_duration'].total_seconds() / 3600 if res['total_duration'] else 0
+        percentuale = float(percentuali.get(res['resource'], 100))
+        res['raw_hours'] = raw_hours
+        res['percentuale'] = percentuale
+        res['hours'] = raw_hours * percentuale / 100
+        total_hours += res['hours']
+
+    return total_hours, hours_by_resource
+
+
 def _build_period_summary(period_start, period_end, week_num, year_num):
     """Aggrega DDT/Linee/ore/prezzi per l'intervallo [period_start, period_end] (una settimana o un singolo giorno)."""
     period_start_dt = datetime.datetime.combine(period_start, datetime.time.min)
@@ -1446,28 +1483,7 @@ def _build_period_summary(period_start, period_end, week_num, year_num):
 
     price_data = _summarize_delivered_values(linee_period)
 
-    timbrature_period = Timbratura.objects.filter(
-        date__range=[period_start_dt, period_end_dt],
-        duration__isnull=False
-    )
-
-    total_duration = timbrature_period.aggregate(total=Sum('duration'))['total']
-    if total_duration:
-        total_hours = total_duration.total_seconds() / 3600
-    else:
-        total_hours = 0
-
-    hours_by_resource = timbrature_period.values(
-        'resource__name', 'resource__lastname'
-    ).annotate(
-        total_duration=Sum('duration')
-    ).order_by('resource__lastname', 'resource__name')
-
-    for res in hours_by_resource:
-        if res['total_duration']:
-            res['hours'] = res['total_duration'].total_seconds() / 3600
-        else:
-            res['hours'] = 0
+    total_hours, hours_by_resource = _weighted_hours_by_resource(period_start_dt, period_end_dt)
 
     price_per_hour = 0
     if total_hours > 0:
@@ -1810,18 +1826,9 @@ def vwAnalisiProduttivita(request):
             compare_price_data = _summarize_delivered_values(linee_compare)
             compare_total_price = compare_price_data['total_price']
             
-            # Ore lavorate nella settimana di confronto
-            timbrature_compare = Timbratura.objects.filter(
-                date__range=[compare_week_start_dt, compare_week_end_dt],
-                duration__isnull=False
-            )
-            
-            compare_duration = timbrature_compare.aggregate(total=Sum('duration'))['total']
-            if compare_duration:
-                compare_hours = compare_duration.total_seconds() / 3600
-            else:
-                compare_hours = 0
-            
+            # Ore lavorate nella settimana di confronto (pesate per percentuale oraria della risorsa)
+            compare_hours, _ = _weighted_hours_by_resource(compare_week_start_dt, compare_week_end_dt)
+
             # Calcola il rapporto prezzo/ore per confronto
             compare_price_per_hour = 0
             if compare_hours > 0:

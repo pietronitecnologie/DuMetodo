@@ -539,6 +539,7 @@ def vwBustePaga(request):
         contracted_hours = request.POST.get("contracted_hours", 8.00)
         travel_allowance = request.POST.get("travel_allowance", 0.00)
         meal_voucher_value = request.POST.get("meal_voucher_value", 8.00)
+        percentuale_oraria = request.POST.get("percentuale_oraria", 100.00)
 
         if resource_id:
             resource = Resource.objects.get(id=resource_id)
@@ -549,6 +550,7 @@ def vwBustePaga(request):
                     'contracted_hours': contracted_hours,
                     'travel_allowance': travel_allowance,
                     'meal_voucher_value': meal_voucher_value,
+                    'percentuale_oraria': percentuale_oraria,
                 }
             )
             if not created:
@@ -556,6 +558,7 @@ def vwBustePaga(request):
                 payroll_settings.contracted_hours = contracted_hours
                 payroll_settings.travel_allowance = travel_allowance
                 payroll_settings.meal_voucher_value = meal_voucher_value
+                payroll_settings.percentuale_oraria = percentuale_oraria
                 payroll_settings.save()
 
             context['settings_saved'] = True
@@ -650,6 +653,7 @@ def vwBustePaga(request):
             travel_allowance = payroll_settings.travel_allowance
             meal_voucher_value = payroll_settings.meal_voucher_value
             hour_bank_balance = payroll_settings.hour_bank_balance
+            percentuale_oraria = payroll_settings.percentuale_oraria
 
             # Calcola primo e ultimo giorno del mese
             first_day = datetime.date(int(year), int(month), 1)
@@ -814,6 +818,7 @@ def vwBustePaga(request):
                 'travel_allowance': travel_allowance,
                 'meal_voucher_value': meal_voucher_value,
                 'hour_bank_balance': hour_bank_balance,
+                'percentuale_oraria': percentuale_oraria,
                 'daily_data': processed_days,
                 'total_total_hours': total_total_hours,
                 'total_worked_hours': total_worked_hours.total_seconds() / 3600,
