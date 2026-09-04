@@ -28,4 +28,5 @@ urlpatterns = [
     path('produzione/datiFatturazione', produzione.vwDatiFatturazione, name="DatiFatturazione"),
     path('produzione/datiFatturazione/exportTimbrature', produzione.exportTimbratureFatturazione, name="ExportTimbratureFatturazione"),
     path('produzione/datiFatturazione/exportOrdini', produzione.exportOrdiniFatturazione, name="ExportOrdiniFatturazione"),
+    path('produzione/datiFatturazione/exportLineeScorporate', produzione.exportLineeScorporateFatturazione, name="ExportLineeScorporateFatturazione"),
 ]

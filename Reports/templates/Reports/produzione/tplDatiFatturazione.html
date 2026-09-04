@@ -43,6 +43,7 @@
             <div class="d-flex gap-2 flex-wrap">
                 <a class="btn btn-success" href="{% url 'ExportTimbratureFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Timbrature.xlsx</a>
                 <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Ordini.xls</a>
+                <a class="btn btn-info text-white" href="{% url 'ExportLineeScorporateFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Linee Scorporate.xlsx</a>
             </div>
         </div>
     </div>

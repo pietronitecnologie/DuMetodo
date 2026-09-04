@@ -102,10 +102,19 @@
                                     <option value="no" {% if blocca_linea == 'no' %}selected{% endif %}>No</option>
                                 </select>
                             </div>
-                            
+
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Scorporata</label>
+                                <select class="form-select form-select-sm" name="scorporato">
+                                    <option value="">Tutti</option>
+                                    <option value="si" {% if scorporato == 'si' %}selected{% endif %}>Sì</option>
+                                    <option value="no" {% if scorporato == 'no' %}selected{% endif %}>No</option>
+                                </select>
+                            </div>
+
                             <button type="submit" class="btn btn-primary btn-sm w-100 mb-1">Applica Filtri</button>
                             <a href="/REPORTS/produzione/lineeOrdine" class="btn btn-secondary btn-sm w-100 mb-1">Reset</a>
-                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/lineeOrdine?export=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}">Esporta Excel</a>
+                            <a class='btn btn-success btn-sm w-100' href="/REPORTS/produzione/lineeOrdine?export=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}">Esporta Excel</a>
                         </form>
                     </div>
                 </div>
@@ -143,6 +152,7 @@
                                     <th>Bolla</th>
                                     <th>Annullata</th>
                                     <th>Bloccata</th>
+                                    <th>Scorporata</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -186,10 +196,17 @@
                                         <span class="badge bg-secondary">No</span>
                                         {% endif %}
                                     </td>
+                                    <td class="align-middle text-center">
+                                        {% if l.scorporato %}
+                                        <span class="badge bg-info text-dark">Sì</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="14" class="text-center text-muted py-3">Nessuna linea ordine trovata</td>
+                                    <td colspan="15" class="text-center text-muted py-3">Nessuna linea ordine trovata</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -204,12 +221,12 @@
                         <ul class="pagination pagination-sm mb-0 justify-content-center">
                             {% if page_obj.has_previous %}
                             <li class="page-item">
-                                <a class="page-link" href="?page=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Prima">
+                                <a class="page-link" href="?page=1&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}" aria-label="Prima">
                                     <span aria-hidden="true">&laquo;&laquo;</span>
                                 </a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Precedente">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}" aria-label="Precedente">
                                     <span aria-hidden="true">&laquo;</span>
                                 </a>
                             </li>
@@ -229,19 +246,19 @@
                                 </li>
                                 {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
                                 <li class="page-item">
-                                    <a class="page-link" href="?page={{ num }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}">{{ num }}</a>
+                                    <a class="page-link" href="?page={{ num }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}">{{ num }}</a>
                                 </li>
                                 {% endif %}
                             {% endfor %}
                             
                             {% if page_obj.has_next %}
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Successiva">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}" aria-label="Successiva">
                                     <span aria-hidden="true">&raquo;</span>
                                 </a>
                             </li>
                             <li class="page-item">
-                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}" aria-label="Ultima">
+                                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}&dtFrom={{dtFrom}}&dtTo={{dtTo}}&rif_ordine={{rif_ordine}}&serie={{serie}}&anno={{anno}}&appendice={{appendice}}&articolo={{articolo}}&variante={{variante}}&cliente={{cliente}}&n_riga={{n_riga}}&magazzino={{magazzino}}&emessa_bolla={{emessa_bolla}}&annullata={{annullata}}&blocca_linea={{blocca_linea}}&scorporato={{scorporato}}" aria-label="Ultima">
                                     <span aria-hidden="true">&raquo;&raquo;</span>
                                 </a>
                             </li>

@@ -977,7 +977,8 @@ def vwLineeOrdine(request):
     emessa_bolla = request.GET.get('emessa_bolla', '')
     annullata = request.GET.get('annullata', '')
     blocca_linea = request.GET.get('blocca_linea', '')
-    
+    scorporato = request.GET.get('scorporato', '')
+
     # Query base per le Linee
     linee = Linea.objects.filter(
         data_scadenza__range=[dtFrom, dtTo]
@@ -1017,12 +1018,17 @@ def vwLineeOrdine(request):
             linee = linee.filter(blocca_linea=True)
         elif blocca_linea == 'no':
             linee = linee.filter(blocca_linea=False)
-    
+    if scorporato:
+        if scorporato == 'si':
+            linee = linee.filter(scorporato=True)
+        elif scorporato == 'no':
+            linee = linee.filter(scorporato=False)
+
     linee = linee.values(
         "id", "data_scadenza", "data_inserimento", "data_consegna",
-        "serie", "anno", "appendice", "rif_ordine", "n_riga", 
+        "serie", "anno", "appendice", "rif_ordine", "n_riga",
         "articolo", "variante", "qta", "prezzo_ea", "cliente",
-        "magazzino", "emessa_bolla", "annullata", "blocca_linea"
+        "magazzino", "emessa_bolla", "annullata", "blocca_linea", "scorporato"
     ).order_by('-data_scadenza')
 
     if request.GET.get("export"):
@@ -1049,6 +1055,7 @@ def vwLineeOrdine(request):
         ws.write(0,12,"Bolla Emessa")
         ws.write(0,13,"Annullata")
         ws.write(0,14,"Bloccata")
+        ws.write(0,15,"Scorporata")
 
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
@@ -1071,6 +1078,7 @@ def vwLineeOrdine(request):
             ws.write(row,12, 'Sì' if instance['emessa_bolla'] else 'No')
             ws.write(row,13, 'Sì' if instance['annullata'] else 'No')
             ws.write(row,14, 'Sì' if instance['blocca_linea'] else 'No')
+            ws.write(row,15, 'Sì' if instance['scorporato'] else 'No')
             row = row + 1
 
         wb.close()
@@ -1106,6 +1114,7 @@ def vwLineeOrdine(request):
         'emessa_bolla': emessa_bolla,
         'annullata': annullata,
         'blocca_linea': blocca_linea,
+        'scorporato': scorporato,
     }
 
     return render(request, "Reports/produzione/tplLineeOrdine.html", context)
@@ -1369,6 +1378,91 @@ def exportOrdiniFatturazione(request):
             ws.write_datetime(row, 9, ordine['data_inserimento'], date_format)
         else:
             ws.write(row, 9, '')
+
+        row += 1
+
+    wb.close()
+    return response
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def exportLineeScorporateFatturazione(request):
+    today = datetime.date.today()
+    start_of_year = datetime.date(today.year, 1, 1)
+
+    dtc_from_raw = request.GET.get('dtCFrom')
+    dtc_to_raw = request.GET.get('dtCTo')
+
+    try:
+        dtc_from = datetime.date.fromisoformat(dtc_from_raw) if dtc_from_raw else start_of_year
+    except (TypeError, ValueError):
+        dtc_from = start_of_year
+
+    try:
+        dtc_to = datetime.date.fromisoformat(dtc_to_raw) if dtc_to_raw else today
+    except (TypeError, ValueError):
+        dtc_to = today
+
+    if dtc_from > dtc_to:
+        dtc_from, dtc_to = dtc_to, dtc_from
+
+    linee = Linea.objects.filter(
+        data_consegna__range=[dtc_from, dtc_to],
+        scorporato=True,
+    ).values(
+        "data_scadenza", "data_inserimento", "data_consegna",
+        "serie", "anno", "appendice", "rif_ordine", "n_riga",
+        "articolo", "variante", "qta", "prezzo_ea", "cliente", "magazzino",
+    ).order_by('data_consegna', 'serie', 'rif_ordine')
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename=LineeScorporate.xlsx'
+
+    wb = xlsxwriter.Workbook(response, {'in_memory': True, 'remove_timezone': True})
+    ws = wb.add_worksheet('Linee Scorporate')
+
+    date_format = wb.add_format({'num_format': 'dd/mm/yyyy'})
+    value_format = wb.add_format({'num_format': '0.00'})
+
+    headers = [
+        'Ordine', 'Data Scadenza', 'Data Inserimento', 'Data Consegna',
+        'N. Riga', 'Articolo', 'Variante', 'Quantita', 'Prezzo', 'Importo',
+        'Cliente', 'Magazzino',
+    ]
+    for col, header in enumerate(headers):
+        ws.write(0, col, header)
+
+    row = 1
+    for instance in linee:
+        ordine = f"{instance['serie']}.{instance['rif_ordine']}.{instance['appendice']}-{instance['anno']}"
+        ws.write(row, 0, ordine)
+
+        if instance['data_scadenza']:
+            ws.write_datetime(row, 1, datetime.datetime.combine(instance['data_scadenza'], datetime.time.min), date_format)
+        else:
+            ws.write(row, 1, '')
+
+        if instance['data_inserimento']:
+            ws.write_datetime(row, 2, instance['data_inserimento'], date_format)
+        else:
+            ws.write(row, 2, '')
+
+        if instance['data_consegna']:
+            ws.write_datetime(row, 3, datetime.datetime.combine(instance['data_consegna'], datetime.time.min), date_format)
+        else:
+            ws.write(row, 3, '')
+
+        ws.write(row, 4, instance['n_riga'] or '')
+        ws.write(row, 5, instance['articolo'] or '')
+        ws.write(row, 6, instance['variante'] or '')
+        ws.write(row, 7, instance['qta'])
+
+        prezzo_value = float(str(instance['prezzo_ea']).replace(',', '.')) if instance['prezzo_ea'] else 0
+        ws.write_number(row, 8, prezzo_value, value_format)
+        ws.write_number(row, 9, prezzo_value * instance['qta'], value_format)
+
+        ws.write(row, 10, instance['cliente'] or '')
+        ws.write(row, 11, instance['magazzino'] or '')
 
         row += 1
 
