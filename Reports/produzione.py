@@ -1567,7 +1567,7 @@ def _build_period_summary(period_start, period_end, week_num, year_num):
     linee_period = Linea.objects.filter(
         data_consegna__range=[period_start, period_end]
     ).filter(
-        ~Q(annullata=True), ~Q(duplicata=True)
+        ~Q(annullata=True), ~Q(duplicata=True), ~Q(scorporato=True)
     )
     total_objects_linee = linee_period.aggregate(total=Sum('qta'))['total'] or 0
     objects_t_linee = linee_period.filter(appendice__icontains='T').aggregate(total=Sum('qta'))['total'] or 0
@@ -1696,7 +1696,7 @@ def vwAnalisiProduttivita(request):
             'count_ddt_total': DocumentiTrasporto.objects.count(),
             'count_linee_total': Linea.objects.count(),
             'count_linee_valide': Linea.objects.filter(
-                ~Q(annullata=True), ~Q(duplicata=True)
+                ~Q(annullata=True), ~Q(duplicata=True), ~Q(scorporato=True)
             ).count(),
             'count_linee_emessa_bolla': Linea.objects.filter(emessa_bolla=True).count(),
             'count_timbrature_total': Timbratura.objects.count(),
@@ -1766,7 +1766,7 @@ def vwAnalisiProduttivita(request):
         month_linee = Linea.objects.filter(
             data_consegna__range=[month_start, month_end]
         ).filter(
-            ~Q(annullata=True), ~Q(duplicata=True)
+            ~Q(annullata=True), ~Q(duplicata=True), ~Q(scorporato=True)
         )
         return _summarize_delivered_values(month_linee)
 
@@ -1907,7 +1907,7 @@ def vwAnalisiProduttivita(request):
             linee_compare = Linea.objects.filter(
                 data_consegna__range=[compare_week_start, compare_week_end]
             ).filter(
-                ~Q(annullata=True), ~Q(duplicata=True)
+                ~Q(annullata=True), ~Q(duplicata=True), ~Q(scorporato=True)
             )
             compare_total_linee = linee_compare.aggregate(total=Sum('qta'))['total'] or 0
             
