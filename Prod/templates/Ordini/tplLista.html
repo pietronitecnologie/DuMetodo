@@ -2,6 +2,16 @@
 
 {% block header %}
 {% load custom_filters %}
+<style>
+    #sidebar .card-body { font-size: 0.8rem; }
+    #sidebar .form-label { margin-bottom: 0.15rem !important; font-size: 0.72rem; }
+    #sidebar .mb-1 { margin-bottom: 0.35rem !important; }
+    #sidebar .mb-2 { margin-bottom: 0.5rem !important; }
+    #sidebar .filter-date { font-size: 0.72rem; padding: 0.15rem 0.25rem; min-width: 0; }
+    #sidebar .btn-xs { font-size: 0.65rem; padding: 0.1rem 0.25rem; }
+    #sidebar .form-control-sm { font-size: 0.78rem; padding: 0.2rem 0.4rem; }
+    #sidebarScroll { max-height: calc(100vh - 80px); overflow-y: auto; }
+</style>
 {% endblock  %}
 
 {% block title %} {{pageTitle}} {% endblock %}
@@ -13,6 +23,7 @@
         <!-- Sidebar sinistra con filtri -->
         <div class="col-lg-2 col-xl-2 transition-all" id="sidebar" style="transition: all 0.3s ease;">
             <div class="sticky-top" style="top: 70px; z-index: 1020;">
+              <div id="sidebarScroll">
                 <!-- Card Filtri -->
                 <div class="card shadow-sm mb-2">
                     <div class="card-header bg-primary text-white py-1 px-2">
@@ -21,71 +32,81 @@
                     <div class="card-body p-2">
                         <form method="POST">
                             {% csrf_token %}
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Data Scad. Da</label>
-                                <input type="date" class="form-control form-control-sm" name="dtSFrom">
+
+                            <div class="mb-1">
+                                <label class="form-label">Data Scadenza</label>
+                                <div class="d-flex gap-1 mb-1">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtSFrom" title="Da" value="{{search_params.dtSFrom|default:''}}">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtSTo" title="A" value="{{search_params.dtSTo|default:''}}">
+                                </div>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','week')">Sett.</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','month')">Mese</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','lastmonth')">M.prec.</button>
+                                </div>
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Data Scad. A</label>
-                                <input type="date" class="form-control form-control-sm" name="dtSTo">
+
+                            <div class="mb-1">
+                                <label class="form-label">Data Consegna</label>
+                                <div class="d-flex gap-1 mb-1">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtCFrom" title="Da" value="{{search_params.dtCFrom|default:''}}">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtCTo" title="A" value="{{search_params.dtCTo|default:''}}">
+                                </div>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','week')">Sett.</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','month')">Mese</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','lastmonth')">M.prec.</button>
+                                </div>
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Data Cons. Da</label>
-                                <input type="date" class="form-control form-control-sm" name="dtCFrom">
+
+                            <div class="mb-1">
+                                <label class="form-label">Ordine</label>
+                                <input type="text" class="form-control form-control-sm" name="order" value="{{search_params.order|default:''}}">
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Data Cons. A</label>
-                                <input type="date" class="form-control form-control-sm" name="dtCTo">
+
+                            <div class="mb-1">
+                                <label class="form-label">Articolo</label>
+                                <input type="text" class="form-control form-control-sm" name="article" value="{{search_params.article|default:''}}">
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Ordine</label>
-                                <input type="text" class="form-control form-control-sm" name="order">
+
+                            <div class="mb-1">
+                                <div class="row g-1">
+                                    <div class="col-6">
+                                        <label class="form-label">Serie</label>
+                                        <input type="text" class="form-control form-control-sm" name="serie" maxlength="2" value="{{search_params.serie|default:''}}">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label">Appendice</label>
+                                        <input type="text" class="form-control form-control-sm" name="appendice" maxlength="2" value="{{search_params.appendice|default:''}}">
+                                    </div>
+                                </div>
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Articolo</label>
-                                <input type="text" class="form-control form-control-sm" name="article">
-                            </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Serie</label>
-                                <input type="text" class="form-control form-control-sm" name="serie">
-                            </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Appendice</label>
-                                <input type="text" class="form-control form-control-sm" name="appendice">
-                            </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Stato</label>
-                                <input type="text" class="form-control form-control-sm" name="state" list="statuses">
+
+                            <div class="mb-1">
+                                <label class="form-label">Stato</label>
+                                <input type="text" class="form-control form-control-sm w-75" name="state" list="statuses" value="{{search_params.state|default:''}}">
                                 <datalist id="statuses">
                                     {% for k,v in stati %}
                                         <option value="{{k}}">{{v}}</option>
                                     {% endfor %}
                                 </datalist>
                             </div>
-                            
-                            <div class="mb-2">
-                                <label class="form-label small mb-1">Cliente</label>
-                                <input type="text" class="form-control form-control-sm" name="cliente">
+
+                            <div class="mb-1">
+                                <label class="form-label">Cliente</label>
+                                <input type="text" class="form-control form-control-sm w-75" name="cliente" value="{{search_params.cliente|default:''}}">
                             </div>
-                            
-                            <div class="mb-2">
+
+                            <div class="mb-1">
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="stati" value="lavorazione" id="checkLav">
+                                    <input class="form-check-input" type="checkbox" name="stati" value="lavorazione" id="checkLav"
+                                        {% if search_params.stati == 'lavorazione' %}checked{% endif %}>
                                     <label class="form-check-label small" for="checkLav">
                                         INS + SPP + LAV
                                     </label>
                                 </div>
                             </div>
-                                                        <div class="mb-2">
+                            <div class="mb-2">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="ordini_malformati" id="checkMalformed"
                                         {% if search_params.ordini_malformati %}checked{% endif %}>
@@ -96,7 +117,7 @@
                             </div>
                             <button type="submit" class="btn btn-primary btn-sm w-100">Filtra</button>
                         </form>
-                        
+
                         <!-- Pulsante Esporta -->
                         <form method="POST" action="{% url 'EsportaOrdini' %}" class="mt-2" id="exportForm">
                             {% csrf_token %}
@@ -123,6 +144,7 @@
                         </form>
                     </div>
                 </div>
+              </div>
             </div>
         </div>
 
@@ -141,18 +163,9 @@
             {% endif %}
             
             {% if ordini.paginator %}
-                {% if request.user.is_authenticated and request.user|has_group:"Geko" %}
-                <div class="alert alert-danger border-2 border-danger shadow-sm py-3 px-3 mb-2" role="alert">
-                    <div class="fw-bold text-uppercase mb-1">Promemoria obbligatorio per richieste extra</div>
-                    <div>
-                        Tutte le richieste extra devono avere un ticket <strong>aperto e chiuso</strong>.
-                        Dalla pagina dell'ordine &egrave; possibile <strong>aprire e chiudere</strong> il ticket collegato alla commessa.
-                    </div>
-                </div>
-                {% else %}
                 <div class="alert alert-warning py-2 px-3 mb-2" role="alert">
                     <small>
-                        <strong>ℹ️ Nota:</strong> I risultati sono visualizzati con paginazione (500 ordini per pagina). 
+                        <strong>ℹ️ Nota:</strong> I risultati sono visualizzati con paginazione (500 ordini per pagina).
                         Stai visualizzando la pagina {{ordini.number}} di {{ordini.paginator.num_pages}} (totale: {{ordini.paginator.count}} ordini).
                         <br>
                         L'esportazione Excel include <strong>TUTTI</strong> i risultati della ricerca.
@@ -162,7 +175,6 @@
                         {% endif %}
                     </small>
                 </div>
-                {% endif %}
             {% endif %}
             
             <div class="card shadow-sm">
@@ -406,6 +418,39 @@
         return 0;
     }
     
+    // Formatta una data in YYYY-MM-DD per gli input type="date"
+    function formatDateForInput(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    // Preseleziona Da/A dei filtri data. prefix: 'S' (scadenza) o 'C' (consegna)
+    // range: 'week' (settimana corrente), 'month' (mese corrente), 'lastmonth' (mese passato)
+    function setDateRange(prefix, range) {
+        const today = new Date();
+        let from, to;
+
+        if (range === 'week') {
+            const day = today.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            from = new Date(today);
+            from.setDate(today.getDate() + diffToMonday);
+            to = new Date(from);
+            to.setDate(from.getDate() + 6);
+        } else if (range === 'month') {
+            from = new Date(today.getFullYear(), today.getMonth(), 1);
+            to = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        } else if (range === 'lastmonth') {
+            from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+            to = new Date(today.getFullYear(), today.getMonth(), 0);
+        }
+
+        document.querySelector(`input[name="dt${prefix}From"]`).value = formatDateForInput(from);
+        document.querySelector(`input[name="dt${prefix}To"]`).value = formatDateForInput(to);
+    }
+
     function delay(time) {
         return new Promise(resolve => setTimeout(resolve, time));
     }

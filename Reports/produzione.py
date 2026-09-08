@@ -2140,7 +2140,8 @@ def vwAnalisiMateriale(request):
     fResa = float(resa_oraria.valore.replace(",", "."))
 
     today = datetime.date.today()
-    default_from = today - datetime.timedelta(days=60)
+    this_monday = today - datetime.timedelta(days=today.weekday())
+    default_from = this_monday - datetime.timedelta(weeks=7)  # ultime 8 settimane (inclusa quella corrente)
 
     dtsFrom_raw = request.GET.get('dtSFrom', default_from.strftime("%Y-%m-%d"))
     dtsTo_raw = request.GET.get('dtSTo', today.strftime("%Y-%m-%d"))

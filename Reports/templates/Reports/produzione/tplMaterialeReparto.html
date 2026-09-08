@@ -15,6 +15,17 @@
     .am-compact .table thead th { font-size: .76rem; }
     .am-compact .table td:first-child, .am-compact .table th:first-child,
     .am-compact .table td:nth-child(2), .am-compact .table th:nth-child(2) { text-align: left; }
+
+    /* Tabella con header flottante (sticky) durante lo scroll verticale */
+    .mat-scroll { max-height: 65vh; overflow-y: auto; }
+    .mat-table { border-collapse: separate; border-spacing: 0; }
+    .mat-table thead th { position: sticky; z-index: 3; background-color: #212529; color: #fff; white-space: nowrap; height: 32px; }
+    .mat-table thead tr:first-child th { top: 0; }
+    .mat-table thead tr:last-child th { top: 32px; }
+    .mat-table tfoot th { position: sticky; bottom: 0; z-index: 3; background-color: #e2e3e5; }
+
+    /* Bordo piu marcato per separare le colonne di ogni reparto/area */
+    .mat-table .group-start { border-left: 3px solid #495057 !important; }
 </style>
 
 <div class="container-fluid mt-2 am-compact">
@@ -36,7 +47,7 @@
                         </div>
                         <div class="col-md-3 d-flex align-items-end">
                             <button type="submit" class="btn btn-primary btn-sm me-2">Filtra</button>
-                            <a href="{% url 'AnalisiMateriale' %}" class="btn btn-secondary btn-sm">Reset</a>
+                            <a href="{% url 'AnalisiMateriale' %}" class="btn btn-secondary btn-sm">Ultime 8 settimane</a>
                         </div>
                         <div class="col-md-3 d-flex align-items-end justify-content-end">
                             <a class='btn btn-success btn-sm' href="?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}">
@@ -57,23 +68,23 @@
                 </div>
                 <div class="card-body">
                     <div class="small text-muted mb-2">Confronto tra le ore teoriche (qta &times; prezzo / resa oraria{% if resaOraria %}: {{resaOraria}} &euro;/h{% endif %}) di materiale a scadenza (data_scadenza) e quelle effettivamente consegnate (data_consegna), per reparto e per settimana. Stesso calcolo usato in Analisi Produttività.</div>
-                    <div class="table-responsive">
-                        <table class="table table-striped table-hover table-sm table-bordered">
+                    <div class="table-responsive mat-scroll">
+                        <table class="table table-striped table-hover table-sm table-bordered mat-table">
                             <thead class="table-dark">
                                 <tr>
                                     <th rowspan="2">Settimana</th>
                                     <th rowspan="2">Periodo</th>
                                     {% for reparto in reparti %}
-                                    <th colspan="2">{{reparto}}</th>
+                                    <th colspan="2" class="group-start">{{reparto}}</th>
                                     {% endfor %}
-                                    <th colspan="2">Totale</th>
+                                    <th colspan="2" class="group-start">Totale</th>
                                 </tr>
                                 <tr>
                                     {% for reparto in reparti %}
-                                    <th>Scadenza (h)</th>
+                                    <th class="group-start">Scadenza (h)</th>
                                     <th>Consegnato (h)</th>
                                     {% endfor %}
-                                    <th>Scadenza (h)</th>
+                                    <th class="group-start">Scadenza (h)</th>
                                     <th>Consegnato (h)</th>
                                 </tr>
                             </thead>
@@ -83,10 +94,10 @@
                                     <td><strong>S{{week.week_num}}</strong> / {{week.year}}</td>
                                     <td>{{week.week_start|date:"d/m/Y"}} - {{week.week_end|date:"d/m/Y"}}</td>
                                     {% for r in week.reparti %}
-                                    <td>{{r.scadenza|floatformat:2}}</td>
+                                    <td class="group-start">{{r.scadenza|floatformat:2}}</td>
                                     <td>{{r.consegnato|floatformat:2}}</td>
                                     {% endfor %}
-                                    <td><strong>{{week.tot_scadenza|floatformat:2}}</strong></td>
+                                    <td class="group-start"><strong>{{week.tot_scadenza|floatformat:2}}</strong></td>
                                     <td><strong>{{week.tot_consegnato|floatformat:2}}</strong></td>
                                 </tr>
                                 {% empty %}
@@ -99,10 +110,10 @@
                                 <tr>
                                     <th colspan="2">TOTALE PERIODO</th>
                                     {% for tr in totali_reparto_list %}
-                                    <th>{{tr.scadenza|floatformat:2}}</th>
+                                    <th class="group-start">{{tr.scadenza|floatformat:2}}</th>
                                     <th>{{tr.consegnato|floatformat:2}}</th>
                                     {% endfor %}
-                                    <th>{{tot_scadenza_generale|floatformat:2}}</th>
+                                    <th class="group-start">{{tot_scadenza_generale|floatformat:2}}</th>
                                     <th>{{tot_consegnato_generale|floatformat:2}}</th>
                                 </tr>
                             </tfoot>
