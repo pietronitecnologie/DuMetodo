@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% load static %}
 {% load django_bootstrap5 %}
+{% load custom_filters %}
 {% bootstrap_css %}
 {% bootstrap_javascript %}
 
@@ -107,6 +108,11 @@
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header">Stampe</h6></li>
                         <li><a class="dropdown-item" href="{% url 'RistampaEtichette' %}">Ristampa Etichette</a></li>
+                        {% if request.user|has_group:"Geko Admin" %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Fatturazione</h6></li>
+                        <li><a class="dropdown-item" href="{% url 'ScorporazioneMassa' %}">Scorporazione di Massa</a></li>
+                        {% endif %}
                         <li><hr class="dropdown-divider"></li>
                         <li><h6 class="dropdown-header">Annunci</h6></li>
                         <li><a class="dropdown-item" href="{% url 'ListaAnnunci' %}">Gestisci Annunci</a></li>

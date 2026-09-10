@@ -2,6 +2,10 @@
 
 {% block header %}
 {% load custom_filters %}
+<style>
+    #sidebar .filter-date { font-size: 0.72rem; padding: 0.15rem 0.25rem; min-width: 0; }
+    #sidebar .btn-xs { font-size: 0.65rem; padding: 0.1rem 0.25rem; }
+</style>
 {% endblock  %}
 
 {% block title %} {{pageTitle}} {% endblock %}
@@ -21,22 +25,39 @@
                     <div class="card-body p-2">
                         <form method="GET">
                             <div class="mb-2">
-                                                            <div class="mb-2">
-                                                                <label class="form-label small mb-1">Variante</label>
-                                                                <input type="text" class="form-control form-control-sm" name="variante" value="{{ request.GET.variante }}" placeholder="Variante">
-                                                            </div>
-                                <label class="form-label small mb-1">Data Scad. Da</label>
-                                <input type="date" class="form-control form-control-sm" name="dtSFrom" value="{{dtF}}">
+                                <label class="form-label small mb-1">Data Scadenza</label>
+                                <div class="d-flex gap-1 mb-1">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtSFrom" title="Da" value="{{dtF}}">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtSTo" title="A" value="{{dtT}}">
+                                </div>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','week')">Sett.</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','month')">Mese</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('S','lastmonth')">M.prec.</button>
+                                </div>
                             </div>
-                            
+
                             <div class="mb-2">
-                                <label class="form-label small mb-1">Data Scad. A</label>
-                                <input type="date" class="form-control form-control-sm" name="dtSTo" value="{{dtT}}">
+                                <label class="form-label small mb-1">Data Consegna</label>
+                                <div class="d-flex gap-1 mb-1">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtCFrom" title="Da" value="{{dtCF}}">
+                                    <input type="date" class="form-control form-control-sm filter-date" name="dtCTo" title="A" value="{{dtCT}}">
+                                </div>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','week')">Sett.</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','month')">Mese</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-xs" onclick="setDateRange('C','lastmonth')">M.prec.</button>
+                                </div>
                             </div>
-                            
+
                             <div class="mb-2">
                                 <label class="form-label small mb-1">Articolo</label>
                                 <input type="text" class="form-control form-control-sm" name="articolo" value="{{articolo}}" placeholder="Codice">
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">Variante</label>
+                                <input type="text" class="form-control form-control-sm" name="variante" value="{{ request.GET.variante }}" placeholder="Variante">
                             </div>
                             
                             <div class="mb-2">
@@ -67,9 +88,10 @@
                             
                             <input type="hidden" name="search" value="1">
                             <button type="submit" class="btn btn-primary btn-sm w-100 mb-2">Ricerca</button>
-                            
+                            <a href="{% url 'ListaArticoli' %}" class="btn btn-outline-secondary btn-sm w-100 mb-2">Pulisci</a>
+
                             {% if search_executed %}
-                            <a class='btn btn-success btn-sm w-100' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&stato={{request.GET.stato}}&articolo={{articolo}}&area={{area}}&search=1">
+                            <a class='btn btn-success btn-sm w-100' href="/PRODUZIONE/vwListaArticoli?export=1&dtSFrom={{dtF}}&dtSTo={{dtT}}&dtCFrom={{dtCF}}&dtCTo={{dtCT}}&stato={{request.GET.stato}}&articolo={{articolo}}&variante={{request.GET.variante}}&area={{area}}&search=1">
                                 Esporta Excel
                             </a>
                             {% endif %}
@@ -107,6 +129,7 @@
                                     <th data-field="qta" data-sortable="true">Quantità</th>
                                     <th data-field="metri" data-sortable="true">Metri</th>
                                     <th data-field="location" data-sortable="true">Area</th>
+                                    <th data-field="scorporata" data-sortable="true">Scorporata</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -125,6 +148,15 @@
                                         {% endif %}
                                     </td>
                                     <td class="align-middle">{{l.area|default:"-"}}</td>
+                                    <td class="align-middle">
+                                        {% if l.scorporato_stato == 'si' %}
+                                            <span class="badge bg-info text-dark">Sì</span>
+                                        {% elif l.scorporato_stato == 'parziale' %}
+                                            <span class="badge bg-warning text-dark">Parziale</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -186,6 +218,38 @@
 {% block script %}
 
 <script>
+    function formatDateForInput(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    // Preseleziona Da/A dei filtri data. prefix: 'S' (scadenza) o 'C' (consegna)
+    // range: 'week' (settimana corrente), 'month' (mese corrente), 'lastmonth' (mese passato)
+    function setDateRange(prefix, range) {
+        const today = new Date();
+        let from, to;
+
+        if (range === 'week') {
+            const day = today.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            from = new Date(today);
+            from.setDate(today.getDate() + diffToMonday);
+            to = new Date(from);
+            to.setDate(from.getDate() + 6);
+        } else if (range === 'month') {
+            from = new Date(today.getFullYear(), today.getMonth(), 1);
+            to = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        } else if (range === 'lastmonth') {
+            from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+            to = new Date(today.getFullYear(), today.getMonth(), 0);
+        }
+
+        document.querySelector(`input[name="dt${prefix}From"]`).value = formatDateForInput(from);
+        document.querySelector(`input[name="dt${prefix}To"]`).value = formatDateForInput(to);
+    }
+
     function delay(time) {
         return new Promise(resolve => setTimeout(resolve, time));
     }

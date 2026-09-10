@@ -57,6 +57,7 @@ urlpatterns = [
     path('vwListaFoto/', vwListaPhoto, name='ListaFoto'),
     path('vwEtichette/', vwEtichette, name='Etichette'),
     path('vwRistampaEtichette/', vwRistampaEtichette, name='RistampaEtichette'),
+    path('vwScorporazioneMassa/', vwScorporazioneMassa, name='ScorporazioneMassa'),
     path('vwInserimentoManuale/', vwInserimentoManuale, name='InserimentoManuale'),
     path('vwImportaOrdiniXML/', vwImportaOrdiniXML, name='ImportaOrdiniXML'),
     path('vwInventario/', vwInventario, name='Inventario'),

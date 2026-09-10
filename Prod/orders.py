@@ -30,6 +30,9 @@ def isGeko(user):
 def isCustomer(user):
     return user.groups.filter(name='Customer').exists()
 
+def isGekoAdmin(user):
+    return user.groups.filter(name='Geko Admin').exists()
+
 @user_passes_test(lambda u: isGeko(u) or isCustomer(u))
 @login_required
 def vwListaOrdini(request):
@@ -808,8 +811,10 @@ def vwEsportaOrdini(request):
 @login_required
 def vwListaArticoli(request):
 
-    dtsFrom = request.GET.get('dtSFrom', (datetime.date.today()).strftime("%Y-%m-%d"))
-    dtsTo = request.GET.get('dtSTo', (datetime.date.today()+datetime.timedelta(days=14)).strftime("%Y-%m-%d"))
+    dtsFrom = request.GET.get('dtSFrom', '').strip()
+    dtsTo = request.GET.get('dtSTo', '').strip()
+    dtcFrom = request.GET.get('dtCFrom', '').strip()
+    dtcTo = request.GET.get('dtCTo', '').strip()
     stato = request.GET.get('stato', False)
     articolo = request.GET.get('articolo', '').strip()
     area = request.GET.get('area', '')
@@ -831,10 +836,16 @@ def vwListaArticoli(request):
     if search_executed:
         # Ottimizzazione: join diretto con Ordine tramite ForeignKey (se esiste) o filtri correlati
         variante = request.GET.get('variante', '').strip()
-        linee = Linea.objects.select_related('ordine').filter(data_scadenza__range=[dtsFrom, dtsTo])
+        linee = Linea.objects.all()
+        if dtsFrom and dtsTo:
+            linee = linee.filter(data_scadenza__range=[dtsFrom, dtsTo])
         # Applica filtri sugli ordini correlati
         from Prod.models import Ordine
-        ordini_qs = Ordine.objects.filter(data_scadenza__range=[dtsFrom, dtsTo])
+        ordini_qs = Ordine.objects.all()
+        if dtsFrom and dtsTo:
+            ordini_qs = ordini_qs.filter(data_scadenza__range=[dtsFrom, dtsTo])
+        if dtcFrom and dtcTo:
+            ordini_qs = ordini_qs.filter(data_consegna__range=[dtcFrom, dtcTo])
         if stato == "notCon":
             ordini_qs = ordini_qs.filter(stato__in=["INS", "LAV", "SPP"])
         elif stato == 'con':
@@ -871,7 +882,7 @@ def vwListaArticoli(request):
 
         # Recupera tutte le linee senza limiti per l'export, ma paginazione per la vista
         linee_qs = linee.values(
-            "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza", "qta"
+            "id", "rif_ordine", "serie", "anno", "appendice", "articolo", "variante", "data_scadenza", "qta", "scorporato"
         )
 
         # Processa in memoria e aggrega
@@ -900,7 +911,9 @@ def vwListaArticoli(request):
                     'area': anag_data['area'],
                     'um': anag_data['um'],
                     'totale': 0,
-                    'metraggio': 0
+                    'metraggio': 0,
+                    'righe_scorporate': 0,
+                    'righe_totali': 0,
                 }
             # Calcola totale e metraggio
             um = anag_data['um']
@@ -910,8 +923,18 @@ def vwListaArticoli(request):
                 linee_dict[key]['metraggio'] += qta
             else:
                 linee_dict[key]['totale'] += qta
-        # Converti dizionario in lista
+            linee_dict[key]['righe_totali'] += 1
+            if linea['scorporato']:
+                linee_dict[key]['righe_scorporate'] += 1
+        # Converti dizionario in lista, determinando lo stato di scorporazione aggregato
         linee_list = list(linee_dict.values())
+        for riga in linee_list:
+            if riga['righe_scorporate'] == 0:
+                riga['scorporato_stato'] = 'no'
+            elif riga['righe_scorporate'] == riga['righe_totali']:
+                riga['scorporato_stato'] = 'si'
+            else:
+                riga['scorporato_stato'] = 'parziale'
 
         # Se export, restituisci tutti i risultati
         if request.GET.get("export"):
@@ -946,6 +969,8 @@ def vwListaArticoli(request):
         ws.write(0,7,"Quantita")
         ws.write(0,8,"Metri")
         ws.write(0,9,"Area")
+        ws.write(0,10,"Scorporata")
+        scorporato_label = {'si': 'Sì', 'no': 'No', 'parziale': 'Parziale'}
         for instance in linee:
             format2 = wb.add_format({'num_format': 'dd/mm/yyyy'})
             ws.write(row,0,instance['serie'])
@@ -958,6 +983,7 @@ def vwListaArticoli(request):
             ws.write(row,7,instance['totale'])
             ws.write(row,8,instance['metraggio'])
             ws.write(row,9,instance['area'])
+            ws.write(row,10,scorporato_label.get(instance.get('scorporato_stato'), 'No'))
             row = row + 1
         wb.close()
         return response
@@ -969,6 +995,8 @@ def vwListaArticoli(request):
         'linee': linee,
         'dtF': dtsFrom,
         'dtT': dtsTo,
+        'dtCF': dtcFrom,
+        'dtCT': dtcTo,
         'articolo': articolo,
         'area': area,
         'aree': aree,
@@ -1138,6 +1166,88 @@ def vwloadOrders(request):
         'linee_importate': linee_importate,
     }
     return render(request, template_name='Ordini/tplLoadOrder.html', context=context)
+
+@user_passes_test(isGekoAdmin)
+@login_required
+def vwScorporazioneMassa(request):
+    today = datetime.date.today()
+    default_from = (today - datetime.timedelta(days=30)).strftime("%Y-%m-%d")
+    default_to = today.strftime("%Y-%m-%d")
+
+    righe = []
+    searched = False
+
+    if request.method == 'POST':
+        articolo = request.POST.get('articolo', '').strip()
+        variante = request.POST.get('variante', '').strip()
+        dtFrom = request.POST.get('dtFrom', default_from)
+        dtTo = request.POST.get('dtTo', default_to)
+        searched = True
+
+        linea_ids = request.POST.getlist('linea_ids')
+        scorporate_ids = set(request.POST.getlist('scorpora'))
+
+        aggiornate = 0
+        if linea_ids:
+            linee_da_aggiornare = Linea.objects.filter(id__in=linea_ids).exclude(annullata=True)
+            for linea in linee_da_aggiornare:
+                nuovo_stato = str(linea.id) in scorporate_ids
+                if linea.scorporato != nuovo_stato:
+                    linea.scorporato = nuovo_stato
+                    linea.save(update_fields=['scorporato'])
+                    aggiornate += 1
+
+        if aggiornate:
+            messages.success(request, f"Aggiornate {aggiornate} righe.")
+        else:
+            messages.info(request, "Nessuna modifica da salvare.")
+    else:
+        articolo = request.GET.get('articolo', '').strip()
+        variante = request.GET.get('variante', '').strip()
+        dtFrom = request.GET.get('dtFrom', default_from)
+        dtTo = request.GET.get('dtTo', default_to)
+        searched = bool(articolo)
+
+    if searched and articolo:
+        linee_filtrate = Linea.objects.filter(
+            articolo__icontains=articolo,
+            data_consegna__range=[dtFrom, dtTo],
+        )
+        if variante:
+            linee_filtrate = linee_filtrate.filter(variante__icontains=variante)
+
+        righe = list(linee_filtrate.order_by('-data_consegna', 'rif_ordine'))
+
+        # Recupero in blocco lo stato degli ordini di appartenenza (per sapere se consegnati)
+        riferimenti = set((r.rif_ordine, r.anno) for r in righe)
+        ordini_map = {}
+        if riferimenti:
+            q_ordini = Q()
+            for rif, anno in riferimenti:
+                q_ordini |= Q(rif_ordine=rif, anno=anno)
+            for o in Ordine.objects.filter(q_ordini):
+                chiave = (o.rif_ordine, o.anno, o.appendice or '', o.serie or '')
+                ordini_map[chiave] = o
+
+        for r in righe:
+            chiave = (r.rif_ordine, r.anno, r.appendice or '', r.serie or '')
+            ordine = ordini_map.get(chiave)
+            r.ordine_obj = ordine
+            r.ordine_display = str(ordine) if ordine else f"{r.serie}.{r.rif_ordine}.{r.appendice}-{r.anno}"
+            r.consegnato = bool(ordine and ordine.stato == 'CON')
+
+    context = {
+        'site': 'METODO',
+        'app': 'Production',
+        'pageTitle': 'Scorporazione di Massa',
+        'articolo': articolo,
+        'variante': variante,
+        'dtFrom': dtFrom,
+        'dtTo': dtTo,
+        'righe': righe,
+        'searched': searched,
+    }
+    return render(request, template_name='Ordini/tplScorporazioneMassa.html', context=context)
 
 @user_passes_test(isGeko)
 @login_required
