@@ -45,6 +45,37 @@
                 <a class="btn btn-primary" href="{% url 'ExportOrdiniFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Ordini.xls</a>
                 <a class="btn btn-info text-white" href="{% url 'ExportLineeScorporateFatturazione' %}?dtCFrom={{ period_from|date:'Y-m-d' }}&dtCTo={{ period_to|date:'Y-m-d' }}&anno={{ anno_riferimento }}">Esporta Linee Scorporate.xlsx</a>
             </div>
+
+            <h6 class="mt-4 mb-2">Riepilogo mensile {{anno_riferimento}}</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-striped align-middle mb-0" style="font-size: 0.75rem;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Voce</th>
+                            {% for mese in mesi_riepilogo %}
+                            <th class="text-end">{{mese}}</th>
+                            {% endfor %}
+                            <th class="text-end">Totale</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for riga in riepilogo_mensile %}
+                        <tr>
+                            <td class="text-nowrap">{{riga.label}}</td>
+                            {% for valore in riga.valori %}
+                            <td class="text-end text-nowrap">{{valore|floatformat:riga.decimali}}</td>
+                            {% endfor %}
+                            <td class="text-end text-nowrap fw-bold">{{riga.totale|floatformat:riga.decimali}}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted d-block mt-2">
+                Ticket per data inserimento. Articoli T, valore R e bolle in uscita per data consegna della linea, solo linee in bolla emessa (non annullate né duplicate).
+                Bolle in uscita valorizzate qta × prezzo finale della linea.
+                Conguaglio = qta × (prezzo anagrafica − prezzo linea) sulle linee in bolla per data scadenza, come nell'export Controllo Prezzi; le linee senza anagrafica non sono conteggiate.
+            </small>
         </div>
     </div>
 </div>

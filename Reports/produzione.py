@@ -6,11 +6,12 @@ from datetime import datetime
 from django.db.models import Max
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Min, Max, F, ExpressionWrapper, fields, Avg, Subquery, OuterRef, Sum, DurationField, FloatField, Value, Count, Q, Exists
-from django.db.models.functions import Extract, ExtractWeek, ExtractYear, Cast, Trim, Replace, Coalesce
+from django.db.models.functions import Extract, ExtractWeek, ExtractYear, ExtractMonth, Cast, Trim, Replace, Coalesce
 from django.core.paginator import Paginator
 import datetime
 from Prod.models import Anagrafica, DocumentiTrasporto, Ordine, Linea, Configuration
 from Plan.models import Location
+from Tickets.models import Ticket
 from Timbratura.models import Timbratura
 from Reports.models import ResourcePayrollSettings
 
@@ -1119,6 +1120,110 @@ def vwLineeOrdine(request):
 
     return render(request, "Reports/produzione/tplLineeOrdine.html", context)
 
+MESI_RIEPILOGO = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic']
+
+
+def _parse_prezzo(valore):
+    try:
+        return float(str(valore).replace(',', '.').strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _build_riepilogo_mensile_fatturazione(anno):
+    """
+    Riepilogo mensile dell'anno: ritorna una lista di righe, ognuna con 12 valori (gen-dic) e il totale.
+    - ticket: numero di ticket inseriti nel mese
+    Tutte le voci su linee consegnate nel mese (data_consegna) con emessa_bolla, non annullate né duplicate:
+    - articoli T: somma delle quantità delle linee con appendice T (T1, T2 incluse)
+    - valore R: qta * prezzo delle linee con appendice R (R1, R2 incluse)
+    - bolle: qta * prezzo di tutte le linee in bolla del mese
+    - valore da scorporare: qta * prezzo delle linee scorporate consegnate nel mese (indipendentemente dalla bolla)
+    - ore risorse pagate ad ore: ore timbrate nel mese dalle risorse con percentuale oraria inferiore a 100, al netto della mensa
+    - conguaglio: somma di qta * (prezzo anagrafica - prezzo linea) sulle linee in bolla (emessa_bolla) per data scadenza, come nell'export Controllo Prezzi
+    """
+    tickets = [0] * 12
+    for row in (
+        Ticket.objects.filter(data_inserimento__year=anno)
+        .annotate(mese=ExtractMonth('data_inserimento'))
+        .values('mese')
+        .annotate(n=Count('id'))
+    ):
+        tickets[row['mese'] - 1] = row['n']
+
+    articoli_t = [0.0] * 12
+    valore_r = [0.0] * 12
+    valore_bolle = [0.0] * 12
+    valore_scorporo = [0.0] * 12
+    linee_consegnate = (
+        Linea.objects.filter(data_consegna__year=anno)
+        .exclude(annullata=True)
+        .exclude(duplicata=True)
+        .values('data_consegna', 'appendice', 'qta', 'prezzo_ea', 'emessa_bolla', 'scorporato')
+    )
+    for linea in linee_consegnate:
+        idx = linea['data_consegna'].month - 1
+        qta = linea['qta'] or 0
+        prezzo = _parse_prezzo(linea['prezzo_ea']) or 0
+        if linea['scorporato']:
+            valore_scorporo[idx] += prezzo * qta
+        if not linea['emessa_bolla']:
+            continue
+        appendice = (linea['appendice'] or '').upper()
+        valore_bolle[idx] += prezzo * qta
+        if 'T' in appendice:
+            articoli_t[idx] += qta
+        if 'R' in appendice:
+            valore_r[idx] += prezzo * qta
+
+    prezzi_anagrafica = dict(Anagrafica.objects.values_list('articolo', 'prezzo'))
+
+    conguaglio = [0.0] * 12
+    linee_in_bolla = (
+        Linea.objects.filter(emessa_bolla=True, data_scadenza__year=anno)
+        .exclude(annullata=True)
+        .exclude(duplicata=True)
+        .values('data_scadenza', 'articolo', 'qta', 'prezzo_ea')
+    )
+    for linea in linee_in_bolla:
+        prezzo_linea = _parse_prezzo(linea['prezzo_ea'])
+        prezzo_anag = prezzi_anagrafica.get(linea['articolo'])
+        if prezzo_linea is None or prezzo_anag is None or prezzo_linea == prezzo_anag:
+            continue
+        idx = linea['data_scadenza'].month - 1
+        conguaglio[idx] += (linea['qta'] or 0) * (prezzo_anag - prezzo_linea)
+
+    risorse_ad_ore = ResourcePayrollSettings.objects.filter(percentuale_oraria__lt=100).values_list('resource_id', flat=True)
+    ore_pagate_ad_ore = [0.0] * 12
+    timbrature_ad_ore = Timbratura.objects.filter(
+        resource_id__in=risorse_ad_ore, date__year=anno, duration__isnull=False
+    ).annotate(mese=ExtractMonth('date'))
+    for row in timbrature_ad_ore.values('mese').annotate(totale=Sum('duration')):
+        ore_pagate_ad_ore[row['mese'] - 1] += row['totale'].total_seconds() / 3600
+    for row in timbrature_ad_ore.filter(location__area='Mensa').values('mese').annotate(totale=Sum('duration')):
+        ore_pagate_ad_ore[row['mese'] - 1] -= row['totale'].total_seconds() / 3600
+
+    righe = [
+        ('Fatturato Netto', valore_bolle, 2),
+        ('Numero Articoli T', articoli_t, 0),
+        ('Valore Commesse R', valore_r, 2),
+        ('Numero Ticket', [float(v) for v in tickets], 0),
+        ('Conguaglio Bolle', conguaglio, 2),
+        ('Ore Risorse', ore_pagate_ad_ore, 2),
+        ('Valore da Scorporare', valore_scorporo, 2),
+    ]
+
+    return [
+        {
+            'label': label,
+            'valori': valori,
+            'totale': sum(valori),
+            'decimali': decimali,
+        }
+        for label, valori, decimali in righe
+    ]
+
+
 @user_passes_test(isGekoAdmin)
 @login_required
 def vwDatiFatturazione(request):
@@ -1154,6 +1259,8 @@ def vwDatiFatturazione(request):
         'period_from': period_from,
         'period_to': period_to,
         'anno_riferimento': anno_riferimento,
+        'mesi_riepilogo': MESI_RIEPILOGO,
+        'riepilogo_mensile': _build_riepilogo_mensile_fatturazione(anno_riferimento),
     }
 
     return render(request, "Reports/produzione/tplDatiFatturazione.html", context)
