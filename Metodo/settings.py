@@ -94,6 +94,8 @@ DATABASES = {
          'PASSWORD': os.getenv("DB_KEY"),
          'HOST': 'localhost',
          'PORT': '',
+         'OPTIONS': {'options': '-c statement_timeout=30000'},  # 30s
+
      }
  }
 
