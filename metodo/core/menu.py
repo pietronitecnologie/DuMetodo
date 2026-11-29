@@ -114,6 +114,7 @@ MENU: tuple[Sezione, ...] = (
                     F.UTILITA_ANNUNCI,
                     F.UTILITA_SCORPORAZIONE,
                     F.UTILITA_CAMBIA_ORDINE,
+                    F.UTILITA_REPARTI_ARTICOLI,
                 ),
             ),
         ),

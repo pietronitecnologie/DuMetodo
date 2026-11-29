@@ -441,6 +441,13 @@ scarica i dati.
   dalla fatturazione.
 - **Cambia ordine**: corregge serie, numero, appendice, anno e scadenza di un ordine (con il motivo, che finisce
   nello storico scadenze). Righe, note, tracce e file seguono l'ordine automaticamente.
+- **Reparto degli articoli**: gli articoli senza reparto, anche i codici usati negli ordini ma non ancora in
+  anagrafica (segnati *nuovo*: vengono creati al salvataggio). Per ognuno Metodo v2 **propone** il reparto degli
+  ordini che lo contengono (quello dell'ordine o, se manca, quello dell'appendice: CL Conto lavoro, T Pulsanti,
+  R Elettronica) e dice quanto è sicuro: *tutti gli N ordini* (verde) o *X ordini su N* (giallo). Controlla,
+  cambia il reparto se serve, spunta **Accetta** e premi **Salva gli accettati**; *Spunta i suggerimenti sicuri*
+  spunta in un colpo solo quelli verdi. Niente viene assegnato senza conferma, e un articolo che nel frattempo ha
+  già un reparto non viene toccato. Il filtro *Senza suggerimento* mostra quelli da assegnare a mano.
 
 ## Tracciatura
 

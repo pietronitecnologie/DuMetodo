@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titolo %}Reparto degli articoli{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  {% url 'utilita:indice' as url_indietro %}{% include "_indietro.html" with url=url_indietro etichetta="Utilità" %}
+  <h1 class="h4 mb-0 me-auto">Reparto degli articoli</h1>
+</div>
+<p class="small text-muted">Gli articoli senza reparto (anche i codici usati negli ordini ma non ancora in anagrafica). Per ognuno il
+sistema <strong>propone</strong> il reparto degli ordini che lo contengono (quello dell'ordine o, se manca, quello dell'appendice: CL, T, R):
+controlla, cambia il reparto se serve, spunta <strong>Accetta</strong> e salva. Niente viene assegnato senza la tua conferma.</p>
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2">
+  <div><label class="form-label small mb-0" for="cerca">Articolo</label><input id="cerca" name="cerca" class="form-control form-control-sm" value="{{ cerca }}"></div>
+  <div><label class="form-label small mb-0" for="filtro">Mostra</label><select id="filtro" name="filtro" class="form-select form-select-sm">
+    <option value="suggeriti" {% if filtro == "suggeriti" %}selected{% endif %}>Con un reparto suggerito</option>
+    <option value="senza" {% if filtro == "senza" %}selected{% endif %}>Senza suggerimento</option>
+    <option value="tutti" {% if filtro == "tutti" %}selected{% endif %}>Tutti</option></select></div>
+  <button class="btn btn-sm btn-primary">Cerca</button>
+</form>
+<form method="post" id="reparti-articoli">{% csrf_token %}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-1 small">
+    <span class="me-auto">{{ pagina.paginator.count }} articoli</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-seleziona="unanimi" title="Spunta gli articoli i cui ordini sono tutti dello stesso reparto">Spunta i suggerimenti sicuri</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-seleziona="nessuno">Togli tutte le spunte</button>
+    <button class="btn btn-sm btn-primary" onclick="return confirm('Assegnare il reparto agli articoli spuntati?')">Salva gli accettati</button>
+  </div>
+  <div class="table-responsive"><table class="table table-sm table-hover bg-white align-middle">
+    <thead><tr><th>Accetta</th><th>Articolo</th><th>Descrizione</th><th class="text-end">Ordini</th><th>Perché</th><th style="min-width:12rem">Reparto</th></tr></thead>
+    <tbody>{% for p in pagina %}<tr>
+      <td><input type="checkbox" class="form-check-input" name="accetta" value="{{ p.codice }}" aria-label="Accetta il reparto per {{ p.codice }}" {% if p.unanime %}data-unanime="1"{% endif %}></td>
+      <td class="fw-semibold text-nowrap">{{ p.codice }}{% if not p.in_anagrafica %} <span class="badge text-bg-light border" title="Usato negli ordini ma non in anagrafica: verrà creato">nuovo</span>{% endif %}</td>
+      <td class="small">{{ p.descrizione|truncatechars:60 }}</td>
+      <td class="text-end">{{ p.ordini }}{% if p.ultimo_ordine %}<div class="small"><a href="{{ p.ultimo_ordine.get_absolute_url }}">{{ p.ultimo_ordine.codice_breve }}</a></div>{% endif %}</td>
+      <td class="small">{% if p.suggerito %}{% if p.unanime %}<span class="badge text-bg-success">tutti i {{ p.ordini }} ordini</span>{% else %}<span class="badge text-bg-warning">{{ p.concordi }} ordini su {{ p.ordini }}</span>{% endif %}{% elif p.ordini %}<span class="text-muted">ordini senza reparto</span>{% else %}<span class="text-muted">in nessun ordine</span>{% endif %}</td>
+      <td><select class="form-select form-select-sm" name="reparto_{{ p.codice }}" aria-label="Reparto per {{ p.codice }}">
+        <option value="">— scegli —</option>
+        {% for r in reparti %}<option value="{{ r.pk }}" {% if r.pk == p.suggerito %}selected{% endif %}>{{ r.nome }}{% if r.pk == p.suggerito %} (suggerito){% endif %}</option>{% endfor %}
+      </select></td>
+    </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Nessun articolo senza reparto{% if filtro != "tutti" %} con questo filtro{% endif %}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "_paginazione_filtri.html" %}
+</form>
+<script>
+document.querySelectorAll("#reparti-articoli [data-seleziona]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var tutti = b.dataset.seleziona === "unanimi";
+    document.querySelectorAll("#reparti-articoli input[name=accetta]").forEach(function (c) {
+      c.checked = tutti && c.dataset.unanime === "1";
+    });
+  });
+});
+// Cambiare il reparto di una riga la spunta (è una scelta esplicita dell'utente).
+document.querySelectorAll("#reparti-articoli select[name^=reparto_]").forEach(function (s) {
+  s.addEventListener("change", function () {
+    var c = s.closest("tr").querySelector("input[name=accetta]");
+    if (c) c.checked = !!s.value;
+  });
+});
+</script>
+{% endblock %}
