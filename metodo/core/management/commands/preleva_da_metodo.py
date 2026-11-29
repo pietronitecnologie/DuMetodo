@@ -7,6 +7,7 @@
     python manage.py preleva_da_metodo --stato             # a che punto è (senza collegarsi a Metodo)
     python manage.py preleva_da_metodo --ricomincia ordini righe consegne   # rilegge e aggiorna
     python manage.py preleva_da_metodo --giorni 30         # allineamento: ordini aperti + ultimi 30 giorni
+    python manage.py preleva_da_metodo --ripara-divisioni  # patch: righe divise importate male («D0»…)
 
 Può essere interrotto in qualsiasi momento (Ctrl+C, rete, riavvio): rilanciandolo riparte dall'ultimo
 blocco salvato. Rilanciato in seguito importa i record nuovi e ALLINEA quelli già importati ancora vivi
@@ -89,6 +90,11 @@ class Command(BaseCommand):
         parser.add_argument("--max-avvisi", type=int, default=20, help="Avvisi mostrati per categoria")
         parser.add_argument("--verifica", action="store_true", help="Controlla schema e volumi, non importa")
         parser.add_argument("--stato", action="store_true", help="Mostra l'avanzamento salvato ed esce")
+        parser.add_argument(
+            "--ripara-divisioni",
+            action="store_true",
+            help="Patch: rilegge da Metodo gli ordini con righe divise importate male («D0»…) e le sistema",
+        )
 
     def handle(self, *args: Any, **opts: Any) -> None:
         if opts["stato"]:
@@ -123,6 +129,17 @@ class Command(BaseCommand):
             avanzamento=lambda m: self.stdout.write(f"[{timezone.localtime():%H:%M:%S}] {m}"),
             giorni_allinea=max(opts["giorni"], 0),
         )
+        if opts["ripara_divisioni"]:
+            try:
+                prelievo.ripara_divisioni()
+            except (ConnessionePersa, GiaInCorso) as exc:
+                raise CommandError(str(exc)) from exc
+            finally:
+                if log:
+                    log.close()
+            self._stampa(report, opts["max_avvisi"])
+            self.stdout.write(self.style.SUCCESS("Righe divise sistemate."))
+            return
         try:
             prelievo.esegui()
         except KeyboardInterrupt:

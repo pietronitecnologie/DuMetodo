@@ -192,6 +192,35 @@ def valori_riga(ln: dict[str, Any], r: Report) -> dict[str, Any]:
     }
 
 
+def base_divisione(n_riga: str) -> str | None:
+    """In Metodo le righe nate da una divisione si chiamano tutte «D» + numero della riga d'origine (es. «D0»):
+    più righe valide con lo stesso numero. Ritorna il numero d'origine, o None se non è una divisione."""
+    return n_riga[1:] if len(n_riga) > 1 and n_riga[0] == "D" else None
+
+
+def numero_divisione(base: str, occupati: set[str]) -> str:
+    """Il primo numero libero «base/2», «base/3»… (come le divisioni fatte in Metodo v2), e lo segna occupato."""
+    k = 2
+    while f"{base}/{k}" in occupati:
+        k += 1
+    occupati.add(f"{base}/{k}")
+    return f"{base}/{k}"
+
+
+def scegli_riga(candidate: list[RigaOrdine], documento: dict[str, Any]) -> RigaOrdine:
+    """Tra le righe con lo stesso numero (es. le divisioni), quella con la stessa quantità del documento di
+    trasporto; a parità, la più recente attiva."""
+    qta = _decimale(documento.get("qta"))
+    return max(candidate, key=lambda r: (qta is not None and r.qta == qta, r.stato == StatoRiga.ATTIVA, r.pk))
+
+
+def numeri_metodo(n_riga: str) -> tuple[str, ...]:
+    """I numeri con cui Metodo (consegne, DDT) può chiamare una riga di Metodo v2: «0/3» era «D0»."""
+    if "/" in n_riga:
+        return (n_riga, "D" + n_riga.split("/")[0])
+    return (n_riga,)
+
+
 class Importatore:
     def __init__(self, metodo: Metodo) -> None:
         self.m = metodo
@@ -358,12 +387,18 @@ class Importatore:
 
     def _righe(self) -> None:
         attive: dict[tuple[int, str], RigaOrdine] = {}
+        occupati: dict[int, set[str]] = defaultdict(set)
         for ln in self.m.righe("Prod_linea"):
             chiave = self._chiave(ln, "righe", f"linea id {ln['id']}")
             if chiave is None:
                 continue
             ordine = self._ordine_per_riga(chiave, ln)
             valori = valori_riga(ln, self.r)
+            base = base_divisione(valori["n_riga"])
+            if base is not None:  # righe divise in Metodo: ognuna col suo numero, collegata alla riga d'origine
+                valori["n_riga"] = numero_divisione(base, occupati[ordine.pk])
+                valori["riga_origine"] = attive.get((ordine.pk, base))
+            occupati[ordine.pk].add(valori["n_riga"])
             n_riga, stato = valori["n_riga"], valori["stato"]
             if stato == StatoRiga.ATTIVA:
                 precedente = attive.get((ordine.pk, n_riga))
@@ -453,7 +488,8 @@ class Importatore:
         )
         indice: dict[tuple[int, str, str], list[RigaOrdine]] = defaultdict(list)
         for riga in self.righe_per_id.values():
-            indice[(riga.ordine_id, riga.n_riga, riga.articolo)].append(riga)
+            for numero in numeri_metodo(riga.n_riga):
+                indice[(riga.ordine_id, numero, riga.articolo)].append(riga)
         usate: set[int] = set()
         ddt_cache: dict[tuple[str, int], DDT] = {}
         for d in self.m.righe("Prod_documentitrasporto"):
@@ -471,7 +507,7 @@ class Importatore:
             if not candidate:
                 self.r.avviso("righe consegnate", f"documento id {d['id']}: riga d'ordine non trovata o già usata")
                 continue
-            riga = max(candidate, key=lambda r: (r.stato == StatoRiga.ATTIVA, r.pk))
+            riga = scegli_riga(candidate, d)
             usate.add(riga.pk)
             ddt = None
             numero = _testo(d.get("no_ddt"))[:20]

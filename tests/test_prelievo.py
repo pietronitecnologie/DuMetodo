@@ -312,3 +312,74 @@ def test_indirizzo_non_valido_spiegato_senza_password(url, messaggio):
     with pytest.raises(CommandError, match=messaggio) as exc:
         call_command("preleva_da_metodo", "--db", url, "--verifica", stdout=StringIO())
     assert "pa@ss" not in str(exc.value)
+
+
+# Come l'ordine 0001155/CL: 1000 pezzi su 5 righe, 4 delle quali nate da una divisione in Metodo («D0»).
+ORDINE_DIVISO = """
+INSERT INTO "Prod_ordine" VALUES (20,null,'2026-09-09','2026-09-18','LAV','NRM','CL',null,'0001155','2026','00001','CL');
+INSERT INTO "Prod_linea" VALUES
+  (200,'2026-09-18','2026-09-09',null,'0001155','2026','CL','18090356',350,'0,52',null,null,'',null,'','00001','0',false,false,false,false,false,false),
+  (201,'2026-09-18','2026-09-10',null,'0001155','2026','CL','18090356',200,'0,52',null,null,'',null,'','00001','D0',true,false,false,false,false,false),
+  (202,'2026-09-18','2026-09-11',null,'0001155','2026','CL','18090356',200,'0,52',null,null,'',null,'','00001','D0',true,false,false,false,false,false),
+  (203,'2026-09-18','2026-09-12',null,'0001155','2026','CL','18090356',200,'0,52',null,null,'',null,'','00001','D0',true,false,false,false,false,false),
+  (204,'2026-09-18','2026-09-13',null,'0001155','2026','CL','18090356',50,'0,52',null,null,'',null,'','00001','D0',true,false,false,false,false,false);
+INSERT INTO "Prod_documentitrasporto" VALUES
+  (20,'901','2026-09-20','2026-09-20','0001155','2026','CL','18090356',50,null,'','00001','D0',true);
+"""
+
+
+def _righe_ordine_diviso():
+    o = Ordine.objects.get(numero="0001155")
+    return o, sorted((r.n_riga, r.qta, r.stato, r.in_evasione) for r in o.righe.all())
+
+
+ATTESE_DIVISE = [
+    ("0", Decimal("350.000"), "ATT", False),
+    ("0/2", Decimal("200.000"), "ATT", True),
+    ("0/3", Decimal("200.000"), "ATT", True),
+    ("0/4", Decimal("200.000"), "ATT", True),
+    ("0/5", Decimal("50.000"), "ATT", True),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("con", ["prelievo", "importatore"])
+def test_righe_divise_in_metodo_restano_tutte(metodo_db, con):
+    """In Metodo le righe divise hanno tutte il numero «D0»: non sono versioni della stessa riga ma righe vere."""
+    with psycopg.connect(metodo_db, autocommit=True) as c:
+        c.execute(ORDINE_DIVISO)
+    if con == "prelievo":
+        _preleva(metodo_db, "--blocco", "2")  # blocchi piccoli: le divisioni finiscono in blocchi diversi
+    else:
+        call_command("importa_da_metodo", "--db", metodo_db, "--applica", stdout=StringIO())
+    o, righe = _righe_ordine_diviso()
+    assert righe == ATTESE_DIVISE and sum(r[1] for r in righe) == 1000
+    originale = o.righe.get(n_riga="0")
+    assert {r.riga_origine_id for r in o.righe.exclude(n_riga="0")} == {originale.pk}
+    consegnata = RigaConsegnata.objects.get(riga__ordine=o)
+    assert consegnata.riga.qta == 50 and consegnata.ddt.numero == "901"  # il DDT trova la riga giusta
+    if con == "prelievo":
+        _preleva(metodo_db)  # rilanciato (allineamento): niente cambia, niente doppioni
+        assert _righe_ordine_diviso()[1] == ATTESE_DIVISE
+
+
+@pytest.mark.django_db
+def test_patch_ripara_le_righe_divise_importate_male(metodo_db):
+    with psycopg.connect(metodo_db, autocommit=True) as c:
+        c.execute(ORDINE_DIVISO)
+    _preleva(metodo_db)
+    o, _ = _righe_ordine_diviso()
+    # Come le aveva importate la versione con l'errore: tutte «D0», una sola attiva, le altre «sostituite».
+    divise = list(o.righe.exclude(n_riga="0").order_by("pk"))
+    for r in divise:
+        r.n_riga, r.riga_origine, r.stato = "D0", None, "SOS"
+    divise[-1].stato = "ATT"
+    RigaOrdine.objects.bulk_update(divise, ["n_riga", "riga_origine", "stato"])
+    assert o.righe.filter(stato="ATT").count() == 2
+
+    out = _preleva(metodo_db, "--ripara-divisioni")
+    assert "Righe divise sistemate" in out and "riparazione: righe sistemate: 4" in out
+    assert _righe_ordine_diviso()[1] == ATTESE_DIVISE
+    assert RigaOrdine.objects.filter(pk__in=[r.pk for r in divise], stato="ATT").count() == 4  # stesse righe
+    out = _preleva(metodo_db, "--ripara-divisioni")  # rilanciata: niente da fare
+    assert "0 ordini con righe divise" in out
