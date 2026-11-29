@@ -13,7 +13,7 @@ from metodo.core.permessi import F, ha_permesso, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
 
 from . import servizi
-from .models import Identificativo, Lavoratore, Postazione, Timbratura, TipoIdentificativo, TipoTimbratura
+from .models import Causale, Identificativo, Lavoratore, Postazione, Timbratura, TipoIdentificativo, TipoTimbratura
 
 
 def _data(v: str | None, predefinita: dt.date) -> dt.date:
@@ -382,54 +382,37 @@ def _momento(testo: str) -> dt.datetime:
 
 @richiede_permesso(F.TIMBRATURE_VEDERE)
 def cartellino(request: HttpRequest) -> HttpResponse:
-    """Giorno per giorno e lavoratore per lavoratore: entrata, uscita, ore, anomalie; e le correzioni sul posto."""
+    """Giorno per giorno e lavoratore per lavoratore: entrata, uscita, ore, giustificativi, anomalie; si compila e
+    si corregge direttamente nelle celle (le modifiche di riga arrivano via HTMX e ridisegnano solo la riga)."""
     if request.method == "POST":
-        p = request.POST
-        try:
-            reparto = int(p["reparto"]) if p.get("reparto", "").isdigit() else None
-            match p.get("azione"):
-                case "annulla":
-                    servizi.annulla(request.user, int(p["timbratura"]), p.get("motivo", ""))
-                    messages.success(request, "Timbratura annullata.")
-                case "modifica":
-                    servizi.modifica(
-                        request.user,
-                        int(p["timbratura"]),
-                        p.get("tipo", ""),
-                        _momento(p["momento"]),
-                        reparto,
-                        p.get("motivo", ""),
-                    )
-                    messages.success(request, "Timbratura corretta (la precedente resta nello storico, annullata).")
-                case _:
-                    servizi.timbratura_manuale(
-                        request.user,
-                        int(p["lavoratore"]),
-                        p.get("tipo", ""),
-                        _momento(p["momento"]),
-                        reparto,
-                        p.get("motivo", ""),
-                    )
-                    messages.success(request, "Timbratura aggiunta.")
-        except (KeyError, ValueError, Timbratura.DoesNotExist, Lavoratore.DoesNotExist):
-            messages.error(request, "Valori non validi.")
-        except OperazioneNonConsentita as exc:
-            messages.error(request, str(exc))
-        torna = p.get("torna", "")
-        return redirect(torna if torna.startswith("/") and not torna.startswith("//") else request.get_full_path())
-
+        return _cartellino_post(request)
     oggi = timezone.localdate()
     dal = _data(request.GET.get("dal"), oggi - dt.timedelta(days=oggi.weekday()))
     al = max(_data(request.GET.get("al"), oggi), dal)
     if (al - dal).days > 62:
         al = dal + dt.timedelta(days=62)
     lav = request.GET.get("lavoratore", "")
+    if request.GET.get("parte") == "totali" and lav.isdigit():  # i totali di un lavoratore, dopo una modifica
+        totali = servizi.totali(servizi.cartellino(dal, al, int(lav), tutti_i_giorni=True))
+        return render(request, "timbrature/_totali_cartellino.html", {"totali": totali})
     filtrato = bool(request.GET)
+    vista = "giorno" if request.GET.get("vista") == "giorno" else "lavoratore"
     vuoti = request.GET.get("vuoti") == "on" if filtrato else True
     solo_anomalie = request.GET.get("anomalie") == "on"
-    giornate = servizi.cartellino(dal, al, int(lav) if lav.isdigit() else None, giorni_vuoti=vuoti)
+    giornate = servizi.cartellino(
+        dal, al, int(lav) if lav.isdigit() else None, giorni_vuoti=vuoti, tutti_i_giorni=vista == "lavoratore"
+    )
     if solo_anomalie:
         giornate = [g for g in giornate if g.anomalie]
+    gruppi = []
+    if vista == "lavoratore":
+        per_lav: dict[int, list] = {}
+        for g in giornate:
+            per_lav.setdefault(g.lavoratore.pk, []).append(g)
+        gruppi = [
+            {"lavoratore": elenco[0].lavoratore, "giornate": elenco, "totali": servizi.totali(elenco)}
+            for elenco in sorted(per_lav.values(), key=lambda x: (x[0].lavoratore.cognome, x[0].lavoratore.nome))
+        ]
     reparti = {r.pk: r for r in Reparto.objects.all()}
     if request.GET.get("formato") == "xlsx":
         from metodo.report.views import _xlsx
@@ -460,6 +443,8 @@ def cartellino(request: HttpRequest) -> HttpResponse:
                     g.lavorato,
                     g.mensa_pausa,
                     ", ".join(f"{reparti[k].nome if k in reparti else k} {v}" for k, v in g.per_reparto.items()),
+                    ", ".join(f"{x.causale.codice} {x.ore}" for x in g.giustificativi),
+                    g.giustificato or None,
                     "; ".join(g.anomalie),
                 ]
                 for g in giornate
@@ -470,6 +455,8 @@ def cartellino(request: HttpRequest) -> HttpResponse:
         "timbrature/cartellino.html",
         {
             "giornate": giornate,
+            "gruppi": gruppi,
+            "vista": vista,
             "dal": dal,
             "al": al,
             "lavoratore": lav,
@@ -479,8 +466,111 @@ def cartellino(request: HttpRequest) -> HttpResponse:
             "lavoratori": Lavoratore.objects.order_by("-attivo", "cognome", "nome"),
             "reparti": [r for r in reparti.values() if r.attivo],
             "nomi_reparti": {k: r.nome for k, r in reparti.items()},
-            "tipi": TipoTimbratura.choices,
-            "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
-            "adesso": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+            **_contesto_riga(request, vista),
         },
     )
+
+
+def _contesto_riga(request: HttpRequest, vista: str) -> dict:
+    return {
+        "vista": vista,
+        "nomi_reparti": {r.pk: r.nome for r in Reparto.objects.all()},
+        "reparti": list(Reparto.objects.filter(attivo=True).order_by("nome")),
+        "causali": list(Causale.objects.filter(attiva=True)),
+        "tipi": TipoTimbratura.choices,
+        "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
+        "adesso": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+    }
+
+
+def _ora(testo: str) -> dt.time | None:
+    testo = (testo or "").strip()
+    return dt.time.fromisoformat(testo[:5]) if testo else None
+
+
+def _cartellino_post(request: HttpRequest) -> HttpResponse:
+    p = request.POST
+    errore = ""
+    lavoratore_id, giorno = None, None
+    try:
+        reparto = int(p["reparto"]) if p.get("reparto", "").isdigit() else None
+        if p.get("lavoratore", "").isdigit() and p.get("giorno"):
+            lavoratore_id, giorno = int(p["lavoratore"]), dt.date.fromisoformat(p["giorno"])
+        # «azione» arriva dalle celle (HTMX), «op» dai moduli di correzione dentro la riga.
+        match p.get("azione") or p.get("op"):
+            case "orari":
+                servizi.salva_orari(request.user, lavoratore_id, giorno, _ora(p.get("entrata")), _ora(p.get("uscita")))
+            case "giustifica":
+                servizi.aggiungi_giustificativo(
+                    request.user, lavoratore_id, giorno, int(p.get("causale") or 0), p.get("ore", ""), p.get("nota", "")
+                )
+            case "togli_giustificativo":
+                servizi.togli_giustificativo(request.user, int(p["giustificativo"]))
+            case "annulla":
+                servizi.annulla(request.user, int(p["timbratura"]), p.get("motivo", ""))
+                messages.success(request, "Timbratura annullata.")
+            case "modifica":
+                servizi.modifica(
+                    request.user,
+                    int(p["timbratura"]),
+                    p.get("tipo", ""),
+                    _momento(p["momento"]),
+                    reparto,
+                    p.get("motivo", ""),
+                )
+                messages.success(request, "Timbratura corretta (la precedente resta nello storico, annullata).")
+            case _:
+                servizi.timbratura_manuale(
+                    request.user,
+                    int(p["lavoratore"]),
+                    p.get("tipo", ""),
+                    _momento(p["momento"]),
+                    reparto,
+                    p.get("motivo", ""),
+                )
+                messages.success(request, "Timbratura aggiunta.")
+    except (KeyError, ValueError, TypeError, Timbratura.DoesNotExist, Lavoratore.DoesNotExist):
+        errore = "Valori non validi."
+    except OperazioneNonConsentita as exc:
+        errore = str(exc)
+    if request.htmx and lavoratore_id and giorno:
+        # Solo la riga, ridisegnata con i valori salvati (e l'eventuale errore accanto).
+        risposta = render(
+            request,
+            "timbrature/_riga_cartellino.html",
+            {
+                "g": servizi.giornata(lavoratore_id, giorno),
+                "errore": errore,
+                **_contesto_riga(request, p.get("vista", "lavoratore")),
+            },
+        )
+        if not errore:
+            risposta["HX-Trigger"] = f"cartellino{lavoratore_id}"  # aggiorna i totali del lavoratore
+        return risposta
+    if errore:
+        messages.error(request, errore)
+    torna = p.get("torna", "")
+    return redirect(torna if torna.startswith("/") and not torna.startswith("//") else request.get_full_path())
+
+
+@richiede_permesso(F.TIMBRATURE_GESTIRE)
+def causali(request: HttpRequest) -> HttpResponse:
+    """Le causali di assenza dei giustificativi: si aggiungono, si rinominano, si disattivano (non si cancellano:
+    i giustificativi già inseriti le usano)."""
+    if request.method == "POST":
+        p = request.POST
+        codice, nome = p.get("codice", "").strip().upper()[:10], p.get("nome", "").strip()[:60]
+        if not codice or not nome:
+            messages.error(request, "Indica codice e nome.")
+        else:
+            c = Causale.objects.filter(pk=p["causale"]).first() if p.get("causale", "").isdigit() else None
+            if c is None and Causale.objects.filter(codice=codice).exists():
+                messages.error(request, f"Il codice {codice} esiste già.")
+            else:
+                c = c or Causale(ordine=Causale.objects.count())
+                c.codice, c.nome = codice, nome
+                c.retribuita, c.attiva = p.get("retribuita") == "on", p.get("attiva", "on") == "on"
+                c.save()
+                messages.success(request, f"Causale {c} salvata.")
+        return redirect("timbrature:causali")
+    return render(request, "timbrature/causali.html", {"causali": Causale.objects.all()})

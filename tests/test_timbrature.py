@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (URL e dati di prova lunghi)
 """Timbrature: calcolo dei turni, codici personali, postazioni, correzioni, presenze e costi per reparto."""
 
 import datetime as dt
@@ -438,20 +439,22 @@ def test_cartellino_giornate_anomalie_e_correzioni(client, impianto, capo):
     assert giornate[lunedi].lavorato == Decimal("9.00") and not giornate[lunedi].anomalie
     assert timezone.localtime(giornate[lunedi].entrata).hour == 8 and len(giornate[lunedi].timbrature) == 3
     assert giornate[martedi].anomalie == ["uscita mancante"] and giornate[martedi].manca_uscita
-    assert "nessuna timbratura" in giornate[mercoledi].anomalie[0]
+    assert giornate[mercoledi].anomalie == ["nessuna timbratura né giustificativo"]
     assert len(giornate) == 5  # lunedì-venerdì
+    # Vista per lavoratore: tutti i giorni del periodo, anche sabato e domenica, per poterli compilare
+    assert len(servizi.cartellino(lunedi, lunedi + dt.timedelta(days=6), mario.pk, tutti_i_giorni=True)) == 7
 
     client.force_login(capo)
-    url = f"/timbrature/cartellino/?dal={lunedi}&al={lunedi + dt.timedelta(days=4)}&lavoratore={mario.pk}&vuoti=on"
+    url = f"/timbrature/cartellino/?vista=giorno&dal={lunedi}&al={lunedi + dt.timedelta(days=4)}&lavoratore={mario.pk}&vuoti=on"
     pagina = client.get(url).content.decode()
-    assert "uscita mancante" in pagina and "Aggiungi l'uscita" in pagina and "nessuna timbratura" in pagina
+    assert "uscita mancante" in pagina and "nessuna timbratura" in pagina and 'name="entrata"' in pagina
     assert client.get(url + "&anomalie=on").content.decode().count("table-warning") == 4  # mar, mer, gio, ven
 
-    # Correzione dell'entrata: la vecchia resta annullata, la nuova è manuale con il motivo
+    # Correzione dal dettaglio: la vecchia resta annullata, la nuova è manuale con il motivo
     r = client.post(
         url,
         {
-            "azione": "modifica",
+            "op": "modifica",
             "timbratura": entrata.pk,
             "tipo": "ENT",
             "momento": f"{martedi}T07:30",
@@ -466,18 +469,17 @@ def test_cartellino_giornate_anomalie_e_correzioni(client, impianto, capo):
         lavoratore=mario, annullata_il__isnull=True, tipo="ENT", momento=_locale(martedi, 7, 30)
     )
     assert nuova.nota == "Correzione: ora sbagliata" and nuova.creata_da == capo
-    # Aggiunta dell'uscita mancante dalla pagina
     client.post(
         url,
         {
-            "azione": "aggiungi",
+            "op": "aggiungi",
             "lavoratore": mario.pk,
             "tipo": "USC",
             "momento": f"{martedi}T16:30",
             "motivo": "uscita dimenticata",
         },
     )
-    g = next(x for x in servizi.cartellino(martedi, martedi, mario.pk) if x.giorno == martedi)
+    g = servizi.giornata(mario.pk, martedi)
     assert not g.anomalie and g.lavorato == Decimal("9.00") and len(g.timbrature) == 3  # con l'annullata
     xlsx = client.get(url + "&formato=xlsx")
     assert xlsx["Content-Type"].startswith("application/vnd.openxmlformats")
@@ -485,8 +487,117 @@ def test_cartellino_giornate_anomalie_e_correzioni(client, impianto, capo):
         servizi.modifica(capo, nuova.pk, "ENT", _locale(martedi, 7), None, "")
 
 
+def test_ore_scritte_nelle_colonne_entrata_e_uscita(client, impianto, capo):
+    mario = impianto["mario"]
+    oggi = timezone.localdate()
+    giorno = oggi - dt.timedelta(days=oggi.weekday() + 7)
+    client.force_login(capo)
+    riga = {"lavoratore": mario.pk, "giorno": giorno.isoformat(), "vista": "lavoratore", "azione": "orari"}
+    # Giorno vuoto: si scrivono entrata e uscita (HTMX: torna solo la riga)
+    r = client.post("/timbrature/cartellino/", {**riga, "entrata": "08:00", "uscita": "17:00"}, HTTP_HX_REQUEST="true")
+    html = r.content.decode()
+    assert r.status_code == 200 and html.lstrip().startswith("<tr") and 'value="08:00"' in html and "9,00" in html
+    g = servizi.giornata(mario.pk, giorno)
+    assert [t.nota for t in g.valide] == ["inserita dal cartellino", "inserita dal cartellino"]
+    # Si sposta l'uscita: la vecchia resta annullata nello storico
+    client.post("/timbrature/cartellino/", {**riga, "entrata": "08:00", "uscita": "16:30"}, HTTP_HX_REQUEST="true")
+    g = servizi.giornata(mario.pk, giorno)
+    assert g.lavorato == Decimal("8.50") and len(g.timbrature) == 3 and len(g.valide) == 2
+    # Turno di notte: un'uscita prima dell'entrata è del giorno dopo
+    client.post("/timbrature/cartellino/", {**riga, "entrata": "22:00", "uscita": "06:00"}, HTTP_HX_REQUEST="true")
+    g = servizi.giornata(mario.pk, giorno)
+    assert g.lavorato == Decimal("8.00") and timezone.localtime(g.uscita).date() == giorno + dt.timedelta(days=1)
+    # Cella svuotata: l'uscita si toglie (annullata)
+    client.post("/timbrature/cartellino/", {**riga, "entrata": "22:00", "uscita": ""}, HTTP_HX_REQUEST="true")
+    g = servizi.giornata(mario.pk, giorno)
+    assert g.timbratura_uscita is None and g.timbratura_entrata is not None
+    # Un orario nel futuro non si salva: la riga torna con l'errore
+    domani = oggi + dt.timedelta(days=2)
+    html = client.post(
+        "/timbrature/cartellino/",
+        {**riga, "giorno": domani.isoformat(), "entrata": "08:00", "uscita": ""},
+        HTTP_HX_REQUEST="true",
+    ).content.decode()
+    assert "nel futuro" in html
+
+
+def test_giustificativi_e_causali(client, impianto, capo):
+    from metodo.timbrature.models import Causale, Giustificativo
+
+    mario = impianto["mario"]
+    oggi = timezone.localdate()
+    lunedi = oggi - dt.timedelta(days=oggi.weekday() + 7)
+    martedi = lunedi + dt.timedelta(days=1)
+    ferie, rol = Causale.objects.get(codice="FER"), Causale.objects.get(codice="ROL")
+    assert {"H104", "MAL", "RIP", "AIN", "BOR"} <= set(Causale.objects.values_list("codice", flat=True))
+    client.force_login(capo)
+    # Ferie di giornata intera: senza ore vale l'orario previsto del lavoratore (8)
+    html = client.post(
+        "/timbrature/cartellino/",
+        {
+            "lavoratore": mario.pk,
+            "giorno": lunedi.isoformat(),
+            "vista": "lavoratore",
+            "azione": "giustifica",
+            "causale": ferie.pk,
+            "ore": "",
+        },
+        HTTP_HX_REQUEST="true",
+    ).content.decode()
+    assert "FER 8 h" in html
+    # Martedì lavora 6 ore e prende 2 ore di ROL
+    servizi.salva_orari(capo, mario.pk, martedi, dt.time(8), dt.time(14))
+    servizi.aggiungi_giustificativo(capo, mario.pk, martedi, rol.pk, "2")
+    giornate = {g.giorno: g for g in servizi.cartellino(lunedi, lunedi + dt.timedelta(days=4), mario.pk, True)}
+    assert not giornate[lunedi].anomalie and giornate[lunedi].giustificato == Decimal(
+        "8.00"
+    )  # giustificato: niente anomalia
+    assert giornate[martedi].lavorato == Decimal("6.00") and giornate[martedi].giustificato == Decimal("2.00")
+    tot = servizi.totali(list(giornate.values()))
+    assert tot["lavorato"] == Decimal("6.00") and tot["per_causale"] == {
+        "FER · Ferie": Decimal("8.00"),
+        "ROL · Permesso ROL": Decimal("2.00"),
+    }
+    # Vista per lavoratore con i totali
+    pagina = client.get(
+        f"/timbrature/cartellino/?dal={lunedi}&al={lunedi + dt.timedelta(days=4)}&lavoratore={mario.pk}"
+    ).content.decode()
+    assert "giustificate <strong>10,00</strong>" in pagina and "FER · Ferie 8" in pagina
+    # Part-time: la giornata intera è il suo orario
+    servizi.salva_lavoratore(
+        capo, mario.pk, {"nome": "Mario", "cognome": "Rossi", "matricola": "M1", "ore_giornaliere": "4"}
+    )
+    g = servizi.aggiungi_giustificativo(capo, mario.pk, lunedi + dt.timedelta(days=2), ferie.pk, None)
+    assert g.ore == Decimal("4.00")
+    # Si toglie (resta nello storico)
+    client.post(
+        "/timbrature/cartellino/",
+        {
+            "lavoratore": mario.pk,
+            "giorno": lunedi.isoformat(),
+            "azione": "togli_giustificativo",
+            "giustificativo": giornate[lunedi].giustificativi[0].pk,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert not Giustificativo.objects.filter(giorno=lunedi).exists()
+    with pytest.raises(OperazioneNonConsentita):
+        servizi.aggiungi_giustificativo(capo, mario.pk, lunedi, ferie.pk, "30")
+    # Pagina delle causali: aggiungerne una, disattivarne una
+    client.post("/timbrature/causali/", {"codice": "smart", "nome": "Lavoro agile", "retribuita": "on"})
+    assert Causale.objects.get(codice="SMART").retribuita
+    client.post("/timbrature/causali/", {"causale": rol.pk, "codice": "ROL", "nome": "Permesso ROL", "attiva": "off"})
+    rol.refresh_from_db()
+    assert not rol.attiva
+    pagina = client.get(f"/timbrature/cartellino/?lavoratore={mario.pk}").content.decode()
+    assert f'<option value="{rol.pk}">' not in pagina and f'<option value="{ferie.pk}">' in pagina  # non più proposta
+
+
 def test_cartellino_permessi(client, impianto, operatore):
     client.force_login(operatore)
     assert client.get("/timbrature/cartellino/").status_code == 403
+    assert client.get("/timbrature/causali/").status_code == 403
+    with pytest.raises(OperazioneNonConsentita, match="permessi"):
+        servizi.salva_orari(operatore, impianto["mario"].pk, timezone.localdate(), dt.time(8), None)
     with pytest.raises(OperazioneNonConsentita, match="permessi"):
         servizi.modifica(operatore, 1, "ENT", timezone.now(), None, "x")

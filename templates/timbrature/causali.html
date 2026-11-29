@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titolo %}Causali di assenza{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  {% url 'timbrature:cartellino' as url_indietro %}{% include "_indietro.html" with url=url_indietro etichetta="Cartellino" %}
+  <h1 class="h4 mb-0 me-auto">Causali di assenza</h1>
+</div>
+<p class="small text-muted">Le causali che si scelgono nei giustificativi del cartellino. Una causale non si cancella (i giustificativi già
+inseriti la usano): se non serve più, togli la spunta <strong>Attiva</strong>.</p>
+<div class="table-responsive"><table class="table table-sm bg-white align-middle small" style="max-width:52rem">
+  <thead><tr><th>Codice</th><th>Nome</th><th>Retribuita</th><th>Attiva</th><th></th></tr></thead>
+  <tbody>{% for c in causali %}<tr class="{% if not c.attiva %}text-muted{% endif %}"><td colspan="5">
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="causale" value="{{ c.pk }}">
+      <input name="codice" class="form-control form-control-sm" style="width:6rem" value="{{ c.codice }}" maxlength="10" required aria-label="Codice">
+      <input name="nome" class="form-control form-control-sm" style="width:20rem" value="{{ c.nome }}" maxlength="60" required aria-label="Nome">
+      <label class="form-check-label"><input type="checkbox" class="form-check-input" name="retribuita" {% if c.retribuita %}checked{% endif %}> retribuita</label>
+      <input type="hidden" name="attiva" value="off"><label class="form-check-label"><input type="checkbox" class="form-check-input" name="attiva" {% if c.attiva %}checked{% endif %}> attiva</label>
+      <button class="btn btn-sm btn-outline-primary">Salva</button>
+    </form></td></tr>{% endfor %}
+    <tr><td colspan="5"><form method="post" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}
+      <input name="codice" class="form-control form-control-sm" style="width:6rem" placeholder="Codice" maxlength="10" required aria-label="Codice della nuova causale">
+      <input name="nome" class="form-control form-control-sm" style="width:20rem" placeholder="Nome della nuova causale" maxlength="60" required aria-label="Nome della nuova causale">
+      <label class="form-check-label"><input type="checkbox" class="form-check-input" name="retribuita" checked> retribuita</label>
+      <button class="btn btn-sm btn-primary">Aggiungi</button>
+    </form></td></tr>
+  </tbody></table></div>
+{% endblock %}

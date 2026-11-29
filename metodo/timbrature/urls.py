@@ -7,6 +7,7 @@ urlpatterns = [
     path("", views.presenze, name="presenze"),
     path("elenco/", views.timbrature, name="timbrature"),
     path("cartellino/", views.cartellino, name="cartellino"),
+    path("causali/", views.causali, name="causali"),
     path("lavoratori/", views.lavoratori, name="lavoratori"),
     path("lavoratori/nuovo/", views.lavoratore, name="lavoratore_nuovo"),
     path("lavoratori/<int:pk>/", views.lavoratore, name="lavoratore"),

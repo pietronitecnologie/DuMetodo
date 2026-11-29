@@ -1,60 +1,47 @@
 {% extends "base.html" %}
-{% load metodo %}
-{% block titolo %}Cartellino giornaliero{% endblock %}
+{% block titolo %}Cartellino{% endblock %}
 {% block contenuto %}
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-  <h1 class="h4 mb-0 me-auto">Cartellino giornaliero</h1>
+  <h1 class="h4 mb-0 me-auto">Cartellino</h1>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Vista">
+    <a class="btn {% if vista == 'lavoratore' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?vista=lavoratore&dal={{ dal|date:'Y-m-d' }}&al={{ al|date:'Y-m-d' }}&lavoratore={{ lavoratore }}">Per lavoratore</a>
+    <a class="btn {% if vista == 'giorno' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?vista=giorno&dal={{ dal|date:'Y-m-d' }}&al={{ al|date:'Y-m-d' }}&lavoratore={{ lavoratore }}&vuoti=on">Per giorno</a>
+  </div>
   <a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx">Excel</a>
+  {% if puo_gestire %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:causali' %}">Causali di assenza</a>{% endif %}
 </div>
-<p class="small text-muted mb-2">Un giorno per riga per ogni lavoratore: entrata, uscita, ore e anomalie. Apri <strong>Timbrature</strong> sulla riga per
-vederle tutte e correggerle: ogni correzione chiede il motivo e la timbratura sostituita resta nello storico, annullata.</p>
+<p class="small text-muted mb-2">{% if puo_gestire %}Scrivi l'ora direttamente in <strong>Entrata</strong> e <strong>Uscita</strong>: si salva appena esci dalla cella (vuota = tolta).
+Le assenze si giustificano con una <strong>causale</strong> e le ore (vuote = giornata intera). Ogni modifica resta nello storico con chi l'ha fatta.{% else %}Entrata, uscita, ore, giustificativi e anomalie di ogni giorno.{% endif %}</p>
 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2">
+  <input type="hidden" name="vista" value="{{ vista }}">
   <div><label class="form-label small mb-0" for="c-dal">Dal</label><input id="c-dal" type="date" name="dal" class="form-control form-control-sm" value="{{ dal|date:'Y-m-d' }}"></div>
   <div><label class="form-label small mb-0" for="c-al">Al</label><input id="c-al" type="date" name="al" class="form-control form-control-sm" value="{{ al|date:'Y-m-d' }}"></div>
   <div><label class="form-label small mb-0" for="c-lav">Lavoratore</label><select id="c-lav" name="lavoratore" class="form-select form-select-sm"><option value="">Tutti gli attivi</option>
     {% for l in lavoratori %}<option value="{{ l.pk }}"{% if lavoratore == l.pk|stringformat:"d" %} selected{% endif %}>{{ l }}{% if not l.attivo %} (non attivo){% endif %}</option>{% endfor %}</select></div>
   <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="anomalie" id="c-anom" {% if solo_anomalie %}checked{% endif %}><label class="form-check-label small" for="c-anom">Solo con anomalie</label></div>
-  <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="vuoti" id="c-vuoti" {% if vuoti %}checked{% endif %}><label class="form-check-label small" for="c-vuoti">Giorni feriali senza timbrature</label></div>
+  {% if vista == "giorno" %}<div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="vuoti" id="c-vuoti" {% if vuoti %}checked{% endif %}><label class="form-check-label small" for="c-vuoti">Giorni feriali senza timbrature</label></div>{% endif %}
   <button class="btn btn-sm btn-primary">Mostra</button>
 </form>
 <div class="small mb-2">{{ giornate|length }} giornate{% if con_anomalie %} · <span class="text-danger fw-semibold">{{ con_anomalie }} con anomalie</span>{% endif %}</div>
-<div class="table-responsive"><table class="table table-sm bg-white align-middle small">
-  <thead><tr><th>Giorno</th><th>Lavoratore</th><th>Entrata</th><th>Uscita</th><th class="text-end">Mensa/pause</th><th class="text-end">Ore lavorate</th><th>Reparti</th><th>Anomalie</th><th>Timbrature</th></tr></thead>
-  <tbody>{% for g in giornate %}<tr id="g-{{ g.giorno|date:'Ymd' }}-{{ g.lavoratore.pk }}" class="{% if g.anomalie %}table-warning{% endif %}">
-    <td class="text-nowrap">{{ g.giorno|date:"D d/m" }}</td>
-    <td class="text-nowrap"><a href="{% url 'timbrature:lavoratore' g.lavoratore.pk %}">{{ g.lavoratore }}</a></td>
-    <td>{{ g.entrata|time:"H:i"|default:"—" }}</td>
-    <td>{% if g.in_corso %}<span class="badge text-bg-success">presente</span>{% else %}{{ g.uscita|time:"H:i"|default:"—" }}{% endif %}</td>
-    <td class="text-end">{% if g.turni %}{{ g.mensa_pausa }}{% endif %}</td>
-    <td class="text-end fw-semibold">{% if g.turni %}{{ g.lavorato }}{% endif %}</td>
-    <td>{% for k, v in g.per_reparto.items %}<span class="badge text-bg-light border">{{ nomi_reparti|get_item:k }} {{ v }}</span> {% endfor %}</td>
-    <td class="text-danger">{{ g.anomalie|join:"; " }}</td>
-    <td style="min-width:16rem"><details{% if g.anomalie and puo_gestire and giornate|length == 1 %} open{% endif %}><summary>{{ g.valide|length }} timbrature{% if g.timbrature|length != g.valide|length %} ({{ g.timbrature|length }} con le annullate){% endif %}</summary>
-      <ul class="list-unstyled mb-1 mt-1">{% for t in g.timbrature %}<li class="border-top py-1">
-        <span class="{% if t.annullata %}text-muted text-decoration-line-through{% endif %}"><strong>{{ t.momento|date:"H:i" }}</strong> {{ t.get_tipo_display }}{% if t.reparto %} · {{ t.reparto.nome }}{% endif %}</span>
-        <span class="text-muted">— {% if t.postazione %}{{ t.postazione }}{% else %}{{ t.get_origine_display|lower }}{% if t.creata_da %} da {{ t.creata_da }}{% endif %}{% endif %}{% if t.nota %}: {{ t.nota }}{% endif %}{% if t.annullata %} (annullata: {{ t.motivo_annullamento }}){% endif %}</span>
-        {% if puo_gestire and not t.annullata %}<details class="mt-1"><summary class="text-primary">Correggi</summary>
-          <form method="post" class="d-flex flex-wrap gap-1 mt-1">{% csrf_token %}<input type="hidden" name="azione" value="modifica"><input type="hidden" name="timbratura" value="{{ t.pk }}">
-            <input type="hidden" name="torna" value="{{ request.get_full_path }}#g-{{ g.giorno|date:'Ymd' }}-{{ g.lavoratore.pk }}">
-            <input type="datetime-local" name="momento" class="form-control form-control-sm" style="width:12rem" value="{{ t.momento|date:'Y-m-d\TH:i' }}" max="{{ adesso }}" required aria-label="Data e ora">
-            <select name="tipo" class="form-select form-select-sm" style="width:auto" aria-label="Tipo">{% for v, e in tipi %}<option value="{{ v }}"{% if v == t.tipo %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
-            <select name="reparto" class="form-select form-select-sm" style="width:auto" aria-label="Reparto"><option value="">— reparto</option>{% for r in reparti %}<option value="{{ r.pk }}"{% if r.pk == t.reparto_id %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}</select>
-            <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo" required maxlength="150" aria-label="Motivo">
-            <button class="btn btn-sm btn-primary">Salva</button></form>
-          <form method="post" class="d-flex gap-1 mt-1" onsubmit="return confirm('Annullare la timbratura?')">{% csrf_token %}<input type="hidden" name="azione" value="annulla"><input type="hidden" name="timbratura" value="{{ t.pk }}">
-            <input type="hidden" name="torna" value="{{ request.get_full_path }}#g-{{ g.giorno|date:'Ymd' }}-{{ g.lavoratore.pk }}">
-            <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo dell'annullamento" required maxlength="150" aria-label="Motivo dell'annullamento">
-            <button class="btn btn-sm btn-outline-danger">Annulla</button></form>
-        </details>{% endif %}
-      </li>{% empty %}<li class="text-muted">Nessuna timbratura.</li>{% endfor %}</ul>
-      {% if puo_gestire %}<form method="post" class="d-flex flex-wrap gap-1 border-top pt-1">{% csrf_token %}<input type="hidden" name="azione" value="aggiungi"><input type="hidden" name="lavoratore" value="{{ g.lavoratore.pk }}">
-        <input type="hidden" name="torna" value="{{ request.get_full_path }}#g-{{ g.giorno|date:'Ymd' }}-{{ g.lavoratore.pk }}">
-        <input type="datetime-local" name="momento" class="form-control form-control-sm" style="width:12rem" value="{{ g.giorno|date:'Y-m-d' }}T{% if g.manca_uscita %}17:00{% else %}08:00{% endif %}" max="{{ adesso }}" required aria-label="Data e ora">
-        <select name="tipo" class="form-select form-select-sm" style="width:auto" aria-label="Tipo">{% for v, e in tipi %}<option value="{{ v }}"{% if g.manca_uscita and v == "USC" %} selected{% elif not g.turni and v == "ENT" %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
-        <select name="reparto" class="form-select form-select-sm" style="width:auto" aria-label="Reparto"><option value="">— reparto</option>{% for r in reparti %}<option value="{{ r.pk }}">{{ r.nome }}</option>{% endfor %}</select>
-        <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo" required maxlength="200" aria-label="Motivo"{% if g.manca_uscita %} value="uscita dimenticata"{% endif %}>
-        <button class="btn btn-sm btn-outline-primary">{% if g.manca_uscita %}Aggiungi l'uscita{% else %}Aggiungi{% endif %}</button></form>{% endif %}
-    </details></td>
-  </tr>{% empty %}<tr><td colspan="9" class="text-center text-muted py-4">Nessuna giornata nel periodo.</td></tr>{% endfor %}</tbody>
-</table></div>
+
+{% if vista == "lavoratore" %}
+  {% for gr in gruppi %}
+  <div class="card mb-3">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <strong class="me-auto"><a href="{% url 'timbrature:lavoratore' gr.lavoratore.pk %}">{{ gr.lavoratore }}</a> <span class="text-muted small">matr. {{ gr.lavoratore.matricola }}{% if gr.lavoratore.reparto %} · {{ gr.lavoratore.reparto.nome }}{% endif %}</span></strong>
+      <span class="d-flex flex-wrap gap-2 align-items-center" hx-get="?parte=totali&lavoratore={{ gr.lavoratore.pk }}&dal={{ dal|date:'Y-m-d' }}&al={{ al|date:'Y-m-d' }}"
+            hx-trigger="cartellino{{ gr.lavoratore.pk }} from:body" hx-swap="innerHTML">{% include "timbrature/_totali_cartellino.html" with totali=gr.totali %}</span>
+    </div>
+    <div class="table-responsive"><table class="table table-sm mb-0 align-middle small dm-cartellino">
+      <thead><tr><th>Giorno</th><th>Entrata</th><th>Uscita</th><th class="text-end">Mensa/pause</th><th class="text-end">Lavorate</th><th>Reparti</th><th>Giustificativi</th><th>Anomalie</th><th>Timbrature</th></tr></thead>
+      <tbody>{% for g in gr.giornate %}{% include "timbrature/_riga_cartellino.html" %}{% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% empty %}<p class="text-muted">Nessun lavoratore{% if solo_anomalie %} con anomalie{% endif %} nel periodo.</p>{% endfor %}
+{% else %}
+  <div class="table-responsive"><table class="table table-sm bg-white align-middle small dm-cartellino">
+    <thead><tr><th>Giorno</th><th>Lavoratore</th><th>Entrata</th><th>Uscita</th><th class="text-end">Mensa/pause</th><th class="text-end">Lavorate</th><th>Reparti</th><th>Giustificativi</th><th>Anomalie</th><th>Timbrature</th></tr></thead>
+    <tbody>{% for g in giornate %}{% include "timbrature/_riga_cartellino.html" %}{% empty %}<tr><td colspan="10" class="text-center text-muted py-4">Nessuna giornata nel periodo.</td></tr>{% endfor %}</tbody>
+  </table></div>
+{% endif %}
 {% endblock %}

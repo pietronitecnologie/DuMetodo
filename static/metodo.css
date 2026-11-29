@@ -436,3 +436,10 @@ tr.dm-marcata .dm-marca, .card-agenda.dm-marcata .dm-marca { opacity: 1; filter:
 .dm-ticket-prio-3 { background: #ffe6c7; color: #9a4300; }
 .dm-ticket-prio-4 { background: #fde3e5; color: #b01f28; }
 .dm-ore-in-corso { font-size: .8em; opacity: .7; }
+
+/* Cartellino: ore scritte nelle celle, giorni festivi, giustificativi */
+.dm-cartellino .dm-ora { width: 7.8rem; }
+.dm-cartellino tr.dm-festivo > td { background-color: #f4f6f9; }
+.dm-giustificativo { background: #e8f0fe; color: #2a5bb8; font-weight: 600; display: inline-flex; align-items: center; }
+.dm-giustificativo .btn-close { width: .5em; height: .5em; }
+.dm-cartellino tr.htmx-request { opacity: .6; }

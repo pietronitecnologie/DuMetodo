@@ -23,6 +23,8 @@ from metodo.ordini.servizi import OperazioneNonConsentita
 
 from . import calcolo
 from .models import (
+    Causale,
+    Giustificativo,
     Identificativo,
     Lavoratore,
     OrigineTimbratura,
@@ -166,6 +168,13 @@ def salva_lavoratore(utente: Any, lavoratore_id: int | None, dati: dict[str, Any
     lav.reparto = Reparto.objects.filter(pk=dati.get("reparto") or None).first()
     lav.note = (dati.get("note") or "").strip()[:200]
     lav.attivo = bool(dati.get("attivo", True))
+    if str(dati.get("ore_giornaliere") or "").strip():
+        try:
+            lav.ore_giornaliere = Decimal(str(dati["ore_giornaliere"]).strip().replace(",", "."))
+        except ArithmeticError as exc:
+            raise OperazioneNonConsentita("Ore giornaliere non valide.") from exc
+        if not Decimal(0) < lav.ore_giornaliere <= 24:
+            raise OperazioneNonConsentita("Le ore giornaliere devono essere tra 0 e 24.")
     if "costo_orario" in dati and ha_permesso(utente, F.TIMBRATURE_COSTI):
         testo = str(dati.get("costo_orario") or "").strip().replace(",", ".")
         try:
@@ -619,16 +628,19 @@ def costi_per_reparto(dal: dt.date, al: dt.date) -> dict[str, Any]:
 
 # -------------------------------------------------------------------------------------------- cartellino
 TURNO_LUNGO = 12 * 3600  # secondi di presenza oltre i quali il turno è segnalato
+NOTA_CARTELLINO = "dal cartellino"
 
 
 @dataclass
 class Giornata:
-    """Una giornata di un lavoratore nel cartellino: turni calcolati, timbrature (anche annullate), anomalie."""
+    """Una giornata di un lavoratore nel cartellino: turni calcolati, timbrature (anche annullate), giustificativi
+    e anomalie."""
 
     giorno: dt.date
     lavoratore: Lavoratore
     turni: list[calcolo.Turno] = field(default_factory=list)
     timbrature: list[Timbratura] = field(default_factory=list)
+    giustificativi: list[Giustificativo] = field(default_factory=list)
     anomalie: list[str] = field(default_factory=list)
 
     @property
@@ -652,6 +664,10 @@ class Giornata:
         return ore(sum(t.mensa + t.pausa for t in self.turni))
 
     @property
+    def giustificato(self) -> Decimal:
+        return sum((x.ore for x in self.giustificativi), Decimal(0))
+
+    @property
     def per_reparto(self) -> dict[int, Decimal]:
         tot: dict[int, float] = defaultdict(float)
         for t in self.turni:
@@ -667,14 +683,33 @@ class Giornata:
     def valide(self) -> list[Timbratura]:
         return [t for t in self.timbrature if not t.annullata]
 
+    @property
+    def festivo(self) -> bool:
+        return self.giorno.weekday() >= 5
+
+    @property
+    def timbratura_entrata(self) -> Timbratura | None:
+        """La timbratura che la colonna «Entrata» modifica: la prima entrata valida del giorno."""
+        return next((t for t in self.valide if t.tipo == T.ENTRATA), None)
+
+    @property
+    def timbratura_uscita(self) -> Timbratura | None:
+        """La timbratura che la colonna «Uscita» modifica: l'ultima uscita valida del giorno."""
+        return next((t for t in reversed(self.valide) if t.tipo == T.USCITA), None)
+
 
 def cartellino(
-    dal: dt.date, al: dt.date, lavoratore_id: int | None = None, giorni_vuoti: bool = False
+    dal: dt.date,
+    al: dt.date,
+    lavoratore_id: int | None = None,
+    giorni_vuoti: bool = False,
+    tutti_i_giorni: bool = False,
 ) -> list[Giornata]:
-    """Le giornate (lavoratore × giorno) del periodo, con le timbrature di ciascuna e le anomalie.
+    """Le giornate (lavoratore × giorno) del periodo, con timbrature, giustificativi e anomalie.
 
     Le timbrature stanno nel giorno del turno a cui appartengono (un turno di notte resta nel giorno
-    dell'entrata). Con ``giorni_vuoti`` compaiono anche i giorni feriali passati senza timbrature."""
+    dell'entrata). Con ``giorni_vuoti`` compaiono anche i giorni feriali passati senza timbrature né
+    giustificativi (come anomalia); con ``tutti_i_giorni`` ogni giorno del periodo, per poterlo compilare."""
     qs = Lavoratore.objects.select_related("reparto").order_by("cognome", "nome")
     lavoratori = list(qs.filter(pk=lavoratore_id) if lavoratore_id else qs.filter(attivo=True))
     per_lav = turni(dal, al, lavoratori)
@@ -684,6 +719,11 @@ def cartellino(
         "reparto", "postazione", "creata_da", "annullata_da"
     ):
         timbrature[t.lavoratore_id].append(t)
+    giustificativi: dict[tuple[int, dt.date], list[Giustificativo]] = defaultdict(list)
+    for gi in Giustificativo.objects.filter(lavoratore__in=lavoratori, giorno__range=(dal, al)).select_related(
+        "causale", "creato_da"
+    ):
+        giustificativi[(gi.lavoratore_id, gi.giorno)].append(gi)
     oggi = timezone.localdate()
     giornate: list[Giornata] = []
     for lav in lavoratori:
@@ -702,15 +742,115 @@ def cartellino(
             )
             if dal <= giorno <= al:
                 per_giorno.setdefault(giorno, Giornata(giorno, lav)).timbrature.append(t)
-        if giorni_vuoti and lav.attivo:
-            g = dal
-            while g <= min(al, oggi - dt.timedelta(days=1)):
-                if g.weekday() < 5 and g not in per_giorno:
-                    per_giorno[g] = Giornata(g, lav, anomalie=["nessuna timbratura (assenza, ferie o dimenticanza?)"])
-                g += dt.timedelta(days=1)
+        for (lav_id, giorno), elenco in giustificativi.items():
+            if lav_id == lav.pk:
+                per_giorno.setdefault(giorno, Giornata(giorno, lav)).giustificativi = elenco
+        g = dal
+        while g <= al:
+            if g not in per_giorno:
+                vuoto_feriale = giorni_vuoti and lav.attivo and g.weekday() < 5 and g < oggi
+                if tutti_i_giorni or vuoto_feriale:
+                    per_giorno[g] = Giornata(g, lav)
+                if vuoto_feriale:
+                    per_giorno[g].anomalie.append("nessuna timbratura né giustificativo")
+            g += dt.timedelta(days=1)
         for g in per_giorno.values():
             if g.valide and not g.turni and not g.anomalie:
                 g.anomalie.append("timbrature senza entrata")
         giornate += per_giorno.values()
     giornate.sort(key=lambda x: (x.giorno, x.lavoratore.cognome, x.lavoratore.nome))
     return giornate
+
+
+def giornata(lavoratore_id: int, giorno: dt.date) -> Giornata:
+    """Una sola giornata (per ridisegnare la riga del cartellino dopo una modifica)."""
+    return next(
+        (g for g in cartellino(giorno, giorno, lavoratore_id, tutti_i_giorni=True)),
+        Giornata(giorno, Lavoratore.objects.get(pk=lavoratore_id)),
+    )
+
+
+def _orario(giorno: dt.date, ora: dt.time, dopo: dt.datetime | None = None) -> dt.datetime:
+    """Data e ora locali; un'uscita prima dell'entrata (turno di notte) è del giorno dopo."""
+    m = timezone.make_aware(dt.datetime.combine(giorno, ora))
+    if dopo is not None and m <= dopo:
+        m += dt.timedelta(days=1)
+    return m
+
+
+@transaction.atomic
+def salva_orari(
+    utente: Any, lavoratore_id: int, giorno: dt.date, entrata: dt.time | None, uscita: dt.time | None
+) -> Giornata:
+    """Le colonne Entrata e Uscita del cartellino: inserisce, sposta o toglie (vuoto) la prima entrata e l'ultima
+    uscita del giorno. Ogni cambio resta nello storico (timbratura manuale; quella vecchia annullata)."""
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    g = giornata(lavoratore_id, giorno)
+    vecchia_e, vecchia_u = g.timbratura_entrata, g.timbratura_uscita
+    momento_e = _orario(giorno, entrata) if entrata else None
+    riferimento = momento_e or (vecchia_e.momento if vecchia_e else g.entrata)
+    momento_u = _orario(giorno, uscita, riferimento) if uscita else None
+    for vecchia, nuovo, tipo in ((vecchia_e, momento_e, T.ENTRATA), (vecchia_u, momento_u, T.USCITA)):
+        if vecchia is not None and nuovo is not None and vecchia.momento == nuovo:
+            continue
+        if vecchia is not None and nuovo is not None:
+            modifica(utente, vecchia.pk, tipo, nuovo, None, NOTA_CARTELLINO)
+        elif vecchia is not None:
+            annulla(utente, vecchia.pk, f"tolta {NOTA_CARTELLINO}")
+        elif nuovo is not None:
+            timbratura_manuale(utente, lavoratore_id, tipo, nuovo, None, f"inserita {NOTA_CARTELLINO}")
+    return giornata(lavoratore_id, giorno)
+
+
+@transaction.atomic
+def aggiungi_giustificativo(
+    utente: Any, lavoratore_id: int, giorno: dt.date, causale_id: int, ore_assenza: Decimal | str | None, nota: str = ""
+) -> Giustificativo:
+    """Ore di assenza giustificate (ferie, ROL, malattia…). Senza ore: la giornata intera prevista per il
+    lavoratore, meno le ore già lavorate quel giorno."""
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    causale = Causale.objects.filter(pk=causale_id, attiva=True).first()
+    if causale is None:
+        raise OperazioneNonConsentita("Scegli una causale.")
+    lav = Lavoratore.objects.get(pk=lavoratore_id)
+    if ore_assenza in (None, ""):
+        lavorate = giornata(lavoratore_id, giorno).lavorato
+        valore = max(lav.ore_giornaliere - lavorate, Decimal(0)) or lav.ore_giornaliere
+    else:
+        try:
+            valore = Decimal(str(ore_assenza).replace(",", "."))
+        except Exception as exc:
+            raise OperazioneNonConsentita("Ore non valide.") from exc
+    if not Decimal("0") < valore <= 24:
+        raise OperazioneNonConsentita("Le ore devono essere tra 0 e 24.")
+    return Giustificativo.objects.create(
+        lavoratore=lav,
+        giorno=giorno,
+        causale=causale,
+        ore=valore.quantize(Decimal("0.01")),
+        nota=nota[:200],
+        creato_da=utente,
+    )
+
+
+@transaction.atomic
+def togli_giustificativo(utente: Any, giustificativo_id: int) -> Giustificativo:
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    g = Giustificativo.objects.select_related("lavoratore").get(pk=giustificativo_id)
+    g.delete()  # resta nello storico (HistoricalRecords)
+    return g
+
+
+def totali(giornate: Sequence[Giornata]) -> dict[str, Any]:
+    """Totali di un gruppo di giornate: ore lavorate, giustificate per causale, giorni con anomalie."""
+    per_causale: dict[str, Decimal] = defaultdict(Decimal)
+    for g in giornate:
+        for gi in g.giustificativi:
+            per_causale[f"{gi.causale.codice} · {gi.causale.nome}"] += gi.ore
+    return {
+        "lavorato": sum((g.lavorato for g in giornate), Decimal(0)),
+        "giustificato": sum((g.giustificato for g in giornate), Decimal(0)),
+        "per_causale": dict(sorted(per_causale.items())),
+        "anomalie": sum(1 for g in giornate if g.anomalie),
+        "giorni_lavorati": sum(1 for g in giornate if g.turni),
+    }
