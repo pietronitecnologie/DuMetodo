@@ -1,0 +1,58 @@
+{% load metodo %}{# Una riga del cartellino: si ridisegna da sola (HTMX) dopo ogni modifica fatta nelle sue celle. #}
+<tr id="g-{{ g.giorno|date:'Ymd' }}-{{ g.lavoratore.pk }}" class="dm-cartellino-riga{% if g.anomalie or errore %} table-warning{% elif g.festivo and not g.turni and not g.giustificativi %} dm-festivo{% endif %}"
+    {% if puo_gestire %}hx-target="this" hx-swap="outerHTML" hx-include="this"{% endif %}>
+  <td class="text-nowrap">{% if puo_gestire %}<input type="hidden" name="lavoratore" value="{{ g.lavoratore.pk }}"><input type="hidden" name="giorno" value="{{ g.giorno|date:'Y-m-d' }}"><input type="hidden" name="vista" value="{{ vista }}">{% endif %}
+    <span class="{% if g.festivo %}text-muted{% endif %}">{{ g.giorno|date:"D d/m" }}</span></td>
+  {% if vista != "lavoratore" %}<td class="text-nowrap"><a href="?vista=lavoratore&lavoratore={{ g.lavoratore.pk }}&dal={{ g.giorno|date:'Y-m-d' }}&al={{ g.giorno|date:'Y-m-d' }}">{{ g.lavoratore }}</a></td>{% endif %}
+  {% with te=g.timbratura_entrata tu=g.timbratura_uscita %}
+  <td>{% if puo_gestire %}<input type="time" name="entrata" class="form-control form-control-sm dm-ora" value="{{ te.momento|time:'H:i' }}" aria-label="Entrata del {{ g.giorno|date:'d/m' }}"
+        hx-post="{% url 'timbrature:cartellino' %}" hx-trigger="change" hx-vals='{"azione": "orari"}'
+        title="{% if not te and g.entrata %}Nessuna timbratura di entrata: il turno inizia alle {{ g.entrata|time:'H:i' }}{% else %}Scrivi l'ora e premi Invio o Tab: si salva da sola{% endif %}">
+      {% else %}{{ te.momento|time:"H:i"|default:"—" }}{% endif %}</td>
+  <td>{% if g.in_corso %}<span class="badge text-bg-success">presente</span>{% endif %}
+      {% if puo_gestire %}<input type="time" name="uscita" class="form-control form-control-sm dm-ora" value="{{ tu.momento|time:'H:i' }}" aria-label="Uscita del {{ g.giorno|date:'d/m' }}"
+        hx-post="{% url 'timbrature:cartellino' %}" hx-trigger="change" hx-vals='{"azione": "orari"}'
+        title="Un'uscita prima dell'entrata vale per il giorno dopo (turno di notte)">
+      {% elif not g.in_corso %}{{ tu.momento|time:"H:i"|default:"—" }}{% endif %}</td>
+  {% endwith %}
+  <td class="text-end">{% if g.turni %}{{ g.mensa_pausa }}{% endif %}</td>
+  <td class="text-end fw-semibold">{% if g.turni %}{{ g.lavorato }}{% endif %}</td>
+  <td>{% for k, v in g.per_reparto.items %}<span class="badge text-bg-light border">{{ nomi_reparti|get_item:k }} {{ v }}</span> {% endfor %}</td>
+  <td style="min-width:14rem">
+    {% for gi in g.giustificativi %}<span class="badge dm-giustificativo" title="{{ gi.causale.nome }}{% if gi.nota %}: {{ gi.nota }}{% endif %}{% if gi.creato_da %} — {{ gi.creato_da }}{% endif %}">{{ gi.causale.codice }} {{ gi.ore|floatformat:"-2" }} h
+      {% if puo_gestire %}<button type="button" class="btn-close btn-close-sm ms-1" aria-label="Togli {{ gi.causale.nome }}" hx-post="{% url 'timbrature:cartellino' %}" hx-vals='{"azione": "togli_giustificativo", "giustificativo": "{{ gi.pk }}"}' hx-confirm="Togliere il giustificativo {{ gi.causale.nome }}?"></button>{% endif %}</span> {% endfor %}
+    {% if puo_gestire %}<div class="d-flex gap-1 mt-1">
+      <select name="causale" class="form-select form-select-sm" aria-label="Causale"><option value="">+ giustificativo…</option>
+        {% for c in causali %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.nome }}</option>{% endfor %}</select>
+      <input name="ore" class="form-control form-control-sm" style="width:4.5rem" inputmode="decimal" placeholder="{{ g.lavoratore.ore_giornaliere|floatformat:'-2' }} h" aria-label="Ore" title="Vuoto = giornata intera (meno le ore lavorate)">
+      <button type="button" class="btn btn-sm btn-outline-primary" hx-post="{% url 'timbrature:cartellino' %}" hx-vals='{"azione": "giustifica"}'>Aggiungi</button>
+    </div>{% endif %}
+  </td>
+  <td class="text-danger small">{% if errore %}<strong>{{ errore }}</strong>{% if g.anomalie %}; {% endif %}{% endif %}{{ g.anomalie|join:"; " }}</td>
+  <td style="min-width:12rem"><details><summary class="small">{{ g.valide|length }} timbrature{% if g.timbrature|length != g.valide|length %} ({{ g.timbrature|length }} con le annullate){% endif %}</summary>
+    <ul class="list-unstyled small mb-1 mt-1">{% for t in g.timbrature %}<li class="border-top py-1">
+      <span class="{% if t.annullata %}text-muted text-decoration-line-through{% endif %}"><strong>{{ t.momento|date:"H:i" }}</strong>{% if t.momento|date:"Ymd" != g.giorno|date:"Ymd" %} <span class="text-muted">({{ t.momento|date:"d/m" }})</span>{% endif %} {{ t.get_tipo_display }}{% if t.reparto %} · {{ t.reparto.nome }}{% endif %}</span>
+      <span class="text-muted">— {% if t.postazione %}{{ t.postazione }}{% else %}{{ t.get_origine_display|lower }}{% if t.creata_da %} da {{ t.creata_da }}{% endif %}{% endif %}{% if t.nota %}: {{ t.nota }}{% endif %}{% if t.annullata %} (annullata: {{ t.motivo_annullamento }}){% endif %}</span>
+      {% if puo_gestire and not t.annullata %}<details class="mt-1"><summary class="text-primary">Correggi</summary>
+        <form method="post" action="{% url 'timbrature:cartellino' %}" class="d-flex flex-wrap gap-1 mt-1" hx-boost="false">{% csrf_token %}<input type="hidden" name="op" value="modifica"><input type="hidden" name="timbratura" value="{{ t.pk }}">
+          <input type="hidden" name="torna" value="{{ request.META.HTTP_HX_CURRENT_URL|default:request.get_full_path }}">
+          <input type="datetime-local" name="momento" class="form-control form-control-sm" style="width:12rem" value="{{ t.momento|date:'Y-m-d\TH:i' }}" max="{{ adesso }}" required aria-label="Data e ora">
+          <select name="tipo" class="form-select form-select-sm" style="width:auto" aria-label="Tipo">{% for v, e in tipi %}<option value="{{ v }}"{% if v == t.tipo %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+          <select name="reparto" class="form-select form-select-sm" style="width:auto" aria-label="Reparto"><option value="">— reparto</option>{% for r in reparti %}<option value="{{ r.pk }}"{% if r.pk == t.reparto_id %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}</select>
+          <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo" required maxlength="150" aria-label="Motivo">
+          <button class="btn btn-sm btn-primary">Salva</button></form>
+        <form method="post" action="{% url 'timbrature:cartellino' %}" class="d-flex gap-1 mt-1" onsubmit="return confirm('Annullare la timbratura?')">{% csrf_token %}<input type="hidden" name="op" value="annulla"><input type="hidden" name="timbratura" value="{{ t.pk }}">
+          <input type="hidden" name="torna" value="{{ request.META.HTTP_HX_CURRENT_URL|default:request.get_full_path }}">
+          <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo dell'annullamento" required maxlength="150" aria-label="Motivo dell'annullamento">
+          <button class="btn btn-sm btn-outline-danger">Annulla</button></form>
+      </details>{% endif %}
+    </li>{% empty %}<li class="text-muted">Nessuna timbratura.</li>{% endfor %}</ul>
+    {% if puo_gestire %}<form method="post" action="{% url 'timbrature:cartellino' %}" class="d-flex flex-wrap gap-1 border-top pt-1">{% csrf_token %}<input type="hidden" name="op" value="aggiungi"><input type="hidden" name="lavoratore" value="{{ g.lavoratore.pk }}">
+      <input type="hidden" name="torna" value="{{ request.META.HTTP_HX_CURRENT_URL|default:request.get_full_path }}">
+      <input type="datetime-local" name="momento" class="form-control form-control-sm" style="width:12rem" value="{{ g.giorno|date:'Y-m-d' }}T12:00" max="{{ adesso }}" required aria-label="Data e ora">
+      <select name="tipo" class="form-select form-select-sm" style="width:auto" aria-label="Tipo">{% for v, e in tipi %}<option value="{{ v }}">{{ e }}</option>{% endfor %}</select>
+      <select name="reparto" class="form-select form-select-sm" style="width:auto" aria-label="Reparto"><option value="">— reparto</option>{% for r in reparti %}<option value="{{ r.pk }}">{{ r.nome }}</option>{% endfor %}</select>
+      <input name="motivo" class="form-control form-control-sm" style="width:12rem" placeholder="Motivo" required maxlength="200" aria-label="Motivo">
+      <button class="btn btn-sm btn-outline-primary">Aggiungi timbratura</button></form>{% endif %}
+  </details></td>
+</tr>

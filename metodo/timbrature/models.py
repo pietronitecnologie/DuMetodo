@@ -40,6 +40,13 @@ class Lavoratore(ModelloTemporale):
     codice_impostato_il = models.DateTimeField(null=True, blank=True, editable=False)
     attivo = models.BooleanField("attivo", default=True)
     note = models.CharField("note", max_length=200, blank=True, default="")
+    ore_giornaliere = models.DecimalField(
+        "ore giornaliere previste",
+        max_digits=4,
+        decimal_places=2,
+        default=8,
+        help_text="Orario normale di una giornata: è la durata proposta per un giustificativo di giornata intera.",
+    )
 
     history = HistoricalRecords()
 
@@ -170,3 +177,46 @@ class Timbratura(models.Model):
     @property
     def annullata(self) -> bool:
         return self.annullata_il is not None
+
+
+class Causale(models.Model):
+    """Causale di assenza (ferie, ROL, malattia, L.104…): si sceglie nei giustificativi del cartellino."""
+
+    codice = models.CharField("codice", max_length=10, unique=True)
+    nome = models.CharField("nome", max_length=60)
+    retribuita = models.BooleanField("retribuita", default=True)
+    attiva = models.BooleanField("attiva", default=True)
+    ordine = models.PositiveSmallIntegerField("ordine", default=100)
+
+    class Meta:
+        verbose_name = "causale di assenza"
+        verbose_name_plural = "causali di assenza"
+        ordering = ["ordine", "nome"]
+
+    def __str__(self) -> str:
+        return f"{self.codice} · {self.nome}"
+
+
+class Giustificativo(models.Model):
+    """Ore di assenza giustificate di un lavoratore in un giorno (anche più causali nello stesso giorno)."""
+
+    lavoratore = models.ForeignKey(Lavoratore, on_delete=models.PROTECT, related_name="giustificativi")
+    giorno = models.DateField("giorno", db_index=True)
+    causale = models.ForeignKey(Causale, on_delete=models.PROTECT, related_name="+")
+    ore = models.DecimalField("ore", max_digits=5, decimal_places=2)
+    nota = models.CharField("nota", max_length=200, blank=True, default="")
+    creato_il = models.DateTimeField(auto_now_add=True)
+    creato_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "giustificativo"
+        verbose_name_plural = "giustificativi"
+        ordering = ["giorno", "pk"]
+        indexes = [models.Index(fields=["lavoratore", "giorno"])]
+
+    def __str__(self) -> str:
+        return f"{self.lavoratore} {self.giorno:%d/%m/%Y} {self.causale.codice} {self.ore} h"

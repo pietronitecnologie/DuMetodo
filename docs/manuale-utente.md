@@ -648,25 +648,41 @@ timbrature possibili in quel momento**: la prima, evidenziata, è la più probab
 Un turno senza uscita si chiude all'ultima timbratura e viene segnalato: correggilo aggiungendo l'uscita. Un
 turno di notte appartiene al giorno dell'entrata.
 
-### Cartellino giornaliero
+### Cartellino
 
-**Timbrature → Cartellino giornaliero** mostra una riga per ogni giorno e ogni lavoratore (di base la settimana
-in corso, tutti i lavoratori attivi): **entrata**, **uscita** (o *presente* se è ancora dentro), mensa e pause,
-**ore lavorate**, ore per reparto e **anomalie**. Le righe con anomalie sono gialle; *Solo con anomalie* mostra
-solo quelle, *Giorni feriali senza timbrature* aggiunge i giorni passati da lunedì a venerdì in cui il
-lavoratore non ha timbrato (assenza, ferie o dimenticanza). **Excel** scarica il cartellino.
+**Timbrature → Cartellino** è il foglio presenze: entrata, uscita, ore, giustificativi e anomalie di ogni giorno.
+
+- **Per lavoratore** (di base): un riquadro per dipendente con **tutti i giorni** del periodo, anche sabato e
+  domenica (in grigio), e in testa i totali: ore lavorate, giorni lavorati, ore giustificate per causale,
+  anomalie. I totali si aggiornano da soli a ogni modifica.
+- **Per giorno**: tutti i lavoratori giorno per giorno; *Giorni feriali senza timbrature* aggiunge i giorni passati
+  in cui un lavoratore non ha timbrato né ha un giustificativo.
+- Filtri per periodo e lavoratore, *Solo con anomalie*, **Excel**.
+
+**Ore scritte nelle celle.** Con il permesso *Gestire le timbrature* scrivi l'ora direttamente in **Entrata** e
+**Uscita**: si salva appena esci dalla cella (Invio o Tab) e la riga si aggiorna. Cella vuota = timbratura tolta.
+Un'uscita prima dell'entrata vale per il giorno dopo (turno di notte). Ogni modifica resta nello storico: la
+timbratura vecchia risulta annullata e la nuova «inserita dal cartellino» con il tuo nome. Un orario nel futuro
+non si salva (la riga mostra l'errore).
+
+**Giustificativi.** Nella colonna *Giustificativi* scegli la **causale** (ferie, ROL, ex festività, banca ore,
+riposo compensativo, malattia, infortunio, permesso L.104, maternità/paternità, congedo parentale, congedo
+matrimoniale, lutto, donazione sangue, visita medica, diritto allo studio, permesso sindacale o elettorale,
+formazione, trasferta, cassa integrazione, sciopero, aspettativa, permesso non retribuito, assenza
+ingiustificata…), scrivi le **ore** e premi **Aggiungi**. Ore vuote = giornata intera: l'orario previsto del
+lavoratore (scheda del lavoratore → *Ore giornaliere previste*, di base 8) meno le ore già lavorate quel giorno.
+Nello stesso giorno ci possono essere più giustificativi (es. 6 ore lavorate + 2 di ROL). La ✕ lo toglie.
+Un giorno giustificato non è più un'anomalia.
+
+**Causali di assenza** (pulsante in alto): aggiungi una causale, cambiane il nome o se è retribuita, disattivala
+quando non serve più (non si cancellano: i giustificativi già inseriti le usano).
+
+**Dettaglio e correzioni.** *Timbrature* sulla riga mostra tutte le timbrature del giorno, anche quelle annullate
+(barrate, con chi e perché), e permette di **correggere** (ora, tipo, reparto, con il motivo), **annullare** o
+**aggiungere** qualunque timbratura, anche di inizio/fine reparto, mensa e pausa.
 
 Anomalie segnalate: uscita mancante, entrata mancante, uscita senza entrata, entrata doppia, fine mensa o pausa
-senza inizio, turno di oltre 12 ore, giorno feriale senza timbrature.
-
-Clicca **Timbrature** sulla riga per vedere tutte le timbrature del giorno, anche quelle annullate (barrate, con
-chi e perché). Con il permesso *Gestire le timbrature*:
-
-- **Correggi** una timbratura: cambi ora, tipo o reparto e scrivi il motivo. La timbratura vecchia resta nello
-  storico, annullata, e la nuova risulta inserita a mano da te.
-- **Annulla** una timbratura sbagliata, con il motivo.
-- **Aggiungi** una timbratura dimenticata: la data è già quella del giorno; se manca l'uscita il modulo propone
-  già *Uscita* e il motivo «uscita dimenticata».
+senza inizio, turno di oltre 12 ore, giorno feriale senza timbrature né giustificativo.
 
 ### Costi per reparto
 
