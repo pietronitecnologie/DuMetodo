@@ -454,6 +454,24 @@ def annulla(utente: Any, timbratura_id: int, motivo: str) -> Timbratura:
     return t
 
 
+@transaction.atomic
+def modifica(
+    utente: Any, timbratura_id: int, tipo: str, momento: dt.datetime, reparto_id: int | None, motivo: str
+) -> Timbratura:
+    """Correzione di una timbratura: la vecchia si annulla e se ne crea una nuova con i valori giusti, così lo
+    storico dice cosa c'era, cosa c'è adesso, chi l'ha cambiato e perché."""
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    vecchia = Timbratura.objects.select_for_update().get(pk=timbratura_id)
+    if vecchia.annullata:
+        raise OperazioneNonConsentita("La timbratura è già annullata: aggiungine una nuova.")
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise OperazioneNonConsentita("Indica il motivo della correzione.")
+    nuova = timbratura_manuale(utente, vecchia.lavoratore_id, tipo, momento, reparto_id, f"Correzione: {motivo}")
+    annulla(utente, vecchia.pk, f"Corretta ({timezone.localtime(nuova.momento):%d/%m %H:%M}): {motivo}")
+    return nuova
+
+
 # -------------------------------------------------------------------------------------- presenze e costi
 def _inizio_giorno(g: dt.date) -> dt.datetime:
     return timezone.make_aware(dt.datetime.combine(g, dt.time.min))
@@ -597,3 +615,102 @@ def costi_per_reparto(dal: dt.date, al: dt.date) -> dict[str, Any]:
         "senza_costo": Lavoratore.objects.filter(pk__in=senza_costo).order_by("cognome"),
         "resa_configurata": bool(resa),
     }
+
+
+# -------------------------------------------------------------------------------------------- cartellino
+TURNO_LUNGO = 12 * 3600  # secondi di presenza oltre i quali il turno è segnalato
+
+
+@dataclass
+class Giornata:
+    """Una giornata di un lavoratore nel cartellino: turni calcolati, timbrature (anche annullate), anomalie."""
+
+    giorno: dt.date
+    lavoratore: Lavoratore
+    turni: list[calcolo.Turno] = field(default_factory=list)
+    timbrature: list[Timbratura] = field(default_factory=list)
+    anomalie: list[str] = field(default_factory=list)
+
+    @property
+    def entrata(self) -> dt.datetime | None:
+        return self.turni[0].inizio if self.turni else None
+
+    @property
+    def uscita(self) -> dt.datetime | None:
+        return self.turni[-1].fine if self.turni and not self.turni[-1].in_corso else None
+
+    @property
+    def in_corso(self) -> bool:
+        return any(t.in_corso for t in self.turni)
+
+    @property
+    def lavorato(self) -> Decimal:
+        return ore(sum(t.lavorato for t in self.turni))
+
+    @property
+    def mensa_pausa(self) -> Decimal:
+        return ore(sum(t.mensa + t.pausa for t in self.turni))
+
+    @property
+    def per_reparto(self) -> dict[int, Decimal]:
+        tot: dict[int, float] = defaultdict(float)
+        for t in self.turni:
+            for rep, sec in t.per_reparto.items():
+                tot[rep] += sec
+        return {k: ore(v) for k, v in tot.items()}
+
+    @property
+    def manca_uscita(self) -> bool:
+        return bool(self.turni) and not self.in_corso and "uscita mancante" in self.anomalie
+
+    @property
+    def valide(self) -> list[Timbratura]:
+        return [t for t in self.timbrature if not t.annullata]
+
+
+def cartellino(
+    dal: dt.date, al: dt.date, lavoratore_id: int | None = None, giorni_vuoti: bool = False
+) -> list[Giornata]:
+    """Le giornate (lavoratore × giorno) del periodo, con le timbrature di ciascuna e le anomalie.
+
+    Le timbrature stanno nel giorno del turno a cui appartengono (un turno di notte resta nel giorno
+    dell'entrata). Con ``giorni_vuoti`` compaiono anche i giorni feriali passati senza timbrature."""
+    qs = Lavoratore.objects.select_related("reparto").order_by("cognome", "nome")
+    lavoratori = list(qs.filter(pk=lavoratore_id) if lavoratore_id else qs.filter(attivo=True))
+    per_lav = turni(dal, al, lavoratori)
+    inizio, fine = _inizio_giorno(dal) - dt.timedelta(days=1), _inizio_giorno(al) + dt.timedelta(days=2)
+    timbrature: dict[int, list[Timbratura]] = defaultdict(list)
+    for t in Timbratura.objects.filter(lavoratore__in=lavoratori, momento__gte=inizio, momento__lt=fine).select_related(
+        "reparto", "postazione", "creata_da", "annullata_da"
+    ):
+        timbrature[t.lavoratore_id].append(t)
+    oggi = timezone.localdate()
+    giornate: list[Giornata] = []
+    for lav in lavoratori:
+        tt = per_lav.get(lav.pk, [])
+        per_giorno: dict[dt.date, Giornata] = {}
+        for turno in tt:
+            g = per_giorno.setdefault(turno.giorno, Giornata(turno.giorno, lav))
+            g.turni.append(turno)
+            g.anomalie += turno.anomalie
+            if turno.presenza > TURNO_LUNGO:
+                g.anomalie.append(f"turno di {ore(turno.presenza)} ore: controlla l'uscita")
+        for t in timbrature.get(lav.pk, []):
+            giorno = next(
+                (x.giorno for x in tt if x.inizio <= t.momento <= (x.fine or x.inizio + calcolo.MASSIMO_TURNO)),
+                _giorno(t.momento),
+            )
+            if dal <= giorno <= al:
+                per_giorno.setdefault(giorno, Giornata(giorno, lav)).timbrature.append(t)
+        if giorni_vuoti and lav.attivo:
+            g = dal
+            while g <= min(al, oggi - dt.timedelta(days=1)):
+                if g.weekday() < 5 and g not in per_giorno:
+                    per_giorno[g] = Giornata(g, lav, anomalie=["nessuna timbratura (assenza, ferie o dimenticanza?)"])
+                g += dt.timedelta(days=1)
+        for g in per_giorno.values():
+            if g.valide and not g.turni and not g.anomalie:
+                g.anomalie.append("timbrature senza entrata")
+        giornate += per_giorno.values()
+    giornate.sort(key=lambda x: (x.giorno, x.lavoratore.cognome, x.lavoratore.nome))
+    return giornate

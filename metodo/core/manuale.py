@@ -46,6 +46,7 @@ CAPITOLI: tuple[tuple[str, str], ...] = (
     ("timbrature:postazion", "postazioni-di-timbratura"),
     ("timbrature:lavorator", "lavoratori-e-codici"),
     ("timbrature:costi", "costi-per-reparto"),
+    ("timbrature:cartellino", "cartellino-giornaliero"),
     ("timbrature:", "timbrature"),
     ("gestionale:ddt", "ddt-di-legge"),
     ("gestionale:da_fatturare", "fatture-elettroniche"),

@@ -64,7 +64,8 @@ def test_anomalie():
     t1, t2 = calcolo.calcola(eventi, _ora(20, 0, G + dt.timedelta(days=1)))[0]
     assert "uscita mancante" in t1.anomalie and t2.lavorato == 8 * 3600
     [t], _ = calcolo.calcola([_e(8, 0, "ENT"), _e(9, 0, "ENT"), _e(10, 0, "USC")], _ora(12))
-    assert t.anomalie == ["entrata doppia alle 09:00"] and t.lavorato == 2 * 3600
+    # L'ora dell'anomalia è quella italiana (le 9:00 UTC di marzo sono le 10:00 in Italia).
+    assert t.anomalie == ["entrata doppia alle 10:00"] and t.lavorato == 2 * 3600
     [t], _ = calcolo.calcola([_e(8, 0, "IRP", 1), _e(10, 0, "USC")], _ora(12))
     assert t.anomalie == ["entrata mancante"] and t.per_reparto[1] == 2 * 3600
 
@@ -416,3 +417,76 @@ def test_prima_timbratura_in_reparto_aggiunge_l_entrata(impianto):
     servizi.timbra(ing, "1234", "USC", adesso + dt.timedelta(hours=1))
     [turno] = servizi.turni(timezone.localdate(adesso), timezone.localdate())[impianto["mario"].pk]
     assert round(turno.per_reparto[impianto["pulsanti"].pk]) == 3600 and not turno.anomalie
+
+
+# ------------------------------------------------------------------------------------------- cartellino
+def _locale(giorno, h, m=0):
+    return timezone.make_aware(dt.datetime.combine(giorno, dt.time(h, m)))
+
+
+def test_cartellino_giornate_anomalie_e_correzioni(client, impianto, capo):
+    mario = impianto["mario"]
+    oggi = timezone.localdate()
+    lunedi = oggi - dt.timedelta(days=oggi.weekday() + 7)  # la settimana scorsa: tutti giorni passati
+    martedi, mercoledi = lunedi + dt.timedelta(days=1), lunedi + dt.timedelta(days=2)
+    servizi.timbratura_manuale(capo, mario.pk, "ENT", _locale(lunedi, 8), None, "prova")
+    servizi.timbratura_manuale(capo, mario.pk, "IRP", _locale(lunedi, 8, 5), impianto["pulsanti"].pk, "prova")
+    servizi.timbratura_manuale(capo, mario.pk, "USC", _locale(lunedi, 17), None, "prova")
+    entrata = servizi.timbratura_manuale(capo, mario.pk, "ENT", _locale(martedi, 8), None, "prova")  # niente uscita
+
+    giornate = {g.giorno: g for g in servizi.cartellino(lunedi, lunedi + dt.timedelta(days=4), mario.pk, True)}
+    assert giornate[lunedi].lavorato == Decimal("9.00") and not giornate[lunedi].anomalie
+    assert timezone.localtime(giornate[lunedi].entrata).hour == 8 and len(giornate[lunedi].timbrature) == 3
+    assert giornate[martedi].anomalie == ["uscita mancante"] and giornate[martedi].manca_uscita
+    assert "nessuna timbratura" in giornate[mercoledi].anomalie[0]
+    assert len(giornate) == 5  # lunedì-venerdì
+
+    client.force_login(capo)
+    url = f"/timbrature/cartellino/?dal={lunedi}&al={lunedi + dt.timedelta(days=4)}&lavoratore={mario.pk}&vuoti=on"
+    pagina = client.get(url).content.decode()
+    assert "uscita mancante" in pagina and "Aggiungi l'uscita" in pagina and "nessuna timbratura" in pagina
+    assert client.get(url + "&anomalie=on").content.decode().count("table-warning") == 4  # mar, mer, gio, ven
+
+    # Correzione dell'entrata: la vecchia resta annullata, la nuova è manuale con il motivo
+    r = client.post(
+        url,
+        {
+            "azione": "modifica",
+            "timbratura": entrata.pk,
+            "tipo": "ENT",
+            "momento": f"{martedi}T07:30",
+            "motivo": "ora sbagliata",
+            "torna": url,
+        },
+    )
+    assert r.status_code == 302
+    entrata.refresh_from_db()
+    assert entrata.annullata and "ora sbagliata" in entrata.motivo_annullamento
+    nuova = Timbratura.objects.get(
+        lavoratore=mario, annullata_il__isnull=True, tipo="ENT", momento=_locale(martedi, 7, 30)
+    )
+    assert nuova.nota == "Correzione: ora sbagliata" and nuova.creata_da == capo
+    # Aggiunta dell'uscita mancante dalla pagina
+    client.post(
+        url,
+        {
+            "azione": "aggiungi",
+            "lavoratore": mario.pk,
+            "tipo": "USC",
+            "momento": f"{martedi}T16:30",
+            "motivo": "uscita dimenticata",
+        },
+    )
+    g = next(x for x in servizi.cartellino(martedi, martedi, mario.pk) if x.giorno == martedi)
+    assert not g.anomalie and g.lavorato == Decimal("9.00") and len(g.timbrature) == 3  # con l'annullata
+    xlsx = client.get(url + "&formato=xlsx")
+    assert xlsx["Content-Type"].startswith("application/vnd.openxmlformats")
+    with pytest.raises(OperazioneNonConsentita, match="motivo"):
+        servizi.modifica(capo, nuova.pk, "ENT", _locale(martedi, 7), None, "")
+
+
+def test_cartellino_permessi(client, impianto, operatore):
+    client.force_login(operatore)
+    assert client.get("/timbrature/cartellino/").status_code == 403
+    with pytest.raises(OperazioneNonConsentita, match="permessi"):
+        servizi.modifica(operatore, 1, "ENT", timezone.now(), None, "x")

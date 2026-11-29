@@ -373,3 +373,114 @@ def badge(request: HttpRequest, pk: int) -> HttpResponse:
     r = render(request, "timbrature/badge.html", {"i": i, "lav": i.lavoratore})
     r["Cache-Control"] = "no-store"
     return r
+
+
+# ------------------------------------------------------------------------------------------- cartellino
+def _momento(testo: str) -> dt.datetime:
+    return timezone.make_aware(dt.datetime.fromisoformat(testo))
+
+
+@richiede_permesso(F.TIMBRATURE_VEDERE)
+def cartellino(request: HttpRequest) -> HttpResponse:
+    """Giorno per giorno e lavoratore per lavoratore: entrata, uscita, ore, anomalie; e le correzioni sul posto."""
+    if request.method == "POST":
+        p = request.POST
+        try:
+            reparto = int(p["reparto"]) if p.get("reparto", "").isdigit() else None
+            match p.get("azione"):
+                case "annulla":
+                    servizi.annulla(request.user, int(p["timbratura"]), p.get("motivo", ""))
+                    messages.success(request, "Timbratura annullata.")
+                case "modifica":
+                    servizi.modifica(
+                        request.user,
+                        int(p["timbratura"]),
+                        p.get("tipo", ""),
+                        _momento(p["momento"]),
+                        reparto,
+                        p.get("motivo", ""),
+                    )
+                    messages.success(request, "Timbratura corretta (la precedente resta nello storico, annullata).")
+                case _:
+                    servizi.timbratura_manuale(
+                        request.user,
+                        int(p["lavoratore"]),
+                        p.get("tipo", ""),
+                        _momento(p["momento"]),
+                        reparto,
+                        p.get("motivo", ""),
+                    )
+                    messages.success(request, "Timbratura aggiunta.")
+        except (KeyError, ValueError, Timbratura.DoesNotExist, Lavoratore.DoesNotExist):
+            messages.error(request, "Valori non validi.")
+        except OperazioneNonConsentita as exc:
+            messages.error(request, str(exc))
+        torna = p.get("torna", "")
+        return redirect(torna if torna.startswith("/") and not torna.startswith("//") else request.get_full_path())
+
+    oggi = timezone.localdate()
+    dal = _data(request.GET.get("dal"), oggi - dt.timedelta(days=oggi.weekday()))
+    al = max(_data(request.GET.get("al"), oggi), dal)
+    if (al - dal).days > 62:
+        al = dal + dt.timedelta(days=62)
+    lav = request.GET.get("lavoratore", "")
+    filtrato = bool(request.GET)
+    vuoti = request.GET.get("vuoti") == "on" if filtrato else True
+    solo_anomalie = request.GET.get("anomalie") == "on"
+    giornate = servizi.cartellino(dal, al, int(lav) if lav.isdigit() else None, giorni_vuoti=vuoti)
+    if solo_anomalie:
+        giornate = [g for g in giornate if g.anomalie]
+    reparti = {r.pk: r for r in Reparto.objects.all()}
+    if request.GET.get("formato") == "xlsx":
+        from metodo.report.views import _xlsx
+
+        def ora(m: dt.datetime | None) -> str:
+            return timezone.localtime(m).strftime("%H:%M") if m else ""
+
+        return _xlsx(
+            f"Cartellino_{dal}_{al}.xlsx",
+            [
+                "Giorno",
+                "Matricola",
+                "Lavoratore",
+                "Entrata",
+                "Uscita",
+                "Ore lavorate",
+                "Mensa e pause",
+                "Reparti",
+                "Anomalie",
+            ],
+            [
+                [
+                    g.giorno,
+                    g.lavoratore.matricola,
+                    str(g.lavoratore),
+                    ora(g.entrata),
+                    ora(g.uscita),
+                    g.lavorato,
+                    g.mensa_pausa,
+                    ", ".join(f"{reparti[k].nome if k in reparti else k} {v}" for k, v in g.per_reparto.items()),
+                    "; ".join(g.anomalie),
+                ]
+                for g in giornate
+            ],
+        )
+    return render(
+        request,
+        "timbrature/cartellino.html",
+        {
+            "giornate": giornate,
+            "dal": dal,
+            "al": al,
+            "lavoratore": lav,
+            "vuoti": vuoti,
+            "solo_anomalie": solo_anomalie,
+            "con_anomalie": sum(1 for g in giornate if g.anomalie),
+            "lavoratori": Lavoratore.objects.order_by("-attivo", "cognome", "nome"),
+            "reparti": [r for r in reparti.values() if r.attivo],
+            "nomi_reparti": {k: r.nome for k, r in reparti.items()},
+            "tipi": TipoTimbratura.choices,
+            "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
+            "adesso": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+        },
+    )
