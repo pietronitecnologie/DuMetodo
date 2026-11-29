@@ -60,6 +60,12 @@ class Stato:
     dal: dt.datetime | None = None
 
 
+def _ora_locale(m: dt.datetime) -> dt.datetime:
+    from django.utils import timezone
+
+    return timezone.localtime(m) if timezone.is_aware(m) else m
+
+
 def calcola(eventi: Iterable[Evento], adesso: dt.datetime, giorno_di: object = None) -> tuple[list[Turno], Stato]:
     """Turni (in ordine) e stato attuale. ``giorno_di`` converte un datetime nel giorno locale."""
     giorno = giorno_di or (lambda m: m.date())
@@ -107,7 +113,7 @@ def calcola(eventi: Iterable[Evento], adesso: dt.datetime, giorno_di: object = N
         match e.tipo:
             case "ENT":
                 if t is not None:
-                    t.anomalie.append(f"entrata doppia alle {e.momento:%H:%M}")
+                    t.anomalie.append(f"entrata doppia alle {_ora_locale(e.momento):%H:%M}")
                 else:
                     apri(e.momento)
             case "USC":

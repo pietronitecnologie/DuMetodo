@@ -648,6 +648,26 @@ timbrature possibili in quel momento**: la prima, evidenziata, è la più probab
 Un turno senza uscita si chiude all'ultima timbratura e viene segnalato: correggilo aggiungendo l'uscita. Un
 turno di notte appartiene al giorno dell'entrata.
 
+### Cartellino giornaliero
+
+**Timbrature → Cartellino giornaliero** mostra una riga per ogni giorno e ogni lavoratore (di base la settimana
+in corso, tutti i lavoratori attivi): **entrata**, **uscita** (o *presente* se è ancora dentro), mensa e pause,
+**ore lavorate**, ore per reparto e **anomalie**. Le righe con anomalie sono gialle; *Solo con anomalie* mostra
+solo quelle, *Giorni feriali senza timbrature* aggiunge i giorni passati da lunedì a venerdì in cui il
+lavoratore non ha timbrato (assenza, ferie o dimenticanza). **Excel** scarica il cartellino.
+
+Anomalie segnalate: uscita mancante, entrata mancante, uscita senza entrata, entrata doppia, fine mensa o pausa
+senza inizio, turno di oltre 12 ore, giorno feriale senza timbrature.
+
+Clicca **Timbrature** sulla riga per vedere tutte le timbrature del giorno, anche quelle annullate (barrate, con
+chi e perché). Con il permesso *Gestire le timbrature*:
+
+- **Correggi** una timbratura: cambi ora, tipo o reparto e scrivi il motivo. La timbratura vecchia resta nello
+  storico, annullata, e la nuova risulta inserita a mano da te.
+- **Annulla** una timbratura sbagliata, con il motivo.
+- **Aggiungi** una timbratura dimenticata: la data è già quella del giorno; se manca l'uscita il modulo propone
+  già *Uscita* e il motivo «uscita dimenticata».
+
 ### Costi per reparto
 
 **Timbrature → Costi per reparto** (permesso *Costi orari e costi per reparto*). Per un periodo, per ogni reparto:
