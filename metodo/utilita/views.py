@@ -28,6 +28,7 @@ FUNZIONI_UTILITA = (
     F.UTILITA_ANNUNCI,
     F.UTILITA_SCORPORAZIONE,
     F.UTILITA_CAMBIA_ORDINE,
+    F.UTILITA_REPARTI_ARTICOLI,
 )
 
 
@@ -188,5 +189,46 @@ def cambia_ordine(request: HttpRequest, pk: int) -> HttpResponse:
             "correlati": servizi.ordini_correlati(ordine),
             "storico": ordine.storico_scadenze.select_related("utente")[:20],
             "vede_prezzi": ha_permesso(request.user, F.ORDINI_PREZZI),
+        },
+    )
+
+
+# ----------------------------------------------------------------------------------------- reparto degli articoli
+@richiede_permesso(F.UTILITA_REPARTI_ARTICOLI)
+def reparti_articoli(request: HttpRequest) -> HttpResponse:
+    from django.core.paginator import Paginator
+
+    from metodo.core.models import Reparto
+
+    from . import reparti_articoli as ra
+
+    if request.method == "POST":
+        scelte = {}
+        for codice in request.POST.getlist("accetta"):
+            pk = request.POST.get(f"reparto_{codice}", "")
+            if pk.isdigit():
+                scelte[codice] = int(pk)
+        try:
+            n = ra.assegna(request.user, scelte) if scelte else 0
+            messages.success(request, f"Reparto assegnato a {n} articoli." if n else "Nessun articolo selezionato.")
+        except OperazioneNonConsentita as exc:
+            messages.error(request, str(exc))
+        return redirect(request.get_full_path())
+    cerca = request.GET.get("cerca", "").strip()
+    filtro = request.GET.get("filtro", "suggeriti")
+    elenco = ra.proposte(ra.codici_senza_reparto(cerca))
+    if filtro == "suggeriti":
+        elenco = [p for p in elenco if p.suggerito]
+    elif filtro == "senza":
+        elenco = [p for p in elenco if not p.suggerito]
+    elenco.sort(key=lambda p: (not p.unanime, -p.ordini, p.codice))
+    return render(
+        request,
+        "utilita/reparti_articoli.html",
+        {
+            "pagina": Paginator(elenco, 200).get_page(request.GET.get("pagina")),
+            "reparti": Reparto.objects.filter(attivo=True).order_by("nome"),
+            "cerca": cerca,
+            "filtro": filtro,
         },
     )

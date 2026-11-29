@@ -14,4 +14,5 @@ urlpatterns = [
     path("scorporazione/", views.scorporazione, name="scorporazione"),
     path("cambia-ordine/", views.cambia_ordine_cerca, name="cambia_ordine_cerca"),
     path("cambia-ordine/<int:pk>/", views.cambia_ordine, name="cambia_ordine"),
+    path("reparti-articoli/", views.reparti_articoli, name="reparti_articoli"),
 ]
