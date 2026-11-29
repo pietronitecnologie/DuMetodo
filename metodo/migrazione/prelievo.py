@@ -58,7 +58,11 @@ from .importatore import (
     _aware,
     _date_originali,
     _testo,
+    base_divisione,
     chiave_vincente,
+    numeri_metodo,
+    numero_divisione,
+    scegli_riga,
     valori_ordine,
     valori_ordine_da_riga,
     valori_riga,
@@ -115,6 +119,7 @@ CAMPI_RIGA = (
     "bolla_emessa",
     "scorporata",
     "origine",
+    "riga_origine",
     "creato_il",
 )
 
@@ -604,6 +609,7 @@ class Prelievo:
                 )
                 self.r.conteggi["ordini creati da righe"] += 1
         self._salva_mappe("Prod_linea:ordine", nuovi_ordini)
+        self._numera_divisioni(blocco, chiavi, ordini, gia, righe_gia, valori_per_id)
         attive: dict[tuple[int, str], RigaOrdine] = {
             (r.ordine_id, r.n_riga): r
             for r in RigaOrdine.objects.filter(
@@ -655,6 +661,41 @@ class Prelievo:
         RigaOrdine.objects.bulk_create([r for _, r in nuove], batch_size=2000)
         self._salva_mappe("Prod_linea", [(i, r.pk, True) for i, r in nuove])
         self._cliente_degli_ordini({o.pk for o in ordini.values()})
+
+    @staticmethod
+    def _numera_divisioni(
+        blocco: list[dict[str, Any]],
+        chiavi: dict[int, Chiave],
+        ordini: dict[Chiave, Ordine],
+        gia: dict[int, int],
+        righe_gia: dict[int, RigaOrdine],
+        valori_per_id: dict[int, dict[str, Any]],
+    ) -> None:
+        """Le righe divise di Metodo («D0», tutte con lo stesso numero) prendono un numero ciascuna («0/2»,
+        «0/3»…) e restano collegate alla riga d'origine. Una riga già importata tiene il suo numero; una
+        importata col numero di Metodo (prima di questa correzione) ne riceve uno nuovo."""
+        divise = [ln for ln in blocco if ln["id"] in chiavi and base_divisione(valori_per_id[ln["id"]]["n_riga"])]
+        if not divise:
+            return
+        pks = {ordini[chiavi[ln["id"]]].pk for ln in divise}
+        occupati: dict[int, set[str]] = defaultdict(set)
+        origini: dict[tuple[int, str], RigaOrdine] = {}
+        for r in RigaOrdine.objects.filter(ordine_id__in=pks).order_by("pk"):
+            occupati[r.ordine_id].add(r.n_riga)
+            if r.stato == StatoRiga.ATTIVA:
+                origini[(r.ordine_id, r.n_riga)] = r
+        for ln in divise:
+            valori = valori_per_id[ln["id"]]
+            base = base_divisione(valori["n_riga"])
+            pk = ordini[chiavi[ln["id"]]].pk
+            esistente = righe_gia.get(gia.get(ln["id"], 0))
+            if esistente is not None and esistente.n_riga.startswith(f"{base}/"):
+                valori["n_riga"] = esistente.n_riga
+            else:
+                valori["n_riga"] = numero_divisione(base, occupati[pk])  # type: ignore[arg-type]
+            origine = origini.get((pk, base))  # type: ignore[arg-type]
+            if origine is not None:
+                valori["riga_origine"] = origine
 
     @staticmethod
     def _cliente_degli_ordini(pks: set[int]) -> None:
@@ -805,12 +846,9 @@ class Prelievo:
                 chiavi[d["id"]] = k
         ordini = self._ordini_per_chiave(chiavi.values())
         indice: dict[tuple[int, str, str], list[RigaOrdine]] = defaultdict(list)
-        for riga in RigaOrdine.objects.filter(
-            ordine_id__in={o.pk for o in ordini.values()},
-            n_riga__in={_testo(d.get("n_riga")) for d in blocco},
-            consegnata__isnull=True,
-        ):
-            indice[(riga.ordine_id, riga.n_riga, riga.articolo)].append(riga)
+        for riga in RigaOrdine.objects.filter(ordine_id__in={o.pk for o in ordini.values()}, consegnata__isnull=True):
+            for numero in numeri_metodo(riga.n_riga):  # le righe divise («0/3») Metodo le chiama «D0»
+                indice[(riga.ordine_id, numero, riga.articolo)].append(riga)
         usate: set[int] = set()
         nuove: list[tuple[int, RigaConsegnata]] = []
         for d in blocco:
@@ -837,7 +875,7 @@ class Prelievo:
             if not candidate:
                 self.r.avviso("righe consegnate", f"documento id {d['id']}: riga d'ordine non trovata o già usata")
                 continue
-            riga = max(candidate, key=lambda r: (r.stato == StatoRiga.ATTIVA, r.pk))
+            riga = scegli_riga(candidate, d)
             usate.add(riga.pk)
             nuove.append(
                 (
@@ -1086,10 +1124,29 @@ class Prelievo:
         if "Prod_ordine" not in self.m.colonne:
             return
         self.scrivi(f"allinea: ricontrollo gli ordini aperti e quelli degli ultimi {self.giorni_allinea} giorni…")
+        ordini = self._ordini_vivi()
+        cambiati, stati, righe_cambiate, righe_nuove = self._rileggi_ordini(ordini)
+        c = self.r.conteggi
+        c["allineamento: ordini ricontrollati"] += len(ordini)
+        c["allineamento: ordini modificati"] += cambiati
+        c["allineamento: cambi di stato"] += stati
+        c["allineamento: righe modificate"] += righe_cambiate
+        c["allineamento: righe nuove"] += righe_nuove
+        av = self._avanzamento("allinea")
+        av.elaborati, av.completato_il = len(ordini), timezone.now()
+        av.save(update_fields=["elaborati", "completato_il", "aggiornato_il"])
+        self.scrivi(
+            f"allinea: {len(ordini):,} ordini ricontrollati, {cambiati:,} modificati ({stati:,} cambi di stato), "
+            f"{righe_cambiate:,} righe modificate, {righe_nuove:,} righe nuove."
+        )
+
+    def _rileggi_ordini(self, ordini: list[dict[str, Any]]) -> tuple[int, int, int, int]:
+        """Rilegge da Metodo questi ordini e tutte le loro righe e aggiorna Metodo v2.
+
+        Ritorna (ordini modificati, cambi di stato, righe modificate, righe nuove)."""
         vero, silenzioso = self.r, ReportPrelievo(massimo=0)
         self.r = self.imp.r = silenzioso  # type: ignore[assignment]  # gli avvisi sono già stati dati all'import
         try:
-            ordini = self._ordini_vivi()
             chiavi = {k for o in ordini if (k := self.imp._chiave(o, "ordini", ""))}
             pk_ordini = {o.pk for o in self._ordini_per_chiave(chiavi).values()}
             prima_ordini = self._foto_ordini(pk_ordini)
@@ -1115,19 +1172,45 @@ class Prelievo:
         stati = sum(1 for pk in cambiati if pk in prima_ordini and prima_ordini[pk][0] != dopo_ordini[pk][0])
         righe_cambiate = sum(1 for pk, v in dopo_righe.items() if pk in prima_righe and prima_righe[pk] != v)
         righe_nuove = sum(1 for pk in dopo_righe if pk not in prima_righe)
-        c = self.r.conteggi
-        c["allineamento: ordini ricontrollati"] += len(ordini)
-        c["allineamento: ordini modificati"] += len(cambiati)
-        c["allineamento: cambi di stato"] += stati
-        c["allineamento: righe modificate"] += righe_cambiate
-        c["allineamento: righe nuove"] += righe_nuove
-        av = self._avanzamento("allinea")
-        av.elaborati, av.completato_il = len(ordini), timezone.now()
-        av.save(update_fields=["elaborati", "completato_il", "aggiornato_il"])
-        self.scrivi(
-            f"allinea: {len(ordini):,} ordini ricontrollati, {len(cambiati):,} modificati ({stati:,} cambi di stato), "
-            f"{righe_cambiate:,} righe modificate, {righe_nuove:,} righe nuove."
-        )
+        return len(cambiati), stati, righe_cambiate, righe_nuove
+
+    def ripara_divisioni(self) -> int:
+        """Patch per gli ordini importati prima della correzione delle righe divise: quelli con righe ancora
+        numerate come in Metodo («D0»…, una sola rimasta attiva e le altre «sostituite» per errore) vengono
+        riletti da Metodo e sistemati. Ritorna quanti ordini ha riletto."""
+        with connection.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(%s)", [7_316_002])
+            if not cur.fetchone()[0]:
+                raise GiaInCorso("un altro prelievo da Metodo è già in corso")
+        try:
+            for a in self.m.verifica_schema():
+                self.r.avviso("schema", a)
+            da_rileggere = set(RigaOrdine.objects.filter(n_riga__regex=r"^D.").values_list("ordine_id", flat=True))
+            ids = Corrispondenza.objects.filter(
+                tabella="Prod_ordine", creato=True, id_locale__in=da_rileggere
+            ).values_list("id_metodo", flat=True)
+            ordini = sorted(self.m.per_valori("Prod_ordine", "id", ids), key=lambda o: o["id"])
+            self.scrivi(f"ripara: {len(da_rileggere):,} ordini con righe divise da sistemare, li rileggo da Metodo…")
+            self._utenti_e_reparti()  # servono a rileggere gli ordini come all'import
+            with _date_originali((Ordine, "creato_il"), (RigaOrdine, "creato_il")):
+                _, _, righe_cambiate, righe_nuove = self._rileggi_ordini(ordini)
+            rimaste = RigaOrdine.objects.filter(n_riga__regex=r"^D.", ordine_id__in=da_rileggere).count()
+            c = self.r.conteggi
+            c["riparazione: ordini riletti"] += len(ordini)
+            c["riparazione: righe sistemate"] += righe_cambiate
+            c["riparazione: righe nuove"] += righe_nuove
+            if rimaste:
+                self.r.avviso(
+                    "riparazione", f"{rimaste} righe «D…» non trovate in Metodo (ordini nati altrove?): da controllare"
+                )
+            self.scrivi(
+                f"ripara: {len(ordini):,} ordini riletti, {righe_cambiate:,} righe sistemate, {righe_nuove:,} nuove."
+            )
+            return len(ordini)
+        finally:
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(%s)", [7_316_002])
+            self.m.chiudi()
 
     def _ordini_vivi(self) -> list[dict[str, Any]]:
         colonne = self.m.colonne["Prod_ordine"]
