@@ -92,6 +92,7 @@ class F:
     UTILITA_SCORPORAZIONE = "utilita_scorporazione"
     UTILITA_CAMBIA_ORDINE = "utilita_cambia_ordine"
     UTILITA_REPARTI_ARTICOLI = "utilita_reparti_articoli"
+    UTILITA_REGISTRO = "utilita_registro"
     CONFIGURAZIONE = "configurazione"
     UTENTI_VEDERE = "utenti_vedere"
     UTENTI_GESTIRE = "utenti_gestire"
@@ -182,6 +183,12 @@ FUNZIONI: list[Funzione] = [
     Funzione(F.UTILITA_SCORPORAZIONE, Sezione.UTILITA, "Scorporazione di massa"),
     Funzione(F.CHAT, Sezione.UTILITA, "Usare la chat", "Chat 1 a 1 con gli altri utenti nel client desktop."),
     Funzione(F.UTILITA_CAMBIA_ORDINE, Sezione.UTILITA, "Cambia ordine (numero, serie, appendice, scadenza)"),
+    Funzione(
+        F.UTILITA_REGISTRO,
+        Sezione.UTILITA,
+        "Registro delle attività",
+        "Esiti di importazione ordini, casella email, lavori programmati, prelievo da Metodo.",
+    ),
     Funzione(
         F.UTILITA_REPARTI_ARTICOLI,
         Sezione.UTILITA,
@@ -286,6 +293,7 @@ _OPERATORE = {
     F.AGENDA,
     F.PIANIFICAZIONE,
     F.UTILITA_ERRORI_IMPORTAZIONE,
+    F.UTILITA_REGISTRO,
     F.UTILITA_RISTAMPA_ETICHETTE,
     F.UTILITA_ANNUNCI,
     F.MAGAZZINO_ANAGRAFICHE,
@@ -498,6 +506,7 @@ EREDITATI: dict[str, str] = {
     F.TICKET_APRIRE: F.ORDINI_VEDERE,
     F.TICKET_GESTIRE: F.ORDINI_DIVIDI,
     F.UTILITA_REPARTI_ARTICOLI: F.REPARTI,
+    F.UTILITA_REGISTRO: F.UTILITA_ERRORI_IMPORTAZIONE,
 }
 
 

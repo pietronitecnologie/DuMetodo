@@ -165,7 +165,40 @@ def _chiudi(file: FileImportato, stato: str, c: _Conteggi, *, righe_lette: int) 
         file.save()
         if stato in (StatoFile.CON_ERRORI, StatoFile.NON_VALIDO):
             _notifica_errori(file)
+    _registra_nel_registro(file, c)
     return file
+
+
+def _registra_nel_registro(file: FileImportato, c: _Conteggi) -> None:
+    from django.urls import reverse
+
+    from metodo.registro.servizi import Area, Livello, registra
+
+    livello = {
+        StatoFile.IMPORTATO: Livello.OK,
+        StatoFile.CON_AVVISI: Livello.AVVISO,
+        StatoFile.DUPLICATO: Livello.INFO,
+    }.get(file.stato, Livello.ERRORE)
+    titolo = f"{file.nome}: {file.get_stato_display().lower()}"
+    if file.stato not in (StatoFile.DUPLICATO, StatoFile.NON_VALIDO):
+        titolo += f" — {file.ordini_creati} ordini nuovi, {file.ordini_aggiornati} aggiornati"
+        if file.ordini_scartati:
+            titolo += f", {file.ordini_scartati} scartati"
+    dettaglio = (
+        f"Origine: {file.get_origine_display()}\nRighe lette: {file.righe_lette}\n"
+        f"Righe: {file.righe_create} nuove, {file.righe_aggiornate} aggiornate, {file.righe_annullate} annullate"
+    )
+    if c.problemi:
+        dettaglio += "\n\nProblemi:\n" + "\n".join(f"- {p.messaggio}" for p in c.problemi[:30])
+        if len(c.problemi) > 30:
+            dettaglio += f"\n… e altri {len(c.problemi) - 30}"
+    registra(
+        Area.IMPORTAZIONE,
+        livello,
+        titolo,
+        dettaglio,
+        collegamento=reverse("importazione:dettaglio_file", args=[file.pk]),
+    )
 
 
 def _notifica_errori(file: FileImportato) -> None:

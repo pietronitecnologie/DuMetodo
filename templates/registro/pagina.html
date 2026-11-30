@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titolo %}Registro attività{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h4 mb-0 me-auto">Registro attività</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'importazione:pagina' %}">Importazione ordini</a>
+</div>
+<p class="small text-muted">Cosa ha fatto l'applicazione da sola: lettura della casella ordini, importazione dei file, lavori programmati,
+email in uscita, prelievo e allineamento dal vecchio Metodo. Serve a capire se le importazioni funzionano.</p>
+
+<div class="row g-2 mb-3 small">
+  <div class="col-6 col-md-3"><div class="card card-body py-2 {% if errori_24 %}border-danger{% endif %}"><div class="text-muted">Errori nelle ultime 24 ore</div><div class="fs-5 fw-semibold {% if errori_24 %}text-danger{% endif %}">{{ errori_24 }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted">Avvisi nelle ultime 24 ore</div><div class="fs-5 fw-semibold {% if avvisi_24 %}text-warning-emphasis{% endif %}">{{ avvisi_24 }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="text-muted">File d'ordine importati (24 ore)</div><div class="fs-5 fw-semibold">{{ importati_24 }}</div></div></div>
+  {% for c in caselle %}<div class="col-6 col-md-3"><div class="card card-body py-2 {% if c.ultimo_errore %}border-danger{% endif %}"><div class="text-muted">Casella {{ c.casella }}</div>
+    <div>ultima lettura <strong>{{ c.ultima_lettura_il|date:"d/m H:i"|default:"mai" }}</strong></div>
+    {% if c.ultimo_errore %}<div class="text-danger">{{ c.ultimo_errore|truncatechars:120 }}</div>{% endif %}</div></div>{% endfor %}
+</div>
+
+<div class="card mb-3"><div class="card-header"><strong>Lavori programmati</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>Lavoro</th><th>Quando</th><th>Ultima esecuzione</th><th>Esito</th></tr></thead>
+    <tbody>{% for l in lavori %}<tr class="{% if l.in_ritardo or l.mai %}table-warning{% endif %}">
+      <td class="fw-semibold">{{ l.nome }}{% if not l.attivo %} <span class="badge text-bg-secondary">spento</span>{% endif %}</td>
+      <td>{{ l.quando }}</td>
+      <td class="text-nowrap">{% if l.ultima %}{{ l.ultima|date:"d/m/Y H:i" }} <span class="text-muted">({{ l.ultima|timesince }} fa)</span>{% else %}mai{% endif %}
+        {% if l.in_ritardo %}<div class="text-danger">non gira da troppo: il servizio dei lavori programmati (beat/worker) è fermo?</div>{% endif %}</td>
+      <td>{% if l.ultimo %}{% include "registro/_livello.html" with a=l.ultimo %} {{ l.ultimo.titolo|truncatechars:110 }}{% if l.ultimo.durata is not None %} <span class="text-muted">({{ l.ultimo.durata|floatformat:1 }} s)</span>{% endif %}{% else %}<span class="text-muted">nessun esito registrato</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="4" class="text-muted">Nessun lavoro programmato configurato (manage.py configura_pianificazioni).</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2" hx-get="{% url 'registro:pagina' %}" hx-target="#tabella-registro" hx-push-url="true" hx-trigger="change, submit">
+  <div><label class="form-label small mb-0" for="r-area">Area</label><select id="r-area" name="area" class="form-select form-select-sm"><option value="">Tutte</option>
+    {% for v, e in aree %}<option value="{{ v }}"{% if filtri.area == v %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
+  <div><label class="form-label small mb-0" for="r-liv">Mostra</label><select id="r-liv" name="livello" class="form-select form-select-sm">
+    <option value="">Tutto</option><option value="problemi"{% if filtri.livello == "problemi" %} selected{% endif %}>Solo avvisi ed errori</option><option value="errori"{% if filtri.livello == "errori" %} selected{% endif %}>Solo errori</option></select></div>
+  <div><label class="form-label small mb-0" for="r-giorni">Periodo</label><select id="r-giorni" name="giorni" class="form-select form-select-sm">
+    <option value="1"{% if giorni == 1 %} selected{% endif %}>Ultime 24 ore</option><option value="7"{% if giorni == 7 %} selected{% endif %}>Ultimi 7 giorni</option>
+    <option value="30"{% if giorni == 30 %} selected{% endif %}>Ultimi 30 giorni</option><option value="90"{% if giorni == 90 %} selected{% endif %}>Ultimi 90 giorni</option></select></div>
+  <div><label class="form-label small mb-0" for="r-cerca">Cerca</label><input id="r-cerca" name="cerca" class="form-control form-control-sm" value="{{ filtri.cerca|default:'' }}" placeholder="nome file, ordine, errore…"></div>
+  <button class="btn btn-sm btn-primary">Cerca</button>
+  <div class="form-check ms-2 mb-1"><input class="form-check-input" type="checkbox" id="r-auto" checked
+    onchange="document.getElementById('tabella-registro').toggleAttribute('data-ferma', !this.checked)"><label class="form-check-label small" for="r-auto">Aggiorna da solo</label></div>
+</form>
+<div id="tabella-registro" hx-get="{{ request.get_full_path }}" hx-trigger="every 60s [!this.hasAttribute('data-ferma')]" hx-swap="innerHTML">{% include "registro/_tabella.html" %}</div>
+{% endblock %}

@@ -449,6 +449,26 @@ scarica i dati.
   spunta in un colpo solo quelli verdi. Niente viene assegnato senza conferma, e un articolo che nel frattempo ha
   già un reparto non viene toccato. Il filtro *Senza suggerimento* mostra quelli da assegnare a mano.
 
+### Registro delle attività
+
+**Utilità → Registro attività** mostra cosa ha fatto l'applicazione da sola, per capire se le importazioni e i lavori
+automatici funzionano (è il registro dell'applicazione, non del server).
+
+- In alto: errori e avvisi delle ultime 24 ore, file d'ordine importati, stato della **casella ordini** (ultima
+  lettura, ultimo errore di connessione).
+- **Lavori programmati**: per ognuno (lettura casella ordini ogni 30 minuti, invio email in coda, report di
+  pianificazione, pulizia del registro) quando gira, l'ultima esecuzione e il suo esito. Se un lavoro non gira da
+  troppo la riga è gialla: di solito è fermo il servizio dei lavori programmati sul server.
+- **Il registro**, dal più recente: ogni lettura della casella (*nessun messaggio nuovo*, *2 messaggi nuovi, 1 file
+  d'ordine*, oppure l'errore completo), ogni **file d'ordine importato** (ordini nuovi, aggiornati, scartati e i
+  problemi; *apri* porta al file), ogni email della casella **non importata** e perché (mittente non ammesso,
+  nessun allegato, troppo grande, già elaborata), le email in uscita non partite, il prelievo e l'allineamento
+  dal vecchio Metodo. Clicca una riga per il dettaglio.
+- Filtri per area, *Solo avvisi ed errori* / *Solo errori*, periodo e testo; la tabella si aggiorna da sola ogni
+  minuto. Dalla pagina **Importazione ordini** il pulsante *Registro attività* apre già le importazioni.
+
+Il registro tiene 90 giorni (gli errori 180).
+
 ## Tracciatura
 
 Il modulo **Tracciatura** registra qualsiasi tipo di controllo o evento: un controllo qualità, il controllo di un

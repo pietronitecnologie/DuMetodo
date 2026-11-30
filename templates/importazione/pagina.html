@@ -2,6 +2,7 @@
 {% block titolo %}Importazione ordini{% endblock %}
 {% block contenuto %}
 <div class="d-flex align-items-center mb-3"><h1 class="h4 me-auto mb-0">Importazione ordini</h1>
+  {% if perms.core.utilita_registro %}<a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'registro:pagina' %}?area=IMP">Registro attività</a>{% endif %}
   <a class="btn btn-sm btn-{% if problemi_aperti %}danger{% else %}outline-secondary{% endif %}" href="{% url 'importazione:problemi' %}">Problemi da gestire: {{ problemi_aperti }}</a></div>
 <div class="row g-3 mb-3">
   <div class="col-lg-6"><form method="post" enctype="multipart/form-data" class="card h-100">{% csrf_token %}

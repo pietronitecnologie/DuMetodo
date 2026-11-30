@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "metodo.timbrature",
     "metodo.tracciatura",
     "metodo.ticket",
+    "metodo.registro",
     "metodo.magazzino",
     "metodo.tracciabilita",
     "metodo.chat",

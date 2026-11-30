@@ -506,9 +506,9 @@ def puntualita_arretrato(settimane: list[dt.date]) -> list[dict[str, Any]]:
         consegnate = puntuali + ritardo
         # Arretrato «a fine settimana»: per la settimana in corso, ad oggi (ciò che scade oggi non è ancora in ritardo).
         riferimento = min(dom + dt.timedelta(days=1), oggi)
-        fine = (
-            timezone.now() if riferimento >= oggi else timezone.make_aware(dt.datetime.combine(riferimento, dt.time()))
-        )
+        # Settimana passata: la fotografia è a mezzanotte dopo la domenica (anche se è oggi, di lunedì);
+        # settimana in corso: adesso.
+        fine = timezone.now() if dom >= oggi else timezone.make_aware(dt.datetime.combine(riferimento, dt.time()))
         arretrato = (
             RigaOrdine.objects.filter(stato=StatoRiga.ATTIVA, data_scadenza__lt=riferimento, creato_il__lt=fine)
             .filter(Q(bolla_emessa=False) | Q(data_consegna__gte=riferimento))
