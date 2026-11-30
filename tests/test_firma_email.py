@@ -48,3 +48,22 @@ def test_firma_nella_pagina_configurazione(client, amministratore):
     config.invalida_cache()  # nei test la transazione non arriva al commit
     html = client.get("/configurazione/?aperto=EMAIL").content.decode()
     assert "Anteprima della firma salvata" in html and "<script>alert(1)</script>" not in html
+
+
+@pytest.mark.django_db
+def test_prova_invio_con_la_firma(client, amministratore):
+    config.scrivi("email.firma_html", "<p><b>Firma salvata</b></p>")
+    config.invalida_cache()
+    client.force_login(amministratore)
+    # Senza il campo nella richiesta: la firma salvata.
+    r = client.post("/configurazione/email/prova/", {"prova_a": "io@esempio.it"})
+    assert "spedita" in r.content.decode()
+    m = mail.outbox[-1]
+    assert "Firma salvata" in m.body and "<b>Firma salvata</b>" in m.alternatives[0][0]
+    # Con la firma scritta nella pagina (non ancora salvata): quella, ripulita.
+    client.post(
+        "/configurazione/email/prova/",
+        {"prova_a": "io@esempio.it", "email-email.firma_html": "<i>Nuova</i><script>x()</script>"},
+    )
+    html = mail.outbox[-1].alternatives[0][0]
+    assert "<i>Nuova</i>" in html and "<script" not in html and "Firma salvata" not in html

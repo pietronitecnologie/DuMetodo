@@ -31,13 +31,16 @@ def firma_testo(html: str) -> str:
     return "\n".join(r.strip() for r in testo.splitlines() if r.strip())
 
 
-def con_firma(corpo_testo: str, corpo_html: str) -> tuple[str, str]:
-    """Aggiunge la firma di Configurazione → Email in fondo al testo e all'HTML (se è impostata)."""
+def con_firma(corpo_testo: str, corpo_html: str, firma: str | None = None) -> tuple[str, str]:
+    """Aggiunge la firma di Configurazione → Email in fondo al testo e all'HTML (se è impostata).
+
+    ``firma``: una firma diversa da quella salvata (es. quella scritta nella pagina, per la prova di invio)."""
     import html as html_lib
 
     from metodo.configurazione import servizi as config
+    from metodo.configurazione.registro import pulisci_html
 
-    firma = config.leggi("email.firma_html") or ""
+    firma = pulisci_html(firma) if firma is not None else (config.leggi("email.firma_html") or "")
     if not firma:
         return corpo_testo, corpo_html
     if not corpo_html:  # email solo testo: si crea anche la versione HTML, per mostrare la firma formattata
@@ -135,7 +138,7 @@ def connessione(modulo: dict[str, Any] | None = None) -> Any:
 def prova_invio(destinatario: str, modulo: dict[str, Any] | None = None) -> tuple[bool, str]:
     """Spedisce subito un'email di prova con i valori scritti nella pagina (senza la coda). Non salva nulla."""
     from django.core.exceptions import ValidationError
-    from django.core.mail import EmailMessage
+    from django.core.mail import EmailMultiAlternatives
     from django.core.validators import validate_email
 
     from metodo.configurazione import servizi as config
@@ -146,14 +149,22 @@ def prova_invio(destinatario: str, modulo: dict[str, Any] | None = None) -> tupl
         return False, "Indica un indirizzo valido a cui spedire la prova."
     m = modulo or {}
     mittente = (m.get("email.mittente") or "").strip() or config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL
+    # La firma: quella scritta nella pagina (anche se non ancora salvata), altrimenti quella salvata.
+    firma = m.get("email.firma_html") if "email.firma_html" in m else None
+    testo, html = con_firma(
+        "Se leggi questo messaggio, Metodo riesce a spedire email con il server di posta configurato.", "", firma
+    )
     try:
-        EmailMessage(
-            subject="Metodo v2: email di prova",
-            body="Se leggi questo messaggio, Metodo v2 riesce a spedire email con il server di posta configurato.",
+        messaggio = EmailMultiAlternatives(
+            subject="Metodo: email di prova",
+            body=testo,
             from_email=mittente,
             to=[destinatario],
             connection=connessione(m),
-        ).send(fail_silently=False)
+        )
+        if html:
+            messaggio.attach_alternative(html, "text/html")
+        messaggio.send(fail_silently=False)
     except Exception as exc:  # qualsiasi errore del server di posta va mostrato, non deve dare un 500
         return False, f"Invio non riuscito: {type(exc).__name__}: {exc}"[:500]
     p = parametri_smtp(m)
