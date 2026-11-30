@@ -8,9 +8,9 @@
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:modifica' c.pk %}">Codice, nome e colore</a>
 </div>
 <div class="alert alert-info small py-2">
-  Qui si impostano i valori <b>propri di {{ c.nome }}</b>. Un campo lasciato vuoto usa il valore generale (Configurazione o
-  Gestionale → Impostazioni), indicato nel campo.
-  {% if not c.predefinito %}Fanno eccezione i dati che appartengono solo a un cliente — dati fiscali, indirizzi email,
+  Qui si impostano i valori <b>propri di {{ c.nome }}</b>. Un campo lasciato vuoto usa il valore generale (Configurazione),
+  indicato nel campo.
+  {% if not c.predefinito %}Fanno eccezione i dati che appartengono solo a un cliente — indirizzi email,
   codice fornitore sulle etichette e casella ordini: se restano vuoti, per {{ c.nome }} non valgono quelli generali.{% else %}
   {{ c.nome }} è il committente <b>predefinito</b>: i valori generali sono i suoi.{% endif %}
 </div>
