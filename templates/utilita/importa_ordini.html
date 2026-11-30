@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block titolo %}Importa ordini da file{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  {% url 'utilita:indice' as url_indietro %}{% include "_indietro.html" with url=url_indietro etichetta="Utilità" %}
+  <h1 class="h4 mb-0 me-auto">Importa ordini da file</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'importazione:pagina' %}">File già importati</a>
+</div>
+
+{% if risultati %}
+  <div class="card mb-3"><div class="card-header"><strong>Importazione completata</strong></div>
+    <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+      <thead><tr><th>File</th><th>Esito</th><th class="text-end">Ordini nuovi</th><th class="text-end">Aggiornati</th><th class="text-end">Scartati</th><th class="text-end">Righe nuove / agg. / ann.</th><th></th></tr></thead>
+      <tbody>{% for f in risultati %}<tr>
+        <td class="fw-semibold">{{ f.nome }}</td><td>{% include "utilita/_stato_file.html" with stato=f.stato etichetta=f.get_stato_display %}</td>
+        <td class="text-end">{{ f.ordini_creati }}</td><td class="text-end">{{ f.ordini_aggiornati }}</td><td class="text-end">{{ f.ordini_scartati }}</td>
+        <td class="text-end">{{ f.righe_create }} / {{ f.righe_aggiornate }} / {{ f.righe_annullate }}</td>
+        <td><a href="{% url 'importazione:dettaglio_file' f.pk %}">dettaglio</a></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="card-footer"><a class="btn btn-sm btn-primary" href="{% url 'utilita:importa_ordini' %}">Importa altri file</a></div>
+  </div>
+
+{% elif anteprime %}
+  <p class="small text-muted">Anteprima: <strong>niente è stato ancora salvato</strong>. Controlla cosa succederà, togli la spunta ai file
+  che non vuoi importare e premi <strong>Conferma l'importazione</strong>.{% if committente_file %} Gli ordini saranno del cliente <strong>{{ committente_file.nome }}</strong>.{% endif %} I numeri sono quelli reali: l'importazione è stata provata e annullata.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+  {% for a in anteprime %}
+  <div class="card mb-3 {% if a.stato == 'ERR' or a.stato == 'NV' %}border-danger{% elif a.stato == 'AVV' %}border-warning{% endif %}">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <div class="form-check mb-0 me-auto"><input class="form-check-input" type="checkbox" name="scelto" value="{{ forloop.counter0 }}" id="f{{ forloop.counter0 }}" {% if a.importabile %}checked{% endif %}>
+        <label class="form-check-label fw-semibold" for="f{{ forloop.counter0 }}">{{ a.nome }}</label> <span class="small text-muted">{{ a.dimensione|filesizeformat }}</span></div>
+      {% include "utilita/_stato_file.html" with stato=a.stato etichetta=a.stato_etichetta %}
+    </div>
+    <div class="card-body py-2 small">
+      {% if a.stato == "DUP" %}<div class="text-muted">Questo file è già stato importato (stesso contenuto): importarlo di nuovo non cambia niente.</div>
+      {% elif a.stato == "NV" %}<div class="text-danger">Il file non è un file d'ordine leggibile.</div>
+      {% else %}
+      <div class="d-flex flex-wrap gap-3 mb-1">
+        <span><strong>{{ a.conteggi.ordini_creati }}</strong> ordini nuovi</span>
+        <span><strong>{{ a.conteggi.ordini_aggiornati }}</strong> ordini aggiornati</span>
+        {% if a.conteggi.ordini_scartati %}<span class="text-danger"><strong>{{ a.conteggi.ordini_scartati }}</strong> ordini scartati</span>{% endif %}
+        <span>righe: <strong>{{ a.conteggi.righe_create }}</strong> nuove, <strong>{{ a.conteggi.righe_aggiornate }}</strong> aggiornate, <strong>{{ a.conteggi.righe_annullate }}</strong> annullate</span>
+        <span class="text-muted">{{ a.conteggi.righe_lette }} righe nel file</span>
+      </div>
+      {% endif %}
+      {% if a.problemi %}<ul class="mb-2">{% for livello, messaggio in a.problemi %}<li class="{% if livello == 'ERR' %}text-danger{% else %}text-warning-emphasis{% endif %}">{{ messaggio }}</li>{% endfor %}</ul>{% endif %}
+      {% if a.ordini %}<div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>Ordine</th><th>Cosa succede</th><th class="text-end">Righe</th><th class="text-end">Pezzi</th><th>Prima scadenza</th><th>Righe del file</th></tr></thead>
+        <tbody>{% for o in a.ordini %}<tr class="{% if o.scartato %}table-danger{% endif %}">
+          <td class="text-nowrap fw-semibold">{{ o.chiave }}</td>
+          <td>{% if o.scartato %}<span class="text-danger">non importato (righe con errori)</span>
+              {% elif o.esistente %}aggiorna l'ordine <a href="{{ o.esistente.get_absolute_url }}">{{ o.esistente.codice_breve }}</a> <span class="text-muted">({{ o.esistente.get_stato_display|lower }})</span>
+              {% else %}<span class="badge text-bg-success">nuovo</span>{% endif %}</td>
+          <td class="text-end">{{ o.righe|length }}</td><td class="text-end">{{ o.pezzi|floatformat:"-3" }}</td><td>{{ o.scadenza|date:"d/m/Y"|default:"—" }}</td>
+          <td><details><summary>vedi</summary><table class="table table-sm table-borderless mb-0"><tbody>
+            {% for r in o.righe %}<tr><td>{{ r.n_riga }}</td><td>{{ r.articolo }}{% if r.variante %} <span class="text-muted">{{ r.variante }}</span>{% endif %}</td><td class="text-end">{{ r.qta|floatformat:"-3" }}</td><td>{{ r.data_scadenza|date:"d/m/Y" }}</td>{% if perms.core.ordini_prezzi %}<td class="text-end">{{ r.prezzo|default_if_none:"" }}</td>{% endif %}</tr>{% endfor %}
+          </tbody></table></details></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" name="azione" value="conferma">Conferma l'importazione</button>
+    <button class="btn btn-outline-secondary" name="azione" value="annulla" formnovalidate>Annulla</button>
+  </div>
+  </form>
+
+{% else %}
+  <p class="small text-muted">Carica uno o più file d'ordine <strong>.txt</strong> (anche tutti insieme): prima vedrai l'<strong>anteprima</strong> di cosa
+  cambierà — ordini nuovi, ordini aggiornati, righe nuove, aggiornate o annullate, eventuali errori — e solo dopo la tua conferma i file
+  verranno salvati e importati. Ogni ordine nel file sostituisce la versione precedente: le righe non più presenti vengono annullate,
+  quelle già in bolla non vengono mai toccate.</p>
+  <form method="post" enctype="multipart/form-data" class="card" style="max-width: 46rem">{% csrf_token %}
+    <div class="card-body">
+      {% for e in form.non_field_errors %}<div class="alert alert-danger py-1">{{ e }}</div>{% endfor %}
+      {% if committenti_caricamento %}<label class="form-label" for="committente-file">Ordini del cliente</label>
+      <select class="form-select mb-2" id="committente-file" name="committente" required>
+        <option value="">— scegli —</option>{% for c in committenti_caricamento %}<option value="{{ c.pk }}"{% if committente_corrente.pk == c.pk %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select>{% endif %}
+      <label class="form-label" for="file-ordini">File d'ordine</label>
+      <input class="form-control" type="file" name="file" id="file-ordini" accept=".txt,.TXT" multiple required>
+      <div class="form-text">Puoi selezionarne più di uno (Ctrl o Maiusc) o trascinarli qui; massimo 20 per volta.</div>
+    </div>
+    <div class="card-footer"><button class="btn btn-primary">Anteprima</button></div>
+  </form>
+{% endif %}
+{% endblock %}

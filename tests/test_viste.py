@@ -43,7 +43,11 @@ def test_caricamento_file_da_interfaccia(client, operatore):
 
     client.force_login(operatore)
     f = SimpleUploadedFile("OCL_1.TXT", file_txt(riga()))
-    r = client.post("/importazione/", {"file": [f]})
+    r = client.post("/importazione/", {"file": [f]})  # prima l'anteprima: niente salvato
+    assert r.status_code == 200 and "Conferma l'importazione" in r.content.decode()
+    assert not FileImportato.objects.exists()
+    token = client.session["importazione_in_attesa"]["token"]
+    r = client.post("/utilita/importa-ordini/", {"azione": "conferma", "token": token, "scelto": ["0"]})
     assert r.status_code == 200 and b"Importato" in r.content
     file = FileImportato.objects.get()
     assert client.get(f"/importazione/file/{file.pk}/").status_code == 200

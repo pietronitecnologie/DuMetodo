@@ -33,18 +33,14 @@ class CaricamentoForm(forms.Form):
 
 @richiede_permesso(F.IMPORTAZIONE)
 def pagina(request: HttpRequest) -> HttpResponse:
-    form = CaricamentoForm(request.POST or None, request.FILES or None)
+    if request.method == "POST":
+        # Il caricamento passa sempre dall'anteprima (Utilità → Importa ordini da file): niente si salva senza conferma.
+        from metodo.utilita.views import importa_ordini
+
+        return importa_ordini(request)
+    form = CaricamentoForm()
     scelta = committenti.accessibili(request.user)
-    risultati = []
-    if request.method == "POST" and form.is_valid():
-        # Di chi sono gli ordini del file: scelto nel modulo (con più committenti), altrimenti quello corrente.
-        valore = request.POST.get("committente", "")
-        committente = scelta.filter(pk=int(valore)).first() if valore.isdigit() else committenti.corrente(request)
-        if committente is None:
-            messages.error(request, "Scegli il cliente committente degli ordini del file.")
-        else:
-            for f in form.cleaned_data["file"]:
-                risultati.append(servizi.importa_caricamento(f.name, f.read(), request.user, committente))
+    risultati: list = []
     pagina_file = Paginator(
         committenti.filtra(
             FileImportato.objects.select_related("messaggio", "caricato_da", "committente"), request

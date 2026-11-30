@@ -330,7 +330,13 @@ emessi da Metodo v2; **Reinvia** ripete l'invio non riuscito.
 Gli ordini del Cliente arrivano come file `.txt`:
 
 - **dalla casella email**, letta automaticamente ogni 30 minuti (**Leggi ora** forza una lettura);
-- **a mano**, con **Carica file ordine** e **Importa**.
+- **a mano**, da **Utilità → Importa ordini da file** (o da *Carica file ordine* in questa pagina): scegli uno o
+  più file `.txt` (anche tutti insieme, fino a 20) e premi **Anteprima**. Niente viene ancora salvato: per ogni
+  file vedi l'esito previsto, quanti ordini sono nuovi e quanti aggiornati, quante righe saranno create,
+  aggiornate o annullate, gli eventuali errori, e l'elenco degli ordini (con *nuovo* o *aggiorna l'ordine …* e
+  le righe del file). Togli la spunta ai file che non vuoi e premi **Conferma l'importazione**: solo allora i
+  file vengono salvati e importati. **Annulla** non salva niente. I file non validi o già importati non sono
+  spuntati.
 
 Ogni ordine nel file è la versione completa: le righe nuove vengono create, quelle cambiate aggiornate, quelle
 non più presenti annullate. Le righe già in bolla non vengono mai toccate. Un file identico a uno già importato
@@ -441,6 +447,8 @@ scarica i dati.
   dalla fatturazione.
 - **Cambia ordine**: corregge serie, numero, appendice, anno e scadenza di un ordine (con il motivo, che finisce
   nello storico scadenze). Righe, note, tracce e file seguono l'ordine automaticamente.
+- **Importa ordini da file**: caricamento manuale dei file d'ordine `.txt`, anche più insieme, con l'anteprima
+  da confermare (vedi *Importazione ordini*).
 - **Reparto degli articoli**: gli articoli senza reparto, anche i codici usati negli ordini ma non ancora in
   anagrafica (segnati *nuovo*: vengono creati al salvataggio). Per ognuno Metodo v2 **propone** il reparto degli
   ordini che lo contengono (quello dell'ordine o, se manca, quello dell'appendice: CL Conto lavoro, T Pulsanti,

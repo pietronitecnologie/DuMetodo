@@ -202,8 +202,11 @@ def test_caricamento_manuale_per_committente(client, dmg, abb, amministratore):
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     file = SimpleUploadedFile("OCL_4300_40.TXT", file_txt(riga()))
-    r = client.post("/importazione/", {"file": file, "committente": abb.pk})
-    assert r.status_code == 200
+    r = client.post("/importazione/", {"file": file, "committente": abb.pk})  # prima l'anteprima
+    assert r.status_code == 200 and "Gli ordini saranno del cliente" in r.content.decode()
+    assert not Ordine.objects.exists()
+    token = client.session["importazione_in_attesa"]["token"]
+    client.post("/utilita/importa-ordini/", {"azione": "conferma", "token": token, "scelto": ["0"]})
     assert Ordine.objects.get().committente == abb
     # Lo stesso file per l'altro committente non è un duplicato.
     f = importazione.importa(importazione.registra_file("OCL_4300_40.TXT", file_txt(riga()), "UPL", committente=dmg))
