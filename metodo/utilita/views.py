@@ -30,6 +30,7 @@ FUNZIONI_UTILITA = (
     F.UTILITA_CAMBIA_ORDINE,
     F.UTILITA_REPARTI_ARTICOLI,
     F.UTILITA_REGISTRO,
+    F.IMPORTAZIONE,
 )
 
 
@@ -233,3 +234,64 @@ def reparti_articoli(request: HttpRequest) -> HttpResponse:
             "filtro": filtro,
         },
     )
+
+
+# ----------------------------------------------------------------------------------------- importa ordini da file
+CHIAVE_ATTESA = "importazione_in_attesa"
+MAX_BYTE_ATTESA = 20 * 1024 * 1024
+
+
+@richiede_permesso(F.IMPORTAZIONE)
+def importa_ordini(request: HttpRequest) -> HttpResponse:
+    """Importazione manuale dei file d'ordine .txt (anche più file): prima l'anteprima di cosa succederà, poi la
+    conferma. Finché non si conferma, i file restano solo nella sessione dell'utente: niente viene salvato."""
+    import base64
+    import secrets
+
+    from django.urls import reverse
+
+    from metodo.importazione import servizi as importazione
+    from metodo.importazione.views import CaricamentoForm
+
+    azione = request.POST.get("azione", "")
+    if request.method == "POST" and azione == "annulla":
+        request.session.pop(CHIAVE_ATTESA, None)
+        messages.info(request, "Importazione annullata: nessun file salvato.")
+        return redirect("utilita:importa_ordini")
+
+    if request.method == "POST" and azione == "conferma":
+        attesa = request.session.get(CHIAVE_ATTESA) or {}
+        if not attesa or attesa.get("token") != request.POST.get("token"):
+            messages.error(request, "Anteprima scaduta o già usata: ricarica i file.")
+            return redirect("utilita:importa_ordini")
+        scelti = set(request.POST.getlist("scelto"))
+        risultati = [
+            importazione.importa_caricamento(f["nome"], base64.b64decode(f["dati"]), request.user)
+            for i, f in enumerate(attesa["file"])
+            if str(i) in scelti
+        ]
+        request.session.pop(CHIAVE_ATTESA, None)
+        if not risultati:
+            messages.info(request, "Nessun file selezionato: niente importato.")
+            return redirect("utilita:importa_ordini")
+        messages.success(request, f"Importati {len(risultati)} file.")
+        return render(request, "utilita/importa_ordini.html", {"risultati": risultati})
+
+    form = CaricamentoForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        file = [(f.name, f.read()) for f in form.cleaned_data["file"]]
+        if sum(len(c) for _, c in file) > MAX_BYTE_ATTESA:
+            form.add_error(None, "File troppo grandi in totale: caricane meno per volta.")
+        else:
+            anteprime = [importazione.anteprima(nome, contenuto, request.user) for nome, contenuto in file]
+            token = secrets.token_urlsafe(16)
+            request.session[CHIAVE_ATTESA] = {
+                "token": token,
+                "file": [{"nome": n, "dati": base64.b64encode(c).decode()} for n, c in file],
+            }
+            return render(
+                request,
+                "utilita/importa_ordini.html",
+                {"anteprime": anteprime, "token": token, "url_file": reverse("importazione:pagina")},
+            )
+    return render(request, "utilita/importa_ordini.html", {"form": form})

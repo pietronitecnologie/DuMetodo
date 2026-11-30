@@ -5,14 +5,14 @@
   {% if perms.core.utilita_registro %}<a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'registro:pagina' %}?area=IMP">Registro attività</a>{% endif %}
   <a class="btn btn-sm btn-{% if problemi_aperti %}danger{% else %}outline-secondary{% endif %}" href="{% url 'importazione:problemi' %}">Problemi da gestire: {{ problemi_aperti }}</a></div>
 <div class="row g-3 mb-3">
-  <div class="col-lg-6"><form method="post" enctype="multipart/form-data" class="card h-100">{% csrf_token %}
+  <div class="col-lg-6"><form method="post" action="{% url 'utilita:importa_ordini' %}" enctype="multipart/form-data" class="card h-100">{% csrf_token %}
     <div class="card-header"><strong>Carica file ordine (.txt)</strong></div>
     <div class="card-body">
       {% for e in form.non_field_errors %}<div class="alert alert-danger py-1">{{ e }}</div>{% endfor %}
       <input class="form-control" type="file" name="file" accept=".txt" multiple required>
       <div class="form-text">Ogni ordine nel file sostituisce la versione precedente: le righe non più presenti vengono annullate, quelle già in bolla non vengono mai toccate.</div>
     </div>
-    <div class="card-footer text-end"><button class="btn btn-primary btn-sm">Importa</button></div>
+    <div class="card-footer text-end"><button class="btn btn-primary btn-sm">Anteprima</button></div>
   </form></div>
   <div class="col-lg-6"><div class="card h-100">
     <div class="card-header"><strong>Casella email ordini</strong></div>

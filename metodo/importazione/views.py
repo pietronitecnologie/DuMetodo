@@ -32,11 +32,13 @@ class CaricamentoForm(forms.Form):
 
 @richiede_permesso(F.IMPORTAZIONE)
 def pagina(request: HttpRequest) -> HttpResponse:
-    form = CaricamentoForm(request.POST or None, request.FILES or None)
-    risultati = []
-    if request.method == "POST" and form.is_valid():
-        for f in form.cleaned_data["file"]:
-            risultati.append(servizi.importa_caricamento(f.name, f.read(), request.user))
+    if request.method == "POST":
+        # Il caricamento passa sempre dall'anteprima (Utilità → Importa ordini da file): niente si salva senza conferma.
+        from metodo.utilita.views import importa_ordini
+
+        return importa_ordini(request)
+    form = CaricamentoForm()
+    risultati: list = []
     pagina_file = Paginator(FileImportato.objects.select_related("messaggio", "caricato_da").defer("contenuto"), 30)
     return render(
         request,

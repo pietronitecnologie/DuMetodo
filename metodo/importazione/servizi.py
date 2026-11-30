@@ -21,6 +21,7 @@ Regole (evoluzione di ``insertLinea`` di Metodo, vedi docs/analisi-metodo/02-ord
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import logging
 from collections import Counter
@@ -443,3 +444,68 @@ def _aggiorna_riga(
 def importa_caricamento(nome: str, contenuto: bytes, utente: Any) -> FileImportato:
     file = registra_file(nome, contenuto, OrigineFile.CARICAMENTO, utente=utente)
     return importa(file)
+
+
+# --------------------------------------------------------------------------------------------- anteprima
+@dataclass
+class AnteprimaOrdine:
+    chiave: formato_txt.ChiaveOrdine
+    righe: list[formato_txt.RigaFile]
+    esistente: Ordine | None = None
+    scartato: bool = False
+
+    @property
+    def pezzi(self) -> Decimal:
+        return sum((r.qta for r in self.righe), Decimal(0))
+
+    @property
+    def scadenza(self) -> dt.date | None:
+        return min((r.data_scadenza for r in self.righe), default=None)
+
+
+@dataclass
+class AnteprimaFile:
+    nome: str
+    dimensione: int
+    stato: str = ""  # StatoFile previsto
+    stato_etichetta: str = ""
+    conteggi: dict[str, int] = field(default_factory=dict)
+    problemi: list[tuple[str, str]] = field(default_factory=list)  # (livello, messaggio)
+    ordini: list[AnteprimaOrdine] = field(default_factory=list)
+
+    @property
+    def importabile(self) -> bool:
+        """Da proporre già spuntato: c'è almeno un ordine da importare e non è un duplicato."""
+        return self.stato in (StatoFile.IMPORTATO, StatoFile.CON_AVVISI, StatoFile.CON_ERRORI) and bool(
+            self.conteggi.get("ordini_creati") or self.conteggi.get("ordini_aggiornati")
+        )
+
+
+def anteprima(nome: str, contenuto: bytes, utente: Any) -> AnteprimaFile:
+    """Cosa succederebbe importando il file, senza salvare niente: l'importazione vera viene eseguita dentro una
+    transazione poi annullata (anche le email di notifica, che partono solo a transazione confermata)."""
+    a = AnteprimaFile(nome=nome, dimensione=len(contenuto))
+    lettura = formato_txt.leggi(contenuto)
+    da_scartare = lettura.chiavi_con_errori
+    righe_senza_ordine = any(e.chiave is None for e in lettura.errori)
+    for chiave, righe in lettura.per_ordine().items():
+        esistente = Ordine.objects.per_chiave(chiave.serie, chiave.numero, chiave.appendice, chiave.anno).first()
+        a.ordini.append(AnteprimaOrdine(chiave, righe, esistente, righe_senza_ordine or chiave in da_scartare))
+    with transaction.atomic():
+        f = importa(registra_file(nome, contenuto, OrigineFile.CARICAMENTO, utente=utente))
+        a.stato, a.stato_etichetta = f.stato, f.get_stato_display()
+        a.conteggi = {
+            k: getattr(f, k)
+            for k in (
+                "righe_lette",
+                "ordini_creati",
+                "ordini_aggiornati",
+                "ordini_scartati",
+                "righe_create",
+                "righe_aggiornate",
+                "righe_annullate",
+            )
+        }
+        a.problemi = [(p.livello, p.messaggio) for p in f.problemi.all()[:100]]
+        transaction.set_rollback(True)
+    return a
