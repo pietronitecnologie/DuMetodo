@@ -84,9 +84,8 @@ def test_dati_demo_si_caricano_e_le_pagine_rispondono(client):
     assert "Dati di prova caricati" in out.getvalue()
     assert Ordine.objects.count() == 48 and Ordine.objects.filter(stato="CON").exists()
     from metodo.consegne.models import DDT
-    from metodo.gestionale.models import Fattura
 
-    assert DDT.objects.filter(origine="DUM").exists() and Fattura.objects.filter(stato="BOZ").exists()
+    assert DDT.objects.filter(numero="D-1").exists()
     assert "amministrazione" in out.getvalue()
     from metodo.timbrature.models import Lavoratore, Timbratura
 

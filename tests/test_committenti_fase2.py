@@ -1,4 +1,4 @@
-"""Metodo v3, fase 2: il committente in DDT, fatture, report, piano, tracciature e utilità."""
+"""Metodo v3, fase 2: il committente in DDT, report, piano, tracciature e utilità."""
 
 from decimal import Decimal
 
@@ -14,7 +14,6 @@ from metodo.consegne.models import RigaConsegnata
 from metodo.core.models import Reparto
 from metodo.core.permessi import applica_profilo
 from metodo.core.utenti import profilo
-from metodo.gestionale import servizi as gestionale
 from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
 from metodo.ordini.selezione import da_codice
 from metodo.ordini.servizi import OperazioneNonConsentita
@@ -23,18 +22,7 @@ from metodo.report import servizi as report
 from metodo.tracciatura import servizi as tracciatura
 from metodo.utilita import servizi as utilita
 
-from .test_gestionale import dati_fiscali  # noqa: F401  (fixture)
-
 OGGI = timezone.localdate()
-DATI_ABB = {
-    "gestionale.cliente_denominazione": "ABB S.p.A.",
-    "gestionale.cliente_partita_iva": "09876543217",
-    "gestionale.cliente_indirizzo": "Via Vittor Pisani 16",
-    "gestionale.cliente_cap": "20124",
-    "gestionale.cliente_comune": "Milano",
-    "gestionale.cliente_provincia": "MI",
-    "gestionale.cliente_codice_destinatario": "ABC1234",
-}
 
 
 @pytest.fixture
@@ -77,46 +65,31 @@ def _consegnato(utente, committente, numero, **kw) -> list[int]:
     return list(c.righe.values_list("pk", flat=True))
 
 
-# ----------------------------------------------------------------------------------------- DDT e fatture
-def test_ddt_e_fattura_di_un_solo_committente(ufficio, dmg, abb, dati_fiscali):  # noqa: F811
+# ----------------------------------------------------------------------------------------- DDT
+def test_ddt_di_un_solo_committente(ufficio, dmg, abb):
     r_dmg = _consegnato(ufficio, dmg, "0000100")
     r_abb = _consegnato(ufficio, abb, "0000200")
-    campi = gestionale.valori_predefiniti_ddt()
     with pytest.raises(OperazioneNonConsentita, match="più clienti committenti"):
-        gestionale.emetti_ddt(ufficio, r_dmg + r_abb, OGGI, campi)
-    d_dmg = gestionale.emetti_ddt(ufficio, r_dmg, OGGI, campi)
+        consegne.registra_ddt("X1", OGGI, r_dmg + r_abb, ufficio)
+    d_dmg = consegne.registra_ddt("D1", OGGI, r_dmg, ufficio)
     d_abb = consegne.registra_ddt("A1", OGGI, r_abb, ufficio)
     assert (d_dmg.committente, d_abb.committente) == (dmg, abb)
-    with pytest.raises(OperazioneNonConsentita, match="più clienti committenti"):
-        gestionale.crea_fattura_differita(ufficio, [d_dmg.pk, d_abb.pk], OGGI)
-    f = gestionale.crea_fattura_differita(ufficio, [d_abb.pk], OGGI)
-    assert f.committente == abb
-    with pytest.raises(OperazioneNonConsentita, match="Cliente"):  # ABB non riceve mai i dati fiscali di DMG
-        gestionale.emetti_fattura(ufficio, f.pk)
-    config.scrivi_committente(abb, DATI_ABB)
-    f = gestionale.emetti_fattura(ufficio, f.pk)
-    assert f.cessionario["denominazione"] == "ABB S.p.A."
-    assert gestionale.nota_di_credito(ufficio, f.pk).committente == abb
 
 
-def test_pagine_del_gestionale_per_committente(client, ufficio, dmg, abb, dati_fiscali):  # noqa: F811
+def test_pagine_dei_ddt_per_committente(client, ufficio, dmg, abb):
     d_dmg = consegne.registra_ddt("D1", OGGI, _consegnato(ufficio, dmg, "0000100"), ufficio)
-    d_abb = consegne.registra_ddt("A1", OGGI, _consegnato(ufficio, abb, "0000200"), ufficio)
-    f_abb = gestionale.crea_fattura_differita(ufficio, [d_abb.pk], OGGI)
+    consegne.registra_ddt("A1", OGGI, _consegnato(ufficio, abb, "0000200"), ufficio)
     client.force_login(ufficio)
-    pagina = client.get("/gestionale/ddt/").content.decode()
+    pagina = client.get("/consegne/ddt/storico/").content.decode()
     assert "D1/" in pagina and "A1/" in pagina and "Cliente" in pagina
     client.post("/committenti/scegli/", {"committente": abb.pk, "torna": "/"})
-    pagina = client.get("/gestionale/ddt/").content.decode()
+    pagina = client.get("/consegne/ddt/storico/").content.decode()
     assert "A1/" in pagina and "D1/" not in pagina
-    assert "D1/" not in client.get("/consegne/ddt/storico/").content.decode()
     # Il selettore restringe gli elenchi; gli accessi dipendono dai committenti assegnati all'utente.
-    assert client.get(f"/gestionale/ddt/{d_dmg.pk}/").status_code == 200
+    assert client.get(f"/consegne/ddt/{d_dmg.pk}/file/").status_code == 200
     profilo(ufficio).committenti.add(abb)
     client.force_login(User.objects.get(pk=ufficio.pk))
-    assert client.get(f"/gestionale/ddt/{d_dmg.pk}/").status_code == 404
     assert client.get(f"/consegne/ddt/{d_dmg.pk}/file/").status_code == 404
-    assert client.get(f"/gestionale/fatture/{f_abb.pk}/").status_code == 200
     # Righe di un altro committente inviate a mano: rifiutate.
     r = client.post(
         "/consegne/ddt/",

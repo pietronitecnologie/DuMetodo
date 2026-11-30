@@ -39,7 +39,6 @@ urlpatterns = [
     path("committenti/", include("metodo.committenti.urls")),
     path("chat/", include("metodo.chat.urls")),
     path("client/", include("metodo.client.urls")),
-    path("gestionale/", include("metodo.gestionale.urls")),
     path("timbrature/", include("metodo.timbrature.urls")),
     path("tracciatura/", include("metodo.tracciatura.urls")),
     path("ticket/", include("metodo.ticket.urls")),

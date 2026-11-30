@@ -157,7 +157,7 @@ premi **Cerca** (o Invio).
   clic sullo stesso 🔖, oppure tutti insieme uscendo da Metodo v2. Se un ordine segnato è in un'altra pagina
   dell'elenco, in alto compare il link per andarci.
 
-Il pulsante **←** in alto nelle pagine (ordine, DDT, fattura, anagrafiche…) torna alla **pagina da cui sei
+Il pulsante **←** in alto nelle pagine (ordine, DDT, anagrafiche…) torna alla **pagina da cui sei
 arrivato**, con i filtri com'erano, qualunque fosse: elenco ordini, agenda, report, un altro ordine. Se apri la
 pagina direttamente (link, nuova scheda) porta all'elenco della sezione.
 
@@ -302,28 +302,16 @@ riscaricabile.
 
 ### DDT
 
-**Spedizioni → DDT** crea il documento di trasporto per le righe consegnate e invia il file tecnico.
+**Spedizioni → DDT** collega le righe consegnate al DDT emesso con il **gestionale esterno** e invia il file
+tecnico.
 
-1. Seleziona le righe consegnate in attesa di DDT.
-2. Controlla i **dati del trasporto**: causale, aspetto dei beni, colli, peso, trasporto a cura, porto ed
-   eventuale vettore. I valori proposti si impostano una volta per tutte nei dati fiscali.
-3. **Emetti DDT**: Metodo v2 assegna il **numero di legge** dalla numerazione dei DDT (progressivo dell'anno,
-   mostrato prima di emettere), crea il DDT, genera e invia il **file tecnico**.
-4. Nella pagina **DDT registrati** compare **Stampa il DDT**: il documento da accompagnare alla merce.
+1. Emetti il DDT con il gestionale esterno.
+2. In **Spedizioni → DDT** seleziona le righe consegnate che vanno in quel DDT.
+3. Scrivi **numero** e **data** del DDT e premi **Registra e invia il file tecnico**. Numero + anno devono
+   essere unici.
 
-- **Numerazione**: in **Amministrazione → Numerazione DDT** (permesso *Configurazione*) definisci la
-  numerazione, cioè il formato (per esempio `{numero}/{anno}`) e da che numero partire, per esempio 41 se fino
-  al 40 hai emesso con un altro programma.
-  - Il numero riparte ogni anno, non salta e non si ripete.
-  - Le date devono seguire i numeri: un DDT non può avere data precedente all'ultimo emesso.
-  - Si possono avere più numerazioni (es. una per i resi, `R{numero}`) e scegliere quale usare.
-- **Dati di mittente e destinatario**: per legge il DDT li deve riportare. Se mancano, la pagina lo segnala;
-  si completano in **Gestionale → Dati fiscali e impostazioni** (profilo Amministrazione).
-- **DDT emesso dal gestionale esterno**: apri il riquadro in fondo, scrivi numero e data del DDT e premi
-  **Registra e invia il file tecnico**.
-
-**DDT registrati** elenca i DDT con il file tecnico e lo stato dell'invio; **Stampa** riapre la stampa dei DDT
-emessi da Metodo v2; **Reinvia** ripete l'invio non riuscito.
+**DDT registrati** elenca i DDT con il file tecnico e lo stato dell'invio; **Reinvia** ripete l'invio non
+riuscito.
 
 ### Importazione ordini
 
@@ -749,142 +737,6 @@ lavoratori senza costo orario. **Excel** scarica i dati.
 > Le timbrature sono dati personali: prima di usarle informa i lavoratori (informativa privacy) e verifica gli
 > eventuali accordi richiesti per il controllo delle presenze.
 
-## Gestionale
-
-La sezione **Gestionale** emette i documenti fiscali partendo dalle righe consegnate in
-[Spedizioni → Consegna](#consegna):
-
-1. i **DDT di legge**, con numerazione progressiva e stampa;
-2. le **fatture differite** in formato elettronico **FatturaPA** (XML da inviare allo SdI);
-3. le **note di credito**, per stornare una fattura.
-
-È **riservata** al profilo **Amministrazione**: non la vedono gli altri utenti, nemmeno gli amministratori di
-sistema.
-
-Il **Riepilogo** mostra a che punto è il lavoro (righe senza DDT, DDT da fatturare, bozze, fatture da inviare)
-e avvisa se mancano dati fiscali.
-
-### DDT di legge
-
-**Gestionale → DDT da emettere** elenca le righe consegnate che non hanno ancora un DDT.
-
-1. Spunta le righe da mettere nel documento. Di solito sono tutte quelle consegnate nella giornata.
-2. Compila i dati del trasporto. I valori predefiniti si impostano in [Impostazioni](#dati-fiscali-e-impostazioni):
-   - data;
-   - causale (vendita, conto lavorazione, reso…);
-   - aspetto esteriore dei beni;
-   - numero di colli e peso;
-   - trasporto a cura del mittente, del destinatario o di un vettore (indica il vettore e il suo indirizzo);
-   - porto (franco o assegnato);
-   - annotazioni.
-3. **Emetti DDT**: Metodo v2 assegna il **numero progressivo dell'anno** (1, 2, 3…), genera il **file tecnico** e
-   lo invia ai destinatari configurati, come in Spedizioni → DDT.
-
-Il DDT contiene i dati richiesti dal D.P.R. 472/1996 e fotografa tutto al momento dell'emissione: mittente,
-destinatario, luogo di destinazione, righe e data e ora di inizio del trasporto. Se poi cambiano i dati fiscali,
-il documento già emesso resta com'era. **Stampa** apre il documento pronto per la stampa in A4, con gli spazi
-per le firme.
-
-**Bolle (DDT)** elenca tutti i DDT: quelli emessi da Metodo v2 e quelli registrati con il numero del gestionale
-esterno. I numeri già usati da un DDT registrato a mano vengono saltati.
-
-**Annullare un DDT.** Un DDT non ancora fatturato si annulla dal suo dettaglio, indicando il motivo. Il numero
-resta consumato: non si riusa. Le righe tornano tra quelle da emettere. Il file tecnico già inviato non viene
-ritirato, quindi avvisa chi lo ha ricevuto.
-
-### Fatture elettroniche
-
-**Gestionale → Da fatturare** raggruppa per mese i DDT di vendita non ancora fatturati.
-
-1. Spunta i DDT del mese e scegli **come dividerli** e **che data dare** alle fatture.
-
-   | Come dividere | Risultato |
-   |---|---|
-   | Una fattura per tutti i DDT selezionati | Una sola fattura (la classica fattura di fine mese) |
-   | Una fattura per ogni giorno | Una fattura con i DDT di ciascun giorno |
-   | Una fattura per ogni DDT | Una fattura per bolla |
-   | Al massimo N righe per fattura | Le righe, nell'ordine dei DDT, divise in fatture di N righe; un DDT può finire su più fatture, e ognuna lo cita |
-
-   | Data delle fatture | Risultato |
-   |---|---|
-   | La data indicata | Tutte le fatture con la data scelta |
-   | La data dell'ultimo DDT della fattura | Comoda con «una per giorno» o «una per DDT» |
-   | L'ultimo giorno del mese dei DDT | La data tipica della fattura differita |
-
-   La data non può essere precedente ai DDT della fattura né futura.
-   - La **fattura differita** (tipo TD24) raccoglie le consegne di un mese e va emessa **entro il 15 del mese
-     successivo**. La pagina indica il termine e lo segnala in rosso se è passato.
-2. **Crea le bozze**: una riga per ogni riga consegnata, con il prezzo e lo sconto dell'ordine e l'aliquota
-   IVA delle impostazioni.
-   - Le righe **scorporate** non si fatturano.
-   - Le righe **senza prezzo** bloccano la bozza: correggi prima l'ordine.
-3. Controlla la bozza. Puoi cambiare data e causale, vedere l'**anteprima** o eliminarla (i DDT tornano da
-   fatturare).
-   - Se mancano dati obbligatori (partita IVA, CAP, codice destinatario…) la pagina li elenca e l'emissione
-     resta bloccata.
-4. **Emetti**: la fattura riceve il **numero definitivo** e Metodo v2 scrive il file **XML FatturaPA**.
-   - Scegli la **numerazione** accanto al pulsante Emetti: il numero è il prossimo di quella serie, nel suo formato
-     (es. `1`, `1/2026`, `FT1`). Vedi [Numerazioni](#numerazioni).
-   - Il nome del file segue le regole dello SdI, es. `IT01234567897_0IPd3.xml`.
-   - Le fatture si numerano in ordine di data: non si emette una fattura con data precedente all'ultima emessa.
-   - Con più bozze, in **Fatture e note di credito** spunta le bozze ed **Emetti le bozze selezionate**: Metodo v2 le
-     emette in ordine di data, così i numeri seguono le date. Si ferma alla prima che ha un problema e dice quale.
-
-Dopo l'emissione:
-
-- **Scarica XML** e invia il file allo **SdI** dal portale «Fatture e Corrispettivi» dell'Agenzia delle Entrate o
-  tramite il tuo intermediario. Poi segna l'esito nel riquadro **Invio allo SdI**: inviata, consegnata o scartata,
-  con eventuali note.
-- **Copia di cortesia**: la versione stampabile da mandare al cliente. Non ha valore fiscale.
-- La fattura emessa **non si modifica e non si elimina**. Per correggerla si usa **Storna con nota di credito**:
-  - nasce una bozza di nota di credito (tipo TD04) con le stesse righe;
-  - per uno storno parziale riduci le quantità (0 toglie la riga);
-  - poi emettila come una fattura.
-
-L'XML segue le specifiche FatturaPA 1.2.2 (formato FPR12, tra privati). Contiene:
-
-- i riferimenti ai DDT (`DatiDDT`);
-- i riepiloghi per aliquota;
-- la natura e il riferimento normativo per le operazioni senza IVA;
-- il **bollo virtuale** da 2 € quando è dovuto;
-- le condizioni di pagamento con scadenza e IBAN.
-
-Prima di usarlo in produzione, controlla la prima fattura con il servizio di verifica dell'Agenzia delle Entrate.
-
-### Numerazioni
-
-**Gestionale → Numerazioni** gestisce le serie di numerazione (sezionali) di DDT e fatture. Ogni serie ha un
-progressivo che riparte da 1 ogni anno.
-
-- All'inizio ci sono due numerazioni predefinite: **DDT** e **Fatture**, con formato `{numero}`.
-  - `{numero}` è il progressivo, `{anno}` l'anno.
-  - Esempi di formato: `{numero}/{anno}` → 10/2026, `FT{numero}` → FT10.
-- **Partire da un numero**: nella riga dell'anno scrivi il prossimo numero e premi **Imposta**. Esempio: 10, se
-  fino al 9 hai emesso con un altro programma.
-  - Si imposta anche per l'anno successivo, in anticipo.
-  - Non si può tornare su un numero che Metodo v2 ha già assegnato.
-- **Nuova numerazione**: es. «Fatture estero» con formato `{numero}/E`.
-  - Due numerazioni dello stesso tipo devono avere formati diversi, così due documenti non hanno mai lo stesso
-    numero.
-  - Una sola è **predefinita**.
-  - Una numerazione non più usata si può disattivare.
-  - Il formato di una numerazione già usata non si cambia: creane una nuova.
-
-Quando emetti un DDT o una fattura, o più bozze insieme, **scegli la numerazione**. È proposta la predefinita.
-Le date devono seguire i numeri all'interno di ciascuna numerazione.
-
-### Dati fiscali e impostazioni
-
-**Gestionale → Dati fiscali e impostazioni** raccoglie i dati che finiscono su DDT e fatture.
-
-| Riquadro | Cosa contiene |
-|---|---|
-| Fornitore (cedente) | Ragione sociale, partita IVA, codice fiscale, sede, regime fiscale, iscrizione REA e capitale sociale, contatti |
-| Cliente (cessionario e destinatario) | Ragione sociale, partita IVA o codice fiscale, sede, **codice destinatario SdI** (7 caratteri) o PEC con codice `0000000`, luogo di destinazione delle merci se diverso dalla sede |
-| IVA, pagamento e DDT | Aliquota IVA, oppure natura e riferimento normativo con aliquota 0. Esigibilità (anche split payment). Modalità e giorni di pagamento, fine mese, IBAN e banca. Valori predefiniti dei DDT |
-
-Ogni modifica è registrata nello storico in fondo alla pagina. Questi dati non compaiono in Configurazione.
-
 ## Amministrazione
 
 ### Configurazione
@@ -956,10 +808,6 @@ versione.
 Regole di sicurezza: non puoi assegnare permessi che tu stesso non hai, né modificare chi ne ha più di te.
 Il **superuser** ha tutti i permessi e accede all'admin tecnico di Django: va dato solo a chi gestisce il server.
 
-La sezione **Gestionale** è **riservata**. I suoi permessi li ha solo chi li riceve esplicitamente, di solito con
-il profilo **Amministrazione** (l'ufficio amministrativo). Non li hanno il profilo Amministratore, il superuser e
-chi «ha tutto». Li assegna un superuser.
-
 ### Clienti committenti
 
 L'azienda può produrre per **più clienti committenti**, per esempio DMG e ABB, ognuno con i suoi ordini.
@@ -976,13 +824,12 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   - un **utente interno** vede tutti i committenti, oppure solo quelli spuntati, se ce ne sono.
 - **Selettore in alto**: con più committenti, accanto alla ricerca degli ordini compare l'elenco dei clienti.
   - Scegliendone uno, tutte le sezioni mostrano solo i suoi dati: ordini, ricerca, agenda, pianificazione,
-    tabulati, consegne, DDT, fatture, report, tracciature e utilità.
+    tabulati, consegne, DDT, report, tracciature e utilità.
   - *Tutti i clienti* mostra tutto, con la colonna *Cliente* negli elenchi.
   - Il selettore restringe gli elenchi; quello che un utente può aprire dipende dai committenti visibili
     nella sua scheda.
-- **Un documento, un cliente**: una bolla di consegna, un DDT e una fattura sono sempre di un solo
-  committente. Con *Tutti i clienti* e una selezione mista Metodo v2 si ferma e chiede di scegliere il
-  committente. In *Da fatturare* i DDT sono raggruppati per committente e mese.
+- **Un documento, un cliente**: una bolla di consegna e un DDT sono sempre di un solo committente. Con *Tutti
+  i clienti* e una selezione mista Metodo v2 si ferma e chiede di scegliere il committente.
 - **Report**: con un committente scelto, un riquadro azzurro ricorda che i dati sono parziali.
   - *Analisi produttività* non calcola efficienza e pezzi/ora, perché le ore lavorate sono dell'intera
     azienda.
@@ -1001,12 +848,9 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   - *Importazione*: chi avvisare per gli errori.
   - *Indirizzi email*: indirizzi del cliente per le note e destinatari del file tecnico dei DDT.
   - *Consegna*: tracciato della bolla, tracciato del file tecnico, codice fornitore sulle etichette.
-  - *Dati fiscali del Cliente*, *IVA, pagamento e DDT*: solo per chi ha le impostazioni del Gestionale.
-  - Ragione sociale, partita IVA, indirizzi email, codice fornitore e casella **appartengono a un solo
-    cliente**: per un committente diverso dal predefinito, se restano vuoti non valgono quelli generali.
-    Così ABB non riceve mai i dati fiscali o le email di DMG; senza i suoi dati fiscali, DDT e fatture di
-    ABB non si emettono.
-  - Il predefinito usa i valori generali (Configurazione e Gestionale → Impostazioni).
+  - Indirizzi email, codice fornitore e casella **appartengono a un solo cliente**: per un committente diverso
+    dal predefinito, se restano vuoti non valgono quelli generali. Così ABB non riceve mai le email di DMG.
+  - Il predefinito usa i valori generali (Configurazione).
 - **Flusso produttivo del cliente**: ogni cliente può seguire un flusso diverso. I valori generali sono in
   Configurazione → *Flusso produttivo*; quelli di un cliente in Clienti committenti → Impostazioni.
   - *Stato «Lavorato con mancanze»*: se è spento, gli ordini del cliente non hanno quel pulsante e passano
@@ -1044,16 +888,11 @@ per i report e stato attivo/disattivato.
 
 **Ho dimenticato la password.** Chiedi a un amministratore una password temporanea.
 
-**Non vedo la sezione Gestionale.** È riservata: serve il profilo **Amministrazione**, che nemmeno il superuser
-ha in automatico. Un superuser apre **Amministrazione → Utenti e permessi**, sceglie l'utente e fa **Applica
-profilo → Amministrazione**. In alternativa, sul server: `python manage.py assegna_profilo <utente> Amministrazione`.
-Per creare i DDT non serve: bastano **Spedizioni → DDT** e la numerazione in **Amministrazione → Numerazione DDT**.
-
 **Nell'elenco delle tracciature compare l'operatore «metodo-sistema».** È l'autore tecnico dei dati storici
 (importati da Metodo o convertiti dalle vecchie funzioni) di cui non si conosce chi li ha registrati. Non è una
 persona: non compare tra gli utenti e non può accedere.
 
-**Ho sbagliato una fattura già emessa.** Non si cancella: stornala con una nota di credito ed emetti quella giusta.
+
 
 **Il client dice che c'è un aggiornamento.** Premi *Aggiorna ora*: il client si riavvia da solo con le stesse
 schede.

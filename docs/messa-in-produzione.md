@@ -150,8 +150,6 @@ Da controllare prima del passaggio:
 
 - ordini, righe, stati e scadenze uguali al Metodo attuale;
 - **bolla e file tecnico identici** a quelli del Metodo attuale (scaricali dalle pagine e confrontali);
-- **numerazione dei DDT**: in Gestionale → Numerazioni imposta il prossimo numero, che continua quello del
-  Metodo attuale (il numero dei DDT è regolato dalla legge);
 - utenti, profili e permessi; postazioni delle timbrature;
 - client desktop: per la prova va puntato al dominio di prova.
 
@@ -178,8 +176,7 @@ Da controllare prima del passaggio:
 
 5. In Metodo v2:
    - Configurazione → indirizzi email (Cliente, file tecnico, avvisi) e, se non l'hai già fatto, casella degli
-     ordini;
-   - Gestionale → controlla il prossimo numero dei DDT.
+     ordini.
 6. **Dominio principale a Metodo v2:**
    - nel web server, sposta `server_name` (nginx) o `ServerName` (Apache) del dominio principale dal sito del
      Metodo attuale a quello di Metodo v2;

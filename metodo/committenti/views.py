@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from metodo.core.permessi import F, ha_permesso, richiede_permesso
+from metodo.core.permessi import F, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
 
 from . import servizi
@@ -91,15 +91,12 @@ def scegli(request: HttpRequest) -> HttpResponse:
 
 
 def _gruppi_impostazioni(request: HttpRequest, c: Committente) -> list:  # type: ignore[type-arg]
-    """Gruppi di parametri per committente che l'utente può modificare (i dati fiscali: solo con il permesso
-    delle impostazioni del Gestionale). La casella del predefinito è quella di Configurazione."""
-    from metodo.configurazione.registro import GRUPPI_GESTIONALE, PARAMETRI, Gruppo
+    """Gruppi di parametri per committente. La casella del predefinito è quella di Configurazione."""
+    from metodo.configurazione.registro import PARAMETRI, Gruppo
 
     gruppi = []
     for g in Gruppo:
         if not any(p.gruppo == g and p.per_committente for p in PARAMETRI):
-            continue
-        if g in GRUPPI_GESTIONALE and not ha_permesso(request.user, F.GESTIONALE_IMPOSTAZIONI):
             continue
         if g == Gruppo.CASELLA and c.predefinito:
             continue
@@ -109,7 +106,7 @@ def _gruppi_impostazioni(request: HttpRequest, c: Committente) -> list:  # type:
 
 @richiede_permesso(F.COMMITTENTI)
 def impostazioni(request: HttpRequest, pk: int) -> HttpResponse:
-    """Parametri propri del committente: dati fiscali, pagamento, DDT, tracciati, email, casella ordini."""
+    """Parametri propri del committente: flusso, tracciati, email, casella ordini."""
     from django.core.exceptions import ValidationError
 
     from metodo.configurazione import servizi as config

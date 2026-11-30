@@ -130,7 +130,7 @@ class Command(BaseCommand):
         self._tracciabilita()
         self._magazzino()
         self._utilita_e_report()
-        self._gestionale()
+        self._ddt()
         self._timbrature()
         self._tracciatura()
 
@@ -380,39 +380,12 @@ class Command(BaseCommand):
             self._prova(report.salva_ore_lavorate, lunedi, str(self.rnd.randint(140, 220)), self.admin)
 
     # ------------------------------------------------------------------ aiuti
-    def _gestionale(self) -> None:
-        """Dati fiscali di FANTASIA (partite IVA formalmente valide), un DDT di legge e una fattura in bozza."""
-        from metodo.configurazione import servizi as config
-        from metodo.gestionale import servizi as gestionale
-
-        if not config.leggi("gestionale.fornitore_partita_iva"):
-            config.scrivi_molti(
-                {
-                    "gestionale.fornitore_partita_iva": "01234567897",
-                    "gestionale.fornitore_indirizzo": "Via dell'Industria 12",
-                    "gestionale.fornitore_cap": "20090",
-                    "gestionale.fornitore_comune": "Segrate",
-                    "gestionale.fornitore_provincia": "MI",
-                    "gestionale.fornitore_email": "amministrazione@fornitore.example",
-                    "gestionale.cliente_partita_iva": "09876543217",
-                    "gestionale.cliente_indirizzo": "Viale Europa 5",
-                    "gestionale.cliente_cap": "27100",
-                    "gestionale.cliente_comune": "Pavia",
-                    "gestionale.cliente_provincia": "PV",
-                    "gestionale.cliente_codice_destinatario": "ABC1234",
-                    "gestionale.pagamento_iban": "IT60X0542811101000000123456",
-                },
-                self.admin,
-            )
-            config.invalida_cache()
+    def _ddt(self) -> None:
+        """Un DDT del gestionale esterno sulle righe consegnate (con il file tecnico)."""
         ufficio = User.objects.get(username="amministrazione")
         righe = list(consegne.righe_senza_ddt().values_list("pk", flat=True))
-        if not righe:
-            return
-        campi = {**gestionale.valori_predefiniti_ddt(), "colli": 3, "peso_kg": Decimal("14.5")}
-        ddt = self._prova(gestionale.emetti_ddt, ufficio, righe, self.oggi, campi)
-        if ddt is not None:
-            self._prova(gestionale.crea_fattura_differita, ufficio, [ddt.pk], self.oggi)
+        if righe:
+            self._prova(consegne.registra_ddt, "D-1", self.oggi, righe, ufficio)
 
     def _timbrature(self) -> None:
         """Postazioni (ingresso + 3 reparti), 6 lavoratori con codice 1001…1006 e due settimane di timbrature."""

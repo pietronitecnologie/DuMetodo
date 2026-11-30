@@ -52,12 +52,6 @@ CAPITOLI: tuple[tuple[str, str], ...] = (
     ("timbrature:cartellino", "cartellino"),
     ("timbrature:causali", "cartellino"),
     ("timbrature:", "timbrature"),
-    ("gestionale:ddt", "ddt-di-legge"),
-    ("gestionale:da_fatturare", "fatture-elettroniche"),
-    ("gestionale:fattur", "fatture-elettroniche"),
-    ("gestionale:impostazioni", "dati-fiscali-e-impostazioni"),
-    ("gestionale:numerazioni", "numerazioni"),
-    ("gestionale:", "gestionale"),
 )
 
 

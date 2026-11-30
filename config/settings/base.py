@@ -46,7 +46,7 @@ INSTALLED_APPS = [
     "metodo.report",
     "metodo.utilita",
     "metodo.client",
-    "metodo.gestionale",
+    "metodo.gestionale",  # solo le migrazioni che hanno eliminato la sezione (non più usata)
     "metodo.timbrature",
     "metodo.tracciatura",
     "metodo.ticket",

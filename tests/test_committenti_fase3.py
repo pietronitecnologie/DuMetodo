@@ -16,14 +16,11 @@ from metodo.comunicazioni.models import EmailInUscita
 from metodo.configurazione import servizi as config
 from metodo.consegne import servizi as consegne
 from metodo.core.permessi import applica_profilo
-from metodo.gestionale import servizi as gestionale
 from metodo.importazione import posta
 from metodo.importazione import servizi as importazione
 from metodo.importazione.models import EsitoMessaggio, FileImportato, MessaggioEmail
 from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
 
-from .test_committenti_fase2 import DATI_ABB
-from .test_gestionale import dati_fiscali  # noqa: F401  (fixture)
 from .test_importazione import file_txt, riga
 from .test_posta import IMAP, FakeIMAP
 
@@ -59,22 +56,19 @@ def _in_spedizione(committente, numero="0000200"):
 # ----------------------------------------------------------------------------------------- lettura dei valori
 def test_valori_propri_ereditati_e_riservati(dmg, abb):
     config.scrivi("consegna.tracciato_bolla", BOLLA_ABB.replace("ABB", "GEN"))
-    config.scrivi("gestionale.cliente_denominazione", "DMG S.r.l.")
-    config.scrivi("gestionale.pagamento_giorni", "30")
+    config.scrivi("email.file_tecnico", "ddt@dmg.example")
     config.invalida_cache()
     # EREDITA: senza un valore suo vale il generale.
-    assert config.leggi("gestionale.pagamento_giorni", abb) == 30
     assert "GEN" in config.leggi("consegna.tracciato_bolla", abb)
-    # PROPRIO: i dati fiscali generali sono del predefinito, mai di ABB.
-    assert config.leggi("gestionale.cliente_denominazione", dmg) == "DMG S.r.l."
-    assert config.leggi("gestionale.cliente_denominazione", abb) is None
-    assert gestionale.dati_cliente(abb)["denominazione"] == "ABB"  # il nome del committente, niente di DMG
-    config.scrivi_committente(abb, {"gestionale.pagamento_giorni": "90", "consegna.tracciato_bolla": BOLLA_ABB})
-    assert config.leggi("gestionale.pagamento_giorni", abb) == 90
-    assert config.leggi("gestionale.pagamento_giorni", abb.pk) == 90  # anche con l'id
-    assert config.leggi("gestionale.pagamento_giorni") == 30
-    config.scrivi_committente(abb, {"gestionale.pagamento_giorni": None})  # vuoto: torna a ereditare
-    assert config.leggi("gestionale.pagamento_giorni", abb) == 30
+    # PROPRIO: gli indirizzi generali sono del predefinito, mai di ABB.
+    assert config.leggi("email.file_tecnico", dmg) == ["ddt@dmg.example"]
+    assert not config.leggi("email.file_tecnico", abb)
+    config.scrivi_committente(abb, {"consegna.tracciato_bolla": BOLLA_ABB})
+    assert config.leggi("consegna.tracciato_bolla", abb) == BOLLA_ABB
+    assert config.leggi("consegna.tracciato_bolla", abb.pk) == BOLLA_ABB  # anche con l'id
+    assert "GEN" in config.leggi("consegna.tracciato_bolla")
+    config.scrivi_committente(abb, {"consegna.tracciato_bolla": None})  # vuoto: torna a ereditare
+    assert "GEN" in config.leggi("consegna.tracciato_bolla", abb)
     with pytest.raises(ValidationError):
         config.scrivi_committente(abb, {"consegna.tracciato_bolla": "[sezione_sconosciuta]\n"})
     with pytest.raises(ValueError):
@@ -82,25 +76,23 @@ def test_valori_propri_ereditati_e_riservati(dmg, abb):
 
 
 def test_cambio_predefinito(dmg, abb, amministratore):
-    config.scrivi("gestionale.cliente_denominazione", "Dati generali")
+    config.scrivi("email.file_tecnico", "ddt@generale.example")
     config.invalida_cache()
-    assert config.leggi("gestionale.cliente_denominazione", abb) is None
+    assert not config.leggi("email.file_tecnico", abb)
     committenti.imposta_predefinito(amministratore, abb.pk)
     config.invalida_cache()
-    assert config.leggi("gestionale.cliente_denominazione", abb) == "Dati generali"
-    assert config.leggi("gestionale.cliente_denominazione", dmg) is None
+    assert config.leggi("email.file_tecnico", abb) == ["ddt@generale.example"]
+    assert not config.leggi("email.file_tecnico", dmg)
 
 
 # ----------------------------------------------------------------------------------------- documenti
-def test_bolla_file_tecnico_etichette_e_ddt_del_committente(ufficio, dmg, abb, dati_fiscali):  # noqa: F811
+def test_bolla_file_tecnico_etichette_e_ddt_del_committente(ufficio, dmg, abb):
     config.scrivi_committente(
         abb,
         {
-            **DATI_ABB,
             "consegna.tracciato_bolla": BOLLA_ABB,
             "email.file_tecnico": "ddt@abb.example",
             "consegna.codice_fornitore_etichette": "F-ABB-77",
-            "gestionale.ddt_porto": "Assegnato",
         },
     )
     o = _in_spedizione(abb)
@@ -112,19 +104,8 @@ def test_bolla_file_tecnico_etichette_e_ddt_del_committente(ufficio, dmg, abb, d
 
     assert load_workbook(io.BytesIO(consegne.etichette_xlsx([o]))).active.cell(1, 9).value == "F-ABB-77"
     righe = list(c.righe.values_list("pk", flat=True))
-    assert gestionale.valori_predefiniti_ddt(abb)["porto"] == "Assegnato"
-    d = gestionale.emetti_ddt(ufficio, righe, OGGI, gestionale.valori_predefiniti_ddt(abb))
-    assert d.documento["destinatario"]["denominazione"] == "ABB S.p.A."
+    d = consegne.registra_ddt("A1", OGGI, righe, ufficio)
     assert d.email is not None and d.email.destinatari == ["ddt@abb.example"]
-    # Il predefinito continua a usare i valori generali.
-    assert gestionale.dati_cliente(dmg)["denominazione"] == "Cliente & Figli S.p.A."
-
-
-def test_ddt_di_un_committente_senza_dati_fiscali(ufficio, abb, dati_fiscali):  # noqa: F811
-    o = _in_spedizione(abb)
-    righe = list(consegne.consegna(ufficio, ordini_ids=[o.pk]).righe.values_list("pk", flat=True))
-    with pytest.raises(Exception, match="Cliente: indirizzo e comune mancanti"):
-        gestionale.emetti_ddt(ufficio, righe, OGGI, gestionale.valori_predefiniti_ddt(abb))
 
 
 def test_email_delle_note_al_cliente_del_committente(abb, configura_email, operatore):
@@ -219,7 +200,7 @@ def test_pagina_impostazioni_del_committente(client, dmg, abb, amministratore, u
     client.force_login(amministratore)
     url = f"/committenti/{abb.pk}/impostazioni/"
     pagina = client.get(url).content.decode()
-    assert "Casella ordini" in pagina and "Dati fiscali del Cliente" not in pagina  # dati fiscali: Gestionale
+    assert "Casella ordini" in pagina and "Dati fiscali" not in pagina
     r = client.post(
         url,
         {
@@ -233,14 +214,5 @@ def test_pagina_impostazioni_del_committente(client, dmg, abb, amministratore, u
     assert not config.ha_valore_proprio("consegna.tracciato_bolla", abb)
     r = client.post(url, {"gruppo": "CONSEGNA", "consegna-consegna.tracciato_bolla": "[sezione_sconosciuta]"})
     assert "da correggere" in r.content.decode()
-    # Il predefinito non ha la casella propria; i dati fiscali li vede solo chi ha il Gestionale.
+    # Il predefinito non ha la casella propria (è quella di Configurazione).
     assert "Casella ordini" not in client.get(f"/committenti/{dmg.pk}/impostazioni/").content.decode()
-    # Con anche il profilo Amministrazione (Gestionale) compaiono i dati fiscali del committente.
-    applica_profilo(amministratore, "Amministratore", "Amministrazione")
-    client.force_login(User.objects.get(pk=amministratore.pk))
-    pagina = client.get(url).content.decode()
-    assert "Dati fiscali del Cliente" in pagina and "Casella ordini" in pagina
-    r = client.post(
-        url, {"gruppo": "GESTIONALE_CLIENTE", "gestionale_cliente-gestionale.cliente_denominazione": "ABB S.p.A."}
-    )
-    assert r.status_code == 302 and gestionale.dati_cliente(abb)["denominazione"] == "ABB S.p.A."
