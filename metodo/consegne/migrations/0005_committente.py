@@ -6,22 +6,26 @@ from django.db import migrations, models
 
 
 def dagli_ordini(apps, schema_editor):
-    """Bolle e DDT prendono il committente degli ordini delle loro righe."""
-    Consegna = apps.get_model("consegne", "Consegna")
-    DDT = apps.get_model("consegne", "DDT")
+    """Bolle e DDT prendono il committente degli ordini delle loro righe.
+
+    Con un solo committente non c'è niente da fare (le colonne nuove hanno già il predefinito); altrimenti
+    un'unica UPDATE per tabella, non una per record (le consegne storiche possono essere centinaia di migliaia)."""
+    from django.db.models import OuterRef, Subquery
+
+    if apps.get_model("committenti", "Committente").objects.count() <= 1:
+        return
     RigaConsegnata = apps.get_model("consegne", "RigaConsegnata")
-    for modello, campo in ((Consegna, "consegna_id"), (DDT, "ddt_id")):
-        coppie = (
-            RigaConsegnata.objects.filter(**{f"{campo}__isnull": False})
-            .values_list(campo, "riga__ordine__committente_id")
-            .distinct()
-        )
-        for pk, committente_id in coppie:
-            modello.objects.filter(pk=pk).update(committente_id=committente_id)
+    for modello, campo in (
+        (apps.get_model("consegne", "Consegna"), "consegna_id"),
+        (apps.get_model("consegne", "DDT"), "ddt_id"),
+    ):
+        del_record = RigaConsegnata.objects.filter(**{campo: OuterRef("pk")}).values("riga__ordine__committente_id")[:1]
+        modello.objects.filter(
+            pk__in=RigaConsegnata.objects.filter(**{f"{campo}__isnull": False}).values(campo)
+        ).update(committente_id=Subquery(del_record))
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("committenti", "0002_predefinito"),
         ("consegne", "0004_nome_metodo_v2"),
@@ -51,5 +55,5 @@ class Migration(migrations.Migration):
                 verbose_name="cliente committente",
             ),
         ),
-    migrations.RunPython(dagli_ordini, migrations.RunPython.noop),
+        migrations.RunPython(dagli_ordini, migrations.RunPython.noop),
     ]
