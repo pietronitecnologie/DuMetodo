@@ -45,10 +45,8 @@ class OrigineDDT(models.TextChoices):
 class DDT(models.Model):
     """DDT delle righe consegnate.
 
-    Due origini: il numero scritto a mano dal gestionale esterno (Spedizioni → DDT) oppure il documento di
-    trasporto EMESSO da Metodo v2 (Gestionale → DDT), con numerazione progressiva per anno e i dati di legge
-    (DPR 472/1996): mittente, destinatario, destinazione e righe fotografati all'emissione, causale,
-    aspetto dei beni, colli, peso, trasporto, porto. In entrambi i casi il file tecnico è lo stesso.
+    Il numero è quello del DDT emesso dal gestionale esterno (Spedizioni → DDT); Metodo v2 genera e invia il file
+    tecnico. L'origine «Emesso da Metodo v2» resta solo per i DDT storici della sezione Gestionale, eliminata.
     """
 
     numero = models.CharField("numero DDT", max_length=20)
@@ -62,24 +60,6 @@ class DDT(models.Model):
         "comunicazioni.EmailInUscita", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     origine = models.CharField(max_length=3, choices=OrigineDDT.choices, default=OrigineDDT.ESTERNO)
-    # --- dati di legge (solo DDT emessi da Metodo v2)
-    progressivo = models.PositiveIntegerField("progressivo dell'anno", null=True, blank=True)
-    numerazione = models.ForeignKey(
-        "gestionale.Numerazione", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
-    )
-    # Fotografia all'emissione: mittente, destinatario, destinazione e righe stampate (il documento di legge
-    # non cambia se poi cambiano anagrafiche o configurazione).
-    documento = models.JSONField("dati del documento all'emissione", default=dict, blank=True)
-    causale = models.CharField("causale del trasporto", max_length=60, blank=True, default="")
-    aspetto_beni = models.CharField("aspetto esteriore dei beni", max_length=100, blank=True, default="")
-    colli = models.PositiveIntegerField("numero di colli", null=True, blank=True)
-    peso_kg = models.DecimalField("peso (kg)", max_digits=10, decimal_places=2, null=True, blank=True)
-    trasporto_a_cura = models.CharField("trasporto a cura di", max_length=20, blank=True, default="")
-    vettore = models.CharField("vettore", max_length=150, blank=True, default="")
-    vettore_indirizzo = models.CharField("indirizzo del vettore", max_length=200, blank=True, default="")
-    porto = models.CharField("porto", max_length=20, blank=True, default="")
-    inizio_trasporto = models.DateTimeField("inizio del trasporto", null=True, blank=True)
-    note = models.TextField("annotazioni", blank=True, default="")
     annullato_il = models.DateTimeField(null=True, blank=True)
     annullato_da = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

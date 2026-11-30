@@ -187,8 +187,7 @@ def registra_ddt(numero: str, data: dt.date, righe_ids: Sequence[int], utente: A
 def crea_ddt(numero: str, data: dt.date, righe_ids: Sequence[int], utente: Any, **campi: Any) -> DDT:
     """Crea il DDT sulle righe consegnate, genera il file tecnico e lo accoda per l'invio.
 
-    Usato sia per i DDT del gestionale esterno sia per quelli emessi da Metodo v2 (Gestionale), che passano in
-    ``campi`` origine, progressivo e dati di legge. Va chiamato dentro una transazione; i permessi li controlla
+    ``campi``: altri valori del DDT (es. ``origine``). Va chiamato dentro una transazione; i permessi li controlla
     il chiamante."""
     ids = set(righe_ids)
     if not ids:

@@ -118,24 +118,10 @@ MENU: tuple[Sezione, ...] = (
         ),
     ),
     Sezione(
-        "Gestionale",
-        "gestionale",
-        (
-            Voce("Riepilogo", "gestionale:indice", (F.GESTIONALE_VEDERE,)),
-            Voce("DDT da emettere", "gestionale:ddt_emetti", (F.GESTIONALE_DDT,)),
-            Voce("Bolle (DDT)", "gestionale:ddt_lista", (F.GESTIONALE_VEDERE,)),
-            Voce("Da fatturare", "gestionale:da_fatturare", (F.GESTIONALE_FATTURE,)),
-            Voce("Fatture e note di credito", "gestionale:fatture", (F.GESTIONALE_VEDERE,)),
-            Voce("Dati fiscali e impostazioni", "gestionale:impostazioni", (F.GESTIONALE_IMPOSTAZIONI,)),
-            Voce("Numerazioni", "gestionale:numerazioni", (F.GESTIONALE_IMPOSTAZIONI,)),
-        ),
-    ),
-    Sezione(
         "Amministrazione",
         "impostazioni",
         (
             Voce("Configurazione", "configurazione:pagina", (F.CONFIGURAZIONE,)),
-            Voce("Numerazione DDT", "configurazione:numerazione_ddt", (F.CONFIGURAZIONE,)),
             Voce("Lavori e report programmati", "registro:lavori", (F.CONFIGURAZIONE,)),
             Voce("Aggiornamenti del client", "client:versioni", (F.CONFIGURAZIONE,)),
             Voce("Utenti e permessi", "utenti:lista", (F.UTENTI_VEDERE, F.UTENTI_GESTIRE, F.UTENTI_PERMESSI)),

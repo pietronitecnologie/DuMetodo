@@ -8,9 +8,9 @@
   funzione per funzione dalla pagina "Utenti e permessi".
 - Il gruppo "Cliente" resta un'IDENTITÀ (non un permesso): dice se l'utente scrive come Cliente
   o come Fornitore nelle note, e nasconde le note interne.
-- Superuser: ha tutti i permessi, TRANNE le funzioni RISERVATE (sezione Gestionale: DDT di legge e
-  fatture): quelle valgono solo se assegnate esplicitamente all'utente (profilo "Amministrazione"), e
-  non arrivano agli amministratori completi né con il profilo "Amministratore".
+- Superuser: ha tutti i permessi, TRANNE le eventuali funzioni RISERVATE (``riservata=True``): quelle
+  valgono solo se assegnate esplicitamente all'utente, e non arrivano agli amministratori completi né con il
+  profilo "Amministratore". Oggi non ce ne sono (la sezione Gestionale è stata eliminata).
 
 Nel codice: ``@richiede_permesso(F.ORDINI_VEDERE)`` sulle viste, ``ha_permesso(utente, F.X)``
 nei servizi, ``{% if perms.core.ordini_prezzi %}`` nei template.
@@ -39,7 +39,6 @@ class Sezione(StrEnum):
     UTILITA = "Utilità"
     AMMINISTRAZIONE = "Amministrazione"
     UTENTI = "Utenti e permessi"
-    GESTIONALE = "Gestionale (riservato)"
     TIMBRATURE = "Timbrature"
     TRACCIATURA = "Tracciatura"
 
@@ -109,10 +108,6 @@ class F:
     TIMBRATURE_VEDERE = "timbrature_vedere"
     TIMBRATURE_GESTIRE = "timbrature_gestire"
     TIMBRATURE_COSTI = "timbrature_costi"
-    GESTIONALE_VEDERE = "gestionale_vedere"
-    GESTIONALE_DDT = "gestionale_ddt"
-    GESTIONALE_FATTURE = "gestionale_fatture"
-    GESTIONALE_IMPOSTAZIONI = "gestionale_impostazioni"
 
 
 FUNZIONI: list[Funzione] = [
@@ -232,34 +227,6 @@ FUNZIONI: list[Funzione] = [
         "Costi orari e costi per reparto",
         "Vedere e modificare il costo orario dei lavoratori; report dei costi per reparto.",
     ),
-    Funzione(
-        F.GESTIONALE_VEDERE,
-        Sezione.GESTIONALE,
-        "Vedere bolle e fatture",
-        "Elenchi, stampa dei DDT e delle copie di cortesia, download degli XML.",
-        riservata=True,
-    ),
-    Funzione(
-        F.GESTIONALE_DDT,
-        Sezione.GESTIONALE,
-        "Emettere e annullare i DDT",
-        "Bolle di trasporto con numerazione di legge, dalle righe consegnate.",
-        riservata=True,
-    ),
-    Funzione(
-        F.GESTIONALE_FATTURE,
-        Sezione.GESTIONALE,
-        "Emettere fatture e note di credito",
-        "Fatture differite dai DDT e note di credito in formato FatturaPA (XML).",
-        riservata=True,
-    ),
-    Funzione(
-        F.GESTIONALE_IMPOSTAZIONI,
-        Sezione.GESTIONALE,
-        "Dati fiscali e impostazioni",
-        "Dati fiscali di Fornitore e Cliente, IVA, pagamento, valori predefiniti dei DDT.",
-        riservata=True,
-    ),
     Funzione(F.REPARTI, Sezione.AMMINISTRAZIONE, "Gestire i reparti", "Codice, nome, capacità settimanale, gruppo."),
     Funzione(F.UTENTI_VEDERE, Sezione.UTENTI, "Vedere utenti e permessi", "Elenco utenti, permessi e storico."),
     Funzione(
@@ -318,17 +285,13 @@ PROFILI: dict[str, set[str]] = {
     "Operatore": _OPERATORE,
     "Caporeparto": _CAPOREPARTO,
     "Amministratore": {"*"},  # tutte le funzioni non riservate
-    # Ufficio amministrativo: l'unico profilo con la sezione Gestionale (funzioni riservate).
+    # Ufficio amministrativo: consegne, DDT, prezzi e costi.
     "Amministrazione": {
         F.ORDINI_VEDERE,
         F.ORDINI_PREZZI,
         F.NOTE_SCRIVERE,
         F.CONSEGNA,
         F.DDT,
-        F.GESTIONALE_VEDERE,
-        F.GESTIONALE_DDT,
-        F.GESTIONALE_FATTURE,
-        F.GESTIONALE_IMPOSTAZIONI,
         F.TIMBRATURE_VEDERE,
         F.TIMBRATURE_COSTI,
     },
