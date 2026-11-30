@@ -663,12 +663,18 @@ fn main() {
                 let _ = s.pagina.set_visible(i == attiva);
             }
             let _ = schede[attiva].pagina.focus();
+            // Metodo v3: la scheda appena attivata ricontrolla il cliente scelto (può essere cambiato in un'altra
+            // scheda); la pagina avvisa e blocca le azioni se mostra ancora il cliente precedente.
+            let _ = schede[attiva].pagina.evaluate_script(SCRIPT_SCHEDA_ATTIVATA);
             window.set_title(&format!("{} - Metodo v2", schede[attiva].titolo));
             aggiorna_barra(&barra, &schede, attiva, &origine);
             salva_sessione(&percorso_sessione, &origine, &schede, attiva);
         }
     });
 }
+
+/// Script eseguito nella scheda che diventa attiva: le pagine di Metodo ascoltano «focus» (metodo.js).
+const SCRIPT_SCHEDA_ATTIVATA: &str = "window.dispatchEvent(new Event('focus'))";
 
 /// Icona di Metodo v2 (quadrante di misura), 64×64 RGBA, ricavata da static/img/metodo-64.png.
 fn icona_finestra() -> Option<tao::window::Icon> {

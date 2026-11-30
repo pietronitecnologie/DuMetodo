@@ -268,3 +268,45 @@ document.addEventListener("DOMContentLoaded", dmVaiAllaMarcata);
 document.addEventListener("htmx:afterSettle", function (ev) {
   if (ev.target && ev.target.id === "tabella-ordini") dmVaiAllaMarcata();
 });
+
+
+// Metodo v3: il cliente scelto vale per tutte le schede (browser o client desktop). Se in un'altra scheda si è
+// passati a un altro cliente, questa pagina mostra dati del cliente precedente: avviso e azioni bloccate finché
+// non si ricarica (altrimenti si registrerebbe sul cliente sbagliato).
+(() => {
+  const pagina = document.body.dataset.dmCliente;
+  if (pagina === undefined) return;
+  const attuale = () => (document.cookie.match(/(?:^|; )dm_cliente=([^;]*)/) || [])[1];
+  const diverso = () => { const a = attuale(); return a !== undefined && a !== pagina; };
+  const libero = (el) => !!(el && el.closest && el.closest("form.dm-committente"));  // il selettore resta usabile
+  let avviso = null;
+  const mostra = () => {
+    if (avviso) return;
+    avviso = document.createElement("div");
+    avviso.className = "alert alert-warning d-flex flex-wrap align-items-center gap-2 m-2 shadow dm-avviso-cliente";
+    avviso.setAttribute("role", "alert");
+    avviso.style.cssText = "position: fixed; top: 0; left: 0; right: 0; z-index: 2000";
+    const testo = document.createElement("span");
+    testo.className = "me-auto";
+    testo.textContent = `Questa scheda mostra ${document.body.dataset.dmClienteNome}, ma in un'altra scheda hai scelto un altro ` +
+      "cliente: ricarica la pagina prima di continuare (le azioni sono bloccate).";
+    const ricarica = document.createElement("button");
+    ricarica.type = "button";
+    ricarica.className = "btn btn-sm btn-warning";
+    ricarica.textContent = "Ricarica la pagina";
+    ricarica.addEventListener("click", () => location.reload());
+    avviso.append(testo, ricarica);
+    document.body.append(avviso);
+  };
+  const controlla = () => { if (diverso()) mostra(); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) controlla(); });
+  window.addEventListener("focus", controlla);
+  document.addEventListener("submit", (e) => {
+    if (diverso() && !libero(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); mostra(); }
+  }, true);
+  document.body.addEventListener("htmx:beforeRequest", (e) => {
+    const verbo = (e.detail.requestConfig && e.detail.requestConfig.verb || "get").toLowerCase();
+    if (verbo !== "get" && diverso() && !libero(e.target)) { e.preventDefault(); mostra(); }
+  });
+  controlla();
+})();

@@ -71,6 +71,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     # Metodo v3: funzioni spente per il cliente committente (Clienti committenti → Funzioni).
     "metodo.committenti.funzioni.FunzioniClienteMiddleware",
+    # Metodo v3: il cliente corrente in un cookie, per avvisare le schede rimaste su un altro cliente.
+    "metodo.committenti.funzioni.ClienteCorrenteMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     # Il pulsante «indietro» delle pagine: ricorda le pagine aperte (metodo/core/cronologia.py).

@@ -58,6 +58,15 @@ cartella = 'C:\ReadyPro\Import'   # ...va direttamente qui
 
 Opzioni da riga di comando: `--url https://...` e `--configurazione percorso\client.toml`.
 
+## Metodo v3: più clienti committenti
+
+Il cliente scelto in alto vale per tutta la sessione, quindi per **tutte le schede**. Nel titolo di ogni scheda
+compare il codice del cliente su cui era la pagina (es. «Ordini · ABB»). Se in una scheda si passa a un altro
+cliente, le schede rimaste sul cliente precedente lo segnalano appena diventano attive e bloccano le azioni
+(salvataggi, invii) finché la pagina non viene ricaricata: così non si registra niente sul cliente sbagliato.
+Serve il client 0.4.0 o più recente per il controllo immediato al cambio di scheda; con le versioni precedenti
+l'avviso compare al primo clic nella pagina e le azioni sono bloccate lo stesso.
+
 ## Installazione su Debian / Ubuntu
 
 Ogni versione pubblicata (Release di GitHub *Metodo v2 Client X.Y.Z*) contiene, oltre all'`.exe` per Windows,

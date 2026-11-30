@@ -81,3 +81,21 @@ def test_menu_diviso_per_cliente(client, due, amministratore):
     html = client.get("/ordini/").content.decode()
     assert "dm-menu-clienti" not in html and 'href="/utilita/scorporazione/"' in html
     assert client.get(f"/committenti/{abb.pk}/apri/", {"a": "/"}).status_code == 404
+
+
+def test_cliente_corrente_in_cookie_e_titolo(client, due, amministratore):
+    dmg, abb = due
+    client.force_login(amministratore)
+    r = client.get("/ordini/")
+    assert r.cookies["dm_cliente"].value == "tutti" and 'data-dm-cliente="tutti"' in r.content.decode()
+    client.post("/committenti/scegli/", {"committente": abb.pk, "torna": "/"})
+    r = client.get("/ordini/")
+    html = r.content.decode()
+    assert client.cookies["dm_cliente"].value == str(abb.pk) and f'data-dm-cliente="{abb.pk}"' in html
+    assert "<title>Ordini · ABB · Metodo v2" in html  # nella scheda del client: «Ordini · ABB»
+    # Utente con un solo cliente: niente cookie, niente controllo.
+    profilo(amministratore).committenti.add(dmg)
+    client.force_login(User.objects.get(pk=amministratore.pk))
+    client.cookies.pop("dm_cliente", None)
+    r = client.get("/ordini/")
+    assert "dm_cliente" not in r.cookies and "data-dm-cliente" not in r.content.decode()

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titolo %}Metodo v2{% endblock %} · Metodo v2 · {{ nome_fornitore }}</title>
+  <title>{% block titolo %}Metodo v2{% endblock %}{% if committenti_utente and committente_corrente %} · {{ committente_corrente.codice }}{% endif %} · Metodo v2 · {{ nome_fornitore }}</title>
   <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
   <link rel="icon" href="{% static 'img/metodo.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{% static 'img/metodo-180.png' %}">
@@ -21,7 +21,7 @@
   <script src="{% static 'metodo.js' %}" defer></script>
   {% if is_client_desktop and user.is_authenticated %}<script src="{% static 'client/client.js' %}" defer></script>{% endif %}
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' class="{% block classe_body %}{% if user.is_authenticated %}dm-app{% else %}dm-pubblica{% endif %}{% endblock %}">
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if user.is_authenticated and committenti_utente %} data-dm-cliente="{% if committente_corrente %}{{ committente_corrente.pk }}{% else %}tutti{% endif %}" data-dm-cliente-nome="{% if committente_corrente %}{{ committente_corrente.nome }}{% else %}Tutti i clienti{% endif %}"{% endif %} class="{% block classe_body %}{% if user.is_authenticated %}dm-app{% else %}dm-pubblica{% endif %}{% endblock %}">
 {% include "_icone.html" %}
 {% if user.is_authenticated %}
 <header class="dm-testata">

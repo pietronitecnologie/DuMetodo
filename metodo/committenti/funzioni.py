@@ -137,3 +137,31 @@ def _non_attiva(request: Any, f: FunzioneCliente, committenti: list[Any]) -> Any
     return render(
         request, "committenti/funzione_non_attiva.html", {"funzione": f, "committenti": committenti}, status=403
     )
+
+
+COOKIE_CLIENTE = "dm_cliente"
+
+
+class ClienteCorrenteMiddleware:
+    """Scrive in un cookie leggibile dalla pagina il cliente su cui si lavora (id, oppure «tutti»).
+
+    Il cliente scelto vale per tutta la sessione, quindi per tutte le schede del browser o del client desktop:
+    metodo.js confronta il cookie con il cliente della pagina e, se in un'altra scheda si è passati a un altro
+    cliente, avvisa e blocca le azioni finché la pagina non viene ricaricata."""
+
+    def __init__(self, get_response: Any) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: Any) -> Any:
+        risposta = self.get_response(request)
+        if getattr(request, "user", None) is None or not request.user.is_authenticated:
+            return risposta
+        from . import servizi
+
+        if servizi.accessibili(request.user).count() <= 1:
+            return risposta
+        c = servizi.corrente(request)
+        valore = str(c.pk) if c is not None else "tutti"
+        if request.COOKIES.get(COOKIE_CLIENTE) != valore:
+            risposta.set_cookie(COOKIE_CLIENTE, valore, samesite="Lax", secure=request.is_secure(), httponly=False)
+        return risposta
