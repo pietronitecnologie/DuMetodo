@@ -9,7 +9,7 @@ from metodo.core.permessi import F, richiede_permesso
 from . import servizi
 from .forms import ParametriGruppoForm
 from .models import ValoreParametro
-from .registro import Gruppo
+from .registro import GRUPPI_PER_CLIENTE, Gruppo
 
 
 @richiede_permesso(F.CONFIGURAZIONE)
@@ -18,8 +18,11 @@ def pagina(request: HttpRequest) -> HttpResponse:
     gruppo_attivo = request.POST.get("gruppo")
     forms = []
     for gruppo in Gruppo:
+        # Metodo v3: le grandezze per cliente stanno in Clienti committenti → Impostazioni.
+        if gruppo in GRUPPI_PER_CLIENTE:
+            continue
         if request.method == "POST" and gruppo.name == gruppo_attivo:
-            form = ParametriGruppoForm(gruppo, request.POST, request.FILES)
+            form = ParametriGruppoForm(gruppo, request.POST, request.FILES, per_cliente=False)
             if form.is_valid():
                 servizi.scrivi_molti({p.chiave: form.cleaned_data[p.chiave] for p in form.parametri}, request.user)
                 for chiave in form.segreti_impostati:
@@ -33,9 +36,21 @@ def pagina(request: HttpRequest) -> HttpResponse:
                 return redirect(f"{reverse('configurazione:pagina')}?aperto={gruppo.name}#gruppo-{gruppo.name}")
             messages.error(request, "Correggi gli errori evidenziati: nessun valore è stato salvato.")
         else:
-            form = ParametriGruppoForm(gruppo)
-        forms.append(form)
-    return render(request, "configurazione/pagina.html", {"forms": forms, "aperto": request.GET.get("aperto", "")})
+            form = ParametriGruppoForm(gruppo, per_cliente=False)
+        if form.parametri:
+            forms.append(form)
+    from metodo.committenti.models import Committente
+
+    return render(
+        request,
+        "configurazione/pagina.html",
+        {
+            "forms": forms,
+            "aperto": request.GET.get("aperto", ""),
+            "committenti_impostazioni": Committente.objects.filter(attivo=True).order_by("-predefinito", "nome"),
+            "gruppi_per_cliente": [g.value for g in Gruppo if g in GRUPPI_PER_CLIENTE],
+        },
+    )
 
 
 @richiede_permesso(F.CONFIGURAZIONE)
@@ -44,7 +59,7 @@ def storico(request: HttpRequest) -> HttpResponse:
     return render(request, "configurazione/storico.html", {"voci": voci})
 
 
-@richiede_permesso(F.CONFIGURAZIONE)
+@richiede_permesso(F.CONFIGURAZIONE, F.COMMITTENTI)  # anche dalle impostazioni del cliente
 @require_http_methods(["POST"])
 def anteprima_tracciato(request: HttpRequest) -> HttpResponse:
     """Genera il file d'esempio con il tracciato scritto nel form (non ancora salvato)."""
@@ -80,7 +95,7 @@ def guida_tracciati(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@richiede_permesso(F.CONFIGURAZIONE)
+@richiede_permesso(F.CONFIGURAZIONE, F.COMMITTENTI)  # anche dalle impostazioni del cliente predefinito
 def prova_casella(request: HttpRequest) -> HttpResponse:
     """Prova la casella ordini con i valori scritti nel form (password vuota = quella salvata). Non salva nulla."""
     from metodo.importazione import posta

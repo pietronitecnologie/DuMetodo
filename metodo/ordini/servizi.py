@@ -269,7 +269,7 @@ def dividi_riga(riga_id: int, qta: Decimal | str, utente: Any, nuova_scadenza: d
 # --------------------------------------------------------------------------- calcoli
 def ore_teoriche(ordine: Ordine) -> Decimal | None:
     """Σ(qtà × prezzo) / resa oraria. None se la resa oraria non è configurata."""
-    resa = config.leggi("produzione.prezzo_resa_oraria")
+    resa = config.leggi("produzione.prezzo_resa_oraria", ordine.committente_id)
     if not resa:
         return None
     totale = Decimal(0)

@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from metodo.committenti import servizi as committenti
+from metodo.committenti.models import Committente
 from metodo.core.models import Reparto
 from metodo.core.permessi import F, richiede_permesso
 from metodo.ordini.models import Ordine
@@ -82,11 +83,16 @@ def export(request: HttpRequest) -> HttpResponse:
 @richiede_permesso(F.PIANIFICAZIONE)
 def invia_report(request: HttpRequest) -> HttpResponse:
     try:
+        cliente = committenti.corrente(request)
+        if cliente is None and committenti.accessibili(request.user).count() > 1:
+            raise OperazioneNonConsentita("Scegli in alto il cliente di cui inviare il report.")
+        multi = Committente.objects.filter(attivo=True).count() > 1
         e = servizi.invia_report(
             request.user,
             destinatari=request.POST.get("destinatari"),
             oggetto=request.POST.get("oggetto", ""),
             messaggio=request.POST.get("messaggio", ""),
+            committente=cliente if multi else None,
         )
         messages.success(request, f"Report in invio a {', '.join(e.destinatari)}.")
     except OperazioneNonConsentita as exc:

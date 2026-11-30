@@ -41,9 +41,15 @@ def _campo(p: Parametro) -> forms.Field:
 class ParametriGruppoForm(forms.Form):
     """Form generato dal registro per un gruppo di parametri."""
 
-    def __init__(self, gruppo: Gruppo, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, gruppo: Gruppo, *args: Any, per_cliente: bool | None = None, **kwargs: Any) -> None:
+        """``per_cliente``: None = tutti i parametri del gruppo; False = solo quelli generali (Configurazione);
+        True = solo quelli per cliente (impostazioni del committente predefinito, che ha i valori generali)."""
         self.gruppo = gruppo
-        self.parametri = [p for p in PARAMETRI if p.gruppo == gruppo]
+        self.parametri = [
+            p
+            for p in PARAMETRI
+            if p.gruppo == gruppo and (per_cliente is None or bool(p.per_committente) == per_cliente)
+        ]
         initial = {
             p.chiave: p.come_testo(servizi.leggi(p.chiave)) if p.tipo != Tipo.BOOLEANO else servizi.leggi(p.chiave)
             for p in self.parametri
@@ -100,13 +106,18 @@ class ParametriCommittenteForm(forms.Form):
         self.segreti_impostati: set[str] = set()
         # Cosa vale se il campo resta vuoto: il valore generale oppure niente (parametri PROPRI).
         self.se_vuoto: dict[str, str] = {}
+        from metodo.committenti.models import Committente
+
+        nome_predefinito = (
+            Committente.objects.filter(predefinito=True).values_list("nome", flat=True).first() or "il generale"
+        )
         for p in self.parametri:
             eredita = servizi.eredita_generale(p.chiave, committente)
             # Vuoto: il valore generale, oppure (parametri propri del cliente) il valore predefinito del parametro.
             generale = servizi.leggi(p.chiave) if eredita else p.valore_default()
-            vuoto = "Come il generale" if eredita else "Non impostato"
+            vuoto = f"Come {nome_predefinito}" if eredita else "Non impostato"
             if p.tipo == Tipo.SEGRETO:
-                testo = "quella generale" if eredita and generale else ""
+                testo = f"quella di {nome_predefinito}" if eredita and generale else ""
             elif p.tipo == Tipo.SCELTA:
                 testo = p.etichetta_scelta(generale) if generale not in (None, "") else ""
             else:

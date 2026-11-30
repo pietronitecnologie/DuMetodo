@@ -35,7 +35,7 @@ def controlla_parametri(app_configs: Any, **kwargs: Any) -> list[Warning]:
         avvisi.append(
             Warning(
                 "Casella IMAP ordini non configurata: la lettura automatica degli ordini è disattivata.",
-                hint="Impostala in Configurazione > Casella ordini (IMAP).",
+                hint="Impostala in Clienti committenti > Impostazioni del predefinito > Casella ordini (IMAP).",
                 id="configurazione.W002",
             )
         )

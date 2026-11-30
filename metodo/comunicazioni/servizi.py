@@ -52,7 +52,7 @@ def aggiungi_nota(ordine: Ordine, utente: Any, testo: str, visibilita: str = Vis
         testo=testo,
     )
     LetturaNota.objects.create(nota=nota, utente=utente)  # chi scrive l'ha letta
-    if visibilita == Visibilita.CONDIVISA and config.leggi("note.notifica_email"):
+    if visibilita == Visibilita.CONDIVISA and config.leggi("note.notifica_email", nota.ordine.committente_id):
         _accoda_notifica(nota)
     return nota
 

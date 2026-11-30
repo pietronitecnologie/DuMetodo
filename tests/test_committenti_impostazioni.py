@@ -1,0 +1,138 @@
+"""Metodo v3: produzione, importazione, note, email, file tecnico e flusso si impostano per cliente."""
+
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from metodo.anagrafica.models import Articolo
+from metodo.committenti.models import Committente
+from metodo.configurazione import servizi as config
+from metodo.core.models import Reparto
+from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
+from metodo.ordini.servizi import ore_teoriche
+from metodo.pianificazione import piano
+from metodo.report import servizi as report
+
+OGGI = timezone.localdate()
+
+
+@pytest.fixture
+def due(db):
+    dmg = Committente.objects.get(predefinito=True)
+    abb = Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    config.scrivi("produzione.prezzo_resa_oraria", "10")  # predefinito (valore generale)
+    config.scrivi_committente(abb, {"produzione.prezzo_resa_oraria": "20"})
+    config.invalida_cache()
+    rep = Reparto.objects.create(codice="PLS", nome="Pulsanti", soglia_ore_settimanali=Decimal(100))
+    Articolo.objects.create(codice="P1", reparto=rep, prezzo_riferimento=Decimal("1"))
+    return dmg, abb
+
+
+def _ordine(committente, numero, valore, **kw):
+    o = Ordine.objects.create(
+        committente=committente,
+        serie="00040",
+        numero=numero,
+        appendice="T1",
+        anno=OGGI.year,
+        data_scadenza=OGGI,
+        stato=kw.pop("stato", StatoOrdine.INSERITO),
+    )
+    RigaOrdine.objects.create(
+        ordine=o,
+        n_riga="0000001",
+        articolo="P1",
+        qta=Decimal(valore),
+        prezzo_unitario=Decimal(1),
+        data_scadenza=OGGI,
+        **kw,
+    )
+    return o
+
+
+def test_resa_oraria_del_cliente_riga_per_riga(due):
+    dmg, abb = due
+    o_dmg, o_abb = _ordine(dmg, "0000001", 100), _ordine(abb, "0000002", 100)
+    assert ore_teoriche(o_dmg) == Decimal("10.00") and ore_teoriche(o_abb) == Decimal("5.00")
+    p = piano.calcola()
+    carico = sum((c.ore for r in p.righe for c in [r.arretrato, *r.settimane]), Decimal(0))
+    assert carico == Decimal("15.00")  # 100/10 + 100/20
+    assert config.resa_configurata([abb.pk]) and not p.resa_mancante
+    # Report: arretrato e ore a scadenza, ognuno con la resa del suo cliente.
+    lun = OGGI - dt.timedelta(days=OGGI.weekday())
+    righe, _ = report.materiale_per_reparto([lun])
+    assert righe[0]["tot_scadenza"] == Decimal("15.00")
+    righe, _ = report.materiale_per_reparto([lun], [abb.pk])
+    assert righe[0]["tot_scadenza"] == Decimal("5.00")
+
+
+def test_consegnato_con_la_resa_del_cliente(due):
+    dmg, abb = due
+    for c, n in ((dmg, "0000003"), (abb, "0000004")):
+        _ordine(c, n, 40, stato=StatoOrdine.CONSEGNATO, bolla_emessa=True, data_consegna=OGGI)
+    lun = OGGI - dt.timedelta(days=OGGI.weekday())
+    (s,) = report.produttivita([lun])
+    assert s.valore == Decimal(80) and s.ore_teoriche == Decimal("6.00")  # 40/10 + 40/20
+
+
+def test_report_di_pianificazione_per_cliente(due, django_capture_on_commit_callbacks):
+    from metodo.comunicazioni.models import EmailInUscita
+    from metodo.pianificazione.tasks import invia_report_pianificazione
+
+    dmg, abb = due
+    config.scrivi_molti({"pianificazione.report_automatico": True, "email.mittente": "metodo@x.it"})
+    config.scrivi("email.report_produzione_to", "capo@dmg.it")  # predefinito
+    config.scrivi_committente(abb, {"email.report_produzione_to": "capo@abb.it"})
+    config.invalida_cache()
+    _ordine(dmg, "0000005", 10)
+    with django_capture_on_commit_callbacks():
+        esito = invia_report_pianificazione()
+    assert "ABB" in esito and dmg.codice in esito
+    destinatari = sorted(tuple(e.destinatari) for e in EmailInUscita.objects.all())
+    assert destinatari == [("capo@abb.it",), ("capo@dmg.it",)]
+    assert EmailInUscita.objects.get(destinatari=["capo@abb.it"]).oggetto.endswith("ABB")
+
+
+def test_lettura_casella_e_note_per_cliente(due):
+    from metodo.importazione import posta
+
+    dmg, abb = due
+    config.scrivi("importazione.lettura_mail_attiva", False)  # spenta per il predefinito
+    config.invalida_cache()
+    assert config.leggi("importazione.lettura_mail_attiva", abb) is False  # vuoto = come il predefinito
+    config.scrivi_committente(abb, {"importazione.lettura_mail_attiva": True, "note.notifica_email": False})
+    config.invalida_cache()
+    assert config.leggi("importazione.lettura_mail_attiva", abb) is True
+    assert config.leggi("note.notifica_email", abb) is False and config.leggi("note.notifica_email", dmg) is True
+    assert posta.leggi_casella().motivo in ("casella IMAP non configurata", "lettura automatica disattivata")
+
+
+def test_configurazione_solo_impostazioni_comuni(client, due, amministratore):
+    dmg, abb = due
+    client.force_login(amministratore)
+    html = client.get("/configurazione/").content.decode()
+    for campo in (
+        "produzione.prezzo_resa_oraria",
+        "flusso.consegna_parziale",
+        "consegna.tracciato_bolla",
+        "note.notifica_email",
+        "importazione.notifica_errori",
+        "email.file_tecnico",
+        "email.cliente",
+    ):
+        assert f'name="{campo.split(".")[0]}-{campo}"' not in html, campo
+    assert 'name="email-email.mittente"' in html and 'name="ordini-ordini.serie_fast"' in html
+    assert f"/committenti/{abb.pk}/impostazioni/" in html and f"/committenti/{dmg.pk}/impostazioni/" in html
+    html = client.get(f"/committenti/{abb.pk}/impostazioni/").content.decode()
+    for gruppo in (
+        "Produzione",
+        "Importazione ordini",
+        "Note e comunicazioni",
+        "Bolla, file tecnico ed etichette",
+        "Flusso produttivo",
+        "Indirizzi email",
+    ):
+        assert gruppo in html, gruppo
+    assert f"Come {dmg.nome}" in html

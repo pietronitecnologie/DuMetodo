@@ -6,7 +6,7 @@
 <p class="small text-muted">Per ogni settimana, dalla più recente: <strong>ore timbrate</strong> nel reparto (Timbrature) e <strong>ore prodotte</strong>,
 cioè il valore delle righe consegnate di articoli del reparto diviso la resa oraria. <strong>Efficienza</strong> = ore prodotte / ore timbrate:
 verde da 95%, giallo da 80%, rosso sotto. Le ore timbrate fuori da ogni reparto e le consegne di articoli senza reparto contano solo nel totale.</p>
-{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata (Configurazione → Produzione): le ore prodotte non si possono calcolare.</div>{% endif %}
+{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata nelle impostazioni del cliente (<a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Produzione): le ore prodotte non si possono calcolare.</div>{% endif %}
 {% if not con_timbrature %}<div class="alert alert-light border py-2 small">Nel periodo non ci sono timbrature: le ore timbrate arrivano dal modulo Timbrature (postazioni e lavoratori).</div>{% endif %}
 {% if con_costi and senza_costo %}<div class="alert alert-warning py-2 small">Alcuni lavoratori non hanno il costo orario: il costo della manodopera è sottostimato (Timbrature → Lavoratori).</div>{% endif %}
 {% include "report/_periodo.html" %}

@@ -105,7 +105,8 @@ def calcola(adesso: dt.datetime | None = None, committenti: list[int] | None = N
     ora_inizio, ora_fine = config.leggi("pianificazione.ora_inizio"), config.leggi("pianificazione.ora_fine")
     rimanenti = calendario.ore_rimanenti_settimana(adesso, ora_inizio, ora_fine)
     ore_sett = calendario.ore_settimana(ora_inizio, ora_fine)
-    resa = config.leggi("produzione.prezzo_resa_oraria")
+    tabella = config.rese()  # resa oraria di ogni cliente: ore = qtà × prezzo / resa del cliente dell'ordine
+    resa = config.resa_configurata(committenti)
 
     piano = Piano(
         adesso,
@@ -143,14 +144,16 @@ def calcola(adesso: dt.datetime | None = None, committenti: list[int] | None = N
         qs = qs.filter(ordine__committente__in=committenti)
     if config.leggi("pianificazione.solo_ordini_con_appendice"):
         qs = qs.exclude(ordine__appendice="")
-    for articolo, qta, prezzo, scadenza, ordine_id in qs.values_list(
-        "articolo", "qta", "prezzo_unitario", "data_scadenza", "ordine_id"
+    for articolo, qta, prezzo, scadenza, ordine_id, cid in qs.values_list(
+        "articolo", "qta", "prezzo_unitario", "data_scadenza", "ordine_id", "ordine__committente_id"
     ):
         if prezzo is None:
             piano.righe_senza_prezzo += 1
             continue
         rp = righe_piano.get(reparto_di.get(articolo)) or righe_piano[None]
-        ore = qta * prezzo / resa
+        ore = config.ore_da_valore(qta * prezzo, cid, tabella)
+        if ore is None:  # cliente senza resa oraria: la riga non pesa sul carico
+            continue
         cella = rp.arretrato if scadenza < lun else rp.settimane[(scadenza - lun).days // 7]
         cella.ore += ore
         cella.ordini.add(ordine_id)

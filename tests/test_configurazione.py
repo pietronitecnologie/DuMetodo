@@ -98,7 +98,12 @@ def test_pagina_configurazione_solo_admin(client, operatore, amministratore):
     assert client.get("/configurazione/").status_code == 403
     client.force_login(amministratore)
     assert client.get("/configurazione/").status_code == 200
-    r = client.post("/configurazione/", {"gruppo": "PRODUZIONE", "produzione-produzione.prezzo_resa_oraria": "48,2"})
+    # Metodo v3: la resa oraria è del cliente; il predefinito ha i valori generali, dalle sue Impostazioni.
+    assert "Impostazioni per cliente" in client.get("/configurazione/").content.decode()
+    r = client.post(
+        f"/committenti/{_predefinito()}/impostazioni/",
+        {"gruppo": "PRODUZIONE", "produzione-produzione.prezzo_resa_oraria": "48,2"},
+    )
     assert r.status_code == 302
     config.invalida_cache()
     assert config.leggi("produzione.prezzo_resa_oraria") == Decimal("48.2")
@@ -130,18 +135,18 @@ def test_password_casella_cifrata_mai_mostrata_ne_storicizzata(client, amministr
         "casella-casella.cartella": "INBOX",
         "casella-casella.mittenti_ammessi": "acquisti@cliente.it",
     }
-    assert client.post("/configurazione/", dati).status_code == 302
+    url = f"/committenti/{_predefinito()}/impostazioni/"  # Metodo v3: la casella è del cliente predefinito
+    assert client.post(url, dati).status_code == 302
     s = SegretoParametro.objects.get(chiave="casella.password")
     assert "Segreta-123" not in s.cifrato and config.leggi("casella.password") == "Segreta-123"
     assert not ValoreParametro.objects.filter(chiave="casella.password").exists()
-    pagina = client.get("/configurazione/").content.decode()
+    pagina = client.get(url).content.decode()
     assert "Segreta-123" not in pagina and "impostata" in pagina
+    assert 'name="casella-casella.server"' not in client.get("/configurazione/").content.decode()
     # password vuota = invariata; "cancella" la toglie
-    client.post("/configurazione/", {**dati, "casella-casella.password": ""})
+    client.post(url, {**dati, "casella-casella.password": ""})
     assert config.leggi("casella.password") == "Segreta-123"
-    client.post(
-        "/configurazione/", {**dati, "casella-casella.password": "", "casella-casella.password__cancella": "on"}
-    )
+    client.post(url, {**dati, "casella-casella.password": "", "casella-casella.password__cancella": "on"})
     assert config.leggi("casella.password") is None
 
 
@@ -274,3 +279,9 @@ def test_logo_rifiuta_file_non_immagine(client, amministratore):
     r = client.post("/configurazione/", {"gruppo": "AZIENDA", "azienda-azienda.logo": finto})
     assert r.status_code == 200 and "non è un&#x27;immagine valida" in r.content.decode()
     assert config.leggi("azienda.logo") is None
+
+
+def _predefinito() -> int:
+    from metodo.committenti.models import predefinito_id
+
+    return predefinito_id()

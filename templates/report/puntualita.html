@@ -6,7 +6,7 @@
 <p class="small text-muted">Per ogni settimana, dalla più recente: righe consegnate (messe in bolla) <strong>entro la scadenza</strong> o
 <strong>in ritardo</strong>, con il ritardo medio, e l'<strong>arretrato a fine settimana</strong>: righe già scadute e non ancora consegnate
 a quella data. Puntualità: verde da 95%, giallo da 85%, rosso sotto.</p>
-{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata (Configurazione → Produzione): l'arretrato si vede solo in righe.</div>{% endif %}
+{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata nelle impostazioni del cliente (<a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Produzione): l'arretrato si vede solo in righe.</div>{% endif %}
 {% include "report/_periodo.html" %}
 <div class="table-responsive"><table class="table table-sm table-bordered align-middle text-end small">
   <thead><tr><th rowspan="2" class="text-start align-middle">Settimana</th><th colspan="5" class="text-center">Consegne della settimana (righe)</th><th colspan="2" class="text-center">Arretrato a fine settimana</th></tr>

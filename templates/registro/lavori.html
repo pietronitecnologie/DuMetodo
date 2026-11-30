@@ -7,7 +7,8 @@
 </div>
 <p class="small text-muted">Quello che l'applicazione fa da sola: accendi o spegni ogni lavoro, cambia l'orario o la frequenza, oppure eseguilo
 subito. Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti. Gli esiti sono nel <a href="{% url 'registro:pagina' %}">Registro attività</a>;
-i destinatari dei report si impostano in <a href="{% url 'configurazione:pagina' %}">Configurazione → Indirizzi email</a>.</p>
+i destinatari dei report si impostano per ogni cliente in <a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Indirizzi email
+(con più clienti parte un report per cliente, a chi ha i destinatari impostati).</p>
 {% for l in lavori %}
 <div class="card mb-3{% if not l.t.enabled %} opacity-75{% endif %}">
   <div class="card-header d-flex flex-wrap align-items-center gap-2">

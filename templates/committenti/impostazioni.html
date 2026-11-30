@@ -9,18 +9,21 @@
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:funzioni' c.pk %}">Funzioni</a>
 </div>
 <div class="alert alert-info small py-2">
-  Qui si impostano i valori <b>propri di {{ c.nome }}</b>. Un campo lasciato vuoto usa il valore generale (Configurazione),
-  indicato nel campo.
-  {% if not c.predefinito %}Fanno eccezione i dati che appartengono solo a un cliente — indirizzi email,
-  codice fornitore sulle etichette e casella ordini: se restano vuoti, per {{ c.nome }} non valgono quelli generali.{% else %}
-  {{ c.nome }} è il committente <b>predefinito</b>: i valori generali sono i suoi.{% endif %}
+  {% if predefinito %}{{ c.nome }} è il committente <b>predefinito</b>: i suoi valori valgono anche per gli altri clienti che non ne
+  hanno di propri (campo lasciato vuoto nelle loro impostazioni). La casella ordini di {{ c.nome }} riceve anche gli ordini dei mittenti
+  non assegnati a un altro cliente.
+  {% else %}Qui si impostano i valori <b>di {{ c.nome }}</b>. Un campo lasciato vuoto vale come il committente predefinito (indicato nel
+  campo). Fanno eccezione i dati che appartengono solo a un cliente — indirizzi email, report di pianificazione, codice fornitore sulle
+  etichette e casella ordini: se restano vuoti, per {{ c.nome }} non valgono quelli del predefinito.{% endif %}
+  Le impostazioni comuni a tutti (azienda, mittente delle email, pianificazione, magazzino, client…) sono in
+  <a href="{% url 'configurazione:pagina' %}">Configurazione</a>.
 </div>
 <div class="row g-2 align-items-start">
 {% for form in forms %}
   <div class="col-lg-6">
     <details class="card dm-config" id="gruppo-{{ form.gruppo.name }}"{% if form.errors or aperto == form.gruppo.name %} open{% endif %}>
     <summary class="card-header">{{ form.gruppo.value }}{% if form.errors %} <span class="badge text-bg-danger ms-1">da correggere</span>{% endif %}</summary>
-    <form method="post">{% csrf_token %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
       <input type="hidden" name="gruppo" value="{{ form.gruppo.name }}">
       <div class="card-body">
         {% if form.gruppo.name == "CASELLA" %}<p class="small text-muted">Due modi per ricevere gli ordini di {{ c.nome }}:
@@ -28,14 +31,33 @@
           indirizzi dei suoi mittenti: le email che arrivano da loro diventano ordini di {{ c.nome }}.</p>{% endif %}
         {% for e in form.non_field_errors %}<div class="alert alert-danger py-1">{{ e }}</div>{% endfor %}
         {% for campo in form %}{% include "_campo.html" %}
+          {% if predefinito and campo.name == "casella.mittenti_ammessi" %}
+          <div class="d-flex align-items-start gap-2 mb-2">
+            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" hx-post="{% url 'configurazione:prova_casella' %}"
+                    hx-include="closest form" hx-target="next .esito-prova" hx-indicator="this">Prova connessione</button>
+            <div class="esito-prova small"></div>
+          </div>
+          <div class="form-text mb-2">La prova usa i valori scritti qui sopra (anche se non ancora salvati) e non legge né modifica i messaggi.</div>
+          {% endif %}
+          {% if "tracciato" in campo.name %}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" hx-post="{% url 'configurazione:anteprima_tracciato' %}"
+                    hx-include="closest form" hx-vals='{"campo": "{{ campo.html_name }}"}' hx-target="next .anteprima">Anteprima con dati d'esempio</button>
+            {% if predefinito %}<button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="if (confirm('Sostituire il testo con il tracciato predefinito? Dovrai poi salvare.')) document.getElementById('{{ campo.id_for_label }}').value = document.getElementById('predefinito-{{ campo.id_for_label }}').content.textContent">Ripristina predefinito</button>
+            <template id="predefinito-{{ campo.id_for_label }}">{{ form.predefiniti|get_item:campo.name }}</template>
+            <a class="btn btn-sm btn-link" href="{% url 'configurazione:guida_tracciati' %}" target="_blank">Guida al linguaggio</a>{% endif %}
+          </div>
+          <div class="anteprima"></div>
+          {% endif %}
           {% if "tracciato" in campo.name and form.se_vuoto|get_item:campo.name %}
           <div class="d-flex gap-2 mb-2">
             <button type="button" class="btn btn-sm btn-outline-secondary"
-                    onclick="document.getElementById('{{ campo.id_for_label }}').value = document.getElementById('generale-{{ campo.id_for_label }}').content.textContent">Parti dal tracciato generale</button>
+                    onclick="document.getElementById('{{ campo.id_for_label }}').value = document.getElementById('generale-{{ campo.id_for_label }}').content.textContent">Parti dal tracciato del predefinito</button>
             <template id="generale-{{ campo.id_for_label }}">{{ form.se_vuoto|get_item:campo.name }}</template>
             <a class="btn btn-sm btn-link" href="{% url 'configurazione:guida_tracciati' %}" target="_blank">Guida al linguaggio</a>
           </div>
-          <div class="form-text mb-2">Vuoto = il tracciato generale di Configurazione.</div>
+          <div class="form-text mb-2">Vuoto = il tracciato del committente predefinito.</div>
           {% endif %}
         {% endfor %}
       </div>

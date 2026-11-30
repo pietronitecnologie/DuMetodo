@@ -155,7 +155,7 @@ def ddt(request: HttpRequest) -> HttpResponse:
                 messages.warning(
                     request,
                     f"{d} registrato, ma il file tecnico NON è stato inviato: "
-                    "configura i destinatari in Configurazione.",
+                    "imposta i destinatari nelle impostazioni del cliente (Clienti committenti).",
                 )
             return redirect("consegne:ddt_storico")
     righe = committenti.filtra(servizi.righe_senza_ddt(), request, "riga__ordine__committente")

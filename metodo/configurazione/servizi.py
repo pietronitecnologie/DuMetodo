@@ -246,3 +246,40 @@ def scrivi_committente(committente: Any, valori: Mapping[str, Any], utente: Any 
 def cancella_segreto_committente(committente: Any, chiave: str, utente: Any = None) -> None:
     SegretoCommittente.objects.filter(committente_id=_id(committente), chiave=chiave).delete()
     logger.info("Parametro segreto %s del committente %s cancellato da %s", chiave, _id(committente), utente)
+
+
+# ------------------------------------------------------------------------------- resa oraria per cliente
+RESA = "produzione.prezzo_resa_oraria"
+
+
+def rese() -> dict[int, Any]:
+    """Resa oraria (€ di valore prodotto per ora) di ogni cliente committente: ore = Σ(qtà × prezzo) / resa.
+
+    Ogni cliente può avere la sua; chi non ce l'ha usa quella del predefinito."""
+    from metodo.committenti.models import Committente
+
+    return {cid: leggi(RESA, cid) for cid in Committente.objects.values_list("pk", flat=True)}
+
+
+def ore_da_valore(valore: Any, committente_id: int | None, tabella: dict[int, Any] | None = None) -> Any:
+    """Ore teoriche del valore di un cliente (senza arrotondare). None se il cliente non ha una resa."""
+    resa = (tabella if tabella is not None else rese()).get(committente_id) if committente_id else leggi(RESA)
+    return valore / resa if resa else None
+
+
+def resa_configurata(committenti: Any = None) -> bool:
+    """C'è una resa oraria per almeno uno dei committenti (tutti, se ``committenti`` è None)?"""
+    tabella = rese()
+    return any(v for k, v in tabella.items() if committenti is None or k in set(committenti))
+
+
+def espressione_ore(campo_committente: str = "ordine__committente_id") -> Any:
+    """Espressione SQL delle ore di una riga d'ordine: qtà × prezzo / resa del suo cliente (NULL senza resa)."""
+    from django.db.models import Case, DecimalField, ExpressionWrapper, F, Value, When
+
+    decimale = DecimalField(max_digits=24, decimal_places=8)
+    casi = [When(**{campo_committente: cid}, then=Value(r)) for cid, r in rese().items() if r]
+    if not casi:
+        return Value(None, output_field=decimale)
+    resa = Case(*casi, default=Value(None), output_field=decimale)
+    return ExpressionWrapper(F("qta") * F("prezzo_unitario") / resa, output_field=decimale)

@@ -108,28 +108,26 @@ def apri(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 def _gruppi_impostazioni(request: HttpRequest, c: Committente) -> list:  # type: ignore[type-arg]
-    """Gruppi di parametri per committente. La casella del predefinito è quella di Configurazione."""
+    """Gruppi con parametri per committente (Produzione, Importazione, Casella, Note, Email, Bolla e file tecnico,
+    Flusso produttivo)."""
     from metodo.configurazione.registro import PARAMETRI, Gruppo
 
-    gruppi = []
-    for g in Gruppo:
-        if not any(p.gruppo == g and p.per_committente for p in PARAMETRI):
-            continue
-        if g == Gruppo.CASELLA and c.predefinito:
-            continue
-        gruppi.append(g)
-    return gruppi
+    return [g for g in Gruppo if any(p.gruppo == g and p.per_committente for p in PARAMETRI)]
 
 
 @richiede_permesso(F.COMMITTENTI)
 def impostazioni(request: HttpRequest, pk: int) -> HttpResponse:
-    """Parametri propri del committente: flusso, tracciati, email, casella ordini."""
+    """Parametri propri del committente: produzione, importazione e casella ordini, note, email, bolla e file
+    tecnico, flusso produttivo. Un campo vuoto vale come il committente predefinito (o niente, per i dati che
+    appartengono solo a un cliente)."""
     from django.core.exceptions import ValidationError
 
     from metodo.configurazione import servizi as config
     from metodo.configurazione.forms import ParametriCommittenteForm
 
     c = get_object_or_404(Committente, pk=pk)
+    if c.predefinito:
+        return _impostazioni_predefinito(request, c)
     attivo = request.POST.get("gruppo") if request.method == "POST" else None
     forms_ = []
     for g in _gruppi_impostazioni(request, c):
@@ -159,6 +157,38 @@ def impostazioni(request: HttpRequest, pk: int) -> HttpResponse:
         request,
         "committenti/impostazioni.html",
         {"c": c, "forms": forms_, "aperto": request.GET.get("aperto", "")},
+    )
+
+
+def _impostazioni_predefinito(request: HttpRequest, c: Committente) -> HttpResponse:
+    """Il predefinito ha i valori «generali»: qui si scrivono quelli (gli altri clienti li ereditano)."""
+    from metodo.configurazione import servizi as config
+    from metodo.configurazione.forms import ParametriGruppoForm
+    from metodo.configurazione.models import ValoreCommittente
+
+    attivo = request.POST.get("gruppo") if request.method == "POST" else None
+    forms_ = []
+    for g in _gruppi_impostazioni(request, c):
+        if attivo == g.name:
+            form = ParametriGruppoForm(g, request.POST, request.FILES, per_cliente=True)
+            if form.is_valid():
+                config.scrivi_molti({p.chiave: form.cleaned_data[p.chiave] for p in form.parametri}, request.user)
+                for chiave in form.segreti_impostati:
+                    if form.cleaned_data.get(f"{chiave}__cancella"):
+                        config.cancella_segreto(chiave, request.user)
+                # Eventuali valori «propri» salvati in passato per il predefinito non devono coprire quelli generali.
+                ValoreCommittente.objects.filter(committente=c, chiave__in=[p.chiave for p in form.parametri]).delete()
+                config.invalida_cache()
+                messages.success(request, f"{g.value}: impostazioni di {c.nome} salvate.")
+                return redirect(f"{reverse('committenti:impostazioni', args=[c.pk])}?aperto={g.name}#gruppo-{g.name}")
+            messages.error(request, "Correggi gli errori evidenziati: nessun valore è stato salvato.")
+        else:
+            form = ParametriGruppoForm(g, per_cliente=True)
+        forms_.append(form)
+    return render(
+        request,
+        "committenti/impostazioni.html",
+        {"c": c, "forms": forms_, "aperto": request.GET.get("aperto", ""), "predefinito": True},
     )
 
 

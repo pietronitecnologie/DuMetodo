@@ -6,9 +6,14 @@
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'configurazione:storico' %}">Storico modifiche</a></div>
 <div class="alert alert-info small py-2">Parametri di funzionamento, controllati e storicizzati. Le <strong>password</strong>
 (casella ordini) sono salvate cifrate, non vengono mai mostrate e non finiscono nello storico. La <strong>capacità
-settimanale</strong> di ogni reparto si imposta nella scheda del reparto.{% if committenti_utente %} Con più clienti committenti, i valori qui sono
-quelli <strong>generali</strong>: casella e mittenti degli ordini, indirizzi email, tracciati e codice fornitore si possono impostare per
-ogni cliente in <a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni.{% endif %}</div>
+settimanale</strong> di ogni reparto si imposta nella scheda del reparto.</div>
+<div class="card mb-3 border-primary-subtle"><div class="card-body py-2 small">
+  <div class="fw-semibold mb-1">Impostazioni per cliente</div>
+  {{ gruppi_per_cliente|join:", " }} e gli indirizzi email del cliente (note, file tecnico, report di pianificazione) si impostano
+  per ogni cliente committente, nelle sue <b>Impostazioni</b>:
+  <div class="d-flex flex-wrap gap-2 mt-2">{% for c in committenti_impostazioni %}
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'committenti:impostazioni' c.pk %}"><span class="dm-committente-colore" style="background: {{ c.colore }}"></span> {{ c.nome }}{% if c.predefinito %} <span class="badge text-bg-light">predefinito</span>{% endif %}</a>{% endfor %}
+  </div></div></div>
 <div class="d-flex gap-2 mb-2 small">
   <button type="button" class="btn btn-sm btn-link p-0" onclick="document.querySelectorAll('details.dm-config').forEach(d => d.open = true)">Espandi tutto</button>
   <span class="text-muted">·</span>

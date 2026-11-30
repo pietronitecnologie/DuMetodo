@@ -214,5 +214,21 @@ def test_pagina_impostazioni_del_committente(client, dmg, abb, amministratore, u
     assert not config.ha_valore_proprio("consegna.tracciato_bolla", abb)
     r = client.post(url, {"gruppo": "CONSEGNA", "consegna-consegna.tracciato_bolla": "[sezione_sconosciuta]"})
     assert "da correggere" in r.content.decode()
-    # Il predefinito non ha la casella propria (è quella di Configurazione).
-    assert "Casella ordini" not in client.get(f"/committenti/{dmg.pk}/impostazioni/").content.decode()
+    # Il predefinito ha i valori generali: casella compresa, e si salvano come generali.
+    pagina = client.get(f"/committenti/{dmg.pk}/impostazioni/").content.decode()
+    assert "Casella ordini" in pagina and "predefinito" in pagina
+    r = client.post(
+        f"/committenti/{dmg.pk}/impostazioni/",
+        {
+            "gruppo": "PRODUZIONE",
+            "produzione-produzione.prezzo_resa_oraria": "50",
+            "produzione-produzione.report_settimane": "9",
+        },
+    )
+    assert r.status_code == 302
+    config.invalida_cache()
+    assert (
+        config.leggi("produzione.prezzo_resa_oraria") == 50 and config.leggi("produzione.prezzo_resa_oraria", abb) == 50
+    )
+    pagina = client.get(url).content.decode()
+    assert "Come DMG" in pagina or "Come " in pagina  # vuoto = come il predefinito

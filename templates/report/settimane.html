@@ -7,7 +7,7 @@
 e ore delle righe <strong>consegnate</strong> (messe in bolla) nella settimana, per reparto dell'articolo. Ore = valore / resa oraria;
 le righe senza prezzo non contano. In rosso le settimane con meno consegnato che in scadenza. <strong>Timbrate</strong>: ore lavorate nel
 reparto secondo le timbrature, da confrontare con le ore consegnate.</p>
-{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata (Configurazione → Produzione): le ore non si possono calcolare.</div>{% endif %}
+{% if not resa_configurata %}<div class="alert alert-warning py-2 small">La resa oraria non è configurata nelle impostazioni del cliente (<a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Produzione): le ore non si possono calcolare.</div>{% endif %}
 {% include "report/_periodo.html" %}
 <div class="table-responsive"><table class="table table-sm table-bordered bg-white align-middle text-end small">
   <thead><tr><th rowspan="2" class="text-start align-middle">Settimana</th>{% for rep in reparti %}<th colspan="3" class="text-center">{{ rep }}</th>{% endfor %}<th colspan="3" class="text-center">Totale</th></tr>

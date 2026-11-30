@@ -33,9 +33,14 @@ ZERO = Decimal(0)
 APERTI = (StatoOrdine.INSERITO, StatoOrdine.IN_LAVORAZIONE, StatoOrdine.IN_SPEDIZIONE, StatoOrdine.EVASIONE_PARZIALE)
 
 
-def _ore(valore: Decimal) -> Decimal | None:
-    resa = config.leggi("produzione.prezzo_resa_oraria")
-    return (valore / resa).quantize(Decimal("0.01")) if resa else None
+def _ore(ore: Decimal | None) -> Decimal | None:
+    """Ore già calcolate riga per riga con la resa del cliente di ogni riga (``config.ore_da_valore``)."""
+    return ore.quantize(Decimal("0.01")) if ore is not None else None
+
+
+def _somma_ore(attuale: Decimal | None, valore: Decimal, committente_id: int, tabella: dict[int, Any]) -> Any:
+    ore = config.ore_da_valore(valore, committente_id, tabella)
+    return attuale if ore is None else (attuale or ZERO) + ore
 
 
 def categoria(appendice: str) -> str:
@@ -81,14 +86,17 @@ def dashboard(oggi: dt.date | None = None, committenti: Committenti = None, parz
         _righe(committenti)
         .filter(bolla_emessa=True, data_consegna__gte=settimane[0])
         .exclude(stato=StatoRiga.ANNULLATA)
-        .values_list("data_consegna", "qta", "prezzo_unitario")
+        .values_list("data_consegna", "qta", "prezzo_unitario", "ordine__committente_id")
     )
     pezzi = defaultdict(lambda: ZERO)
     valore = defaultdict(lambda: ZERO)
-    for data, qta, prezzo in consegnate:
+    ore_prodotte: dict[dt.date, Decimal | None] = defaultdict(lambda: None)
+    tabella = config.rese()
+    for data, qta, prezzo, cid in consegnate:
         lun = calendario.lunedi(data)
         pezzi[lun] += qta
         valore[lun] += qta * (prezzo or 0)
+        ore_prodotte[lun] = _somma_ore(ore_prodotte[lun], qta * (prezzo or 0), cid, tabella)
     massimo = max(pezzi.values(), default=ZERO) or Decimal(1)
     # Ore lavorate della settimana: dalle timbrature, o la correzione a mano dell'Analisi produttività.
     # Sono di tutta l'azienda: con un solo committente l'efficienza non sarebbe confrontabile.
@@ -113,7 +121,7 @@ def dashboard(oggi: dt.date | None = None, committenti: Committenti = None, parz
                 "valore": valore[s].quantize(Decimal("0.01")),
                 "percentuale": int(pezzi[s] / massimo * 100),
                 "ore": ore.get(s),
-                "efficienza": _percentuale(_ore(valore[s]), ore.get(s)) if ore.get(s) and not parziale else None,
+                "efficienza": _percentuale(_ore(ore_prodotte[s]), ore.get(s)) if ore.get(s) and not parziale else None,
             }
             for s in settimane
         ],
@@ -129,6 +137,7 @@ class SettimanaProduttivita:
     lunedi: dt.date
     pezzi: dict[str, Decimal] = field(default_factory=lambda: defaultdict(lambda: ZERO))
     valore: Decimal = ZERO
+    ore_prodotte: Decimal | None = None  # Σ valore / resa oraria del cliente di ogni riga
     # Con un solo committente le ore lavorate (di tutta l'azienda) non sono confrontabili con i suoi pezzi.
     parziale: bool = False
     ore_timbrate: Decimal | None = None  # dalle timbrature (presenza meno mensa e pausa), in automatico
@@ -158,7 +167,7 @@ class SettimanaProduttivita:
 
     @property
     def ore_teoriche(self) -> Decimal | None:
-        return _ore(self.valore)
+        return _ore(self.ore_prodotte)
 
     @property
     def pezzi_ora(self) -> Decimal | None:
@@ -197,12 +206,14 @@ def produttivita(
     """``parziale``: i committenti sono solo una parte dell'azienda (niente efficienza né pezzi/ora)."""
     risultato = {s: SettimanaProduttivita(s, parziale=parziale) for s in settimane}
     dal, al = settimane[0], settimane[-1] + dt.timedelta(days=6)
-    for data, qta, prezzo, appendice in _righe_consegnate(dal, al, committenti).values_list(
-        "data_consegna", "qta", "prezzo_unitario", "ordine__appendice"
+    tabella = config.rese()
+    for data, qta, prezzo, appendice, cid in _righe_consegnate(dal, al, committenti).values_list(
+        "data_consegna", "qta", "prezzo_unitario", "ordine__appendice", "ordine__committente_id"
     ):
         s = risultato[calendario.lunedi(data)]
         s.pezzi[categoria(appendice)] += qta
         s.valore += qta * (prezzo or 0)
+        s.ore_prodotte = _somma_ore(s.ore_prodotte, qta * (prezzo or 0), cid, tabella)
     for lunedi, ore in ore_timbrate(settimane).items():
         risultato[lunedi].ore_timbrate = ore["totale"]
     for ol in OreLavorate.objects.filter(settimana__in=settimane):
@@ -251,22 +262,25 @@ def materiale_per_reparto(
     (righe consegnate nella settimana). Righe annullate/sostituite escluse."""
     dal, al = settimane[0], settimane[-1] + dt.timedelta(days=6)
     reparto_di = dict(Articolo.objects.values_list("codice", "reparto__nome"))
-    dati: dict[str, dict[dt.date, dict[str, Decimal]]] = defaultdict(
-        lambda: {s: {"scadenza": ZERO, "consegnato": ZERO} for s in settimane}
+    # Ore (valore / resa del cliente della riga) a scadenza e consegnate; None finché nessuna riga ha una resa.
+    dati: dict[str, dict[dt.date, dict[str, Decimal | None]]] = defaultdict(
+        lambda: {s: {"scadenza": None, "consegnato": None} for s in settimane}
     )
+    tabella = config.rese()
     timbrate = ore_timbrate(settimane)
     for ore in timbrate.values():  # anche i reparti dove si è timbrato senza materiale nel periodo
         for nome in ore["per_reparto"]:
             _ = dati[nome]  # crea la riga del reparto
     righe = _righe(committenti).filter(stato=StatoRiga.ATTIVA).exclude(prezzo_unitario=None)
-    for art, qta, prezzo, data in righe.filter(data_scadenza__range=(dal, al)).values_list(
-        "articolo", "qta", "prezzo_unitario", "data_scadenza"
+    for campo_data, chiave, filtro in (
+        ("data_scadenza", "scadenza", {"data_scadenza__range": (dal, al)}),
+        ("data_consegna", "consegnato", {"bolla_emessa": True, "data_consegna__range": (dal, al)}),
     ):
-        dati[reparto_di.get(art) or "Senza reparto"][calendario.lunedi(data)]["scadenza"] += qta * prezzo
-    for art, qta, prezzo, data in righe.filter(bolla_emessa=True, data_consegna__range=(dal, al)).values_list(
-        "articolo", "qta", "prezzo_unitario", "data_consegna"
-    ):
-        dati[reparto_di.get(art) or "Senza reparto"][calendario.lunedi(data)]["consegnato"] += qta * prezzo
+        for art, qta, prezzo, data, cid in righe.filter(**filtro).values_list(
+            "articolo", "qta", "prezzo_unitario", campo_data, "ordine__committente_id"
+        ):
+            cella = dati[reparto_di.get(art) or "Senza reparto"][calendario.lunedi(data)]
+            cella[chiave] = _somma_ore(cella[chiave], qta * prezzo, cid, tabella)
     righe_out = []
     for nome in sorted(dati, key=lambda n: (n == "Senza reparto", n)):
         celle = [
@@ -282,8 +296,8 @@ def materiale_per_reparto(
                 "reparto": nome,
                 "celle": celle,
                 "tot_timbrate": _somma(c["timbrate"] for c in celle),
-                "tot_scadenza": _ore(sum((v["scadenza"] for v in dati[nome].values()), ZERO)),
-                "tot_consegnato": _ore(sum((v["consegnato"] for v in dati[nome].values()), ZERO)),
+                "tot_scadenza": _somma(_ore(v["scadenza"]) for v in dati[nome].values()),
+                "tot_consegnato": _somma(_ore(v["consegnato"]) for v in dati[nome].values()),
             }
         )
     return righe_out, settimane
@@ -319,7 +333,7 @@ def evaso_consegnato_per_settimana(settimane: list[dt.date], committenti: Commit
         "totale_scadenza": _somma(t["scadenza"] for t in totali),
         "totale_consegnato": _somma(t["consegnato"] for t in totali),
         "totale_timbrate": _somma(t["timbrate"] for t in totali),
-        "resa_configurata": bool(config.leggi("produzione.prezzo_resa_oraria")),
+        "resa_configurata": config.resa_configurata(committenti),
     }
 
 
@@ -510,7 +524,7 @@ def efficienza_reparti(
         "righe": righe,
         "con_costi": con_costi,
         "senza_costo": senza_costo,
-        "resa_configurata": bool(config.leggi("produzione.prezzo_resa_oraria")),
+        "resa_configurata": config.resa_configurata(committenti),
         "con_timbrature": any(r["timbrate"] for r in righe),
     }
 
@@ -523,7 +537,7 @@ def puntualita_arretrato(settimane: list[dt.date], committenti: Committenti = No
     valore = ExpressionWrapper(
         F("qta") * F("prezzo_unitario"), output_field=DecimalField(max_digits=20, decimal_places=7)
     )
-    resa = config.leggi("produzione.prezzo_resa_oraria")
+    ore_riga = config.espressione_ore()
     oggi = timezone.localdate()
     righe = []
     for lun in reversed(settimane):
@@ -551,7 +565,7 @@ def puntualita_arretrato(settimane: list[dt.date], committenti: Committenti = No
             _righe(committenti)
             .filter(stato=StatoRiga.ATTIVA, data_scadenza__lt=riferimento, creato_il__lt=fine)
             .filter(Q(bolla_emessa=False) | Q(data_consegna__gte=riferimento))
-            .aggregate(n=Count("pk"), valore=Sum(valore))
+            .aggregate(n=Count("pk"), valore=Sum(valore), ore=Sum(ore_riga))
         )
         perc = _percentuale(Decimal(puntuali), Decimal(consegnate)) if consegnate else None
         righe.append(
@@ -565,9 +579,7 @@ def puntualita_arretrato(settimane: list[dt.date], committenti: Committenti = No
                 "classe": _soglia(perc, 95, 85),
                 "ritardo_medio": (Decimal(giorni_ritardo) / ritardo).quantize(Decimal("0.1")) if ritardo else None,
                 "arretrato_righe": arretrato["n"],
-                "arretrato_ore": (
-                    (arretrato["valore"] / resa).quantize(Decimal("0.01")) if resa and arretrato["valore"] else None
-                ),
+                "arretrato_ore": (arretrato["ore"].quantize(Decimal("0.01")) if arretrato["ore"] else None),
             }
         )
     return righe

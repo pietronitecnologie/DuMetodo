@@ -98,7 +98,7 @@ def genera_xlsx(
 
 
 # ----------------------------------------------------------------------------------------- report email
-def _destinatari(override: str | None, utente: Any) -> tuple[list[str], list[str]]:
+def _destinatari(override: str | None, utente: Any, committente: Any = None) -> tuple[list[str], list[str]]:
     if override and override.strip():
         if utente is not None and not ha_permesso(utente, F.PIANIFICAZIONE_REPORT_LIBERO):
             raise OperazioneNonConsentita(
@@ -109,22 +109,37 @@ def _destinatari(override: str | None, utente: Any) -> tuple[list[str], list[str
         except ValidationError as exc:
             raise OperazioneNonConsentita(" ".join(exc.messages)) from None
     else:
-        to = config.leggi("email.report_produzione_to")
+        to = config.leggi("email.report_produzione_to", committente)
     if not to:
-        raise OperazioneNonConsentita("Nessun destinatario: configura 'Report pianificazione: A' in Configurazione.")
+        chi = f" di {committente.nome}" if committente is not None else ""
+        raise OperazioneNonConsentita(
+            f"Nessun destinatario: imposta 'Report pianificazione: A' nelle impostazioni del cliente{chi} "
+            "(Clienti committenti → Impostazioni → Indirizzi email)."
+        )
     minuscoli = {t.lower() for t in to}
-    cc = [c for c in config.leggi("email.report_produzione_cc") if c.lower() not in minuscoli]
+    cc = [c for c in config.leggi("email.report_produzione_cc", committente) or [] if c.lower() not in minuscoli]
     return to, cc
 
 
 @transaction.atomic
-def invia_report(utente: Any = None, *, destinatari: str | None = None, oggetto: str = "", messaggio: str = "") -> Any:
-    """Accoda l'email con il report allegato. ``utente=None`` = invio automatico pianificato."""
+def invia_report(
+    utente: Any = None,
+    *,
+    destinatari: str | None = None,
+    oggetto: str = "",
+    messaggio: str = "",
+    committente: Any = None,
+) -> Any:
+    """Accoda l'email con il report allegato. ``utente=None`` = invio automatico pianificato.
+
+    Metodo v3: il report è di un cliente committente (i suoi ordini, i suoi destinatari); ``None`` = il
+    predefinito con tutti gli ordini, come in Metodo v2 (un solo cliente)."""
     if utente is not None and not ha_permesso(utente, F.PIANIFICAZIONE):
         raise OperazioneNonConsentita("Non hai i permessi per inviare il report.")
-    to, cc = _destinatari(destinatari, utente)
-    oggetto = re.sub(r"[\r\n]+", " ", oggetto or "").strip()[:150] or "Report pianificazione produzione"
-    nome, contenuto, p = genera_xlsx()
+    to, cc = _destinatari(destinatari, utente, committente)
+    titolo = "Report pianificazione produzione" + (f" – {committente.nome}" if committente is not None else "")
+    oggetto = re.sub(r"[\r\n]+", " ", oggetto or "").strip()[:150] or titolo
+    nome, contenuto, p = genera_xlsx(committenti=[committente.pk] if committente is not None else None)
     contesto = {
         "piano": p,
         "messaggio": (messaggio or "").strip()[:2000],
@@ -139,7 +154,7 @@ def invia_report(utente: Any = None, *, destinatari: str | None = None, oggetto:
         destinatari=to,
         cc=cc,
         rispondi_a=[mittente],
-        riferimento=f"report-pianificazione:{p.generato_il:%Y%m%d}",
+        riferimento=f"report-pianificazione:{p.generato_il:%Y%m%d}" + (f":{committente.pk}" if committente else ""),
         allegati=[(nome, contenuto, XLSX)],
     )
 
@@ -227,7 +242,7 @@ def _ordini_tabulato(dal: dt.date, al: dt.date, stati: tuple[str, ...]) -> Query
 
 def _voci(righe: QuerySet[RigaOrdine]) -> tuple[list[VoceTabulato], Decimal]:
     """Le righe a metri restano per ordine (cavi), quelle a pezzi si sommano per articolo/variante."""
-    resa = config.leggi("produzione.prezzo_resa_oraria")
+    tabella = config.rese()
     um = dict(Articolo.objects.filter(codice__in=righe.values("articolo")).values_list("codice", "um"))
     gruppi: dict[tuple[str, str, int | None], list[RigaOrdine]] = defaultdict(list)
     for r in righe.select_related("ordine"):
@@ -237,8 +252,12 @@ def _voci(righe: QuerySet[RigaOrdine]) -> tuple[list[VoceTabulato], Decimal]:
     for (articolo, variante, ordine_id), rr in sorted(gruppi.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         qta = sum((r.qta for r in rr), Decimal(0))
         ore = None
-        if resa:
-            ore = (sum((r.qta * (r.prezzo_unitario or 0) for r in rr), Decimal(0)) / resa).quantize(Decimal("0.01"))
+        for r in rr:  # ogni riga con la resa oraria del suo cliente
+            o = config.ore_da_valore(r.qta * (r.prezzo_unitario or 0), r.ordine.committente_id, tabella)
+            if o is not None:
+                ore = (ore or Decimal(0)) + o
+        if ore is not None:
+            ore = ore.quantize(Decimal("0.01"))
             totale += ore
         voci.append(VoceTabulato(articolo, variante, rr[0].ordine if ordine_id else None, qta, ore))
     return voci, totale

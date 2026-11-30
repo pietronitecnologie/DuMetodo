@@ -244,7 +244,8 @@ def reinvia_file_tecnico(ddt_id: int, utente: Any) -> DDT:
     ddt.email = _accoda_file_tecnico(ddt)
     if ddt.email is None:
         raise OperazioneNonConsentita(
-            "Nessun destinatario configurato per il file tecnico (Configurazione, o le impostazioni del committente)."
+            "Nessun destinatario configurato per il file tecnico (Clienti committenti → Impostazioni del cliente → "
+            "Indirizzi email)."
         )
     ddt.save(update_fields=["email"])
     return ddt

@@ -53,7 +53,7 @@ class Gruppo(StrEnum):
     COMUNICAZIONI = "Note e comunicazioni"
     EMAIL = "Indirizzi email"
     TRACCIABILITA = "Tracciabilità"
-    CONSEGNA = "Consegna e file per il gestionale"
+    CONSEGNA = "Bolla, file tecnico ed etichette"
     FLUSSO = "Flusso produttivo"
     PIANIFICAZIONE = "Pianificazione e tabulati"
     CLIENT = "Client desktop"
@@ -699,6 +699,14 @@ PER_COMMITTENTE: dict[str, str] = {
     **{f"casella.{c}": PROPRIO for c in ("server", "porta", "ssl", "utente", "password", "cartella")},
     "casella.mittenti_ammessi": PROPRIO,
     "importazione.notifica_errori": EREDITA,
+    "importazione.lettura_mail_attiva": EREDITA,
+    "importazione.ripristina_stato_su_reimport": EREDITA,
+    "importazione.dimensione_massima_allegato_mb": EREDITA,
+    "note.notifica_email": EREDITA,
+    "email.report_produzione_to": PROPRIO,
+    "email.report_produzione_cc": PROPRIO,
+    "produzione.prezzo_resa_oraria": EREDITA,
+    "produzione.report_settimane": EREDITA,
     "flusso.lavorato_con_mancanze": EREDITA,
     "flusso.consegna_parziale": EREDITA,
     "flusso.tracciature_obbligatorie": EREDITA,
@@ -711,6 +719,18 @@ PER_COMMITTENTE: dict[str, str] = {
 PARAMETRI = tuple(
     replace(p, per_committente=PER_COMMITTENTE[p.chiave]) if p.chiave in PER_COMMITTENTE else p for p in PARAMETRI
 )
+
+# Gruppi che si impostano solo per cliente (Clienti committenti → Impostazioni; il predefinito ha i valori
+# «generali»): non compaiono in Configurazione. Degli altri gruppi, Configurazione mostra solo i parametri non
+# per committente (es. in «Indirizzi email» il mittente e gli indirizzi del Fornitore).
+GRUPPI_PER_CLIENTE = {
+    Gruppo.PRODUZIONE,
+    Gruppo.IMPORTAZIONE,
+    Gruppo.CASELLA,
+    Gruppo.COMUNICAZIONI,
+    Gruppo.CONSEGNA,
+    Gruppo.FLUSSO,
+}
 
 REGISTRO: dict[str, Parametro] = {p.chiave: p for p in PARAMETRI}
 assert set(PER_COMMITTENTE) <= set(REGISTRO), "PER_COMMITTENTE: chiavi sconosciute"

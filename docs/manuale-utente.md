@@ -395,7 +395,7 @@ Registra il materiale che arriva dai fornitori.
 - **Materiale per reparto**: ore a scadenza e ore consegnate per reparto e settimana.
 - **In scadenza e consegnato per settimana**: gli stessi dati in un'altra forma.
   - Righe: le settimane, dalla corrente alle 8 precedenti.
-  - Il numero di settimane predefinito si imposta in **Configurazione → Produzione**; nella pagina si può cambiare
+  - Il numero di settimane predefinito si imposta nelle impostazioni del cliente (**Produzione**); nella pagina si può cambiare
     di volta in volta.
   - Colonne: i reparti; per ognuno, le ore in scadenza (da evadere) e le ore consegnate nella settimana.
   - Totali per settimana e per reparto.
@@ -744,18 +744,21 @@ lavoratori senza costo orario. **Excel** scarica i dati.
 **Amministrazione → Configurazione** raccoglie i parametri di funzionamento in riquadri chiusi: clicca un titolo
 per aprirlo, oppure **Espandi tutto**.
 
+Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
+
 - **Azienda**: nome del Fornitore e del Cliente, **logo** (compare in alto e nel menu del tasto destro).
-- **Casella ordini (IMAP)**: server, utente, password, mittenti ammessi. **Prova connessione** verifica i dati
-  senza leggere i messaggi. La password è salvata cifrata e non viene mai mostrata.
-- **Produzione**, **Ordini**, **Importazione ordini**, **Pianificazione e tabulati**, **Magazzino**,
-  **Tracciabilità**: i parametri di calcolo e di funzionamento di ciascuna sezione (resa oraria, serie
-  Fast/Express, reparti per le richieste materiali…).
-- **Indirizzi email** e **Note e comunicazioni**: destinatari dei report, delle richieste materiali e degli
-  avvisi; *Destinatari avvisi del server* ricevono le email di MetodoConsole (servizi fermi, backup non
-  riusciti).
-- **Consegna e file per il gestionale**: i **tracciati** dei file per il gestionale (bolla, DDT).
-  **Anteprima con dati d'esempio** mostra il risultato; **Guida al linguaggio** spiega come scriverli.
+- **Ordini**, **Pianificazione e tabulati**, **Magazzino**, **Tracciabilità**, **Ticket**: i parametri di
+  funzionamento di ciascuna sezione (serie Fast/Express, settimane del piano, reparti per le richieste
+  materiali…).
+- **Indirizzi email**: mittente delle email, indirizzi del Fornitore, magazzino e *Destinatari avvisi del server*
+  (ricevono le email di MetodoConsole: servizi fermi, backup non riusciti).
 - **Client desktop**: voci del menu del tasto destro e scorciatoie da tastiera.
+
+Tutto quello che può cambiare da un cliente all'altro si imposta in **Clienti committenti → Impostazioni** del
+cliente (vedi *Impostazioni del cliente*): Produzione (resa oraria, settimane dei report), Importazione ordini e
+Casella ordini (IMAP), Note e comunicazioni, Indirizzi email del cliente (note, file tecnico, report di
+pianificazione), Bolla, file tecnico ed etichette (tracciati), Flusso produttivo. In cima a Configurazione c'è un
+pulsante per ogni cliente.
 
 Ogni parametro è controllato prima del salvataggio; **Ripristina predefinito** torna al valore iniziale.
 **Storico modifiche** mostra chi ha cambiato cosa e quando.
@@ -776,7 +779,8 @@ Per ognuno:
   solito è fermo il servizio dei lavori programmati sul server).
 
 Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti di Metodo v2. I destinatari del
-report si impostano in *Configurazione → Indirizzi email*.
+report si impostano nelle impostazioni di ogni cliente (*Indirizzi email*): con più clienti parte un report per
+cliente, con i suoi ordini, a chi ha i destinatari impostati.
 
 ### Aggiornamenti del client desktop
 
@@ -863,19 +867,27 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   - Presenze, In impianto ora, cartellino, timbrature, lavoratori, postazioni e costi mostrano solo i
     committenti scelti nel selettore; un utente apre e corregge solo i lavoratori dei committenti che vede.
   - Un lavoratore o una postazione nuovi sono del committente scelto in alto, o di quello indicato nel modulo.
-- **Impostazioni del cliente** (**Clienti committenti → Impostazioni**): ogni committente può avere valori
-  suoi. Un campo vuoto usa il valore generale, scritto in grigio nel campo.
-  - *Casella ordini*: una casella propria del cliente (server, utente, password), oppure la casella generale
-    con i **mittenti** del cliente: le email che arrivano da quegli indirizzi diventano ordini di quel cliente.
-    Gli altri mittenti ammessi in Configurazione portano al predefinito.
-  - *Importazione*: chi avvisare per gli errori.
-  - *Indirizzi email*: indirizzi del cliente per le note e destinatari del file tecnico dei DDT.
-  - *Consegna*: tracciato della bolla, tracciato del file tecnico, codice fornitore sulle etichette.
-  - Indirizzi email, codice fornitore e casella **appartengono a un solo cliente**: per un committente diverso
-    dal predefinito, se restano vuoti non valgono quelli generali. Così ABB non riceve mai le email di DMG.
-  - Il predefinito usa i valori generali (Configurazione).
-- **Flusso produttivo del cliente**: ogni cliente può seguire un flusso diverso. I valori generali sono in
-  Configurazione → *Flusso produttivo*; quelli di un cliente in Clienti committenti → Impostazioni.
+- **Impostazioni del cliente** (**Clienti committenti → Impostazioni**, oppure i pulsanti in cima a
+  Configurazione): tutto ciò che cambia da un cliente all'altro.
+  - Le impostazioni del **predefinito** valgono anche per gli altri clienti: per loro un campo vuoto vale come il
+    predefinito (scritto in grigio nel campo).
+  - *Produzione*: **resa oraria** (€ di valore per ora: le ore di ogni riga si calcolano con la resa del suo
+    cliente in piano, tabulati, report e costi) e settimane dei report.
+  - *Importazione ordini*: lettura automatica della casella acceso/spento, ripristino dello stato al
+    reimport, dimensione massima degli allegati, chi avvisare per gli errori.
+  - *Casella ordini (IMAP)*: quella del predefinito è la casella generale (con **Prova connessione**); un altro
+    cliente ha una casella sua oppure usa la generale con i suoi **mittenti**: le email che arrivano da quegli
+    indirizzi diventano ordini suoi. Gli altri mittenti portano al predefinito.
+  - *Note e comunicazioni*: notifica per email delle note.
+  - *Indirizzi email*: indirizzi del cliente per le note, destinatari del file tecnico dei DDT e del report di
+    pianificazione.
+  - *Bolla, file tecnico ed etichette*: tracciato della bolla, tracciato del file tecnico (la bolla digitale
+    mandata al cliente), codice fornitore sulle etichette.
+  - Indirizzi email, report, codice fornitore e casella **appartengono a un solo cliente**: per un committente
+    diverso dal predefinito, se restano vuoti non valgono quelli del predefinito. Così ABB non riceve mai le
+    email di DMG.
+- **Flusso produttivo del cliente**: ogni cliente può seguire un flusso diverso (Impostazioni del cliente →
+  *Flusso produttivo*; vuoto = come il predefinito).
   - *Stato «Lavorato con mancanze»*: se è spento, gli ordini del cliente non hanno quel pulsante e passano
     direttamente in spedizione.
   - *Consegne parziali*: se è spento, un ordine con righe bloccate non si spedisce finché le righe non sono

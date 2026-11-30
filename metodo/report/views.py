@@ -127,7 +127,7 @@ def produttivita(request: HttpRequest) -> HttpResponse:
                 else None
             ),
             "dettaglio_lunedi": calendario.lunedi(giorno) if giorno else None,
-            "resa_riferimento": config.leggi("produzione.prezzo_resa_oraria"),
+            "resa_riferimento": config.leggi("produzione.prezzo_resa_oraria", committenti.corrente(request)),
             **ambito,
         },
     )
@@ -251,9 +251,11 @@ def prezzi(request: HttpRequest) -> HttpResponse:
 @require_GET
 @richiede_permesso(F.REPORT_MATERIALE)
 def settimane(request: HttpRequest) -> HttpResponse:
-    """Dalla settimana corrente alle precedenti (quante: Configurazione → Produzione): ore in scadenza e consegnate."""
+    """Dalla settimana corrente alle precedenti (quante: impostazioni del cliente → Produzione): ore in scadenza e
+    consegnate."""
     fino_a = _data(request.GET.get("fino_a")) or timezone.localdate()
-    n = _numero_settimane(request, default=min(int(config.leggi("produzione.report_settimane") or 9), 52))
+    quante = config.leggi("produzione.report_settimane", committenti.corrente(request))
+    n = _numero_settimane(request, default=min(int(quante or 9), 52))
     dati = servizi.evaso_consegnato_per_settimana(servizi.settimane_indietro(n, fino_a), committenti.ids(request))
     if request.GET.get("formato") == "xlsx":
         intestazione = ["Settimana dal", "Al"]
@@ -351,7 +353,7 @@ def puntualita(request: HttpRequest) -> HttpResponse:
             "righe": righe,
             "fino_a": fino_a,
             "n": len(settimane),
-            "resa_configurata": bool(config.leggi("produzione.prezzo_resa_oraria")),
+            "resa_configurata": config.resa_configurata(committenti.ids(request)),
             **_ambito(request),
         },
     )

@@ -819,21 +819,23 @@ def costi_per_reparto(dal: dt.date, al: dt.date, committenti: Sequence[int] | No
                 else:
                     euro[rep] += Decimal(str(s)) / 3600 * costo[lav_id]
     # Ore teoriche consegnate: valore delle righe in bolla nel periodo / resa oraria, per reparto dell'articolo.
-    resa = config.leggi("produzione.prezzo_resa_oraria")
+    tabella = config.rese()
+    resa = config.resa_configurata(committenti)
     reparto_di = dict(Articolo.objects.exclude(reparto=None).values_list("codice", "reparto_id"))
     teoriche: dict[int, Decimal] = defaultdict(Decimal)
     if resa:
-        for art, qta, prezzo in (
+        for art, qta, prezzo, cid in (
             limita(
                 RigaOrdine.objects.filter(stato=StatoRiga.ATTIVA, bolla_emessa=True, data_consegna__range=(dal, al)),
                 committenti,
                 "ordine__committente",
             )
             .exclude(prezzo_unitario=None)
-            .values_list("articolo", "qta", "prezzo_unitario")
+            .values_list("articolo", "qta", "prezzo_unitario", "ordine__committente_id")
         ):
-            if art in reparto_di:
-                teoriche[reparto_di[art]] += qta * prezzo / resa
+            ore_riga = config.ore_da_valore(qta * prezzo, cid, tabella)
+            if art in reparto_di and ore_riga is not None:
+                teoriche[reparto_di[art]] += ore_riga
     reparti = {r.pk: r for r in Reparto.objects.filter(pk__in=[k for k in sec if k] + list(teoriche))}
     righe = []
     for rep_id in sorted(set(sec) | set(teoriche), key=lambda k: (k is None, reparti[k].nome if k else "")):

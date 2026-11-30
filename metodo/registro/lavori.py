@@ -28,7 +28,7 @@ DESCRIZIONI = {
     ),
     "metodo.pianificazione.tasks.invia_report_pianificazione": (
         "Invia per email il report di pianificazione della produzione ai destinatari configurati "
-        "(Configurazione → Indirizzi email).",
+        "(Clienti committenti → Impostazioni → Indirizzi email; un report per cliente).",
         "pianificazione.report_automatico",
     ),
     "metodo.registro.tasks.pulisci_registro": (

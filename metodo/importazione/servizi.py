@@ -302,7 +302,7 @@ def _applica_ordine(file: FileImportato, chiave: ChiaveOrdine, righe: list[RigaF
             StatoOrdine.IN_LAVORAZIONE,
             StatoOrdine.IN_SPEDIZIONE,
             StatoOrdine.EVASIONE_PARZIALE,
-        ) and config.leggi("importazione.ripristina_stato_su_reimport"):
+        ) and config.leggi("importazione.ripristina_stato_su_reimport", file.committente_id):
             _problema(
                 file,
                 c,

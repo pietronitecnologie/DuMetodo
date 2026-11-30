@@ -194,17 +194,20 @@ def prova_connessione(c: dict[str, Any], *, client_factory: Any = None) -> Esito
 
 
 def leggi_casella(*, client_factory: Any = None) -> EsitoLetturaCasella:
-    if not config.leggi("importazione.lettura_mail_attiva"):
-        return EsitoLetturaCasella(False, motivo="lettura automatica disattivata")
     elenco = caselle()
     if not elenco:
         return EsitoLetturaCasella(False, motivo="casella IMAP non configurata")
+    # Metodo v3: la lettura automatica si accende per cliente (la casella generale è quella del predefinito).
+    elenco = [(comm, c) for comm, c in elenco if config.leggi("importazione.lettura_mail_attiva", comm)]
+    if not elenco:
+        return EsitoLetturaCasella(False, motivo="lettura automatica disattivata")
     with _lock_esclusivo() as ottenuto:
         if not ottenuto:
             return EsitoLetturaCasella(False, motivo="lettura già in corso")
         totale = EsitoLetturaCasella(True)
         errori = []
         for committente, c in elenco:
+            c = {**c, "COMMITTENTE": committente}  # per i suoi limiti (dimensione degli allegati)
             instrada = (
                 instradamento_generale() if committente is None else instradamento_proprio(committente, c["MITTENTI"])
             )
@@ -274,7 +277,9 @@ def _leggi(client_factory: Any, c: dict[str, Any] | None = None, instrada: Any =
                 casella=nome_casella, uidvalidity=uidvalidity, uid__in=[u for _, u in nuovi]
             ).values_list("uid", flat=True)
         )
-        max_byte = config.leggi("importazione.dimensione_massima_allegato_mb") * 1024 * 1024
+        max_byte = (
+            config.leggi("importazione.dimensione_massima_allegato_mb", (c or {}).get("COMMITTENTE")) * 1024 * 1024
+        )
         for arrivo, uid in nuovi[:MESSAGGI_PER_GIRO]:
             if uid not in gia_letti:  # già elaborato (stesso istante di arrivo o lettura ripetuta): si salta
                 dati = client.fetch([uid], ["RFC822.SIZE"])[uid]
