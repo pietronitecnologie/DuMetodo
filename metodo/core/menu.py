@@ -81,6 +81,7 @@ MENU: tuple[Sezione, ...] = (
         "timbrature",
         (
             Voce("Presenze", "timbrature:presenze", (F.TIMBRATURE_VEDERE,)),
+            Voce("In impianto ora", "timbrature:in_impianto", (F.TIMBRATURE_VEDERE,)),
             Voce("Cartellino", "timbrature:cartellino", (F.TIMBRATURE_VEDERE,)),
             Voce("Timbrature e correzioni", "timbrature:timbrature", (F.TIMBRATURE_VEDERE,)),
             Voce("Costi per reparto", "timbrature:costi", (F.TIMBRATURE_COSTI,)),

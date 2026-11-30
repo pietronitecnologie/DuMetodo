@@ -2,7 +2,7 @@
 {% load metodo %}
 {% block titolo %}Presenze{% endblock %}
 {% block contenuto %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Presenze{% if oggi %} <span class="badge text-bg-success align-middle">{{ presenti }} presenti ora</span>{% endif %}</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Presenze{% if oggi %} <a class="badge text-bg-success align-middle text-decoration-none" href="{% url 'timbrature:in_impianto' %}">{{ presenti }} presenti ora</a>{% endif %}</h1>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:timbrature' %}?dal={{ dal|date:'Y-m-d' }}&al={{ al|date:'Y-m-d' }}">Timbrature</a></div>
 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2">
   <div><label class="form-label small mb-0">Dal</label><input type="date" name="dal" class="form-control form-control-sm" value="{{ dal|date:'Y-m-d' }}"></div>

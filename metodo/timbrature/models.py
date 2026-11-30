@@ -91,6 +91,13 @@ class Identificativo(models.Model):
         return f"{self.get_tipo_display()} {self.valore}"
 
 
+class ModalitaPostazione(models.TextChoices):
+    SCELTA = "SCE", "Con scelta dell'azione (si conferma con un pulsante)"
+    RAPIDA = "RAP", "Rapida: entrata se fuori, uscita se dentro"
+    SOLO_ENTRATA = "ENT", "Rapida: solo entrata"
+    SOLO_USCITA = "USC", "Rapida: solo uscita"
+
+
 class Postazione(ModelloTemporale):
     nome = models.CharField("nome", max_length=60, unique=True)
     reparto = models.ForeignKey(
@@ -113,6 +120,11 @@ class Postazione(ModelloTemporale):
     usa_fotocamera = models.BooleanField(
         "fotocamera per i QR", default=False, help_text="Per tablet o PC con webcam: si inquadra il QR del badge."
     )
+    # Solo per le postazioni di ingresso e uscita: nelle modalità rapide il codice timbra subito, senza pulsanti,
+    # e la pagina è subito pronta per il codice successivo (molte persone in fila a inizio e fine turno).
+    modalita = models.CharField(
+        "modalità", max_length=3, choices=ModalitaPostazione.choices, default=ModalitaPostazione.SCELTA
+    )
     ultimo_contatto = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
@@ -126,6 +138,10 @@ class Postazione(ModelloTemporale):
     @property
     def is_ingresso(self) -> bool:
         return self.reparto_id is None
+
+    @property
+    def is_rapida(self) -> bool:
+        return self.is_ingresso and self.modalita != ModalitaPostazione.SCELTA
 
 
 class TipoTimbratura(models.TextChoices):

@@ -34,20 +34,42 @@
   .camera { width: 100%; margin-top: 14px; padding: 18px; font: inherit; font-size: 22px; border: 2px dashed #9fbdf3; border-radius: 14px; background: #f4f8ff; color: var(--accento); cursor: pointer; }
   video { width: 100%; border-radius: 12px; background: #000; max-height: 50vh; object-fit: cover; }
   [hidden] { display: none !important; }
+  /* Postazione rapida: il codice timbra subito; l'esito compare sotto e la pagina resta pronta per il successivo. */
+  main.rapida { grid-template-columns: minmax(0, 560px) minmax(0, 420px); justify-content: center; align-items: start; gap: 20px; }
+  @media (max-width: 900px) { main.rapida { grid-template-columns: 1fr; } }
+  .modalita { text-align: center; font-weight: 700; color: var(--accento); margin-bottom: 6px; font-size: 20px; }
+  .avviso { margin-top: 16px; min-height: 96px; border-radius: 14px; padding: 14px 18px; display: flex; gap: 14px; align-items: center;
+    background: #f4f6f9; color: var(--tenue); transition: background .2s; }
+  .avviso .segno { font-size: 48px; line-height: 1; } .avviso .nome { font-size: 26px; font-weight: 700; color: var(--testo); }
+  .avviso.ok { background: #e3f6ea; } .avviso.ok .segno { color: var(--ok); }
+  .avviso.ripetuta { background: #fff4da; } .avviso.ripetuta .segno { color: #b7791f; }
+  .avviso.errore { background: #fde8e8; } .avviso.errore .segno { color: var(--errore); }
+  .coda { text-align: center; color: var(--tenue); font-size: 15px; margin-top: 8px; min-height: 1.4em; }
+  .ultime h2 { font-size: 18px; margin: 0 0 10px; color: var(--tenue); font-weight: 600; }
+  .ultime ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ultime li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #f6f8fb; font-size: 17px; }
+  .ultime li .lav { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ultime li .ora { font-variant-numeric: tabular-nums; color: var(--tenue); } .ultime li .cosa { font-weight: 600; }
+  .ultime li.ok .cosa { color: var(--ok); } .ultime li.ripetuta .cosa { color: #b7791f; } .ultime li.errore .cosa { color: var(--errore); }
+  .ultime .vuoto { color: var(--tenue); }
 </style></head>
 <body>
 <header><div><div class="dove">{{ p.nome }}</div><div class="tipo">{% if p.reparto %}Reparto {{ p.reparto.nome }}{% else %}Ingresso e uscita{% endif %}</div></div>
   <div class="ora" id="ora">--:--</div>
   <a class="apri-metodo" href="/" title="Usa Metodo v2 con il tuo utente; per tornare qui: Timbrature → Timbra">Apri Metodo v2</a></header>
-<main>
+<main{% if p.is_rapida %} class="rapida"{% endif %}>
   <section class="pannello" id="fase-codice">
+    {% if p.is_rapida %}<div class="modalita">{% if p.modalita == "ENT" %}Solo entrata{% elif p.modalita == "USC" %}Solo uscita{% else %}Entrata e uscita{% endif %}</div>{% endif %}
     <div class="invito">{% if p.usa_tastierino %}Digita il tuo codice{% if p.usa_lettori %} o passa il badge / la tessera sul lettore{% endif %}{% elif p.usa_lettori %}Passa il badge o la tessera sul lettore{% else %}Inquadra il QR del tuo badge{% endif %}</div>
     {% if p.usa_tastierino or p.usa_lettori %}<div class="codice" id="codice"></div>{% endif %}
     {% if p.usa_tastierino %}<div class="tasti">{% for n in "123456789" %}<button type="button" data-n="{{ n }}">{{ n }}</button>{% endfor %}
       <button type="button" class="canc" data-canc>Cancella</button><button type="button" data-n="0">0</button><button type="button" class="ok" data-ok>OK</button></div>
     {% elif p.usa_lettori %}<div class="lettore">▭ ⟶ ⎍</div>{% endif %}
     {% if p.usa_fotocamera %}<button type="button" class="camera" id="apri-camera">📷 Inquadra il QR del badge</button>{% endif %}
+    {% if p.is_rapida %}<div class="avviso" id="avviso" role="status" aria-live="assertive"><div class="segno" id="avviso-segno">•</div>
+      <div><div class="nome" id="avviso-nome">Pronta</div><div id="avviso-testo">Il codice timbra subito: non serve confermare.</div></div></div>
+      <div class="coda" id="coda"></div>{% endif %}
   </section>
+  {% if p.is_rapida %}<section class="pannello ultime"><h2>Ultime timbrature</h2><ol id="ultime"><li class="vuoto">Nessuna timbratura da questa pagina.</li></ol></section>{% endif %}
   {% if p.usa_fotocamera %}<section class="pannello" id="fase-camera" hidden>
     <div class="invito">Avvicina il QR del badge alla fotocamera</div>
     <video id="video" playsinline muted></video><canvas id="tela" hidden></canvas>
@@ -81,10 +103,62 @@
     try {
       const r = await fetch(url, { method: "POST", headers: { "X-CSRFToken": csrf }, body: new URLSearchParams(dati), credentials: "same-origin" });
       return await r.json();
-    } catch (e) { return { ok: false, errore: "Errore di collegamento con il server." }; }
+    } catch (e) { return { ok: false, rete: true, errore: "Errore di collegamento con il server." }; }
+  };
+  // ---- Postazione rapida: i codici vanno in coda e partono uno alla volta; intanto si può già scrivere il successivo.
+  const RAPIDA = {{ p.is_rapida|yesno:"true,false" }};
+  const coda = [], recenti = new Map();
+  let lavora = false, timerAvviso = null, audio = null;
+  const bip = (tipo) => {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const note = tipo === "ok" ? [[880, 0, .12]] : tipo === "ripetuta" ? [[660, 0, .1], [660, .16, .1]] : [[220, 0, .18], [180, .24, .3]];
+      note.forEach(([f, da, durata]) => { const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(audio.destination);
+        o.start(audio.currentTime + da); o.stop(audio.currentTime + da + durata); });
+    } catch (e) { /* senza audio va bene lo stesso */ }
+  };
+  const mostraCoda = () => { if ($("coda")) $("coda").textContent = coda.length > 1 ? `In registrazione: ${coda.length} codici…` : ""; };
+  const avviso = (d) => {
+    const tipo = d.ok ? (d.esito === "ripetuta" ? "ripetuta" : "ok") : "errore";
+    $("avviso").className = "avviso " + tipo;
+    $("avviso-segno").textContent = tipo === "ok" ? "✓" : tipo === "ripetuta" ? "↺" : "✕";
+    $("avviso-nome").textContent = d.ok ? `${d.nome} — ${d.etichetta} ${d.ora}` : "Timbratura non registrata";
+    $("avviso-testo").textContent = d.ok ? (tipo === "ripetuta" ? "Già registrata: non serve ripassare." : d.messaggio) : d.errore;
+    const li = document.createElement("li"); li.className = tipo;
+    const ora = d.ora || new Date(Date.now() + scarto).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "{{ fuso|escapejs }}" });
+    [["ora", ora], ["lav", d.nome || d.errore], ["cosa", d.ok ? (tipo === "ripetuta" ? "già fatta" : d.etichetta) : "errore"]].forEach(([c, t]) => {
+      const x = document.createElement("span"); x.className = c; x.textContent = t; li.append(x); });
+    const lista = $("ultime"); lista.querySelector(".vuoto")?.remove(); lista.prepend(li);
+    while (lista.children.length > 12) lista.lastChild.remove();
+    bip(tipo);
+    clearTimeout(timerAvviso);
+    timerAvviso = setTimeout(() => { $("avviso").className = "avviso"; $("avviso-segno").textContent = "•";
+      $("avviso-nome").textContent = "Pronta"; $("avviso-testo").textContent = "Il codice timbra subito: non serve confermare."; }, tipo === "errore" ? 7000 : 4000);
+  };
+  const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  const svuota = async () => {
+    if (lavora) return;
+    lavora = true;
+    while (coda.length) {
+      const c = coda[0];
+      let d = null;
+      // Se la rete si interrompe si riprova: una timbratura già arrivata al server torna «già registrata».
+      for (let i = 0; i < 4; i++) { d = await invia(base + "rapida/", { codice: c }); if (!d.rete) break; await pausa(700 * (i + 1)); }
+      coda.shift(); mostraCoda(); avviso(d);
+    }
+    lavora = false;
+  };
+  const accoda = (c) => {
+    const t = performance.now();
+    if (recenti.has(c) && t - recenti.get(c) < 4000) return;  // stesso badge letto due volte di fila
+    recenti.set(c, t);
+    for (const [k, v] of recenti) if (t - v > 60000) recenti.delete(k);
+    coda.push(c); mostraCoda(); svuota();
   };
   const identifica = async () => {
     clearTimeout(invioAuto);
+    if (RAPIDA) { if (codice.length >= 4) accoda(codice); codice = ""; scrivi(); return; }
     if (codice.length < 4 || occupato) return;
     fermaCamera();
     occupato = true;  // finché il server non risponde, altri tasti non si aggiungono al codice già letto
@@ -146,7 +220,7 @@
       if (!v.videoWidth) return;
       tela.width = v.videoWidth; tela.height = v.videoHeight; ctx.drawImage(v, 0, 0);
       const qr = jsQR(ctx.getImageData(0, 0, tela.width, tela.height).data, tela.width, tela.height, { inversionAttempts: "dontInvert" });
-      if (qr && qr.data) { codice = qr.data.trim(); identifica(); }
+      if (qr && qr.data) { codice = qr.data.trim(); identifica(); if (RAPIDA) piu(30000); }
     }, 250);
   });
   $("chiudi-camera").addEventListener("click", azzera);
@@ -155,7 +229,7 @@
   const scarto = {{ adesso_ms }} - Date.now();
   const orologio = () => { $("ora").textContent = new Date(Date.now() + scarto).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "{{ fuso|escapejs }}" }); };
   orologio(); setInterval(orologio, 1000);
-  setInterval(() => { if (!$("fase-codice").hidden || codice) return; location.reload(); }, 10 * 60 * 1000); // resta collegata
+  setInterval(() => { if ($("fase-codice").hidden || codice || coda.length || lavora) return; location.reload(); }, 10 * 60 * 1000); // resta collegata
 })();
 </script>
 </body></html>
