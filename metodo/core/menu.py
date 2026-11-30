@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
 from django.urls import NoReverseMatch, reverse
 
@@ -133,46 +134,97 @@ MENU: tuple[Sezione, ...] = (
 )
 
 
+# Metodo v3: sezioni i cui dati cambiano con il cliente committente. Per chi lavora con più clienti la tendina di
+# queste sezioni si divide in colonne, una per cliente, ognuna con le sole funzioni attive per quel cliente.
+SEZIONI_PER_CLIENTE = ("Produzione", "Spedizioni", "Magazzino", "Tracciature", "Timbrature", "Report", "Utilità")
+
+
 def menu_utente(
-    user: Any, percorso: str, postazione: Any = None, committenti: list[Any] | None = None
+    user: Any,
+    percorso: str,
+    postazione: Any = None,
+    committenti: list[Any] | None = None,
+    clienti: list[Any] | None = None,
+    corrente: Any = None,
 ) -> dict[str, Any]:
     """Sezioni e voci visibili all'utente, con la voce attiva segnata.
 
     ``postazione``: la postazione di timbratura a cui è associato questo PC; se c'è, in Timbrature compare
     «Timbra» per chiunque usi il PC (la timbratura non richiede permessi: identifica il codice personale).
-    ``committenti``: quelli su cui l'utente sta lavorando; le funzioni spente per tutti loro non compaiono."""
+    ``committenti``: quelli su cui l'utente sta lavorando; le funzioni spente per tutti loro non compaiono.
+    ``clienti``: tutti i committenti dell'utente; se sono più di uno le sezioni di ``SEZIONI_PER_CLIENTE`` hanno
+    i ``gruppi`` (uno per cliente): ogni voce passa a quel cliente e apre la pagina. ``corrente``: il cliente
+    scelto in alto (None = tutti)."""
     from metodo.committenti import funzioni
 
     if not getattr(user, "is_authenticated", False):
         return {"sezioni": [], "attiva": None}
+    dividi = bool(clienti) and len(clienti) > 1
     sezioni: list[dict[str, Any]] = []
     attiva: dict[str, Any] | None = None
+
+    def candidata(voce: dict[str, Any]) -> None:
+        # La radice di un'app ("/ordini/") vale anche per le sue sottopagine, ma perde contro
+        # una voce più specifica ("/ordini/agenda/").
+        nonlocal attiva
+        if percorso.startswith(voce["percorso"]) and (
+            attiva is None or len(voce["percorso"]) > len(attiva["percorso"])
+        ):
+            attiva = voce
+
     for s in MENU:
         voci = []
+        gruppi = []
+        visibili = []
         for v in s.voci:
             # L'admin di Django serve solo per interventi tecnici: lo vede solo il superuser.
             visibile = user.is_superuser if v.solo_staff else ha_permesso(user, *v.permessi)
-            if not visibile or (committenti and not funzioni.attiva_per_qualcuno(committenti, v.url)):
+            if not visibile:
                 continue
             try:
                 url = reverse(v.url)
             except NoReverseMatch:
                 continue
-            voce = {"etichetta": v.etichetta, "url": url, "attiva": False, "sezione": s.titolo}
-            # La radice di un'app ("/ordini/") vale anche per le sue sottopagine, ma perde contro
-            # una voce più specifica ("/ordini/agenda/").
-            if percorso.startswith(url) and (attiva is None or len(url) > len(attiva["url"])):
-                attiva = voce
-            voci.append(voce)
+            visibili.append((v, url))
+        if dividi and s.titolo in SEZIONI_PER_CLIENTE:
+            for c in clienti or []:
+                voci_cliente = []
+                for v, url in visibili:
+                    if not funzioni.attiva(c, v.url):
+                        continue
+                    voce = {
+                        "etichetta": v.etichetta,
+                        "url": f"{reverse('committenti:apri', args=[c.pk])}?{urlencode({'a': url})}",
+                        "percorso": url,
+                        "attiva": False,
+                        "sezione": s.titolo,
+                        "committente": c,
+                    }
+                    if corrente is not None and c.pk == corrente.pk:
+                        candidata(voce)
+                    voci_cliente.append(voce)
+                if voci_cliente:
+                    gruppi.append({"committente": c, "voci": voci_cliente})
+                    voci += voci_cliente
+        else:
+            for v, url in visibili:
+                if committenti and not funzioni.attiva_per_qualcuno(committenti, v.url):
+                    continue
+                voce = {"etichetta": v.etichetta, "url": url, "percorso": url, "attiva": False, "sezione": s.titolo}
+                candidata(voce)
+                voci.append(voce)
         if s.titolo == "Timbrature" and postazione is not None:
             url = reverse("timbrature:timbra_qui")
-            voci.insert(
-                0, {"etichetta": f"Timbra · {postazione.nome}", "url": url, "attiva": False, "sezione": s.titolo}
-            )
+            timbra = {"etichetta": f"Timbra · {postazione.nome}", "url": url, "percorso": url, "attiva": False}
+            voci.insert(0, {**timbra, "sezione": s.titolo})
+            if gruppi:
+                gruppi.insert(0, {"committente": None, "voci": [timbra]})
         if voci:
-            sezioni.append({"titolo": s.titolo, "icona": s.icona, "voci": voci})
+            sezioni.append({"titolo": s.titolo, "icona": s.icona, "voci": voci, "gruppi": gruppi})
     if attiva is not None:
         attiva["attiva"] = True
     for s in sezioni:
-        s["aperta"] = any(v["attiva"] for v in s["voci"])
+        s["aperta"] = any(v["attiva"] for v in s["voci"]) or (
+            bool(s["gruppi"]) and corrente is None and any(percorso.startswith(v["percorso"]) for v in s["voci"])
+        )
     return {"sezioni": sezioni, "attiva": attiva}

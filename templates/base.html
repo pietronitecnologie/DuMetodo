@@ -34,16 +34,21 @@
     <svg class="dm-icona"><use href="#i-menu"/></svg></button>
   <nav class="dm-menu" id="dm-menu" aria-label="Menu principale">
     {% for s in menu.sezioni %}
-    {% if s.voci|length == 1 %}
+    {% if s.voci|length == 1 and not s.gruppi %}
     <a class="dm-menu-voce{% if s.voci.0.attiva %} attiva{% endif %}" href="{{ s.voci.0.url }}" title="{{ s.titolo }}">
       <svg class="dm-icona"><use href="#i-{{ s.icona }}"/></svg><span>{{ s.titolo }}</span></a>
     {% else %}
     <div class="dropdown">
       <button type="button" class="dm-menu-voce{% if s.aperta %} attiva{% endif %}" data-bs-toggle="dropdown" aria-expanded="false" title="{{ s.titolo }}">
         <svg class="dm-icona"><use href="#i-{{ s.icona }}"/></svg><span>{{ s.titolo }}</span><i class="dm-freccia"></i></button>
-      <div class="dropdown-menu shadow">
+      {% if s.gruppi %}<div class="dropdown-menu shadow dm-menu-clienti" style="--dm-colonne: {{ s.gruppi|length }}">
+        {% for g in s.gruppi %}<div class="dm-menu-cliente">
+          {% if g.committente %}<h6 class="dropdown-header"><span class="dm-committente-colore" style="background: {{ g.committente.colore }}"></span> {{ g.committente.nome }}</h6>{% endif %}
+          {% for v in g.voci %}<a href="{{ v.url }}" class="dropdown-item{% if v.attiva %} active{% endif %}"{% if v.attiva %} aria-current="page"{% endif %}{% if g.committente %} title="{{ v.etichetta }} · {{ g.committente.nome }}"{% endif %}>{{ v.etichetta }}</a>{% endfor %}
+        </div>{% endfor %}
+      </div>{% else %}<div class="dropdown-menu shadow">
         {% for v in s.voci %}<a href="{{ v.url }}" class="dropdown-item{% if v.attiva %} active{% endif %}"{% if v.attiva %} aria-current="page"{% endif %}>{{ v.etichetta }}</a>{% endfor %}
-      </div>
+      </div>{% endif %}
     </div>
     {% endif %}
     {% endfor %}

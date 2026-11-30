@@ -90,6 +90,23 @@ def scegli(request: HttpRequest) -> HttpResponse:
     return redirect(torna)
 
 
+@login_required
+def apri(request: HttpRequest, pk: int) -> HttpResponse:
+    """Voce del menu diviso per cliente: passa a quel cliente e apre la pagina (``a``)."""
+    from django.http import Http404
+
+    try:
+        servizi.scegli(request, pk)
+    except OperazioneNonConsentita as exc:
+        raise Http404 from exc
+    pagina = request.GET.get("a", "/")
+    if not pagina.startswith("/") or not url_has_allowed_host_and_scheme(
+        pagina, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        pagina = "/"
+    return redirect(pagina)
+
+
 def _gruppi_impostazioni(request: HttpRequest, c: Committente) -> list:  # type: ignore[type-arg]
     """Gruppi di parametri per committente. La casella del predefinito è quella di Configurazione."""
     from metodo.configurazione.registro import PARAMETRI, Gruppo

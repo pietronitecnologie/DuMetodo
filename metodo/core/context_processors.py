@@ -36,7 +36,7 @@ def navigazione(request: HttpRequest) -> dict[str, object]:
 
         postazione = postazione_del_pc(request)
     contesto: dict[str, object] = {
-        "menu": menu_utente(request.user, request.path, postazione, _ambito(request)),
+        "menu": menu_utente(request.user, request.path, postazione, _ambito(request), *_clienti(request)),
         "oggi": timezone.localdate(),
     }
     if getattr(request.user, "is_authenticated", False):
@@ -72,3 +72,12 @@ def _ambito(request: HttpRequest) -> list:  # type: ignore[type-arg]
     from metodo.committenti.funzioni import ambito
 
     return ambito(request) if request.user.is_authenticated else []
+
+
+def _clienti(request: HttpRequest) -> tuple:  # type: ignore[type-arg]
+    """Tutti i committenti dell'utente e quello scelto in alto (per dividere il menu per cliente)."""
+    if not request.user.is_authenticated:
+        return [], None
+    from metodo.committenti import servizi
+
+    return list(servizi.accessibili(request.user)), servizi.corrente(request)

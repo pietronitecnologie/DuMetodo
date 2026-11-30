@@ -130,7 +130,7 @@ def test_committenti_assegnati_dalla_scheda_utente(client, dmg, abb, amministrat
     client.post("/utenti/nuovo/", {**dati, "password": "Una-Password-Lunga-123", "committente": [abb.pk]})
     u = User.objects.get(username="abb1")
     assert list(servizi.accessibili(u)) == [abb]
-    assert "Clienti committenti visibili" in client.get(f"/utenti/{u.pk}/").content.decode()
+    assert "Clienti con cui lavora" in client.get(f"/utenti/{u.pk}/").content.decode()
 
 
 def test_importazione_sul_predefinito(dmg, abb):

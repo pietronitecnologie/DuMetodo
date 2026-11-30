@@ -19,6 +19,7 @@ PUBBLICHE = {
 }
 # Solo login: servono a ogni utente collegato e restituiscono dati già filtrati per i suoi permessi.
 SOLO_LOGIN = {
+    "committenti:apri",  # passa al cliente (fra quelli dell'utente) e apre la pagina
     "client:configurazione",
     "client:aggiornamento",
     "client:scarica",

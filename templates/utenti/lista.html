@@ -23,7 +23,7 @@
 </form>
 <div class="table-responsive">
 <table class="table table-hover align-middle">
-  <thead><tr><th>Utente</th><th>Nome</th><th>Email</th><th>Tipo</th><th>Permessi</th><th>Ultimo accesso</th></tr></thead>
+  <thead><tr><th>Utente</th><th>Nome</th><th>Email</th><th>Tipo</th>{% if piu_committenti %}<th>Clienti</th>{% endif %}<th>Permessi</th><th>Ultimo accesso</th></tr></thead>
   <tbody>
   {% for u in utenti %}<tr class="{% if not u.is_active %}text-muted{% endif %}">
     <td><a href="{% url 'utenti:modifica' u.pk %}">{{ u.username }}</a>
@@ -32,9 +32,10 @@
       {% if u.profilo_metodo.deve_cambiare_password %} <span class="badge text-bg-warning" title="Al prossimo accesso deve scegliere una nuova password">password da cambiare</span>{% endif %}</td>
     <td>{{ u.get_full_name }}</td><td>{{ u.email }}</td>
     <td>{% if u.cliente %}{{ nome_cliente }}{% else %}{{ nome_fornitore }}{% endif %}</td>
+    {% if piu_committenti %}<td>{% for c in u.profilo_metodo.committenti.all %}{% include "committenti/_badge.html" %}{% if not forloop.last %} {% endif %}{% empty %}{% if u.cliente %}<span class="badge text-bg-warning">nessuno</span>{% else %}<span class="text-muted">tutti</span>{% endif %}{% endfor %}</td>{% endif %}
     <td>{% if u.is_superuser %}tutti{% else %}{{ u.n_permessi }} / {{ totale_funzioni }}{% endif %}</td>
     <td>{{ u.last_login|date:"d/m/Y H:i"|default:"mai" }}</td></tr>
-  {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Nessun utente.</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Nessun utente.</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>

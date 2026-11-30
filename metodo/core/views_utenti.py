@@ -32,6 +32,7 @@ def lista(request: HttpRequest) -> HttpResponse:
             cliente=Count("groups", filter=Q(groups__name=GRUPPO_CLIENTE)),
         )
         .select_related("profilo_metodo")
+        .prefetch_related("profilo_metodo__committenti")
     )
     if q:
         utenti = utenti.filter(
@@ -52,6 +53,7 @@ def lista(request: HttpRequest) -> HttpResponse:
             "utenti": utenti.order_by("-is_active", "username"),
             "totale_funzioni": len(FUNZIONI),
             "filtri": {"q": q, "stato": stato, "tipo": tipo},
+            "piu_committenti": Committente.objects.filter(attivo=True).count() > 1,
         },
     )
 

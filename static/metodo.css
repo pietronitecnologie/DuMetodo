@@ -78,6 +78,10 @@ a:hover { text-decoration: underline; }
   transform: rotate(45deg) translateY(-2px); opacity: .7; margin-left: 2px; }
 .dm-menu .dropdown-menu { --bs-dropdown-font-size: .875rem; --bs-dropdown-item-padding-y: .35rem; min-width: 210px; margin-top: 6px !important; }
 .dm-menu .dropdown-item.active { background: var(--dm-accento); }
+/* Metodo v3: tendina divisa in colonne, una per cliente committente. */
+.dm-menu .dm-menu-clienti.show { display: grid; grid-template-columns: repeat(var(--dm-colonne, 2), minmax(190px, 1fr)); }
+.dm-menu-cliente + .dm-menu-cliente { border-left: 1px solid var(--bs-border-color, #dee2e6); }
+.dm-menu-cliente .dropdown-header { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--dm-testo); }
 
 .dm-strumenti { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .dm-vai { width: 260px; }
@@ -125,6 +129,8 @@ html.dm-modo-reparto .dm-pulsante-icona[data-dm-reparto] { background: var(--dm-
   body.dm-menu-aperto .dm-menu { display: flex; }
   .dm-menu-voce span { display: inline; }
   .dm-menu .dropdown-menu { position: static !important; transform: none !important; margin: 0 0 6px 30px !important; }
+  .dm-menu .dm-menu-clienti.show { grid-template-columns: 1fr; }
+  .dm-menu-cliente + .dm-menu-cliente { border-left: 0; border-top: 1px solid var(--bs-border-color, #dee2e6); }
   .dm-vai { width: auto; flex: 1; }
   .dm-strumenti { flex: 1; }
   .dm-contenuto { padding: 10px 10px 6px; }

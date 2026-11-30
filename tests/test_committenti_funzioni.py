@@ -37,7 +37,10 @@ def test_spenta_per_un_cliente(client, due, amministratore):
     r = client.get("/utilita/scorporazione/")
     assert r.status_code == 403 and "non è attiva" in r.content.decode()
     menu = client.get("/ordini/").content.decode()
-    assert "Scorporazione di massa" not in menu and "Cambia ordine" in menu
+    # Menu diviso per cliente: la voce c'è nella colonna di DMG, non in quella di ABB.
+    assert f"/committenti/{dmg.pk}/apri/?a=%2Futilita%2Fscorporazione%2F" in menu
+    assert f"/committenti/{abb.pk}/apri/?a=%2Futilita%2Fscorporazione%2F" not in menu
+    assert f"/committenti/{abb.pk}/apri/?a=%2Futilita%2Fcambia-ordine%2F" in menu
     assert client.get("/report/prezzi/").status_code == 403
     client.post("/committenti/scegli/", {"committente": dmg.pk, "torna": "/"})
     assert client.get("/utilita/scorporazione/").status_code == 200
@@ -58,3 +61,23 @@ def test_pagina_funzioni(client, due, amministratore):
     abb.refresh_from_db()
     assert abb.funzioni == {"magazzino:inventario": False}
     assert "Funzioni" in client.get("/committenti/").content.decode()
+
+
+def test_menu_diviso_per_cliente(client, due, amministratore):
+    dmg, abb = due
+    client.force_login(amministratore)
+    html = client.get("/ordini/").content.decode()
+    assert "dm-menu-clienti" in html and abb.nome in html
+    # La voce di un cliente passa a quel cliente e apre la pagina.
+    r = client.get(f"/committenti/{abb.pk}/apri/", {"a": "/report/"})
+    assert r.status_code == 302 and r["Location"] == "/report/"
+    assert client.session["committente"] == abb.pk
+    html = client.get("/ordini/").content.decode()
+    assert 'class="dropdown-item active"' in html  # «Elenco ordini» di ABB è la voce attiva
+    assert client.get(f"/committenti/{abb.pk}/apri/", {"a": "https://altro.example/"})["Location"] == "/"
+    # Utente con un solo cliente: menu normale, senza colonne.
+    profilo(amministratore).committenti.add(dmg)
+    client.force_login(User.objects.get(pk=amministratore.pk))
+    html = client.get("/ordini/").content.decode()
+    assert "dm-menu-clienti" not in html and 'href="/utilita/scorporazione/"' in html
+    assert client.get(f"/committenti/{abb.pk}/apri/", {"a": "/"}).status_code == 404

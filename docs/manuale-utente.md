@@ -819,9 +819,14 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   degli ordini e per i dati presi dal vecchio Metodo. **Rendi predefinito** lo cambia.
 - Ogni ordine appartiene a un committente. Lo stesso numero d'ordine (serie, numero, appendice, anno) può
   esistere per committenti diversi: sono ordini distinti.
-- **Chi vede cosa** (scheda dell'utente, *Clienti committenti visibili*):
-  - un **utente del Cliente** vede solo i committenti spuntati;
-  - un **utente interno** vede tutti i committenti, oppure solo quelli spuntati, se ce ne sono.
+- **Con quali clienti lavora ogni utente** (Utenti e permessi → scheda dell'utente, *Clienti con cui lavora*):
+  - un **utente del Cliente** vede solo i committenti spuntati (almeno uno);
+  - un **utente interno** vede tutti i committenti, oppure solo quelli spuntati, se ce ne sono;
+  - l'elenco degli utenti mostra la colonna *Clienti*.
+- **Menu diviso per cliente**: chi lavora con più clienti trova le tendine di Produzione, Spedizioni, Magazzino,
+  Tracciature, Timbrature, Report e Utilità divise in colonne, una per cliente, ognuna con le sole funzioni
+  attive per quel cliente. Una voce apre la pagina già sul suo cliente (il selettore in alto passa a quel
+  cliente). Amministrazione resta unica. Chi lavora con un solo cliente vede il menu normale.
 - **Selettore in alto**: con più committenti, accanto alla ricerca degli ordini compare l'elenco dei clienti.
   - Scegliendone uno, tutte le sezioni mostrano solo i suoi dati: ordini, ricerca, agenda, pianificazione,
     tabulati, consegne, DDT, report, tracciature e utilità.
