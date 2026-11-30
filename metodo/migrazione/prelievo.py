@@ -48,6 +48,8 @@ from metodo.ordini.models import (
     StatoRiga,
     StoricoScadenza,
 )
+from metodo.ticket.models import EventoTicket, Ticket, TipoEvento
+from metodo.ticket.models import Stato as StatoTicket
 from metodo.timbrature.models import Lavoratore, OrigineTimbratura, Timbratura
 from metodo.tracciatura import da_qualita as dq
 
@@ -84,6 +86,7 @@ PASSI = (
     "qualita",
     "tracce",
     "timbrature",
+    "ticket",
     "allinea",
 )
 GIORNI_ALLINEA = 60  # oltre agli ordini aperti, si ricontrollano quelli con date negli ultimi N giorni
@@ -1147,6 +1150,141 @@ class Prelievo:
                 )
         Timbratura.objects.bulk_create(nuove, batch_size=2000)
         self.r.conteggi["timbrature (eventi creati)"] += len(nuove)
+
+    # ---------------------------------------------------------------- ticket
+    # Stati del vecchio Metodo -> Metodo v2, e ordine di avanzamento (uno stato non torna mai indietro).
+    STATI_TICKET = {"INS": StatoTicket.APERTO, "LAV": StatoTicket.LAVORAZIONE, "CLO": StatoTicket.CHIUSO}
+    AVANZAMENTO_TICKET = {
+        StatoTicket.APERTO: 0,
+        StatoTicket.ATTESA: 1,
+        StatoTicket.LAVORAZIONE: 1,
+        StatoTicket.CHIUSO: 2,
+    }
+
+    def _passo_ticket(self) -> None:
+        """Ticket del vecchio Metodo (app Tickets) e le loro risposte.
+
+        La tabella è piccola: si rilegge tutta a ogni allineamento. I ticket nuovi si creano; quelli già presenti
+        avanzano di stato (aperto → in lavorazione → chiuso) se in Metodo sono andati avanti, senza mai tornare
+        indietro: un ticket chiuso in Metodo v2 resta chiuso. Le risposte nuove diventano commenti."""
+        if "Tickets_ticket" not in self.m.colonne:
+            self.scrivi("ticket: tabella non presente in Metodo, saltati.")
+            return
+        righe = list(self.m.righe("Tickets_ticket"))
+        mappa = self._mappa("Tickets_ticket", [t["id"] for t in righe])
+        esistenti = Ticket.objects.in_bulk(list(mappa.values()))
+        nuovi = aggiornati = 0
+        with transaction.atomic():
+            for t in righe:
+                stato = self.STATI_TICKET.get(_testo(t.get("stato")).upper(), StatoTicket.APERTO)
+                v2 = esistenti.get(mappa.get(t["id"], 0))
+                if v2 is None:
+                    v2 = self._crea_ticket(t, stato)
+                    self._salva_mappe("Tickets_ticket", [(t["id"], v2.pk, True)])
+                    nuovi += 1
+                elif self._avanza_ticket(v2, t, stato):
+                    aggiornati += 1
+            commenti = self._risposte_ticket()
+        self.r.conteggi["ticket nuovi"] += nuovi
+        self.r.conteggi["ticket aggiornati"] += aggiornati
+        self.r.conteggi["ticket: risposte"] += commenti
+        self.scrivi(f"ticket: {len(righe)} in Metodo, {nuovi} nuovi, {aggiornati} aggiornati, {commenti} risposte.")
+
+    def _ordine_ticket(self, testo: str) -> Ordine | None:
+        """«serie.numero.appendice.anno» (come lo scriveva Metodo) → ordine di Metodo v2."""
+        from metodo.tracciabilita.servizi import cerca_ordine
+
+        parti = [p.strip() for p in (testo or "").strip().split(".")]
+        if len(parti) == 4 and parti[3].isdigit():
+            return cerca_ordine(parti[0], parti[1], parti[2], parti[3])
+        if len(parti) == 3 and parti[2].isdigit():
+            return cerca_ordine(parti[0], parti[1], "", parti[2])
+        return None
+
+    def _crea_ticket(self, t: dict[str, Any], stato: str) -> Ticket:
+        aperto_il = _aware(t.get("data_inserimento")) or timezone.now()
+        descrizione = _testo(t.get("corpo"))
+        if _testo(t.get("mittente")) or _testo(t.get("oggetto_mail")):
+            intestazione = f"Da: {_testo(t.get('mittente'))}\nOggetto: {_testo(t.get('oggetto_mail'))}".strip()
+            descrizione = f"{intestazione}\n\n{descrizione}".strip()
+        testo_ordine = _testo(t.get("ordine"))
+        ordine = self._ordine_ticket(testo_ordine)
+        if testo_ordine and ordine is None:
+            descrizione = f"{descrizione}\n\nOrdine in Metodo: {testo_ordine}".strip()
+        v2 = Ticket.objects.create(
+            titolo=(_testo(t.get("titolo")) or f"Ticket {t['id']} di Metodo")[:200],
+            descrizione=descrizione,
+            stato=StatoTicket.APERTO,
+            ordine=ordine,
+            aperto_da=self.imp.utenti.get(t.get("created_by_id")),
+            aperto_il=aperto_il,
+            assegnato_a=self.imp.utenti.get(t.get("assigned_to_id")),
+        )
+        EventoTicket.objects.create(
+            ticket=v2, tipo=TipoEvento.APERTURA, autore=v2.aperto_da, momento=aperto_il, testo="importato da Metodo"
+        )
+        self._avanza_ticket(v2, t, stato)
+        return v2
+
+    def _avanza_ticket(self, v2: Ticket, t: dict[str, Any], stato: str) -> bool:
+        if self.AVANZAMENTO_TICKET[stato] <= self.AVANZAMENTO_TICKET.get(v2.stato, 0):
+            return False
+        adesso = timezone.now()
+        if stato in (StatoTicket.LAVORAZIONE, StatoTicket.CHIUSO) and v2.preso_in_carico_il is None:
+            v2.preso_in_carico_il = (
+                _aware(t.get("data_lavorazione"))
+                or (_aware(t.get("data_chiusura")) if stato == StatoTicket.CHIUSO else None)
+                or adesso
+            )
+        if stato == StatoTicket.CHIUSO:
+            v2.chiuso_il = _aware(t.get("data_chiusura")) or adesso
+            v2.chiuso_da = v2.assegnato_a
+            persone, ore = t.get("num_persone"), t.get("num_ore")
+            if (persone or ore) and not v2.soluzione:
+                v2.soluzione = f"Chiuso in Metodo: persone {persone or '—'}, ore {ore or '—'}."
+            if v2.in_attesa_dal:
+                v2.secondi_attesa += int((v2.chiuso_il - v2.in_attesa_dal).total_seconds())
+                v2.in_attesa_dal = None
+        if v2.assegnato_a is None and t.get("assigned_to_id"):
+            v2.assegnato_a = self.imp.utenti.get(t.get("assigned_to_id"))
+        precedente, v2.stato = v2.get_stato_display(), stato
+        v2.save()
+        EventoTicket.objects.create(
+            ticket=v2,
+            tipo=TipoEvento.STATO,
+            momento=v2.chiuso_il if stato == StatoTicket.CHIUSO else v2.preso_in_carico_il or adesso,
+            testo=f"{precedente} → {v2.get_stato_display()} (da Metodo)",
+        )
+        return True
+
+    def _risposte_ticket(self) -> int:
+        if "Tickets_ticketreply" not in self.m.colonne:
+            return 0
+        risposte = list(self.m.righe("Tickets_ticketreply"))
+        gia = self._mappa("Tickets_ticketreply", [x["id"] for x in risposte])
+        ticket = self._mappa("Tickets_ticket", {x["ticket_id"] for x in risposte})
+        nuove = []
+        for x in risposte:
+            if x["id"] in gia or x["ticket_id"] not in ticket:
+                continue
+            testo = _testo(x.get("body")) or "(risposta vuota)"
+            if x.get("is_email") and _testo(x.get("from_email")):
+                testo = f"Email da {_testo(x.get('from_email'))}:\n{testo}"
+            nuove.append(
+                (
+                    x["id"],
+                    EventoTicket(
+                        ticket_id=ticket[x["ticket_id"]],
+                        tipo=TipoEvento.COMMENTO,
+                        autore=self.imp.utenti.get(x.get("user_id")),
+                        momento=_aware(x.get("data")) or timezone.now(),
+                        testo=testo,
+                    ),
+                )
+            )
+        EventoTicket.objects.bulk_create([e for _, e in nuove])
+        self._salva_mappe("Tickets_ticketreply", [(i, e.pk, True) for i, e in nuove])
+        return len(nuove)
 
     # ---------------------------------------------------------------- allineamento (coesistenza)
     def _passo_allinea(self) -> None:

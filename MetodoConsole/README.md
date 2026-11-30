@@ -128,7 +128,7 @@ Finché si lavora ancora sul Metodo in produzione, un comando porta in Metodo v2
 metodoconsole allinea
 ```
 
-- prende i record **nuovi** (ordini, righe, note, storico scadenze, consegne e DDT, tracce, timbrature);
+- prende i record **nuovi** (ordini, righe, note, storico scadenze, consegne e DDT, tracce, timbrature) e i **ticket** con le risposte (i ticket già presenti avanzano di stato se in Metodo sono andati avanti, mai indietro);
 - **rilegge gli ordini vivi dell'anno in corso** con tutte le loro righe e ne aggiorna stato, urgenza, scadenze,
   consegne, evasioni, blocchi, bolle, quantità e righe annullate o sostituite. Vivi = aperti in Metodo, aperti in
   Metodo v2 (anche se chiusi nel frattempo in Metodo) o con inserimento, scadenza o consegna negli ultimi 60 giorni
