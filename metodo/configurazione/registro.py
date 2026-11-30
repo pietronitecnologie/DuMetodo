@@ -51,7 +51,7 @@ class Gruppo(StrEnum):
     IMPORTAZIONE = "Importazione ordini"
     CASELLA = "Casella ordini (IMAP)"
     COMUNICAZIONI = "Note e comunicazioni"
-    EMAIL = "Indirizzi email"
+    EMAIL = "Email: server di posta e indirizzi"
     TRACCIABILITA = "Tracciabilità"
     CONSEGNA = "Bolla, file tecnico ed etichette"
     FLUSSO = "Flusso produttivo"
@@ -417,7 +417,48 @@ PARAMETRI: tuple[Parametro, ...] = (
         "Invia un'email alla controparte quando viene scritta una nota condivisa.",
         default=True,
     ),
-    # --- Indirizzi email ----------------------------------------------------------------
+    # --- Email: server di posta in uscita (SMTP) e indirizzi ---------------------------------
+    Parametro(
+        "email.smtp_server",
+        Tipo.TESTO,
+        Gruppo.EMAIL,
+        "Server di posta in uscita (SMTP)",
+        "Es. smtp.office365.com o smtps.aruba.it. Vuoto = i valori del file .env del server (EMAIL_HOST…).",
+        default="",
+    ),
+    Parametro(
+        "email.smtp_porta",
+        Tipo.INTERO,
+        Gruppo.EMAIL,
+        "Porta SMTP",
+        "Di solito 587 con STARTTLS, 465 con SSL/TLS, 25 senza cifratura.",
+        default=587,
+        minimo=1,
+    ),
+    Parametro(
+        "email.smtp_sicurezza",
+        Tipo.SCELTA,
+        Gruppo.EMAIL,
+        "Sicurezza della connessione",
+        "Come cifrare il collegamento con il server di posta.",
+        default="starttls",
+        scelte=(("starttls", "STARTTLS (porta 587)"), ("ssl", "SSL/TLS (porta 465)"), ("nessuna", "Nessuna")),
+    ),
+    Parametro(
+        "email.smtp_utente",
+        Tipo.TESTO,
+        Gruppo.EMAIL,
+        "Utente SMTP",
+        "Di solito l'indirizzo email della casella che spedisce. Vuoto = senza autenticazione.",
+        default="",
+    ),
+    Parametro(
+        "email.smtp_password",
+        Tipo.SEGRETO,
+        Gruppo.EMAIL,
+        "Password SMTP",
+        "Salvata cifrata, mai mostrata.",
+    ),
     Parametro(
         "email.mittente",
         Tipo.EMAIL,

@@ -106,6 +106,19 @@ def prova_casella(request: HttpRequest) -> HttpResponse:
     return render(request, "configurazione/_esito_prova.html", {"esito": esito})
 
 
+@require_POST
+@richiede_permesso(F.CONFIGURAZIONE)
+def prova_email(request: HttpRequest) -> HttpResponse:
+    """Spedisce un'email di prova con i valori scritti nella pagina (password vuota = quella salvata)."""
+    from metodo.comunicazioni.email import prova_invio
+    from metodo.importazione.posta import EsitoProva
+
+    prefisso = Gruppo.EMAIL.name.lower()
+    dati = {k.removeprefix(f"{prefisso}-"): v for k, v in request.POST.items() if k.startswith(f"{prefisso}-")}
+    ok, testo = prova_invio(request.POST.get("prova_a", "").strip(), dati)
+    return render(request, "configurazione/_esito_prova.html", {"esito": EsitoProva(ok, testo)})
+
+
 @require_GET
 def logo(request: HttpRequest) -> HttpResponse:
     """Logo dell'azienda (PNG già normalizzato al caricamento). Pubblico: compare anche nella pagina di accesso."""

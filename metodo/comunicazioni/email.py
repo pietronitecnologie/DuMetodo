@@ -5,7 +5,9 @@ from __future__ import annotations
 import datetime as dt
 import logging
 from collections.abc import Sequence
+from typing import Any
 
+from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
@@ -60,6 +62,75 @@ def accoda(
     return email
 
 
+def parametri_smtp(modulo: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Server di posta da Configurazione → Email (``modulo``: valori scritti nella pagina, non ancora salvati).
+
+    None = nessun server configurato: si usano le impostazioni del file .env (EMAIL_HOST…)."""
+    from metodo.configurazione import servizi as config
+
+    m = modulo or {}
+
+    def valore(chiave: str) -> Any:
+        if chiave in m and str(m[chiave]).strip() != "":
+            return m[chiave]
+        return config.leggi(chiave)
+
+    server = str(valore("email.smtp_server") or "").strip()
+    if not server:
+        return None
+    sicurezza = str(valore("email.smtp_sicurezza") or "starttls")
+    return {
+        "host": server,
+        "port": int(valore("email.smtp_porta") or 587),
+        "username": str(valore("email.smtp_utente") or "").strip(),
+        "password": (m.get("email.smtp_password") or "") or config.leggi("email.smtp_password") or "",
+        "use_tls": sicurezza == "starttls",
+        "use_ssl": sicurezza == "ssl",
+        "timeout": getattr(settings, "EMAIL_TIMEOUT", 30),
+    }
+
+
+def connessione(modulo: dict[str, Any] | None = None) -> Any:
+    """Connessione per spedire: il server di Configurazione se c'è, altrimenti quello del .env.
+
+    Con un backend diverso da SMTP (test, console) si usa sempre quello di settings."""
+    from django.core.mail import get_connection
+
+    p = parametri_smtp(modulo) if settings.EMAIL_BACKEND.endswith("smtp.EmailBackend") else None
+    if p is None:
+        return get_connection()
+    return get_connection("django.core.mail.backends.smtp.EmailBackend", fail_silently=False, **p)
+
+
+def prova_invio(destinatario: str, modulo: dict[str, Any] | None = None) -> tuple[bool, str]:
+    """Spedisce subito un'email di prova con i valori scritti nella pagina (senza la coda). Non salva nulla."""
+    from django.core.exceptions import ValidationError
+    from django.core.mail import EmailMessage
+    from django.core.validators import validate_email
+
+    from metodo.configurazione import servizi as config
+
+    try:
+        validate_email(destinatario)
+    except ValidationError:
+        return False, "Indica un indirizzo valido a cui spedire la prova."
+    m = modulo or {}
+    mittente = (m.get("email.mittente") or "").strip() or config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL
+    try:
+        EmailMessage(
+            subject="Metodo v2: email di prova",
+            body="Se leggi questo messaggio, Metodo v2 riesce a spedire email con il server di posta configurato.",
+            from_email=mittente,
+            to=[destinatario],
+            connection=connessione(m),
+        ).send(fail_silently=False)
+    except Exception as exc:  # qualsiasi errore del server di posta va mostrato, non deve dare un 500
+        return False, f"Invio non riuscito: {type(exc).__name__}: {exc}"[:500]
+    p = parametri_smtp(m)
+    dove = f"{p['host']}:{p['port']}" if p else "server del file .env"
+    return True, f"Email di prova spedita a {destinatario} ({dove}, mittente {mittente})."
+
+
 def _ritardo(tentativi: int) -> dt.timedelta:
     return dt.timedelta(minutes=min(2**tentativi, 240))
 
@@ -77,6 +148,7 @@ def invia(email_id: int) -> bool:
             to=email.destinatari,
             cc=email.cc,
             reply_to=email.rispondi_a,
+            connection=connessione(),
         )
         if email.corpo_html:
             messaggio.attach_alternative(email.corpo_html, "text/html")

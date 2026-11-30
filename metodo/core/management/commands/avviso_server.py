@@ -26,5 +26,9 @@ class Command(BaseCommand):
         testo = sys.stdin.read()[:20000]
         nome = config.leggi("azienda.nome_fornitore") or "Metodo v2"
         mittente = config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL
-        send_mail(f"[Metodo v2 {nome}] {opzioni['oggetto'][:150]}", testo, mittente, destinatari)
+        from metodo.comunicazioni.email import connessione
+
+        send_mail(
+            f"[Metodo v2 {nome}] {opzioni['oggetto'][:150]}", testo, mittente, destinatari, connection=connessione()
+        )
         self.stdout.write(f"Avviso inviato a {len(destinatari)} destinatari.")

@@ -22,7 +22,7 @@
 {% for form in forms %}
   <div class="col-lg-6">
     <details class="card dm-config" id="gruppo-{{ form.gruppo.name }}"{% if form.errors or aperto == form.gruppo.name %} open{% endif %}>
-    <summary class="card-header">{{ form.gruppo.value }}{% if form.errors %} <span class="badge text-bg-danger ms-1">da correggere</span>{% endif %}</summary>
+    <summary class="card-header">{% if form.gruppo.name == "EMAIL" %}Indirizzi email{% else %}{{ form.gruppo.value }}{% endif %}{% if form.errors %} <span class="badge text-bg-danger ms-1">da correggere</span>{% endif %}</summary>
     <form method="post" enctype="multipart/form-data">{% csrf_token %}
       <input type="hidden" name="gruppo" value="{{ form.gruppo.name }}">
       <div class="card-body">
@@ -61,7 +61,7 @@
           {% endif %}
         {% endfor %}
       </div>
-      <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salva {{ form.gruppo.value|lower }}</button></div>
+      <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salva {% if form.gruppo.name == "EMAIL" %}indirizzi email{% else %}{{ form.gruppo.value|lower }}{% endif %}</button></div>
     </form>
     </details>
   </div>

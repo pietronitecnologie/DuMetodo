@@ -750,8 +750,12 @@ Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
   destro). Il nome dei clienti è quello di ogni cliente committente.
 - **Pianificazione e tabulati**, **Tracciabilità**, **Ticket**: i parametri di funzionamento di ciascuna sezione
   (settimane del piano, dimensione degli allegati, tempi dei ticket…).
-- **Indirizzi email**: mittente delle email, indirizzi del Fornitore, magazzino e *Destinatari avvisi del server*
-  (ricevono le email di MetodoConsole: servizi fermi, backup non riusciti).
+- **Email: server di posta e indirizzi**: il **server di posta in uscita** (server SMTP, porta, sicurezza
+  STARTTLS o SSL/TLS, utente e password, salvata cifrata e mai mostrata; vuoto = i valori del file `.env` del
+  server), il mittente delle email, gli indirizzi del Fornitore e i *Destinatari avvisi del server* (ricevono le
+  email di MetodoConsole: servizi fermi, backup non riusciti). **Prova invio** spedisce subito un'email di prova
+  con i valori scritti nella pagina, anche prima di salvarli. Gli indirizzi dei clienti (note, file tecnico,
+  report, magazzino) sono nelle impostazioni di ogni cliente.
 - **Client desktop**: voci del menu del tasto destro e scorciatoie da tastiera.
 
 Tutto quello che può cambiare da un cliente all'altro si imposta in **Clienti committenti → Impostazioni** del
