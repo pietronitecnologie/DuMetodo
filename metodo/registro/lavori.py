@@ -16,6 +16,26 @@ NOMI = {
     "metodo.pianificazione.tasks.invia_report_pianificazione": "Report pianificazione",
     "metodo.registro.tasks.pulisci_registro": "Pulizia del registro",
 }
+# Cosa fa ogni lavoro, e l'interruttore in Configurazione che va tenuto allineato con l'attivazione del lavoro.
+DESCRIZIONI = {
+    "metodo.importazione.tasks.leggi_casella_ordini": (
+        "Legge la casella email degli ordini e importa i file d'ordine allegati.",
+        "importazione.lettura_mail_attiva",
+    ),
+    "metodo.comunicazioni.tasks.ritenta_email_in_coda": (
+        "Invia le email rimaste in coda o non partite (notifiche, DDT, report).",
+        "",
+    ),
+    "metodo.pianificazione.tasks.invia_report_pianificazione": (
+        "Invia per email il report di pianificazione della produzione ai destinatari configurati "
+        "(Configurazione → Indirizzi email).",
+        "pianificazione.report_automatico",
+    ),
+    "metodo.registro.tasks.pulisci_registro": (
+        "Toglie dal registro delle attività le righe più vecchie di 90 giorni (gli errori dopo 180).",
+        "",
+    ),
+}
 # Lavori non registrati a ogni giro: l'invio di una singola email (gli errori li registra l'invio stesso).
 IGNORATI = {"metodo.comunicazioni.tasks.invia_email"}
 # Lavori molto frequenti registrati solo quando hanno fatto qualcosa (risultato diverso da 0) o sono falliti.

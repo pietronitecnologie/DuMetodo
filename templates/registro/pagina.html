@@ -17,7 +17,8 @@ email in uscita, prelievo e allineamento dal vecchio Metodo. Serve a capire se l
     {% if c.ultimo_errore %}<div class="text-danger">{{ c.ultimo_errore|truncatechars:120 }}</div>{% endif %}</div></div>{% endfor %}
 </div>
 
-<div class="card mb-3"><div class="card-header"><strong>Lavori programmati</strong></div>
+<div class="card mb-3"><div class="card-header d-flex align-items-center"><strong class="me-auto">Lavori programmati</strong>
+  {% if perms.core.configurazione %}<a class="btn btn-sm btn-outline-secondary py-0" href="{% url 'registro:lavori' %}">Accendi, spegni, cambia orario</a>{% endif %}</div>
   <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
     <thead><tr><th>Lavoro</th><th>Quando</th><th>Ultima esecuzione</th><th>Esito</th></tr></thead>
     <tbody>{% for l in lavori %}<tr class="{% if l.in_ritardo or l.mai %}table-warning{% endif %}">
