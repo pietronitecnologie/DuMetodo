@@ -21,7 +21,8 @@ def azienda(request: HttpRequest) -> dict[str, object]:
         "logo_azienda": (hashlib.sha256(logo.encode()).hexdigest()[:10] if logo else ""),
         "versione_metodo": versione(),
         "nome_fornitore": config.leggi("azienda.nome_fornitore") or "Fornitore",
-        "nome_cliente": config.leggi("azienda.nome_cliente") or "Cliente",
+        # Metodo v3: più clienti, ognuno con il suo nome (Clienti committenti); qui l'etichetta generica.
+        "nome_cliente": "Cliente",
     }
 
 

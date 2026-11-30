@@ -223,14 +223,6 @@ PARAMETRI: tuple[Parametro, ...] = (
         default="Fornitore",
     ),
     Parametro(
-        "azienda.nome_cliente",
-        Tipo.TESTO,
-        Gruppo.AZIENDA,
-        "Nome del Cliente",
-        "Nome del Cliente che invia gli ordini, usato nelle note e nelle email.",
-        default="Cliente",
-    ),
-    Parametro(
         "azienda.logo",
         Tipo.IMMAGINE,
         Gruppo.AZIENDA,
@@ -302,16 +294,16 @@ PARAMETRI: tuple[Parametro, ...] = (
         Tipo.TESTO,
         Gruppo.ORDINI,
         "Serie ordini Fast",
-        "Numero di serie che identifica gli ordini Fast.",
-        default="43",
+        "Numero di serie che identifica gli ordini Fast del cliente (vuoto = il cliente non ha ordini Fast).",
+        default="",
     ),
     Parametro(
         "ordini.serie_express",
         Tipo.TESTO,
         Gruppo.ORDINI,
         "Serie ordini Express",
-        "Numero di serie che identifica gli ordini Express.",
-        default="42",
+        "Numero di serie che identifica gli ordini Express del cliente (vuoto = il cliente non ha ordini Express).",
+        default="",
     ),
     Parametro(
         "ordini.soglia_pezzi_commesse_grandi",
@@ -707,6 +699,11 @@ PER_COMMITTENTE: dict[str, str] = {
     "email.report_produzione_cc": PROPRIO,
     "produzione.prezzo_resa_oraria": EREDITA,
     "produzione.report_settimane": EREDITA,
+    # Ordini: le serie Fast ed Express sono di ogni cliente (oggi solo di DMG): non si ereditano.
+    "ordini.serie_fast": PROPRIO,
+    "ordini.serie_express": PROPRIO,
+    "ordini.soglia_pezzi_commesse_grandi": EREDITA,
+    "anagrafica.reparto_nuovi_articoli": EREDITA,
     "magazzino.reparti_richieste": EREDITA,
     "magazzino.dimensione_massima_file_ddt_mb": EREDITA,
     "magazzino.xml_tipi_documento": EREDITA,
@@ -736,6 +733,7 @@ GRUPPI_PER_CLIENTE = {
     Gruppo.CONSEGNA,
     Gruppo.FLUSSO,
     Gruppo.MAGAZZINO,
+    Gruppo.ORDINI,
 }
 
 REGISTRO: dict[str, Parametro] = {p.chiave: p for p in PARAMETRI}

@@ -94,7 +94,7 @@ def test_nomi_azienda_configurabili(
 ):
     from metodo.configurazione import servizi as config
 
-    config.scrivi_molti({"azienda.nome_fornitore": "Geko Srl", "azienda.nome_cliente": "DMG Spa"})
+    config.scrivi_molti({"azienda.nome_fornitore": "Geko Srl"})
     config.invalida_cache()
     with django_capture_on_commit_callbacks(execute=True):
         servizi.aggiungi_nota(ordine, operatore, "Pronto")

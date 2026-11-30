@@ -746,17 +746,17 @@ per aprirlo, oppure **Espandi tutto**.
 
 Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
 
-- **Azienda**: nome del Fornitore e del Cliente, **logo** (compare in alto e nel menu del tasto destro).
-- **Ordini**, **Pianificazione e tabulati**, **Magazzino**, **Tracciabilità**, **Ticket**: i parametri di
-  funzionamento di ciascuna sezione (serie Fast/Express, settimane del piano, reparti per le richieste
-  materiali…).
+- **Azienda**: nome del Fornitore (l'azienda che usa Metodo v2) e **logo** (compare in alto e nel menu del tasto
+  destro). Il nome dei clienti è quello di ogni cliente committente.
+- **Pianificazione e tabulati**, **Tracciabilità**, **Ticket**: i parametri di funzionamento di ciascuna sezione
+  (settimane del piano, dimensione degli allegati, tempi dei ticket…).
 - **Indirizzi email**: mittente delle email, indirizzi del Fornitore, magazzino e *Destinatari avvisi del server*
   (ricevono le email di MetodoConsole: servizi fermi, backup non riusciti).
 - **Client desktop**: voci del menu del tasto destro e scorciatoie da tastiera.
 
 Tutto quello che può cambiare da un cliente all'altro si imposta in **Clienti committenti → Impostazioni** del
-cliente (vedi *Impostazioni del cliente*): Produzione (resa oraria, settimane dei report), Magazzino, Importazione ordini e
-Casella ordini (IMAP), Note e comunicazioni, Indirizzi email del cliente (note, file tecnico, report di
+cliente (vedi *Impostazioni del cliente*): Produzione (resa oraria, settimane dei report), Ordini (serie Fast ed Express, soglia delle
+commesse grandi, reparto dei nuovi articoli), Magazzino, Importazione ordini e Casella ordini (IMAP), Note e comunicazioni, Indirizzi email del cliente (note, file tecnico, report di
 pianificazione), Bolla, file tecnico ed etichette (tracciati), Flusso produttivo. In cima a Configurazione c'è un
 pulsante per ogni cliente.
 
@@ -875,6 +875,9 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   Configurazione): tutto ciò che cambia da un cliente all'altro.
   - Le impostazioni del **predefinito** valgono anche per gli altri clienti: per loro un campo vuoto vale come il
     predefinito (scritto in grigio nel campo).
+  - *Ordini*: serie **Fast** ed **Express** (sono solo del cliente che le ha: oggi DMG, 43 e 42; vuote = il cliente
+    non ha ordini Fast o Express), soglia dei pezzi delle commesse grandi (agenda pulsanti), reparto dei nuovi
+    articoli creati dall'importazione dei suoi ordini.
   - *Produzione*: **resa oraria** (€ di valore per ora: le ore di ogni riga si calcolano con la resa del suo
     cliente in piano, tabulati, report e costi) e settimane dei report.
   - *Importazione ordini*: lettura automatica della casella acceso/spento, ripristino dello stato al

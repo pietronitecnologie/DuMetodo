@@ -143,7 +143,7 @@ def importa(file: FileImportato, *, forza: bool = False) -> FileImportato:
 
     from metodo.anagrafica.servizi import registra_articoli
 
-    registra_articoli(r.articolo for r in lettura.righe)
+    registra_articoli((r.articolo for r in lettura.righe), file.committente_id)
     if any(p.livello == Livello.ERRORE for p in c.problemi):
         stato = StatoFile.CON_ERRORI
     elif c.problemi:

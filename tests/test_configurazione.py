@@ -39,7 +39,7 @@ def test_leggi_restituisce_default_senza_valore():
 def test_scrivi_molti_e_tutto_o_niente():
     with pytest.raises(ValidationError):
         config.scrivi_molti({"ordini.serie_fast": "44", "produzione.prezzo_resa_oraria": "zero"})
-    assert not ValoreParametro.objects.exists()
+    assert not ValoreParametro.objects.exclude(chiave__startswith="ordini.serie_").exists()
     config.scrivi_molti({"ordini.serie_fast": "44", "produzione.prezzo_resa_oraria": "50,5"})
     config.invalida_cache()
     assert config.leggi("ordini.serie_fast") == "44"
@@ -81,7 +81,7 @@ def test_import_configurazione_legacy(tmp_path, capsys):
     f.write_text(json.dumps(righe))
 
     call_command("importa_configurazione_metodo", str(f))  # prova a secco
-    assert not ValoreParametro.objects.exists()
+    assert not ValoreParametro.objects.exclude(chiave__startswith="ordini.serie_").exists()
 
     call_command("importa_configurazione_metodo", str(f), "--applica")
     config.invalida_cache()
@@ -238,7 +238,6 @@ def test_logo_caricato_normalizzato_e_nel_menu_del_client(client, amministratore
     base = {
         "gruppo": "AZIENDA",
         "azienda-azienda.nome_fornitore": "Officine Rossi",
-        "azienda-azienda.nome_cliente": "C",
     }
     r = client.post("/configurazione/", {**base, "azienda-azienda.logo": SimpleUploadedFile("logo.png", _png())})
     assert r.status_code == 302

@@ -1,3 +1,5 @@
+from typing import Any
+
 from django import forms
 
 from metodo.configurazione import servizi as config
@@ -49,13 +51,11 @@ class FiltriOrdiniForm(forms.Form):
             qs = qs.aperti()
         categoria = d.get("categoria")
         if categoria == "fast":
-            qs = qs.filter(serie__endswith=config.leggi("ordini.serie_fast"))
+            qs = qs.filter(_serie_del_cliente("ordini.serie_fast"))
         elif categoria == "express":
-            qs = qs.filter(serie__endswith=config.leggi("ordini.serie_express"))
+            qs = qs.filter(_serie_del_cliente("ordini.serie_express"))
         elif categoria == "standard":
-            qs = qs.exclude(serie__endswith=config.leggi("ordini.serie_fast")).exclude(
-                serie__endswith=config.leggi("ordini.serie_express")
-            )
+            qs = qs.exclude(_serie_del_cliente("ordini.serie_fast")).exclude(_serie_del_cliente("ordini.serie_express"))
         elif categoria == "pulsanti":
             qs = qs.filter(appendice__icontains="T")
         elif categoria == "elettronica":
@@ -86,3 +86,17 @@ class CambiaScadenzaForm(forms.Form):
     motivo = forms.CharField(
         label="Motivo", max_length=500, widget=forms.TextInput(attrs={"class": "form-control form-control-sm"})
     )
+
+
+def _serie_del_cliente(chiave: str) -> Any:
+    """Metodo v3: Fast ed Express sono serie del singolo cliente (vuoto = il cliente non le ha)."""
+    from django.db.models import Q
+
+    from metodo.committenti.models import Committente
+
+    q = Q(pk__in=[])
+    for cid in Committente.objects.values_list("pk", flat=True):
+        serie = (config.leggi(chiave, cid) or "").strip()
+        if serie:
+            q |= Q(committente_id=cid, serie__endswith=serie)
+    return q

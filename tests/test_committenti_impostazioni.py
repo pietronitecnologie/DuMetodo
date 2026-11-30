@@ -123,7 +123,8 @@ def test_configurazione_solo_impostazioni_comuni(client, due, amministratore):
         "email.cliente",
     ):
         assert f'name="{campo.split(".")[0]}-{campo}"' not in html, campo
-    assert 'name="email-email.mittente"' in html and 'name="ordini-ordini.serie_fast"' in html
+    assert 'name="email-email.mittente"' in html and 'name="ordini-ordini.serie_fast"' not in html
+    assert 'name="azienda-azienda.nome_cliente"' not in html
     assert f"/committenti/{abb.pk}/impostazioni/" in html and f"/committenti/{dmg.pk}/impostazioni/" in html
     html = client.get(f"/committenti/{abb.pk}/impostazioni/").content.decode()
     for gruppo in (
@@ -136,3 +137,19 @@ def test_configurazione_solo_impostazioni_comuni(client, due, amministratore):
     ):
         assert gruppo in html, gruppo
     assert f"Come {dmg.nome}" in html
+
+
+def test_serie_fast_express_solo_del_cliente(due):
+    from metodo.ordini.forms import FiltriOrdiniForm as FiltroOrdini
+
+    dmg, abb = due
+    config.scrivi_molti({"ordini.serie_fast": "43", "ordini.serie_express": "42"})  # DMG (predefinito)
+    config.invalida_cache()
+    assert config.leggi("ordini.serie_fast", abb) == ""  # non ereditata: ABB non ha ordini Fast
+    f_dmg = Ordine.objects.create(committente=dmg, serie="00043", numero="1", anno=2026)
+    f_abb = Ordine.objects.create(committente=abb, serie="00043", numero="1", anno=2026)
+    form = FiltroOrdini({"categoria": "fast"})
+    assert form.is_valid()
+    assert list(form.filtra(Ordine.objects.all())) == [f_dmg]
+    form = FiltroOrdini({"categoria": "standard"})
+    assert form.is_valid() and list(form.filtra(Ordine.objects.all())) == [f_abb]

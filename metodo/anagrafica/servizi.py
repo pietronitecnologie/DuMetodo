@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from django.db.models import OuterRef, Subquery
 
@@ -10,8 +11,10 @@ from metodo.core.models import Reparto
 from .models import Articolo
 
 
-def registra_articoli(codici: Iterable[str]) -> int:
-    """Crea in anagrafica gli articoli non ancora presenti (idempotente, sicuro in concorrenza)."""
+def registra_articoli(codici: Iterable[str], committente: Any = None) -> int:
+    """Crea in anagrafica gli articoli non ancora presenti (idempotente, sicuro in concorrenza).
+
+    Il reparto dei nuovi articoli è quello impostato per il cliente degli ordini (``committente``)."""
     codici = {c.strip() for c in codici if c and c.strip()}
     if not codici:
         return 0
@@ -19,7 +22,7 @@ def registra_articoli(codici: Iterable[str]) -> int:
     nuovi = codici - esistenti
     if not nuovi:
         return 0
-    reparto = Reparto.objects.filter(codice=config.leggi("anagrafica.reparto_nuovi_articoli")).first()
+    reparto = Reparto.objects.filter(codice=config.leggi("anagrafica.reparto_nuovi_articoli", committente)).first()
     Articolo.objects.bulk_create(
         [Articolo(codice=c[:50], reparto=reparto) for c in sorted(nuovi)], ignore_conflicts=True
     )

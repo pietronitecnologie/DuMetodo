@@ -218,11 +218,17 @@ def agenda(qs: QuerySet[Ordine], oggi: dt.date | None = None) -> list[Colonna]:
 
 
 def agenda_pulsanti(qs: QuerySet[Ordine], oggi: dt.date | None = None) -> list[Colonna]:
-    soglia = config.leggi("ordini.soglia_pezzi_commesse_grandi")
+    soglie: dict[int, Any] = {}  # Metodo v3: la soglia è del cliente dell'ordine
+
+    def grande(o: Ordine) -> bool:
+        if o.committente_id not in soglie:
+            soglie[o.committente_id] = config.leggi("ordini.soglia_pezzi_commesse_grandi", o.committente_id)
+        return o.pezzi > soglie[o.committente_id]
+
     colonne = agenda(qs.filter(appendice__icontains="T"), oggi)[:3]
     for c in colonne:
-        c.grandi = [o for o in c.ordini if o.pezzi > soglia]
-        c.piccole = [o for o in c.ordini if o.pezzi <= soglia]
+        c.grandi = [o for o in c.ordini if grande(o)]
+        c.piccole = [o for o in c.ordini if not grande(o)]
     return colonne
 
 

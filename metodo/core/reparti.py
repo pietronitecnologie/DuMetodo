@@ -85,16 +85,31 @@ def elimina(utente: Any, reparto_id: int, destinazione_id: int | None = None) ->
     )
 
 
-def _aggiorna_configurazione(codice: str, nuovo: str | None, utente: Any) -> None:
-    """I parametri che indicano reparti per codice passano al reparto di destinazione (o lo perdono)."""
-    from metodo.configurazione import servizi as config
-
+def _nuovi_valori(leggi: Any, codice: str, nuovo: str | None) -> dict[str, Any]:
     valori: dict[str, Any] = {}
-    if (config.leggi("anagrafica.reparto_nuovi_articoli") or "").strip().upper() == codice.upper():
+    if (leggi("anagrafica.reparto_nuovi_articoli") or "").strip().upper() == codice.upper():
         valori["anagrafica.reparto_nuovi_articoli"] = nuovo or ""
-    codici = [c.strip() for c in (config.leggi("magazzino.reparti_richieste") or "").split(",") if c.strip()]
+    codici = [c.strip() for c in (leggi("magazzino.reparti_richieste") or "").split(",") if c.strip()]
     if any(c.upper() == codice.upper() for c in codici):
         sostituiti = [nuovo if c.upper() == codice.upper() else c for c in codici]
         valori["magazzino.reparti_richieste"] = ", ".join(dict.fromkeys(c for c in sostituiti if c))
+    return valori
+
+
+def _aggiorna_configurazione(codice: str, nuovo: str | None, utente: Any) -> None:
+    """I parametri che indicano reparti per codice passano al reparto di destinazione (o lo perdono): quelli
+    generali (del predefinito) e quelli propri di ogni cliente committente."""
+    from metodo.committenti.models import Committente
+    from metodo.configurazione import servizi as config
+
+    valori = _nuovi_valori(config.leggi, codice, nuovo)
     if valori:
         config.scrivi_molti(valori, utente)
+    for c in Committente.objects.all():
+        propri = {
+            k: v
+            for k, v in _nuovi_valori(lambda k, c=c: config.leggi(k, c), codice, nuovo).items()
+            if config.ha_valore_proprio(k, c)
+        }
+        if propri:
+            config.scrivi_committente(c, propri, utente)
