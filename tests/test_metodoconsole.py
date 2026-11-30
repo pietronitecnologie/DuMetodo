@@ -165,6 +165,11 @@ def test_allinea_in_primo_piano_senza_backup(tmp_path, monkeypatch):
     ((argomenti, kw),) = dc.chiamate
     assert argomenti[:3] == ("run", "--rm", "-T") and "preleva_da_metodo" in argomenti
     assert argomenti[argomenti.index("--giorni") + 1] == "30" and kw["uscita"] is None and kw["ambiente"] == {}
+    assert "--dal-anno" not in argomenti  # di base: solo l'anno in corso
+    dc.chiamate.clear()
+    mc.cmd_allinea(conf, dc, mc.parser().parse_args(["allinea", "--dal-anno", "2025"]))
+    ((argomenti, _),) = dc.chiamate
+    assert argomenti[argomenti.index("--dal-anno") + 1] == "2025"
     # Con un prelievo completo in corso non parte.
     monkeypatch.setattr(mc, "stato_container", lambda nome: {"Running": True})
     with pytest.raises(mc.Errore, match="prelievo completo"):

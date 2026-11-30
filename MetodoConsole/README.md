@@ -55,7 +55,7 @@ Poi controlla la configurazione e, in Metodo v2, imposta chi riceve gli avvisi:
 | `metodoconsole manage COMANDO` | Comando di Django, es. `metodoconsole manage changepassword admin` |
 | `metodoconsole psql` | Console SQL del database |
 | `metodoconsole prelievo verifica` / `avvia` / `stato` / `log [-f]` / `ferma` | Preleva i dati dal Metodo in produzione (vedi sotto) |
-| `metodoconsole allinea [--giorni N] [--backup]` | Coesistenza: porta i dati nuovi e riallinea gli ordini vivi, subito (vedi sotto) |
+| `metodoconsole allinea [--giorni N] [--dal-anno AAAA] [--backup]` | Coesistenza: porta i dati nuovi e riallinea gli ordini vivi, subito (vedi sotto) |
 | `sudo metodoconsole allinea --automatico 03:15` / `off` / `stato` | Allineamento automatico ogni giorno all'orario scelto |
 
 Dove serve un `NOME` di backup basta l'inizio (`20261120`), una parte della nota (`prima-di-abc1234`) oppure
@@ -129,10 +129,11 @@ metodoconsole allinea
 ```
 
 - prende i record **nuovi** (ordini, righe, note, storico scadenze, consegne e DDT, tracce, timbrature);
-- **rilegge gli ordini vivi** con tutte le loro righe e ne aggiorna stato, urgenza, scadenze, consegne, evasioni,
-  blocchi, bolle, quantità e righe annullate o sostituite. Vivi = aperti in Metodo, aperti in Metodo v2
-  (anche se chiusi nel frattempo in Metodo) o con inserimento, scadenza o consegna negli ultimi 60 giorni
-  (`--giorni N` per cambiarli);
+- **rilegge gli ordini vivi dell'anno in corso** con tutte le loro righe e ne aggiorna stato, urgenza, scadenze,
+  consegne, evasioni, blocchi, bolle, quantità e righe annullate o sostituite. Vivi = aperti in Metodo, aperti in
+  Metodo v2 (anche se chiusi nel frattempo in Metodo) o con inserimento, scadenza o consegna negli ultimi 60 giorni
+  (`--giorni N` per cambiarli). Gli ordini degli **anni precedenti** si ricontrollano solo se lo chiedi:
+  `metodoconsole allinea --dal-anno 2025` (dal 2025 in poi);
 - alla fine dice quanti ordini ha ricontrollato e quanti ne ha cambiati (con i cambi di stato) e quante righe
   sono cambiate o nuove; il dettaglio è in `metodoconsole prelievo log`;
 - dura pochi minuti, resta in primo piano e non fa il backup (`--backup` per farlo prima).

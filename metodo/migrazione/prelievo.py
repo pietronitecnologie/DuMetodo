@@ -384,6 +384,7 @@ class Prelievo:
         avanzamento: Callable[[str], None] = lambda _m: None,
         ogni_secondi: float = 30,
         giorni_allinea: int = GIORNI_ALLINEA,
+        anno_minimo_allinea: int | None = None,
     ) -> None:
         self.m, self.r = sorgente, report
         self.imp = Importatore(sorgente)
@@ -396,6 +397,8 @@ class Prelievo:
         self._tracce: tuple[Any, dict[str, Any]] | None = None
         self._id_sistema: int | None = None
         self.giorni_allinea = giorni_allinea
+        # Solo gli ordini da quest'anno in poi (di base l'anno in corso): gli anni precedenti solo se chiesto.
+        self.anno_minimo_allinea = anno_minimo_allinea or timezone.localdate().year
 
     # ---------------------------------------------------------------- esecuzione
     def esegui(self) -> ReportPrelievo:
@@ -1150,7 +1153,10 @@ class Prelievo:
         (come nel resto del prelievo)."""
         if "Prod_ordine" not in self.m.colonne:
             return
-        self.scrivi(f"allinea: ricontrollo gli ordini aperti e quelli degli ultimi {self.giorni_allinea} giorni…")
+        self.scrivi(
+            f"allinea: ricontrollo gli ordini dal {self.anno_minimo_allinea} aperti e quelli degli ultimi "
+            f"{self.giorni_allinea} giorni…"
+        )
         ordini = self._ordini_vivi()
         cambiati, stati, righe_cambiate, righe_nuove = self._rileggi_ordini(ordini)
         c = self.r.conteggi
@@ -1256,14 +1262,22 @@ class Prelievo:
         for blocco in self.m.blocchi_dove("Prod_ordine", sql.SQL(" OR ").join(condizioni), parametri):
             per_id.update((o["id"], o) for o in blocco)
         # Aperti in Metodo v2 ma forse chiusi in Metodo da tempo: si rileggono per id.
-        aperti_v2 = Ordine.objects.exclude(stato__in=[StatoOrdine.CONSEGNATO, StatoOrdine.ANNULLATO])
+        aperti_v2 = Ordine.objects.exclude(stato__in=[StatoOrdine.CONSEGNATO, StatoOrdine.ANNULLATO]).filter(
+            anno__gte=self.anno_minimo_allinea
+        )
         ids = set(
             Corrispondenza.objects.filter(tabella="Prod_ordine", id_locale__in=aperti_v2.values("pk")).values_list(
                 "id_metodo", flat=True
             )
         ) - set(per_id)
         per_id.update((o["id"], o) for o in self.m.per_valori("Prod_ordine", "id", ids))
-        return [per_id[i] for i in sorted(per_id)]
+        # Solo gli ordini dell'anno scelto in poi (l'anno dell'ordine, come nella sua chiave).
+        tenuti = []
+        for i in sorted(per_id):
+            k = self.imp._chiave(per_id[i], "ordini", "")
+            if k is not None and k[3] >= self.anno_minimo_allinea:
+                tenuti.append(per_id[i])
+        return tenuti
 
     @staticmethod
     def _foto_ordini(pks: set[int]) -> dict[int, tuple[Any, ...]]:
