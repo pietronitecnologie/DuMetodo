@@ -813,6 +813,18 @@ Il **superuser** ha tutti i permessi e accede all'admin tecnico di Django: va da
 **Amministrazione → Reparti**: codice, nome, **capacità settimanale in ore** (usata dalla Pianificazione), gruppo
 per i report e stato attivo/disattivato.
 
+**Elimina** (nell'elenco o nella scheda del reparto):
+
+- un reparto **mai usato** si elimina subito;
+- un reparto **usato** da ordini, timbrature, postazioni o richieste materiali si elimina scegliendo il reparto
+  in cui **spostare tutto**: ordini, timbrature, articoli, lavoratori, postazioni e richieste materiali passano
+  a quel reparto (è un'unione di reparti). Se è usato solo da articoli o lavoratori si può anche lasciarli senza
+  reparto;
+- i parametri che indicano il reparto per codice (reparto dei nuovi articoli, reparti delle richieste
+  materiali) passano al reparto scelto;
+- non si torna indietro. Il codice eliminato viene ricordato: l'allineamento con il vecchio Metodo non ricrea il
+  reparto e manda i suoi dati al reparto scelto. Per nasconderlo soltanto, **disattivalo**.
+
 ## Domande frequenti
 
 **Non vedo una sezione del menu.** Non hai il permesso: chiedilo a un amministratore.

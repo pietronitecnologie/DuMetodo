@@ -21,7 +21,8 @@
     {% endfor %}
     </div>
   </div>
-  <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salva</button></div>
+  <div class="card-footer d-flex">{% if elimina %}<a class="btn btn-sm btn-outline-danger" href="{{ elimina }}">Elimina…</a>{% endif %}
+    <button class="btn btn-sm btn-primary ms-auto">Salva</button></div>
 </form>
 <script>document.querySelectorAll('form.card input:not([type=hidden]):not([type=checkbox]), form.card textarea, form.card select').forEach(e => e.classList.add(e.tagName === 'SELECT' ? 'form-select' : 'form-control', e.tagName === 'SELECT' ? 'form-select-sm' : 'form-control-sm'));
 document.querySelectorAll('form.card input[type=checkbox]').forEach(e => e.classList.add('form-check-input'));</script>

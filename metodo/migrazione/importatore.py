@@ -292,7 +292,11 @@ class Importatore:
 
     # ------------------------------------------------------------------ reparti
     def _reparti(self) -> None:
+        from metodo.core.models import RepartoEliminato
+
         percorsi = {p["id"]: _testo(p["code"]) for p in self.m.righe("Plan_locpath")}
+        # Reparti eliminati in Metodo v2: non si ricreano; i loro dati vanno al reparto in cui sono stati spostati.
+        eliminati = {e.codice: e.sostituito_da for e in RepartoEliminato.objects.select_related("sostituito_da")}
         nomi_usati: Counter[str] = Counter()
         for loc in self.m.righe("Plan_location"):
             codice = percorsi.get(loc.get("path_id")) or f"LOC-{loc['id']}"
@@ -300,6 +304,10 @@ class Importatore:
             nomi_usati[nome] += 1
             if nomi_usati[nome] > 1:
                 nome = f"{nome} ({codice})"
+            if codice[:30] in eliminati:
+                if eliminati[codice[:30]] is not None:
+                    self.reparti[loc["id"]] = eliminati[codice[:30]]
+                continue
             reparto, _ = Reparto.objects.get_or_create(codice=codice[:30], defaults={"nome": nome[:80]})
             self.reparti[loc["id"]] = reparto
             self.r.conteggi["reparti"] += 1
