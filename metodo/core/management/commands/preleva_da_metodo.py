@@ -7,6 +7,7 @@
     python manage.py preleva_da_metodo --stato             # a che punto è (senza collegarsi a Metodo)
     python manage.py preleva_da_metodo --ricomincia ordini righe consegne   # rilegge e aggiorna
     python manage.py preleva_da_metodo --giorni 30         # allineamento: ordini aperti + ultimi 30 giorni
+    python manage.py preleva_da_metodo --dal-anno 2025     # allinea anche gli ordini del 2025 (di base: anno in corso)
     python manage.py preleva_da_metodo --ripara-divisioni  # patch: righe divise importate male («D0»…)
 
 Può essere interrotto in qualsiasi momento (Ctrl+C, rete, riavvio): rilanciandolo riparte dall'ultimo
@@ -86,6 +87,12 @@ class Command(BaseCommand):
             default=GIORNI_ALLINEA,
             help=f"Allineamento: oltre agli ordini aperti, quelli degli ultimi N giorni (default {GIORNI_ALLINEA})",
         )
+        parser.add_argument(
+            "--dal-anno",
+            type=int,
+            help="Allineamento: ricontrolla anche gli ordini degli anni precedenti, da questo anno (di base: solo "
+            "l'anno in corso)",
+        )
         parser.add_argument("--log", help="File in cui scrivere tutti gli avvisi")
         parser.add_argument("--max-avvisi", type=int, default=20, help="Avvisi mostrati per categoria")
         parser.add_argument("--verifica", action="store_true", help="Controlla schema e volumi, non importa")
@@ -128,6 +135,7 @@ class Command(BaseCommand):
             ricomincia=opts["ricomincia"],
             avanzamento=lambda m: self.stdout.write(f"[{timezone.localtime():%H:%M:%S}] {m}"),
             giorni_allinea=max(opts["giorni"], 0),
+            anno_minimo_allinea=opts["dal_anno"],
         )
         if opts["ripara_divisioni"]:
             try:

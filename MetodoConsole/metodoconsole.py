@@ -1167,6 +1167,8 @@ def opzioni_prelievo(a: argparse.Namespace) -> list[str]:
         opzioni += ["--ricomincia", *a.ricomincia]
     if getattr(a, "giorni", None) is not None:
         opzioni += ["--giorni", str(a.giorni)]
+    if getattr(a, "dal_anno", None):
+        opzioni += ["--dal-anno", str(a.dal_anno)]
     return opzioni
 
 
@@ -1194,8 +1196,11 @@ def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
             with lucchetto(conf, "operazione"):
                 passo("Backup di sicurezza prima dell'allineamento…")
                 info(f"  backup {esegui_backup(conf, dc, 'prima-dell-allineamento', con_file=False).nome}")
-        passo(f"Allineo Metodo v2 con Metodo (dati nuovi; ordini aperti e degli ultimi {a.giorni} giorni)…")
+        anni = f"dal {a.dal_anno}" if a.dal_anno else "dell'anno in corso"
+        passo(f"Allineo Metodo v2 con Metodo (dati nuovi; ordini {anni} aperti o degli ultimi {a.giorni} giorni)…")
         opzioni = ["--log", LOG_PRELIEVO, "--giorni", str(a.giorni)]
+        if a.dal_anno:
+            opzioni += ["--dal-anno", str(a.dal_anno)]
         for nome in ("max_kb", "pausa", "tentativi"):
             if getattr(a, nome, None) is not None:
                 opzioni += [f"--{nome.replace('_', '-')}", str(getattr(a, nome))]
@@ -1453,12 +1458,18 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("-f", "--segui", action="store_true", help="con «log»: segue l'avanzamento")
     x.add_argument("-n", "--righe", type=int, default=50, help="con «log»: righe da mostrare")
     x.add_argument("--giorni", type=int, help="allineamento: ordini degli ultimi N giorni (predefinito 60)")
+    x.add_argument("--dal-anno", type=int, help="allineamento: anche gli ordini degli anni precedenti, da questo")
     x = sub(
         "allinea",
         cmd_allinea,
         "coesistenza con Metodo: porta i dati nuovi e riallinea stati, righe, note degli ordini vivi",
     )
     x.add_argument("--giorni", type=int, default=60, help="oltre agli aperti, ordini degli ultimi N giorni (60)")
+    x.add_argument(
+        "--dal-anno",
+        type=int,
+        help="allinea anche gli ordini degli anni precedenti, da questo (di base: anno in corso)",
+    )
     x.add_argument("--backup", action="store_true", help="fa prima un backup del database")
     x.add_argument("--max-kb", type=float, help="banda massima in KB/s (predefinito 1024, 0 = nessun limite)")
     x.add_argument("--pausa", type=float, help="secondi di pausa tra due letture (predefinito 0.2)")

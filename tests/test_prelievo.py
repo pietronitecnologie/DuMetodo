@@ -215,8 +215,12 @@ def test_incrementale_e_ricomincia(metodo_db):
     assert nuovo.cliente == "00009" and nuovo.righe.get().qta == 7
     assert "ordini: 1" in out and "righe: 1" in out
     o4302 = Ordine.objects.get(numero="0004302")
-    # Era aperto in Metodo v2: l'allineamento lo rilegge anche senza --ricomincia.
-    assert o4302.stato == StatoOrdine.CONSEGNATO and "allinea:" in out
+    # Ordine del 2024: di base l'allineamento ricontrolla solo l'anno in corso.
+    assert o4302.stato == StatoOrdine.IN_LAVORAZIONE
+    out = _preleva(metodo_db, "--blocco", "2", "--dal-anno", "2024")
+    o4302.refresh_from_db()
+    # Era aperto in Metodo v2: chiesto esplicitamente, l'allineamento lo rilegge anche senza --ricomincia.
+    assert o4302.stato == StatoOrdine.CONSEGNATO and "allinea: ricontrollo gli ordini dal 2024" in out
 
     out = _preleva(metodo_db, "--blocco", "2", "--ricomincia", "ordini", "righe")
     o4302.refresh_from_db()
@@ -240,7 +244,11 @@ def test_allineamento_porta_i_cambi_degli_ordini_vivi(metodo_db):
                INSERT INTO "Prod_linea" VALUES (106,'2024-04-02',now(),null,'0004300','2024','0','ART-N',5,'1',
                  null,null,'',null,'00001636','00040','0000009',false,false,false,false,false,false);"""
         )
-    out = _preleva(metodo_db)
+    out = _preleva(metodo_db)  # di base solo l'anno in corso: gli ordini del 2024 non si toccano
+    riga_102.refresh_from_db()
+    assert not riga_102.bolla_emessa and Ordine.objects.get(numero="0004302").stato == StatoOrdine.IN_LAVORAZIONE
+    assert RigaOrdine.objects.get(ordine__numero="0004300", articolo="ART-N").qta == 5  # i record nuovi sì
+    out = _preleva(metodo_db, "--dal-anno", "2024")  # chiesto esplicitamente
     riga_102.refresh_from_db()
     assert riga_102.bolla_emessa  # riga di un ordine aperto: aggiornata
     assert Ordine.objects.get(numero="0004300", stato=StatoOrdine.CONSEGNATO)  # aperto in Metodo v2: aggiornato
@@ -251,10 +259,10 @@ def test_allineamento_porta_i_cambi_degli_ordini_vivi(metodo_db):
     assert "allineamento: cambi di stato: 2" in out and "allineamento: righe modificate" in out
     assert RigaOrdine.objects.count() == 6 and Ordine.objects.count() == 4  # nessun doppione
 
-    out = _preleva(metodo_db, "--giorni", "5000")  # finestra larga: anche gli ordini vecchi
+    out = _preleva(metodo_db, "--giorni", "5000", "--dal-anno", "2024")  # finestra larga: anche gli ordini vecchi
     riga_103.refresh_from_db()
     assert riga_103.qta == 9
-    out = _preleva(metodo_db)  # niente di nuovo: niente da modificare
+    out = _preleva(metodo_db, "--dal-anno", "2024")  # niente di nuovo: niente da modificare
     assert "0 modificati (0 cambi di stato), 0 righe modificate, 0 righe nuove" in out
     assert RigaOrdine.objects.count() == 6
 
