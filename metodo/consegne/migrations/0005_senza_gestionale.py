@@ -21,7 +21,7 @@ CAMPI = (
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("consegne", "0005_committente"),  # Metodo v3
+        ("consegne", "0004_nome_metodo_v2"),
         ("gestionale", "0005_archivio"),
     ]
 

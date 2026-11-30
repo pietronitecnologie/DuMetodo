@@ -44,8 +44,8 @@ def archivia(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("gestionale", "0005_committente"),  # Metodo v3: dopo il committente su fatture e DDT
-        ("consegne", "0005_committente"),
+        ("gestionale", "0004_numerazioni_vincoli"),
+        ("consegne", "0004_nome_metodo_v2"),
         ("configurazione", "0004_parametri_segreti"),
     ]
 
