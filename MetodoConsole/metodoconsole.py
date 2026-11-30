@@ -150,7 +150,9 @@ def leggi_conf(percorso: str | None) -> Conf:
     c.cartella = Path(d.get("cartella", str(c.cartella)))
     c.file_compose = d.get("file_compose", "compose.yaml").split()
     c.progetto = d.get("progetto", "")
-    c.url_pubblico = d.get("url_pubblico", "").rstrip("/")
+    c.url_pubblico = d.get("url_pubblico", "").strip().rstrip("/")
+    if c.url_pubblico and "://" not in c.url_pubblico:  # «metodo2.esempio.it» → https://metodo2.esempio.it
+        c.url_pubblico = "https://" + c.url_pubblico
     c.db_nome = d.get("db_nome", c.db_nome)
     c.db_utente = d.get("db_utente", c.db_utente)
     c.backup_cartella = Path(b.get("cartella", str(c.backup_cartella)))

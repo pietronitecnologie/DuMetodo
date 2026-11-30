@@ -45,6 +45,18 @@ def porte_aperte_a_tutti(regole: list[str]) -> set[int]:
     return aperte
 
 
+def regola_sudo_pericolosa(riga: str) -> bool:
+    """Una regola sudo che dà TUTTI i comandi senza password a un utente diverso da root (a root non toglie
+    niente; una regola con un elenco di comandi precisi è una scelta voluta)."""
+    riga = riga.strip()
+    if not riga or riga.startswith(("#", "Defaults", "Cmnd_Alias", "User_Alias", "Host_Alias")):
+        return False
+    if "NOPASSWD" not in riga or riga.split()[0] == "root":
+        return False
+    comandi = riga.split("NOPASSWD:", 1)[1].strip() if "NOPASSWD:" in riga else ""
+    return comandi.startswith("ALL")
+
+
 def leggi_sshd(testo: str) -> dict[str, str]:
     return {p[0].lower(): p[1] for p in (r.split(None, 1) for r in testo.splitlines()) if len(p) == 2}
 
@@ -225,13 +237,13 @@ def controlli(ctx: Contesto) -> list[Esito]:
         senza = []
         for f in [Path("/etc/sudoers"), *sorted(Path("/etc/sudoers.d").glob("*"))]:
             for riga in leggi(f).splitlines():
-                if "NOPASSWD" in riga and not riga.lstrip().startswith("#"):
+                if regola_sudo_pericolosa(riga):
                     senza.append(f"{f.name}: {riga.strip()[:60]}")
         agg(
             Esito(
                 "sudo senza password",
                 ATTENZIONE if senza else OK,
-                "; ".join(senza[:4]) if senza else "nessuna regola",
+                "; ".join(senza[:4]) if senza else "nessun utente con tutti i comandi senza password",
                 G,
             )
         )

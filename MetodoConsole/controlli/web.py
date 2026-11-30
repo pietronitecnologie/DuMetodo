@@ -42,6 +42,34 @@ def presente_area(ctx: Contesto) -> bool:
     return presente("nginx") or presente("apache2") or Path("/etc/letsencrypt/live").exists()
 
 
+def _indirizzo_ip(testo: str) -> bool:
+    import ipaddress
+
+    try:
+        ipaddress.ip_address(testo.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
+def certbot_programmato() -> str:
+    """Come si rinnovano i certificati: timer di systemd, cron o snap ('' se non si trova niente)."""
+    for timer in ("certbot.timer", "snap.certbot.renew.timer"):
+        stato = servizio(timer)
+        if stato and stato.get("ActiveState") == "active":
+            return timer
+    for f in ("/etc/cron.d/certbot", "/etc/cron.daily/certbot"):
+        if Path(f).exists():
+            return f"cron ({f})"
+    for cron in [Path("/var/spool/cron/crontabs/root"), *Path("/etc/cron.d").glob("*")]:
+        try:
+            if "certbot" in cron.read_text(errors="replace") or "letsencrypt" in cron.read_text(errors="replace"):
+                return f"cron ({cron})"
+        except OSError:
+            continue
+    return ""
+
+
 def nomi_server(config: str) -> list[str]:
     """I server_name dei blocchi in ascolto su 443 nella configurazione completa (nginx -T)."""
     nomi: list[str] = []
@@ -50,7 +78,15 @@ def nomi_server(config: str) -> list[str]:
             continue
         m = re.search(r"server_name\s+([^;]+);", blocco)
         for n in m.group(1).split() if m else []:
-            if n not in nomi and n != "_" and "*" not in n and "." in n and not n.startswith("~") and n != "localhost":
+            if (
+                n not in nomi
+                and n != "_"
+                and "*" not in n
+                and "." in n
+                and not n.startswith("~")
+                and n != "localhost"
+                and not _indirizzo_ip(n)  # un certificato non vale per l'IP: non è un sito da controllare
+            ):
                 nomi.append(n)
     return nomi
 
@@ -221,18 +257,29 @@ def controlli(ctx: Contesto) -> list[Esito]:
             )
         )
     if certificati:
-        rinnovo = servizio("certbot.timer") or servizio("snap.certbot.renew.timer")
-        attivo = bool(rinnovo and rinnovo.get("ActiveState") == "active")
-        agg(
-            Esito(
-                "Rinnovo certificati",
-                OK if attivo else ERRORE,
-                "certbot.timer attivo"
-                if attivo
-                else "nessun rinnovo automatico: sudo systemctl enable --now certbot.timer",
-                G,
+        modo = certbot_programmato()
+        if modo:
+            agg(Esito("Rinnovo certificati", OK, f"automatico: {modo}", G))
+        else:
+            giorni_min = min(
+                (
+                    (sc - dt.datetime.now(dt.timezone.utc)).days  # noqa: UP017
+                    for sc in (scadenza_file_certificato(c) for c in certificati)
+                    if sc
+                ),
+                default=None,
             )
-        )
+            # Senza timer né cron trovati: errore solo se un certificato è vicino alla scadenza.
+            livello = ERRORE if giorni_min is not None and giorni_min < 30 else ATTENZIONE
+            agg(
+                Esito(
+                    "Rinnovo certificati",
+                    livello,
+                    "nessun timer o cron di certbot trovato: verifica con «sudo certbot renew --dry-run» e "
+                    "«sudo systemctl enable --now certbot.timer»",
+                    G,
+                )
+            )
 
     # Siti: quelli indicati in [web] url, altrimenti quelli trovati nella configurazione di nginx
     siti = ctx.lista("web", "url") or [f"https://{n}/" for n in nomi_server(config)]
