@@ -38,3 +38,11 @@ class Command(BaseCommand):
             },
         )
         self.stdout.write("configurato: Report pianificazione, lun-ven alle 6:00")
+        alle_tre, _ = CrontabSchedule.objects.get_or_create(
+            minute="17", hour="3", day_of_week="*", day_of_month="*", month_of_year="*", timezone="Europe/Rome"
+        )
+        PeriodicTask.objects.update_or_create(
+            name="Pulizia del registro",
+            defaults={"task": "metodo.registro.tasks.pulisci_registro", "crontab": alle_tre, "interval": None},
+        )
+        self.stdout.write("configurato: Pulizia del registro, ogni notte alle 3:17")

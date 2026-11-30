@@ -118,6 +118,7 @@ MENU: tuple[Sezione, ...] = (
                     F.UTILITA_REPARTI_ARTICOLI,
                 ),
             ),
+            Voce("Registro attività", "registro:pagina", (F.UTILITA_REGISTRO,)),
         ),
     ),
     Sezione(

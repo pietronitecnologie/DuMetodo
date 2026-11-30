@@ -94,6 +94,15 @@ def invia(email_id: int) -> bool:
                 email.stato = StatoEmail.ERRORE
                 email.prossimo_tentativo_il = timezone.now() + _ritardo(email.tentativi)
             email.save()
+            from metodo.registro.servizi import Area, Livello, registra
+
+            definitiva = email.stato == StatoEmail.FALLITA
+            registra(
+                Area.EMAIL,
+                Livello.ERRORE if definitiva else Livello.AVVISO,
+                f"Email non inviata{' (definitivamente)' if definitiva else ', si riprova'}: {email.oggetto}",
+                f"Destinatari: {', '.join(email.destinatari)}\nTentativo {email.tentativi}\n{email.ultimo_errore}",
+            )
             return False
         email.stato = StatoEmail.INVIATA
         email.inviata_il = timezone.now()

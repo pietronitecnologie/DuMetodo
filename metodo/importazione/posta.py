@@ -321,6 +321,17 @@ def _registra(
 ) -> MessaggioEmail:
     if ricevuto is not None and timezone.is_naive(ricevuto):
         ricevuto = timezone.make_aware(ricevuto)
+    if esito != EsitoMessaggio.ELABORATO:
+        from metodo.registro.servizi import Area, Livello, registra
+
+        mittente = str(msg.get("From", "")) if msg else ""
+        oggetto = str(msg.get("Subject", "")) if msg else ""
+        registra(
+            Area.CASELLA,
+            Livello.INFO if esito == EsitoMessaggio.DUPLICATO else Livello.AVVISO,
+            f"Email non importata ({EsitoMessaggio(esito).label.lower()}): {oggetto or '(senza oggetto)'}",
+            f"Da: {mittente}\nOggetto: {oggetto}\nCasella: {casella}" + (f"\n\n{dettaglio}" if dettaglio else ""),
+        )
     return MessaggioEmail.objects.create(
         casella=casella,
         uidvalidity=uidvalidity,

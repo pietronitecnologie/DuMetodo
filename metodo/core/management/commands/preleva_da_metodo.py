@@ -133,13 +133,18 @@ class Command(BaseCommand):
             try:
                 prelievo.ripara_divisioni()
             except (ConnessionePersa, GiaInCorso) as exc:
+                _nel_registro("Riparazione righe divise: non riuscita", str(exc), errore=True)
                 raise CommandError(str(exc)) from exc
             finally:
                 if log:
                     log.close()
             self._stampa(report, opts["max_avvisi"])
+            _nel_registro("Riparazione righe divise completata", _riassunto(report))
             self.stdout.write(self.style.SUCCESS("Righe divise sistemate."))
             return
+        import time as _time
+
+        inizio = _time.monotonic()
         try:
             prelievo.esegui()
         except KeyboardInterrupt:
@@ -148,15 +153,32 @@ class Command(BaseCommand):
             sys.exit(130)
         except ConnessionePersa as exc:
             self._stampa(report, opts["max_avvisi"])
+            _nel_registro(
+                "Prelievo/allineamento: Metodo non raggiungibile", f"{exc}\n\n{_riassunto(report)}", errore=True
+            )
             raise CommandError(f"Metodo non raggiungibile: {exc}. Rilancia il comando per riprendere.") from exc
         except SchemaNonCompatibile as exc:
+            _nel_registro("Prelievo/allineamento: schema di Metodo non compatibile", str(exc), errore=True)
             raise CommandError(f"Schema di Metodo non compatibile: {exc}") from exc
         except GiaInCorso as exc:
             raise CommandError(str(exc).capitalize() + ".") from exc
+        except Exception as exc:
+            import traceback
+
+            _nel_registro(f"Prelievo/allineamento: errore {type(exc).__name__}", traceback.format_exc(), errore=True)
+            raise
         finally:
             if log:
                 log.close()
         self._stampa(report, opts["max_avvisi"])
+        c = report.conteggi
+        _nel_registro(
+            f"Prelievo/allineamento completato: {c.get('ordini', 0)} ordini nuovi, {c.get('righe', 0)} righe nuove, "
+            f"{c.get('allineamento: ordini modificati', 0)} ordini e "
+            f"{c.get('allineamento: righe modificate', 0)} righe allineati",
+            _riassunto(report),
+            durata=_time.monotonic() - inizio,
+        )
         self.stdout.write(self.style.SUCCESS("Prelievo completato. Rilancialo quando vuoi per prendere i dati nuovi."))
 
     def _verifica(self, sorgente: SorgenteRemota) -> None:
@@ -201,3 +223,15 @@ class Command(BaseCommand):
                 self.stdout.write(f"  - {v}")
             if totale > massimo:
                 self.stdout.write(f"  ... altri {totale - massimo:,}")
+
+
+def _riassunto(report: ReportPrelievo) -> str:
+    righe = [f"{k}: {v:,}" for k, v in sorted(report.conteggi.items())]
+    avvisi = [f"{k}: {n:,}" for k, n in sorted(report.totale_avvisi.items())]
+    return "\n".join(righe) + ("\n\nAvvisi:\n" + "\n".join(avvisi) if avvisi else "")
+
+
+def _nel_registro(titolo: str, dettaglio: str = "", *, errore: bool = False, durata: float | None = None) -> None:
+    from metodo.registro.servizi import Area, Livello, registra
+
+    registra(Area.PRELIEVO, Livello.ERRORE if errore else Livello.OK, titolo, dettaglio, durata=durata)

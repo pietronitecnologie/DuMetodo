@@ -1,0 +1,14 @@
+<div class="small mb-1">{{ pagina.paginator.count }} eventi</div>
+<div class="table-responsive"><table class="table table-sm bg-white align-middle small">
+  <thead><tr><th>Quando</th><th>Area</th><th>Esito</th><th>Cosa</th></tr></thead>
+  <tbody>{% for a in pagina %}<tr class="{% if a.livello == 'ERR' %}table-danger{% elif a.livello == 'AVV' %}table-warning{% endif %}">
+    <td class="text-nowrap">{{ a.momento|date:"d/m/Y H:i:s" }}</td>
+    <td class="text-nowrap">{{ a.get_area_display }}</td>
+    <td>{% include "registro/_livello.html" %}</td>
+    <td>{% if a.dettaglio %}<details><summary>{{ a.titolo }}{% if a.durata is not None %} <span class="text-muted">({{ a.durata|floatformat:1 }} s)</span>{% endif %}</summary>
+        <pre class="small mb-1 mt-1 p-2 bg-light border rounded" style="white-space: pre-wrap">{{ a.dettaglio }}</pre></details>
+      {% else %}{{ a.titolo }}{% if a.durata is not None %} <span class="text-muted">({{ a.durata|floatformat:1 }} s)</span>{% endif %}{% endif %}
+      {% if a.collegamento %}<a class="ms-1" href="{{ a.collegamento }}">apri</a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="4" class="text-center text-muted py-4">Nessun evento con questi filtri.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "_paginazione_filtri.html" %}
