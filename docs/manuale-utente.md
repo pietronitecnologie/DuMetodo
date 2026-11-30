@@ -889,6 +889,24 @@ per aprirlo, oppure **Espandi tutto**.
 Ogni parametro è controllato prima del salvataggio; **Ripristina predefinito** torna al valore iniziale.
 **Storico modifiche** mostra chi ha cambiato cosa e quando.
 
+### Lavori e report programmati
+
+**Amministrazione → Lavori e report programmati** (permesso *Configurazione*) elenca ciò che l'applicazione fa da
+sola: **Lettura casella ordini** (di base ogni 30 minuti), **Ritenta email in coda** (ogni 5 minuti), **Report
+pianificazione** (giorni lavorativi alle 6:00), **Pulizia del registro** (ogni notte).
+
+Per ognuno:
+
+- **Accendi** / **Spegni**. Per la lettura della casella e il report, l'interruttore corrispondente in
+  Configurazione segue da solo.
+- **Orario e giorni** (ora italiana) per i lavori giornalieri, **frequenza in minuti** per quelli ripetuti.
+- **Esegui adesso**: lo avvia subito (es. il report o una lettura della casella).
+- Ultima esecuzione ed esito, presi dal *Registro attività*; se un lavoro non gira da troppo è segnalato (di
+  solito è fermo il servizio dei lavori programmati sul server).
+
+Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti di Metodo v2. I destinatari del
+report si impostano in *Configurazione → Indirizzi email*.
+
 ### Aggiornamenti del client desktop
 
 **Amministrazione → Aggiornamenti del client** distribuisce le nuove versioni del client.

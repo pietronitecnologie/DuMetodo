@@ -40,6 +40,7 @@ CAPITOLI: tuple[tuple[str, str], ...] = (
     ("magazzino:", "componenti-e-articoli"),
     ("report:", "report"),
     ("utilita:", "utilita"),
+    ("registro:lavori", "lavori-e-report-programmati"),
     ("registro:", "registro-delle-attivita"),
     ("configurazione:", "configurazione"),
     ("client:versioni", "aggiornamenti-del-client-desktop"),

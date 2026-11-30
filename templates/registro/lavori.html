@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titolo %}Lavori e report programmati{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h4 mb-0 me-auto">Lavori e report programmati</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'registro:pagina' %}">Registro attività</a>
+</div>
+<p class="small text-muted">Quello che l'applicazione fa da sola: accendi o spegni ogni lavoro, cambia l'orario o la frequenza, oppure eseguilo
+subito. Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti. Gli esiti sono nel <a href="{% url 'registro:pagina' %}">Registro attività</a>;
+i destinatari dei report si impostano in <a href="{% url 'configurazione:pagina' %}">Configurazione → Indirizzi email</a>.</p>
+{% for l in lavori %}
+<div class="card mb-3{% if not l.t.enabled %} opacity-75{% endif %}">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2">
+    <strong class="me-auto">{{ l.nome }}</strong>
+    {% if l.t.enabled %}<span class="badge text-bg-success">attivo</span>{% else %}<span class="badge text-bg-secondary">spento</span>{% endif %}
+    <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="lavoro" value="{{ l.t.pk }}">
+      {% if l.t.enabled %}<button class="btn btn-sm btn-outline-secondary" name="azione" value="disattiva">Spegni</button>
+      {% else %}<button class="btn btn-sm btn-success" name="azione" value="attiva">Accendi</button>{% endif %}
+      <button class="btn btn-sm btn-outline-primary" name="azione" value="esegui" onclick="return confirm('Eseguire adesso «{{ l.nome|escapejs }}»?')">Esegui adesso</button>
+    </form>
+  </div>
+  <div class="card-body small">
+    {% if l.descrizione %}<p class="mb-2">{{ l.descrizione }}</p>{% endif %}
+    {% if l.spento_in_config %}<div class="alert alert-warning py-1">È spento in Configurazione: girerà ma non farà niente. Spegnilo e riaccendilo qui per allineare.</div>{% endif %}
+    <div class="row g-3 align-items-start">
+      <div class="col-lg-6">
+        <div class="text-muted mb-1">Quando: <strong class="text-body">{{ l.quando }}</strong></div>
+        {% if l.t.crontab_id %}
+        <form method="post" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="lavoro" value="{{ l.t.pk }}"><input type="hidden" name="azione" value="orario">
+          <label class="visually-hidden" for="ora-{{ l.t.pk }}">Orario</label><input id="ora-{{ l.t.pk }}" type="time" name="ora" class="form-control form-control-sm" style="width:7.5rem" value="{{ l.ora }}" required>
+          {% for v, e in giorni %}<label class="form-check-label"><input type="checkbox" class="form-check-input" name="giorni" value="{{ v }}"{% if v in l.giorni %} checked{% endif %}> {{ e }}</label>{% endfor %}
+          <button class="btn btn-sm btn-primary">Salva orario</button>
+        </form>
+        <div class="form-text">Ora italiana. Nessun giorno spuntato = tutti i giorni.</div>
+        {% elif l.t.interval_id %}
+        <form method="post" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="lavoro" value="{{ l.t.pk }}"><input type="hidden" name="azione" value="intervallo">
+          <label for="min-{{ l.t.pk }}">ogni</label><input id="min-{{ l.t.pk }}" type="number" name="minuti" min="1" max="1440" class="form-control form-control-sm" style="width:6rem" value="{{ l.minuti }}" required> minuti
+          <button class="btn btn-sm btn-primary">Salva frequenza</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="col-lg-6">
+        {% if l.stato %}
+        <div>Ultima esecuzione: <strong>{{ l.stato.ultima|date:"d/m/Y H:i"|default:"mai" }}</strong>{% if l.stato.ultima %} <span class="text-muted">({{ l.stato.ultima|timesince }} fa)</span>{% endif %}
+          {% if l.stato.in_ritardo %}<div class="text-danger">non gira da troppo: il servizio dei lavori programmati sul server è fermo?</div>{% endif %}</div>
+        {% if l.stato.ultimo %}<div class="mt-1">{% include "registro/_livello.html" with a=l.stato.ultimo %} {{ l.stato.ultimo.titolo }}</div>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% empty %}<p class="text-muted">Nessun lavoro programmato: sul server, manage.py configura_pianificazioni.</p>{% endfor %}
+{% endblock %}

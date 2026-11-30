@@ -572,7 +572,8 @@ PARAMETRI: tuple[Parametro, ...] = (
         Tipo.BOOLEANO,
         Gruppo.PIANIFICAZIONE,
         "Invio automatico del report",
-        "Invia ogni giorno lavorativo alle 6:00 il report ai destinatari configurati negli indirizzi email.",
+        "Invia il report ai destinatari configurati negli indirizzi email, all'orario impostato in Amministrazione → "
+        "Lavori e report programmati (di base i giorni lavorativi alle 6:00).",
         default=True,
     ),
     # --- Client desktop -----------------------------------------------------------------

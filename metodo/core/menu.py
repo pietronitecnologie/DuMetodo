@@ -106,20 +106,14 @@ MENU: tuple[Sezione, ...] = (
         "Utilità",
         "utilita",
         (
-            Voce(
-                "Strumenti",
-                "utilita:indice",
-                (
-                    F.UTILITA_ERRORI_IMPORTAZIONE,
-                    F.UTILITA_RISTAMPA_ETICHETTE,
-                    F.UTILITA_ANNUNCI,
-                    F.UTILITA_SCORPORAZIONE,
-                    F.UTILITA_CAMBIA_ORDINE,
-                    F.UTILITA_REPARTI_ARTICOLI,
-                ),
-            ),
             Voce("Importa ordini da file", "utilita:importa_ordini", (F.IMPORTAZIONE,)),
+            Voce("Errori di importazione", "importazione:problemi", (F.UTILITA_ERRORI_IMPORTAZIONE,)),
             Voce("Registro attività", "registro:pagina", (F.UTILITA_REGISTRO,)),
+            Voce("Ristampa etichette da DDT", "utilita:ristampa_etichette", (F.UTILITA_RISTAMPA_ETICHETTE,)),
+            Voce("Gestione annunci", "utilita:annunci", (F.UTILITA_ANNUNCI,)),
+            Voce("Scorporazione di massa", "utilita:scorporazione", (F.UTILITA_SCORPORAZIONE,)),
+            Voce("Cambia ordine", "utilita:cambia_ordine_cerca", (F.UTILITA_CAMBIA_ORDINE,)),
+            Voce("Reparto degli articoli", "utilita:reparti_articoli", (F.UTILITA_REPARTI_ARTICOLI,)),
         ),
     ),
     Sezione(
@@ -141,6 +135,7 @@ MENU: tuple[Sezione, ...] = (
         (
             Voce("Configurazione", "configurazione:pagina", (F.CONFIGURAZIONE,)),
             Voce("Numerazione DDT", "configurazione:numerazione_ddt", (F.CONFIGURAZIONE,)),
+            Voce("Lavori e report programmati", "registro:lavori", (F.CONFIGURAZIONE,)),
             Voce("Aggiornamenti del client", "client:versioni", (F.CONFIGURAZIONE,)),
             Voce("Utenti e permessi", "utenti:lista", (F.UTENTI_VEDERE, F.UTENTI_GESTIRE, F.UTENTI_PERMESSI)),
             Voce("Reparti", "reparti:lista", (F.REPARTI,)),
