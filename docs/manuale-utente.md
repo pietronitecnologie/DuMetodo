@@ -754,7 +754,9 @@ Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
   STARTTLS o SSL/TLS, utente e password, salvata cifrata e mai mostrata; vuoto = i valori del file `.env` del
   server), il mittente delle email, gli indirizzi del Fornitore e i *Destinatari avvisi del server* (ricevono le
   email di MetodoConsole: servizi fermi, backup non riusciti). **Prova invio** spedisce subito un'email di prova
-  con i valori scritti nella pagina, anche prima di salvarli. Gli indirizzi dei clienti (note, file tecnico,
+  con i valori scritti nella pagina, anche prima di salvarli. La **firma delle email** (HTML: testo formattato, link e immagini con
+  indirizzo https) viene aggiunta in fondo a tutte le email in uscita, con una versione solo testo; script e codice
+  attivo vengono tolti al salvataggio e sotto il campo compare l'anteprima. Gli indirizzi dei clienti (note, file tecnico,
   report, magazzino) sono nelle impostazioni di ogni cliente.
 - **Client desktop**: voci del menu del tasto destro e scorciatoie da tastiera.
 

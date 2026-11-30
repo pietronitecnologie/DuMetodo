@@ -42,6 +42,24 @@ class Tipo(StrEnum):
     IMMAGINE = "immagine"  # PNG normalizzato (base64), vedi configurazione/immagini.py
     SEGRETO = "segreto"  # password: salvata cifrata (SegretoParametro), mai mostrata né storicizzata
     SCELTA = "scelta"  # uno dei valori di Parametro.scelte
+    HTML = "html"  # frammento HTML ripulito (nh3): solo formattazione, link e immagini, niente script
+
+
+def pulisci_html(testo: str) -> str:
+    """HTML sicuro per le email: tag di formattazione, link e immagini; via script, eventi e link javascript."""
+    import nh3
+
+    return nh3.clean(
+        testo,
+        attributes={
+            "*": {"style", "class", "align", "width", "height"},
+            "a": {"href", "title", "target"},
+            "img": {"src", "alt", "width", "height", "style"},
+            "td": {"style", "colspan", "rowspan", "valign", "align", "width"},
+            "table": {"style", "cellpadding", "cellspacing", "border", "width"},
+        },
+        url_schemes={"http", "https", "mailto", "tel", "data"},
+    ).strip()
 
 
 class Gruppo(StrEnum):
@@ -86,6 +104,8 @@ class Parametro:
         match self.tipo:
             case Tipo.TESTO:
                 return str(valore).strip()
+            case Tipo.HTML:
+                return pulisci_html(str(valore))
             case Tipo.SCELTA:
                 v = str(valore).strip()
                 if v not in {codice for codice, _ in self.scelte}:
@@ -466,6 +486,16 @@ PARAMETRI: tuple[Parametro, ...] = (
         "Mittente email di sistema",
         "Indirizzo 'From' delle email inviate da Metodo v2.",
         legacy=("EMAIL_METODO_ADDRESS",),
+    ),
+    Parametro(
+        "email.firma_html",
+        Tipo.HTML,
+        Gruppo.EMAIL,
+        "Firma delle email (HTML)",
+        "Aggiunta in fondo a tutte le email in uscita (note, file tecnico, report, richieste materiali). HTML con "
+        "testo formattato, link e immagini (indirizzo https); script e codice attivo vengono tolti. Vuoto = nessuna "
+        "firma.",
+        default="",
     ),
     Parametro(
         "email.fornitore",

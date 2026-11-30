@@ -19,6 +19,33 @@ logger = logging.getLogger(__name__)
 MAX_TENTATIVI = 8
 
 
+def firma_testo(html: str) -> str:
+    """La firma HTML in solo testo (per i programmi di posta che non leggono l'HTML)."""
+    import html as html_lib
+    import re
+
+    import nh3
+
+    testo = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h[1-6])>", "\n", html)
+    testo = html_lib.unescape(nh3.clean(testo, tags=set()))
+    return "\n".join(r.strip() for r in testo.splitlines() if r.strip())
+
+
+def con_firma(corpo_testo: str, corpo_html: str) -> tuple[str, str]:
+    """Aggiunge la firma di Configurazione → Email in fondo al testo e all'HTML (se è impostata)."""
+    import html as html_lib
+
+    from metodo.configurazione import servizi as config
+
+    firma = config.leggi("email.firma_html") or ""
+    if not firma:
+        return corpo_testo, corpo_html
+    if not corpo_html:  # email solo testo: si crea anche la versione HTML, per mostrare la firma formattata
+        corpo_html = f'<div style="white-space: pre-wrap">{html_lib.escape(corpo_testo)}</div>'
+    testo = f"{corpo_testo.rstrip()}\n\n-- \n{firma_testo(firma)}\n"
+    return testo, f'{corpo_html}<br><div class="firma">{firma}</div>'
+
+
 def accoda(
     *,
     oggetto: str,
@@ -30,6 +57,7 @@ def accoda(
     rispondi_a: Sequence[str] = (),
     riferimento: str = "",
     allegati: Sequence[tuple[str, bytes, str]] = (),
+    firma: bool = True,
 ) -> EmailInUscita | None:
     """Salva l'email nella coda. Va chiamata DENTRO la transazione dell'operazione che la genera:
     se l'operazione fallisce, l'email non parte; se riesce, l'email partirà di sicuro."""
@@ -37,6 +65,8 @@ def accoda(
     if not destinatari:
         logger.warning("Email '%s' non accodata: nessun destinatario configurato", oggetto)
         return None
+    if firma:
+        corpo_testo, corpo_html = con_firma(corpo_testo, corpo_html)
     email = EmailInUscita.objects.create(
         oggetto=oggetto[:255],
         corpo_testo=corpo_testo,
