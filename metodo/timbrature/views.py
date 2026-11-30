@@ -13,7 +13,16 @@ from metodo.core.permessi import F, ha_permesso, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
 
 from . import servizi
-from .models import Causale, Identificativo, Lavoratore, Postazione, Timbratura, TipoIdentificativo, TipoTimbratura
+from .models import (
+    Causale,
+    Identificativo,
+    Lavoratore,
+    ModalitaPostazione,
+    Postazione,
+    Timbratura,
+    TipoIdentificativo,
+    TipoTimbratura,
+)
 
 
 def _data(v: str | None, predefinita: dt.date) -> dt.date:
@@ -87,16 +96,23 @@ def postazione_timbra(request: HttpRequest, token: str) -> JsonResponse:
     except OperazioneNonConsentita as exc:
         return JsonResponse({"ok": False, "errore": str(exc)}, status=400)
     ora = timezone.localtime(t.momento)
-    saluto = "Buongiorno" if ora.hour < 13 else "Buonasera" if ora.hour >= 18 else "Buon pomeriggio"
-    if t.tipo == TipoTimbratura.USCITA:
-        saluto = "Arrivederci"
     cosa = servizi.etichetta_timbratura(t)
     return JsonResponse(
         {
             "ok": True,
-            "messaggio": f"{saluto} {t.lavoratore.nome}: {_minuscola(cosa)} alle {ora:%H:%M}.",
+            "messaggio": f"{servizi.saluto(t)} {t.lavoratore.nome}: {_minuscola(cosa)} alle {ora:%H:%M}.",
         }
     )
+
+
+@require_POST
+def postazione_rapida(request: HttpRequest, token: str) -> JsonResponse:
+    """Postazione rapida: un solo POST riconosce il codice e registra la timbratura."""
+    p = _postazione(token)
+    try:
+        return JsonResponse({"ok": True, **servizi.timbra_rapida(p, request.POST.get("codice", ""))})
+    except OperazioneNonConsentita as exc:
+        return JsonResponse({"ok": False, "errore": str(exc)}, status=400)
 
 
 # ------------------------------------------------------------------------------------------- presenze
@@ -148,6 +164,52 @@ def presenze(request: HttpRequest) -> HttpResponse:
             "un_giorno": dal == al,
             "oggi": dal <= oggi <= al,
             "presenti": sum(1 for r in righe if r.in_corso),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------------------- in impianto
+@richiede_permesso(F.TIMBRATURE_VEDERE)
+def in_impianto(request: HttpRequest) -> HttpResponse:
+    """Chi è in impianto adesso e in quale area (reparto); chi gestisce le timbrature può spostarli a mano."""
+    if request.method == "POST":
+        p = request.POST
+        if not ha_permesso(request.user, F.TIMBRATURE_GESTIRE):
+            messages.error(request, "Non hai il permesso di spostare i lavoratori.")
+            return redirect("timbrature:in_impianto")
+        ids = [int(x) for x in p.getlist("lavoratore") if x.isdigit()]
+        dove = p.get("reparto", "")
+        try:
+            n = servizi.assegna_area(request.user, ids, int(dove) if dove.isdigit() else None)
+        except OperazioneNonConsentita as exc:
+            messages.error(request, str(exc))
+        else:
+            if n:
+                dest = Reparto.objects.filter(pk=dove).first() if dove.isdigit() else None
+                o = "o" if n == 1 else "i"
+                cosa = f"assegnat{o} a {dest.nome}" if dest else f"tolt{o} dal reparto"
+                messages.success(request, f"{n} lavorator{'e' if n == 1 else 'i'} {cosa}.")
+            else:
+                messages.info(request, "Nessuna modifica: i lavoratori scelti erano già lì o non sono più in impianto.")
+        return redirect("timbrature:in_impianto")
+    presenti = servizi.presenti_ora()
+    reparti = list(Reparto.objects.filter(attivo=True).order_by("nome"))
+    conteggio = {r.pk: 0 for r in reparti}
+    senza = 0
+    for x in presenti:
+        if x.stato.reparto_id in conteggio and not (x.stato.in_mensa or x.stato.in_pausa):
+            conteggio[x.stato.reparto_id] += 1
+        elif not (x.stato.in_mensa or x.stato.in_pausa):
+            senza += 1
+    return render(
+        request,
+        "timbrature/in_impianto.html",
+        {
+            "presenti": presenti,
+            "reparti": reparti,
+            "riepilogo": [(r, conteggio[r.pk]) for r in reparti],
+            "senza_area": senza,
+            "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
         },
     )
 
@@ -303,6 +365,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
                     p.get("reparto"),
                     "attiva" in p or not pk,
                     {k: k in p for k in ("tastierino", "lettori", "fotocamera")},
+                    p.get("modalita") or None,
                 )
                 messages.success(request, f"Postazione «{pos}» salvata.")
         except (KeyError, ValueError):
@@ -327,6 +390,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
         {
             "postazioni": lista,
             "reparti": Reparto.objects.filter(attivo=True).order_by("nome"),
+            "modalita": ModalitaPostazione.choices,
             "questo_pc": servizi.postazione_del_pc(request),
             "indirizzo_server": request.build_absolute_uri("/"),
         },

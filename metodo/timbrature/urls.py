@@ -6,6 +6,7 @@ app_name = "timbrature"
 urlpatterns = [
     path("", views.presenze, name="presenze"),
     path("elenco/", views.timbrature, name="timbrature"),
+    path("in-impianto/", views.in_impianto, name="in_impianto"),
     path("cartellino/", views.cartellino, name="cartellino"),
     path("causali/", views.causali, name="causali"),
     path("lavoratori/", views.lavoratori, name="lavoratori"),
@@ -19,4 +20,5 @@ urlpatterns = [
     path("timbra/", views.timbra_qui, name="timbra_qui"),
     path("p/<str:token>/identifica/", views.postazione_identifica, name="postazione_identifica"),
     path("p/<str:token>/timbra/", views.postazione_timbra, name="postazione_timbra"),
+    path("p/<str:token>/rapida/", views.postazione_rapida, name="postazione_rapida"),
 ]

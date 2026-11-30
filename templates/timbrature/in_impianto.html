@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titolo %}In impianto ora{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">In impianto ora <span class="badge text-bg-success align-middle">{{ presenti|length }}</span></h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:presenze' %}">Presenze</a></div>
+<p class="text-muted small mb-2">Chi ha un turno aperto adesso e in quale area (reparto) risulta. {% if puo_gestire %}Seleziona i lavoratori e scegli l'area: si registra una timbratura «inserita a mano» con il tuo nome e le ore da adesso vanno alla nuova area.{% endif %}</p>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for r, n in riepilogo %}<span class="badge text-bg-light border fw-normal fs-6">{{ r.nome }}: <b>{{ n }}</b></span>{% endfor %}
+  <span class="badge text-bg-warning fw-normal fs-6">Senza area: <b>{{ senza_area }}</b></span>
+</div>
+<form method="post">{% csrf_token %}
+{% if puo_gestire %}<div class="d-flex flex-wrap gap-2 align-items-end mb-2 sticky-top bg-body py-2">
+  <div><label class="form-label small mb-0" for="dest">Sposta i selezionati in</label>
+    <select class="form-select form-select-sm" name="reparto" id="dest" required><option value="" disabled selected>Scegli l'area…</option>
+      {% for r in reparti %}<option value="{{ r.pk }}">{{ r.nome }}</option>{% endfor %}<option value="nessuno">— Nessuna area (togli dal reparto)</option></select></div>
+  <button class="btn btn-sm btn-primary">Assegna</button>
+  <input type="search" class="form-control form-control-sm ms-auto" style="max-width:16rem" placeholder="Cerca nome, matricola o area" id="cerca">
+</div>{% endif %}
+<div class="table-responsive"><table class="table table-sm table-hover align-middle" id="presenti">
+  <thead><tr>{% if puo_gestire %}<th style="width:2rem"><input class="form-check-input" type="checkbox" id="tutti" aria-label="Seleziona tutti"></th>{% endif %}
+    <th>Lavoratore</th><th>Matricola</th><th>Reparto abituale</th><th>Area adesso</th><th>In turno dalle</th></tr></thead>
+  <tbody>{% for x in presenti %}<tr>
+    {% if puo_gestire %}<td><input class="form-check-input" type="checkbox" name="lavoratore" value="{{ x.lavoratore.pk }}" aria-label="{{ x.lavoratore }}"></td>{% endif %}
+    <td>{{ x.lavoratore.cognome }} {{ x.lavoratore.nome }}</td><td>{{ x.lavoratore.matricola }}</td>
+    <td>{{ x.lavoratore.reparto.nome|default:"—" }}</td>
+    <td>{% if x.descrizione %}{{ x.descrizione }}{% else %}<span class="badge text-bg-warning">senza area</span>{% endif %}</td>
+    <td>{{ x.stato.dal|date:"d/m H:i" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-muted">Nessuno in impianto adesso.</td></tr>{% endfor %}</tbody>
+</table></div>
+</form>
+{% if puo_gestire %}<script>
+(() => {
+  const tutti = document.getElementById("tutti"), righe = [...document.querySelectorAll("#presenti tbody tr")];
+  tutti?.addEventListener("change", () => righe.filter((r) => !r.hidden).forEach((r) => { const c = r.querySelector("input"); if (c) c.checked = tutti.checked; }));
+  document.getElementById("cerca")?.addEventListener("input", (e) => { const q = e.target.value.toLowerCase();
+    righe.forEach((r) => { r.hidden = q && !r.textContent.toLowerCase().includes(q); }); });
+})();
+</script>{% endif %}
+{% endblock %}

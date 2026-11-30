@@ -611,6 +611,25 @@ di Metodo v2: la timbratura si apre dal menu **Timbrature → Timbra**.
     e la invia da sola, anche se il lettore non manda Invio.
   - **Fotocamera**: per tablet o PC con webcam, si inquadra il QR del badge. Il browser o il client chiede il
     permesso di usare la fotocamera la prima volta. Su un PC fisso è più affidabile un lettore USB.
+- **Modalità** (solo postazioni di ingresso e uscita), per le file di inizio e fine turno:
+  - **Con scelta dell'azione**: dopo il codice si sceglie la timbratura con un pulsante (come prima).
+  - **Rapida: entrata se fuori, uscita se dentro**: il codice basta, la timbratura si registra subito. Chi è in
+    mensa o in pausa ne esce.
+  - **Rapida: solo entrata** e **Rapida: solo uscita**: per postazioni dedicate a un solo verso. Chi passa dalla
+    postazione sbagliata vede un errore e non viene registrato niente.
+  - Nelle modalità rapide la pagina resta sempre pronta: si può già digitare o leggere il codice successivo mentre
+    il precedente si registra. Sotto il codice compare l'esito (verde = registrata, giallo = già registrata, rosso
+    = errore) con un segnale acustico; a destra c'è l'elenco delle ultime timbrature.
+  - Se la stessa persona ripassa entro 3 minuti non si registra niente (niente uscita per un badge letto due
+    volte): compare la timbratura di prima. Se la rete si interrompe un attimo, la pagina riprova da sola.
+  - I codici sbagliati bloccano la postazione solo dopo 10 tentativi di fila, per 20 secondi.
+
+### In impianto ora
+
+**Timbrature → In impianto ora** mostra chi ha un turno aperto adesso e in quale area (reparto) risulta, con il
+conteggio per area e quelli **senza area**. Chi ha il permesso *Gestire lavoratori, postazioni e correzioni* può
+selezionare uno o più lavoratori e **assegnarli a un'area** (o toglierli dal reparto). Si registra una timbratura
+*inserita a mano* con il nome di chi ha fatto lo spostamento: le ore da quel momento vanno alla nuova area.
 
 ### Lavoratori e codici
 

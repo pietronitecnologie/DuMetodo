@@ -601,3 +601,129 @@ def test_cartellino_permessi(client, impianto, operatore):
         servizi.salva_orari(operatore, impianto["mario"].pk, timezone.localdate(), dt.time(8), None)
     with pytest.raises(OperazioneNonConsentita, match="permessi"):
         servizi.modifica(operatore, 1, "ENT", timezone.now(), None, "x")
+
+
+# ------------------------------------------------------------------------------------ postazione rapida
+def test_modalita_rapida_si_imposta_solo_all_ingresso(impianto, capo):
+    ing, pls = impianto["ingresso"], impianto["pls"]
+    assert not ing.is_rapida
+    ing = servizi.salva_postazione(capo, ing.pk, "Ingresso", None, True, None, "RAP")
+    assert ing.is_rapida and ing.modalita == "RAP"
+    ing = servizi.salva_postazione(capo, ing.pk, "Ingresso", None, True)  # senza modalità: resta com'era
+    assert ing.modalita == "RAP"
+    with pytest.raises(OperazioneNonConsentita, match="solo per le postazioni di ingresso"):
+        servizi.salva_postazione(capo, pls.pk, "Banco pulsanti", impianto["pulsanti"].pk, True, None, "RAP")
+    with pytest.raises(OperazioneNonConsentita, match="Modalità non valida"):
+        servizi.salva_postazione(capo, ing.pk, "Ingresso", None, True, None, "XXX")
+    with pytest.raises(OperazioneNonConsentita, match="non è in modalità rapida"):
+        servizi.timbra_rapida(pls, "1234")
+
+
+def test_timbratura_rapida_entrata_uscita_e_ripetizione(impianto, capo):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "RAP")
+    t0 = timezone.now() - dt.timedelta(hours=9)
+    r = servizi.timbra_rapida(ing, "1234", t0)
+    assert r["esito"] == "fatta" and r["tipo"] == "ENT" and r["nome"] == "Mario Rossi"
+    # Ripassato subito (badge letto due volte, rete che ripete la richiesta): niente uscita, si ricorda l'entrata.
+    r = servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(seconds=40))
+    assert r["esito"] == "ripetuta" and r["tipo"] == "ENT" and "già registrata" in r["messaggio"]
+    assert Timbratura.objects.count() == 1
+    r = servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(hours=8))
+    assert r["esito"] == "fatta" and r["tipo"] == "USC" and r["messaggio"].startswith("Arrivederci Mario")
+    assert not servizi.stato(impianto["mario"]).presente
+    # Dalla mensa si rientra dalla postazione rapida: fine mensa, non uscita.
+    t1 = timezone.now() - dt.timedelta(minutes=50)
+    servizi.timbra(ing, "1234", "ENT", t1)
+    servizi.timbra(ing, "1234", "IME", t1 + dt.timedelta(minutes=10))
+    assert servizi.timbra_rapida(ing, "1234", t1 + dt.timedelta(minutes=40))["tipo"] == "FME"
+
+
+def test_postazioni_solo_entrata_e_solo_uscita(impianto, capo):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "ENT")
+    uscita = servizi.salva_postazione(capo, None, "Uscita", None, True, None, "USC")
+    t0 = timezone.now() - dt.timedelta(hours=5)
+    with pytest.raises(OperazioneNonConsentita, match="non puoi uscire"):
+        servizi.timbra_rapida(uscita, "1234", t0)
+    assert servizi.timbra_rapida(ing, "1234", t0)["tipo"] == "ENT"
+    with pytest.raises(OperazioneNonConsentita, match="non puoi entrare"):
+        servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(hours=1))
+    assert servizi.timbra_rapida(uscita, "1234", t0 + dt.timedelta(hours=4))["tipo"] == "USC"
+
+
+def test_blocco_piu_tollerante_alla_postazione_rapida(impianto, capo):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "RAP")
+    for _ in range(servizi.TENTATIVI_MASSIMI):
+        with pytest.raises(OperazioneNonConsentita, match="non riconosciuto"):
+            servizi.timbra_rapida(ing, "9999")
+    assert servizi.timbra_rapida(ing, "1234")["esito"] == "fatta"  # 5 errori non bloccano la fila
+    for _ in range(servizi.TENTATIVI_RAPIDA):
+        with pytest.raises(OperazioneNonConsentita, match="non riconosciuto"):
+            servizi.timbra_rapida(ing, "9999")
+    with pytest.raises(OperazioneNonConsentita, match="attendi 20 secondi"):
+        servizi.timbra_rapida(ing, "1234")
+
+
+def test_duecento_timbrature_di_fila(client, impianto, capo, django_assert_max_num_queries):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "RAP")
+    lavoratori = Lavoratore.objects.bulk_create(
+        [
+            Lavoratore(nome=f"N{i}", cognome=f"C{i}", matricola=f"R{i}", codice_impronta=servizi.impronta(f"7{i:04d}"))
+            for i in range(200)
+        ]
+    )
+    url = f"/timbrature/p/{ing.token}/rapida/"
+    with django_assert_max_num_queries(12):  # poche query per timbratura: la fila non aspetta il server
+        assert client.post(url, {"codice": "70000"}).json()["tipo"] == "ENT"
+    for i in range(1, 200):
+        r = client.post(url, {"codice": f"7{i:04d}"}).json()
+        assert r["ok"] and r["esito"] == "fatta" and r["tipo"] == "ENT", r
+    assert Timbratura.objects.filter(tipo="ENT", lavoratore__in=lavoratori).count() == 200
+    assert len(servizi.presenti_ora()) == 200
+    r = client.post(url, {"codice": "00000"})
+    assert r.status_code == 400 and r.json() == {"ok": False, "errore": "Codice non riconosciuto."}
+
+
+def test_pagina_della_postazione_rapida(client, impianto, capo):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "RAP")
+    html = client.get(f"/timbrature/p/{ing.token}/").content.decode()
+    assert "Entrata e uscita" in html and "Ultime timbrature" in html and "const RAPIDA = true" in html
+    html = client.get(f"/timbrature/p/{impianto['pls'].token}/").content.decode()
+    assert "const RAPIDA = false" in html and "Ultime timbrature" not in html
+
+
+# ------------------------------------------------------------------------------------------- in impianto
+def test_in_impianto_e_assegnazione_manuale_alle_aree(client, impianto, capo, operatore):
+    ing, pul, cab = impianto["ingresso"], impianto["pulsanti"], impianto["cablaggi"]
+    luigi = servizi.salva_lavoratore(capo, None, {"nome": "Luigi", "cognome": "Verdi", "matricola": "M2"})
+    servizi.imposta_codice(capo, luigi.pk, "4321")
+    t0 = timezone.now() - dt.timedelta(hours=2)
+    servizi.timbra(ing, "1234", "ENT", t0)
+    servizi.timbra(ing, "4321", "ENT", t0)
+    servizi.timbra(ing, "4321", f"IRP:{pul.pk}", t0 + dt.timedelta(minutes=5))
+    presenti = {p.lavoratore.pk: p for p in servizi.presenti_ora()}
+    assert presenti[impianto["mario"].pk].descrizione == "" and presenti[luigi.pk].descrizione == "Pulsanti"
+
+    client.force_login(capo)
+    html = client.get("/timbrature/in-impianto/").content.decode()
+    assert "Rossi Mario" in html and "senza area" in html and "Pulsanti: <b>1</b>" in html
+    r = client.post(
+        "/timbrature/in-impianto/", {"lavoratore": [impianto["mario"].pk, luigi.pk], "reparto": cab.pk}, follow=True
+    )
+    assert "2 lavoratori assegnati a Cablaggi" in r.content.decode()
+    assert servizi.stato(impianto["mario"]).reparto_id == cab.pk and servizi.stato(luigi).reparto_id == cab.pk
+    t = Timbratura.objects.filter(tipo="IRP", lavoratore=luigi).latest("momento")
+    assert t.origine == "MAN" and t.creata_da == capo and "a mano" in t.nota
+    # Già lì: niente da fare; «nessuna area» li toglie dal reparto.
+    assert servizi.assegna_area(capo, [luigi.pk], cab.pk) == 0
+    r = client.post("/timbrature/in-impianto/", {"lavoratore": [luigi.pk], "reparto": "nessuno"}, follow=True)
+    assert "1 lavoratore tolto dal reparto" in r.content.decode()
+    assert servizi.stato(luigi).reparto_id is None and servizi.stato(luigi).presente
+    # Chi è uscito non si sposta.
+    servizi.timbra(ing, "1234", "USC")
+    assert servizi.assegna_area(capo, [impianto["mario"].pk], pul.pk) == 0
+
+    client.force_login(operatore)
+    r = client.get("/timbrature/in-impianto/")
+    assert r.status_code in (302, 403) or "Assegna" not in r.content.decode()
+    with pytest.raises(OperazioneNonConsentita):
+        servizi.assegna_area(operatore, [luigi.pk], pul.pk)

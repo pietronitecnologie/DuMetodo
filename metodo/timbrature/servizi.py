@@ -27,6 +27,7 @@ from .models import (
     Giustificativo,
     Identificativo,
     Lavoratore,
+    ModalitaPostazione,
     OrigineTimbratura,
     Postazione,
     Timbratura,
@@ -38,6 +39,11 @@ T = TipoTimbratura
 TENTATIVI_MASSIMI = 5  # codici sbagliati di fila prima del blocco della postazione
 BLOCCO_SECONDI = 60
 DOPPIA_SECONDI = 60  # stessa timbratura ripetuta entro un minuto: ignorata (doppio tocco)
+# Postazioni rapide (fila a inizio e fine turno): più tolleranza sui codici sbagliati, blocco più breve, e un
+# codice ripetuto a breve distanza non diventa l'azione opposta (entrata e subito uscita per un doppio passaggio).
+TENTATIVI_RAPIDA = 10
+BLOCCO_RAPIDA_SECONDI = 20
+RIPETIZIONE_RAPIDA_SECONDI = 180
 
 
 def _richiedi(utente: Any, codice: str) -> None:
@@ -194,6 +200,7 @@ def salva_postazione(
     reparto_id: Any,
     attiva: bool,
     metodi: dict[str, bool] | None = None,
+    modalita: str | None = None,
 ) -> Postazione:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     p = Postazione.objects.get(pk=postazione_id) if postazione_id else Postazione(token=secrets.token_urlsafe(24))
@@ -210,6 +217,14 @@ def salva_postazione(
         p.usa_fotocamera = metodi.get("fotocamera", False)
         if not (p.usa_tastierino or p.usa_lettori or p.usa_fotocamera):
             raise OperazioneNonConsentita("Attiva almeno un modo per identificarsi alla postazione.")
+    if modalita is not None:
+        if modalita not in ModalitaPostazione.values:
+            raise OperazioneNonConsentita("Modalità non valida.")
+        if modalita != ModalitaPostazione.SCELTA and p.reparto_id:
+            raise OperazioneNonConsentita("Le modalità rapide sono solo per le postazioni di ingresso e uscita.")
+        p.modalita = modalita
+    elif p.reparto_id:
+        p.modalita = ModalitaPostazione.SCELTA
     p.save()
     return p
 
@@ -305,21 +320,27 @@ def _chiave_blocco(postazione: Postazione) -> str:
     return f"timbrature:errori:{postazione.pk}"
 
 
+def _limiti(postazione: Postazione) -> tuple[int, int]:
+    return (TENTATIVI_RAPIDA, BLOCCO_RAPIDA_SECONDI) if postazione.is_rapida else (TENTATIVI_MASSIMI, BLOCCO_SECONDI)
+
+
 def _controlla_blocco(postazione: Postazione) -> None:
-    if (cache.get(_chiave_blocco(postazione)) or 0) >= TENTATIVI_MASSIMI:
-        raise OperazioneNonConsentita("Troppi codici sbagliati: attendi un minuto e riprova.")
+    tentativi, secondi = _limiti(postazione)
+    if (cache.get(_chiave_blocco(postazione)) or 0) >= tentativi:
+        attesa = "un minuto" if secondi >= 60 else f"{secondi} secondi"
+        raise OperazioneNonConsentita(f"Troppi codici sbagliati: attendi {attesa} e riprova.")
 
 
 def _riconosci(postazione: Postazione, codice: str) -> Lavoratore:
     _controlla_blocco(postazione)
     lav = lavoratore_da_codice(codice)
     if lav is None:
-        chiave = _chiave_blocco(postazione)
-        cache.add(chiave, 0, BLOCCO_SECONDI)
+        chiave, secondi = _chiave_blocco(postazione), _limiti(postazione)[1]
+        cache.add(chiave, 0, secondi)
         try:
             cache.incr(chiave)
         except ValueError:  # pragma: no cover - chiave scaduta nel frattempo
-            cache.set(chiave, 1, BLOCCO_SECONDI)
+            cache.set(chiave, 1, secondi)
         raise OperazioneNonConsentita("Codice non riconosciuto.")
     cache.delete(_chiave_blocco(postazione))
     return lav
@@ -416,6 +437,149 @@ def timbra(postazione: Postazione, codice: str, tipo: str, adesso: dt.datetime |
     return Timbratura.objects.create(
         lavoratore=lav, tipo=base, momento=adesso, postazione=postazione, reparto_id=reparto_id
     )
+
+
+def _azione_rapida(postazione: Postazione, s: calcolo.Stato) -> str | None:
+    """Timbratura registrata dalla postazione rapida, oppure None se adesso non c'è niente da timbrare qui."""
+    if postazione.modalita == ModalitaPostazione.SOLO_USCITA:
+        return T.USCITA if s.presente else None
+    if s.in_mensa:
+        return T.FINE_MENSA
+    if s.in_pausa:
+        return T.FINE_PAUSA
+    if postazione.modalita == ModalitaPostazione.SOLO_ENTRATA:
+        return None if s.presente else T.ENTRATA
+    return T.USCITA if s.presente else T.ENTRATA
+
+
+def saluto(t: Timbratura) -> str:
+    ora = timezone.localtime(t.momento)
+    if t.tipo == T.USCITA:
+        return "Arrivederci"
+    return "Buongiorno" if ora.hour < 13 else "Buonasera" if ora.hour >= 18 else "Buon pomeriggio"
+
+
+@transaction.atomic
+def timbra_rapida(postazione: Postazione, codice: str, adesso: dt.datetime | None = None) -> dict[str, Any]:
+    """Postazione rapida: il codice basta, la timbratura si registra subito (una richiesta sola, poche query).
+
+    Restituisce ``esito`` = «fatta» (nuova timbratura) o «ripetuta» (stesso lavoratore passato di nuovo da poco:
+    non si registra niente e si mostra la timbratura di prima). Gli errori sono ``OperazioneNonConsentita``.
+    """
+    if not postazione.is_rapida:
+        raise OperazioneNonConsentita("Questa postazione non è in modalità rapida.")
+    lav = _riconosci(postazione, codice)
+    Lavoratore.objects.select_for_update().filter(pk=lav.pk).first()  # una timbratura per volta per lavoratore
+    adesso = adesso or timezone.now()
+    nome = f"{lav.nome} {lav.cognome}"
+    ultima = (
+        Timbratura.objects.filter(lavoratore=lav, annullata_il__isnull=True, momento__lte=adesso)
+        .select_related("reparto")
+        .order_by("-momento", "-id")
+        .first()
+    )
+    if ultima is not None and (adesso - ultima.momento).total_seconds() < RIPETIZIONE_RAPIDA_SECONDI:
+        ora = timezone.localtime(ultima.momento)
+        cosa = etichetta_timbratura(ultima)
+        return {
+            "esito": "ripetuta",
+            "nome": nome,
+            "tipo": ultima.tipo,
+            "etichetta": cosa,
+            "ora": f"{ora:%H:%M}",
+            "messaggio": f"{nome}: {cosa.lower()} già registrata alle {ora:%H:%M}.",
+        }
+    tipo = _azione_rapida(postazione, stato(lav, adesso))
+    if tipo is None:
+        if postazione.modalita == ModalitaPostazione.SOLO_USCITA:
+            quale = "uscire: non risulti entrato"
+        else:
+            quale = "entrare: risulti già dentro"
+        raise OperazioneNonConsentita(f"{nome}: qui non puoi {quale}. Usa l'altra postazione o avvisa l'ufficio.")
+    t = Timbratura.objects.create(lavoratore=lav, tipo=tipo, momento=adesso, postazione=postazione)
+    ora = timezone.localtime(t.momento)
+    cosa = etichetta_timbratura(t)
+    return {
+        "esito": "fatta",
+        "nome": nome,
+        "tipo": tipo,
+        "etichetta": cosa,
+        "ora": f"{ora:%H:%M}",
+        "messaggio": f"{saluto(t)} {lav.nome}: {cosa.lower()} alle {ora:%H:%M}.",
+    }
+
+
+# --------------------------------------------------------------------------------------------- in impianto
+@dataclass
+class Presente:
+    lavoratore: Lavoratore
+    stato: calcolo.Stato
+    descrizione: str
+
+
+def presenti_ora(adesso: dt.datetime | None = None) -> list[Presente]:
+    """Chi è in impianto adesso (turno aperto), con il reparto (area) in cui risulta."""
+    adesso = adesso or timezone.now()
+    dal = adesso - dt.timedelta(days=2)
+    eventi: dict[int, list[calcolo.Evento]] = defaultdict(list)
+    for lid, m, t, r in Timbratura.objects.filter(
+        annullata_il__isnull=True, momento__gte=dal, momento__lte=adesso, lavoratore__attivo=True
+    ).values_list("lavoratore_id", "momento", "tipo", "reparto_id"):
+        eventi[lid].append(calcolo.Evento(m, t, r))
+    reparti = {r.pk: r.nome for r in Reparto.objects.all()}
+    out = []
+    lavoratori = Lavoratore.objects.filter(pk__in=eventi).select_related("reparto")
+    for lav in lavoratori:
+        s = calcolo.calcola(eventi[lav.pk], adesso, _giorno)[1]
+        if not s.presente:
+            continue
+        if s.in_mensa:
+            desc = "In mensa"
+        elif s.in_pausa:
+            desc = "In pausa"
+        elif s.reparto_id:
+            desc = reparti.get(s.reparto_id, "")
+        else:
+            desc = ""
+        out.append(Presente(lav, s, desc))
+    out.sort(key=lambda p: (p.lavoratore.cognome.lower(), p.lavoratore.nome.lower()))
+    return out
+
+
+@transaction.atomic
+def assegna_area(
+    utente: Any, lavoratore_ids: Sequence[int], reparto_id: int | None, adesso: dt.datetime | None = None
+) -> int:
+    """Sposta a mano i presenti in un reparto (area), oppure li toglie dal reparto (``reparto_id`` None).
+
+    Si registra una timbratura «inserita a mano» adesso: le ore da qui in avanti vanno al nuovo reparto e resta
+    traccia di chi ha fatto lo spostamento. Chi non è più in impianto o è già lì non viene toccato.
+    """
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    adesso = adesso or timezone.now()
+    reparto = None
+    if reparto_id is not None:
+        reparto = Reparto.objects.filter(pk=reparto_id, attivo=True).first()
+        if reparto is None:
+            raise OperazioneNonConsentita("Reparto non valido.")
+    if not lavoratore_ids:
+        raise OperazioneNonConsentita("Seleziona almeno un lavoratore.")
+    nota = f"assegnato a mano da {utente}"[:200]
+    fatti = 0
+    for lav in Lavoratore.objects.select_for_update().filter(pk__in=list(lavoratore_ids), attivo=True):
+        s = stato(lav, adesso)
+        gia_li = s.reparto_id == (reparto.pk if reparto else None) and not (s.in_mensa or s.in_pausa)
+        if not s.presente or gia_li:
+            continue
+        comuni = {"lavoratore": lav, "momento": adesso, "origine": OrigineTimbratura.MANUALE, "creata_da": utente}
+        if reparto is None:
+            if s.reparto_id is None:
+                continue
+            Timbratura.objects.create(tipo=T.FINE_REPARTO, reparto_id=s.reparto_id, nota=nota, **comuni)
+        else:
+            Timbratura.objects.create(tipo=T.INIZIO_REPARTO, reparto=reparto, nota=nota, **comuni)
+        fatti += 1
+    return fatti
 
 
 # --------------------------------------------------------------------------------------------- correzioni
