@@ -335,18 +335,28 @@ FLAG_TIPO = {
 }
 
 
-def reparti_richieste() -> list[Reparto]:
-    """Reparti proposti in Richiesta materiali: quelli configurati, più quelli con richieste aperte."""
-    codici = [c.strip() for c in (config.leggi("magazzino.reparti_richieste") or "").split(",") if c.strip()]
-    reparti = Reparto.objects.filter(Q(codice__in=codici) | Q(richieste_materiali__ricevuta=False)).distinct()
+def _cid(committente: Any) -> int:
+    """Il committente (istanza o id); None = il predefinito (un solo cliente, come in Metodo v2)."""
+    from metodo.committenti.models import predefinito_id
+
+    return getattr(committente, "pk", committente) or predefinito_id()
+
+
+def reparti_richieste(committente: Any = None) -> list[Reparto]:
+    """Reparti proposti in Richiesta materiali: quelli configurati per il cliente, più quelli con sue richieste
+    aperte."""
+    cid = _cid(committente)
+    codici = [c.strip() for c in (config.leggi("magazzino.reparti_richieste", cid) or "").split(",") if c.strip()]
+    aperte = RichiestaMateriale.objects.filter(committente_id=cid, ricevuta=False).values("reparto_id")
+    reparti = Reparto.objects.filter(Q(codice__in=codici) | Q(pk__in=aperte)).distinct()
     ordine = {c: i for i, c in enumerate(codici)}
     return sorted(reparti, key=lambda r: (ordine.get(r.codice, len(ordine)), r.nome))
 
 
-def richieste_aperte(reparto: Reparto) -> QuerySet[RichiestaMateriale]:
+def richieste_aperte(reparto: Reparto, committente: Any = None) -> QuerySet[RichiestaMateriale]:
     in_anagrafica = Componente.objects.filter(codice=OuterRef("codice"), variante=OuterRef("variante"))
     return (
-        RichiestaMateriale.objects.filter(reparto=reparto, ricevuta=False)
+        RichiestaMateriale.objects.filter(reparto=reparto, ricevuta=False, committente_id=_cid(committente))
         .annotate(in_anagrafica=Exists(in_anagrafica))
         .select_related("ultima_email", "richiesta_da")
         .order_by("-data_richiesta", "-id")
@@ -355,7 +365,7 @@ def richieste_aperte(reparto: Reparto) -> QuerySet[RichiestaMateriale]:
 
 @transaction.atomic
 def richiedi_materiale(
-    utente: Any, reparto: Reparto, codice: str, variante: str = "", urgente: bool = False
+    utente: Any, reparto: Reparto, codice: str, variante: str = "", urgente: bool = False, committente: Any = None
 ) -> tuple[RichiestaMateriale, bool]:
     """Nuova richiesta o ripetizione di una già aperta (contatore +1). Ritorna (richiesta, creata).
 
@@ -364,14 +374,25 @@ def richiedi_materiale(
     """
     _richiedi(utente, Fn.MAGAZZINO_RICHIESTE)
     codice, variante = _codice(codice), _variante(variante)
-    filtro = {"codice": codice, "variante": variante, "reparto": reparto, "ricevuta": False}
+    filtro = {
+        "codice": codice,
+        "variante": variante,
+        "reparto": reparto,
+        "ricevuta": False,
+        "committente_id": _cid(committente),
+    }
     esistente = RichiestaMateriale.objects.select_for_update().filter(**filtro).first()
     if esistente is None:
         try:
             with transaction.atomic():
                 return (
                     RichiestaMateriale.objects.create(
-                        codice=codice, variante=variante, reparto=reparto, urgente=urgente, richiesta_da=utente
+                        codice=codice,
+                        variante=variante,
+                        reparto=reparto,
+                        urgente=urgente,
+                        richiesta_da=utente,
+                        committente_id=_cid(committente),
                     ),
                     True,
                 )
@@ -433,9 +454,9 @@ class EmailRichieste:
 
 
 def _seleziona_richieste(
-    reparto: Reparto, ids: Sequence[int], tutte_da_comunicare: bool, blocca: bool
+    reparto: Reparto, ids: Sequence[int], tutte_da_comunicare: bool, blocca: bool, committente: Any = None
 ) -> list[RichiestaMateriale]:
-    qs = RichiestaMateriale.objects.filter(reparto=reparto, ricevuta=False)
+    qs = RichiestaMateriale.objects.filter(reparto=reparto, ricevuta=False, committente_id=_cid(committente))
     if blocca:
         qs = qs.select_for_update()
     if tutte_da_comunicare:
@@ -459,6 +480,7 @@ def componi_email(
     tutte_da_comunicare: bool = False,
     *,
     _blocca: bool = False,
+    committente: Any = None,
 ) -> EmailRichieste:
     """Email per il magazzino del Cliente (anteprima e invio usano la stessa funzione).
 
@@ -468,7 +490,8 @@ def componi_email(
     if tipo not in TipoEmailRichiesta.values:
         raise OperazioneNonConsentita("Tipo di comunicazione non valido.")
     t = TipoEmailRichiesta(tipo)
-    richieste = _seleziona_richieste(reparto, ids, tutte_da_comunicare, _blocca)
+    cid = _cid(committente)
+    richieste = _seleziona_richieste(reparto, ids, tutte_da_comunicare, _blocca, cid)
     contesto = {
         "tipo": t,
         "reparto": reparto,
@@ -481,14 +504,19 @@ def componi_email(
         corpo_testo=render_to_string("magazzino/email_richiesta.txt", contesto),
         corpo_html=render_to_string("magazzino/email_richiesta.html", contesto),
         mittente=config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL,
-        destinatari=list(config.leggi("email.magazzino_cliente") or []),
-        rispondi_a=list(config.leggi("email.magazzino_fornitore") or []),
+        destinatari=list(config.leggi("email.magazzino_cliente", cid) or []),
+        rispondi_a=list(config.leggi("email.magazzino_fornitore", cid) or []),
     )
 
 
 @transaction.atomic
 def invia_email_richieste(
-    utente: Any, reparto: Reparto, tipo: str, ids: Sequence[int] = (), tutte_da_comunicare: bool = False
+    utente: Any,
+    reparto: Reparto,
+    tipo: str,
+    ids: Sequence[int] = (),
+    tutte_da_comunicare: bool = False,
+    committente: Any = None,
 ) -> EmailRichieste:
     """Accoda l'email e segna le richieste come comunicate, nella stessa transazione.
 
@@ -496,10 +524,11 @@ def invia_email_richieste(
     come comunicate senza email) e la risposta era "Mail inviata" anche quando non partiva nulla.
     """
     _richiedi(utente, Fn.MAGAZZINO_RICHIESTE_GESTIONE)
-    messaggio = componi_email(reparto, tipo, ids, tutte_da_comunicare, _blocca=True)
+    messaggio = componi_email(reparto, tipo, ids, tutte_da_comunicare, _blocca=True, committente=committente)
     if not messaggio.destinatari:
         raise OperazioneNonConsentita(
-            "Nessun destinatario configurato per le richieste materiali (Configurazione → Magazzino cliente)."
+            "Nessun destinatario configurato per le richieste materiali: impostalo nelle impostazioni del cliente "
+            "(Clienti committenti → Impostazioni → Indirizzi email → Magazzino del Cliente)."
         )
     inviata = email.accoda(
         oggetto=messaggio.oggetto,
@@ -508,7 +537,7 @@ def invia_email_richieste(
         mittente=messaggio.mittente,
         destinatari=messaggio.destinatari,
         rispondi_a=messaggio.rispondi_a,
-        riferimento=f"richieste:{reparto.codice}:{messaggio.tipo.value}",
+        riferimento=f"richieste:{_cid(committente)}:{reparto.codice}:{messaggio.tipo.value}",
     )
     flag = FLAG_TIPO[messaggio.tipo]
     RichiestaMateriale.objects.filter(pk__in=[r.pk for r in messaggio.richieste]).update(
@@ -517,7 +546,7 @@ def invia_email_richieste(
     return messaggio
 
 
-def xlsx_richieste(reparto: Reparto) -> tuple[str, bytes]:
+def xlsx_richieste(reparto: Reparto, committente: Any = None) -> tuple[str, bytes]:
     def si(v: bool) -> str:
         return "Sì" if v else "No"
 
@@ -533,7 +562,7 @@ def xlsx_richieste(reparto: Reparto) -> tuple[str, bytes]:
             si(r.mail_urgente),
             si(r.mail_sollecito),
         )
-        for r in richieste_aperte(reparto)
+        for r in richieste_aperte(reparto, committente)
     )
     intestazione = [
         "Codice",
@@ -747,7 +776,7 @@ def _testo_breve(valore: str | None, massimo: int, etichetta: str, obbligatorio:
 
 
 @transaction.atomic
-def crea_ddt(utente: Any, numero: str, data: dt.date, fornitore: str) -> DDTIngresso:
+def crea_ddt(utente: Any, numero: str, data: dt.date, fornitore: str, committente: Any = None) -> DDTIngresso:
     _richiedi(utente, Fn.MAGAZZINO_DDT)
     numero = _testo_breve(numero, 50, "Numero DDT", obbligatorio=True)
     fornitore = _testo_breve(fornitore, 100, "Fornitore", obbligatorio=True)
@@ -755,7 +784,9 @@ def crea_ddt(utente: Any, numero: str, data: dt.date, fornitore: str) -> DDTIngr
         raise OperazioneNonConsentita("Data DDT: obbligatoria.")
     try:
         with transaction.atomic():
-            return DDTIngresso.objects.create(numero=numero, data=data, fornitore=fornitore, creato_da=utente)
+            return DDTIngresso.objects.create(
+                numero=numero, data=data, fornitore=fornitore, creato_da=utente, committente_id=_cid(committente)
+            )
     except IntegrityError as exc:
         raise OperazioneNonConsentita(
             f"Il DDT {numero} del {data:%d/%m/%Y} di {fornitore} è già registrato: aggiungi le righe a quello."
@@ -845,18 +876,18 @@ class EsitoImportazioneDDT:
         return self.ddt_creati + self.ddt_aggiornati
 
 
-def dimensione_massima_file() -> int:
-    return int(config.leggi("magazzino.dimensione_massima_file_ddt_mb") or 5) * 1024 * 1024
+def dimensione_massima_file(committente: Any = None) -> int:
+    return int(config.leggi("magazzino.dimensione_massima_file_ddt_mb", _cid(committente)) or 5) * 1024 * 1024
 
 
-def leggi_file_ddt(nome: str, contenuto: bytes) -> tuple[str, formati_ddt.Lettura]:
-    """Riconosce il formato dall'estensione e legge il file (senza scrivere nulla)."""
+def leggi_file_ddt(nome: str, contenuto: bytes, committente: Any = None) -> tuple[str, formati_ddt.Lettura]:
+    """Riconosce il formato dall'estensione e legge il file (senza scrivere nulla), con le regole del cliente."""
     estensione = nome.lower().rsplit(".", 1)[-1] if "." in nome else ""
-    if len(contenuto) > dimensione_massima_file():
+    if len(contenuto) > dimensione_massima_file(committente):
         raise OperazioneNonConsentita(f"{nome}: file troppo grande.")
     try:
         if estensione == "xml":
-            tipi = (config.leggi("magazzino.xml_tipi_documento") or "").split(",")
+            tipi = (config.leggi("magazzino.xml_tipi_documento", _cid(committente)) or "").split(",")
             return OrigineDDT.XML, formati_ddt.leggi_xml(contenuto, tipi)
         if estensione in ("csv", "txt"):
             return OrigineDDT.FILE, formati_ddt.leggi_csv(contenuto)
@@ -866,7 +897,7 @@ def leggi_file_ddt(nome: str, contenuto: bytes) -> tuple[str, formati_ddt.Lettur
 
 
 @transaction.atomic
-def importa_file_ddt(utente: Any, nome: str, contenuto: bytes) -> EsitoImportazioneDDT:
+def importa_file_ddt(utente: Any, nome: str, contenuto: bytes, committente: Any = None) -> EsitoImportazioneDDT:
     """Importa un file di DDT in ingresso. Tutto o niente: in Metodo un errore a metà lasciava
     un'importazione parziale.
 
@@ -875,7 +906,8 @@ def importa_file_ddt(utente: Any, nome: str, contenuto: bytes) -> EsitoImportazi
     nel documento (Metodo usava il codice, perdendo in silenzio le righe ripetute dello stesso codice).
     """
     _richiedi(utente, Fn.MAGAZZINO_DDT)
-    origine, lettura = leggi_file_ddt(nome, contenuto)
+    cid = _cid(committente)
+    origine, lettura = leggi_file_ddt(nome, contenuto, cid)
     esito = EsitoImportazioneDDT(scarti=list(lettura.scarti))
     gruppi: dict[tuple[str, str, dt.date], list[formati_ddt.RigaDDT]] = defaultdict(list)
     for riga in lettura.righe:
@@ -884,13 +916,15 @@ def importa_file_ddt(utente: Any, nome: str, contenuto: bytes) -> EsitoImportazi
         try:
             with transaction.atomic():
                 ddt, creato = DDTIngresso.objects.get_or_create(
+                    committente_id=cid,
                     fornitore=fornitore,
                     numero=numero,
                     data=data,
                     defaults={"origine": origine, "creato_da": utente},
                 )
         except IntegrityError:
-            ddt, creato = DDTIngresso.objects.get(fornitore=fornitore, numero=numero, data=data), False
+            ddt = DDTIngresso.objects.get(committente_id=cid, fornitore=fornitore, numero=numero, data=data)
+            creato = False
         ddt = DDTIngresso.objects.select_for_update().get(pk=ddt.pk)  # importazioni concorrenti in fila
         (esito.ddt_creati if creato else esito.ddt_aggiornati).append(ddt)
         presenti = set(ddt.materiali.exclude(riga_documento=None).values_list("riga_documento", flat=True))
@@ -930,7 +964,10 @@ def chiudi_richieste_per_materiale(materiale: MaterialeIngresso, utente: Any) ->
     non gestisce i movimenti di magazzino."""
     richieste = list(
         RichiestaMateriale.objects.select_for_update().filter(
-            codice=materiale.componente.codice, variante=materiale.componente.variante, ricevuta=False
+            codice=materiale.componente.codice,
+            variante=materiale.componente.variante,
+            ricevuta=False,
+            committente_id=materiale.ddt.committente_id,  # Metodo v3: solo le richieste fatte a quel cliente
         )
     )
     adesso = timezone.now()
@@ -948,7 +985,9 @@ def richieste_aperte_del_ddt(ddt: DDTIngresso) -> QuerySet[RichiestaMateriale]:
         filtro |= Q(codice=c["componente__codice"], variante=c["componente__variante"])
     if not filtro:
         return RichiestaMateriale.objects.none()
-    return RichiestaMateriale.objects.filter(filtro, ricevuta=False).select_related("reparto")
+    return RichiestaMateriale.objects.filter(filtro, ricevuta=False, committente_id=ddt.committente_id).select_related(
+        "reparto"
+    )
 
 
 def cerca_materiali(

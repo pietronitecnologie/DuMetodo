@@ -16,6 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_GET, require_POST
 
 from metodo.anagrafica.models import Articolo, UnitaMisura
+from metodo.committenti import servizi as committenti
 from metodo.core.models import Reparto
 from metodo.core.permessi import F, richiede_permesso
 
@@ -25,6 +26,7 @@ from .models import (
     ComponenteDistinta,
     DDTIngresso,
     DistintaBase,
+    MaterialeIngresso,
     RichiestaMateriale,
     TipoEmailRichiesta,
 )
@@ -92,6 +94,22 @@ def _esegui(request: HttpRequest, funzione: Any, *args: Any, ok: str = "", **kwa
     if ok:
         messages.success(request, ok.format(r=risultato))
     return risultato if risultato is not None else True
+
+
+# ------------------------------------------------------------------------------- Metodo v3: cliente
+def _cliente(request: HttpRequest) -> Any:
+    """Il cliente su cui si lavora (richieste e DDT in ingresso sono di un cliente). None = serve sceglierlo:
+    l'utente vede più clienti e in alto ha «Tutti i clienti». Con un solo cliente è sempre quello."""
+    return committenti.corrente(request)
+
+
+SCEGLI_CLIENTE = "Scegli in alto il cliente: richieste materiali e DDT in ingresso sono di un cliente."
+
+
+def _richiesta(request: HttpRequest, pk: int) -> int:
+    """Id della richiesta, solo se è di un cliente che l'utente vede."""
+    committenti.oggetto_o_404(request, RichiestaMateriale.objects.all(), pk)
+    return pk
 
 
 # ----------------------------------------------------------------------------------------- componenti
@@ -281,15 +299,25 @@ def inventario_esporta(request: HttpRequest) -> HttpResponse:
 @require_GET
 @richiede_permesso(F.MAGAZZINO_RICHIESTE, F.MAGAZZINO_RICHIESTE_GESTIONE)
 def richieste(request: HttpRequest) -> HttpResponse:
-    reparti = servizi.reparti_richieste()
+    cliente = _cliente(request)
+    if cliente is None:
+        messages.info(request, SCEGLI_CLIENTE)
+        return render(request, "magazzino/richieste_reparti.html", {"reparti": [], "tutti": [], "senza_cliente": True})
+    reparti = servizi.reparti_richieste(cliente)
     aperte = {
         r["reparto"]: r["n"]
-        for r in RichiestaMateriale.objects.filter(ricevuta=False).values("reparto").annotate(n=Count("pk"))
+        for r in RichiestaMateriale.objects.filter(ricevuta=False, committente=cliente)
+        .values("reparto")
+        .annotate(n=Count("pk"))
     }
     return render(
         request,
         "magazzino/richieste_reparti.html",
-        {"reparti": [(r, aperte.get(r.pk, 0)) for r in reparti], "tutti": Reparto.objects.filter(attivo=True)},
+        {
+            "reparti": [(r, aperte.get(r.pk, 0)) for r in reparti],
+            "tutti": Reparto.objects.filter(attivo=True),
+            "cliente": cliente,
+        },
     )
 
 
@@ -297,19 +325,41 @@ def _reparto(codice: str) -> Reparto:
     return get_object_or_404(Reparto, codice=codice)
 
 
+def _con_cliente(vista: Any) -> Any:
+    """Le pagine di un reparto in Richiesta materiali lavorano sul cliente scelto in alto."""
+    from functools import wraps
+
+    @wraps(vista)
+    def avvolta(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        if _cliente(request) is None:
+            messages.info(request, SCEGLI_CLIENTE)
+            return redirect("magazzino:richieste")
+        return vista(request, *args, **kwargs)
+
+    return avvolta
+
+
 @require_GET
 @richiede_permesso(F.MAGAZZINO_RICHIESTE, F.MAGAZZINO_RICHIESTE_GESTIONE)
+@_con_cliente
 def richieste_reparto(request: HttpRequest, codice: str) -> HttpResponse:
     reparto = _reparto(codice)
+    cliente = _cliente(request)
     return render(
         request,
         "magazzino/richieste.html",
-        {"reparto": reparto, "richieste": servizi.richieste_aperte(reparto), "tipi": TipoEmailRichiesta.choices},
+        {
+            "reparto": reparto,
+            "richieste": servizi.richieste_aperte(reparto, cliente),
+            "tipi": TipoEmailRichiesta.choices,
+            "cliente": cliente,
+        },
     )
 
 
 @require_POST
 @richiede_permesso(F.MAGAZZINO_RICHIESTE)
+@_con_cliente
 def richiesta_aggiungi(request: HttpRequest, codice: str) -> HttpResponse:
     reparto = _reparto(codice)
     p = request.POST
@@ -320,6 +370,7 @@ def richiesta_aggiungi(request: HttpRequest, codice: str) -> HttpResponse:
         p.get("codice", ""),
         p.get("variante", ""),
         p.get("urgente") == "on",
+        _cliente(request),
     )
     if esito:
         r, creata = esito
@@ -332,17 +383,21 @@ def richiesta_aggiungi(request: HttpRequest, codice: str) -> HttpResponse:
 
 @require_GET
 @richiede_permesso(F.MAGAZZINO_RICHIESTE, F.MAGAZZINO_RICHIESTE_GESTIONE)
+@_con_cliente
 def richieste_esporta(request: HttpRequest, codice: str) -> HttpResponse:
-    return _download(*servizi.xlsx_richieste(_reparto(codice)))
+    return _download(*servizi.xlsx_richieste(_reparto(codice), _cliente(request)))
 
 
 @require_GET
 @richiede_permesso(F.MAGAZZINO_RICHIESTE_GESTIONE)
+@_con_cliente
 def richieste_anteprima(request: HttpRequest, codice: str) -> HttpResponse:
     reparto = _reparto(codice)
     tutte = request.GET.get("tutte") == "1"
     try:
-        messaggio = servizi.componi_email(reparto, request.GET.get("tipo", ""), _ids(request), tutte)
+        messaggio = servizi.componi_email(
+            reparto, request.GET.get("tipo", ""), _ids(request), tutte, committente=_cliente(request)
+        )
     except OperazioneNonConsentita as exc:
         messages.error(request, str(exc))
         return redirect("magazzino:richieste_reparto", codice=reparto.codice)
@@ -353,6 +408,7 @@ def richieste_anteprima(request: HttpRequest, codice: str) -> HttpResponse:
 
 @require_POST
 @richiede_permesso(F.MAGAZZINO_RICHIESTE_GESTIONE)
+@_con_cliente
 def richieste_invia(request: HttpRequest, codice: str) -> HttpResponse:
     reparto = _reparto(codice)
     m = _esegui(
@@ -362,6 +418,7 @@ def richieste_invia(request: HttpRequest, codice: str) -> HttpResponse:
         request.POST.get("tipo", ""),
         _ids(request),
         request.POST.get("tutte") == "1",
+        _cliente(request),
     )
     if m:
         messages.success(
@@ -374,21 +431,21 @@ def richieste_invia(request: HttpRequest, codice: str) -> HttpResponse:
 @require_POST
 @richiede_permesso(F.MAGAZZINO_RICHIESTE_GESTIONE)
 def richiesta_ricevi(request: HttpRequest, pk: int) -> HttpResponse:
-    _esegui(request, servizi.ricevi_richiesta, pk, ok="Materiale {r.codice_completo} ricevuto.")
+    _esegui(request, servizi.ricevi_richiesta, _richiesta(request, pk), ok="Materiale {r.codice_completo} ricevuto.")
     return _torna(request, reverse("magazzino:richieste"))
 
 
 @require_POST
 @richiede_permesso(F.MAGAZZINO_RICHIESTE_GESTIONE)
 def richiesta_elimina(request: HttpRequest, pk: int) -> HttpResponse:
-    _esegui(request, servizi.elimina_richiesta, pk, ok="Richiesta eliminata.")
+    _esegui(request, servizi.elimina_richiesta, _richiesta(request, pk), ok="Richiesta eliminata.")
     return _torna(request, reverse("magazzino:richieste"))
 
 
 @require_POST
 @richiede_permesso(F.MAGAZZINO_RICHIESTE_GESTIONE)
 def richiesta_urgenza(request: HttpRequest, pk: int) -> HttpResponse:
-    _esegui(request, servizi.imposta_urgenza, pk, request.POST.get("urgente") == "1")
+    _esegui(request, servizi.imposta_urgenza, _richiesta(request, pk), request.POST.get("urgente") == "1")
     return _torna(request, reverse("magazzino:richieste"))
 
 
@@ -523,7 +580,7 @@ def componente_distinta_sposta(request: HttpRequest, pk: int) -> HttpResponse:
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt_lista(request: HttpRequest) -> HttpResponse:
     q = request.GET.get("q", "").strip()
-    qs = DDTIngresso.objects.select_related("creato_da").annotate(
+    qs = committenti.filtra(DDTIngresso.objects.select_related("creato_da", "committente"), request).annotate(
         n_materiali=Count("materiali"), da_verificare=Count("materiali", filter=Q(materiali__verificato=False))
     )
     if q:
@@ -539,8 +596,17 @@ def ddt_lista(request: HttpRequest) -> HttpResponse:
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt_crea(request: HttpRequest) -> HttpResponse:
     p = request.POST
+    if _cliente(request) is None:
+        messages.error(request, SCEGLI_CLIENTE)
+        return redirect("magazzino:ddt_lista")
     d = _esegui(
-        request, servizi.crea_ddt, p.get("numero", ""), _data(p.get("data")), p.get("fornitore", ""), ok="{r} creato."
+        request,
+        servizi.crea_ddt,
+        p.get("numero", ""),
+        _data(p.get("data")),
+        p.get("fornitore", ""),
+        _cliente(request),
+        ok="{r} creato.",
     )
     return redirect(d) if d else redirect("magazzino:ddt_lista")
 
@@ -548,7 +614,7 @@ def ddt_crea(request: HttpRequest) -> HttpResponse:
 @require_GET
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt(request: HttpRequest, pk: int) -> HttpResponse:
-    d = get_object_or_404(DDTIngresso.objects.select_related("creato_da"), pk=pk)
+    d = committenti.oggetto_o_404(request, DDTIngresso.objects.select_related("creato_da", "committente"), pk)
     return render(
         request,
         "magazzino/ddt.html",
@@ -565,6 +631,7 @@ def ddt(request: HttpRequest, pk: int) -> HttpResponse:
 @require_POST
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt_materiale_aggiungi(request: HttpRequest, pk: int) -> HttpResponse:
+    committenti.oggetto_o_404(request, DDTIngresso.objects.all(), pk)
     p = request.POST
     _esegui(
         request,
@@ -586,6 +653,7 @@ def ddt_materiale_aggiungi(request: HttpRequest, pk: int) -> HttpResponse:
 @require_POST
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt_verifica(request: HttpRequest, pk: int) -> HttpResponse:
+    committenti.oggetto_o_404(request, DDTIngresso.objects.all(), pk)
     ids = None if request.POST.get("tutto") == "1" else _ids(request)
     n = _esegui(request, servizi.imposta_verificato, pk, ids, request.POST.get("verificato", "1") == "1")
     if n is not None and n is not True:
@@ -596,6 +664,7 @@ def ddt_verifica(request: HttpRequest, pk: int) -> HttpResponse:
 @require_POST
 @richiede_permesso(F.MAGAZZINO_DDT_ELIMINA)
 def ddt_materiale_elimina(request: HttpRequest, pk: int) -> HttpResponse:
+    committenti.oggetto_o_404(request, MaterialeIngresso.objects.all(), pk, "ddt__committente")
     d = _esegui(request, servizi.elimina_materiale, pk, ok="Riga eliminata.")
     return redirect(d) if d else redirect("magazzino:ddt_lista")
 
@@ -603,15 +672,18 @@ def ddt_materiale_elimina(request: HttpRequest, pk: int) -> HttpResponse:
 @richiede_permesso(F.MAGAZZINO_DDT)
 def ddt_importa(request: HttpRequest) -> HttpResponse:
     esito, errore = None, ""
+    cliente = _cliente(request)
     if request.method == "POST":
         f = request.FILES.get("file")
-        if f is None:
+        if cliente is None:
+            errore = SCEGLI_CLIENTE
+        elif f is None:
             errore = "Seleziona un file .csv, .txt o .xml."
-        elif f.size > servizi.dimensione_massima_file():
+        elif f.size > servizi.dimensione_massima_file(cliente):
             errore = f"{f.name}: file troppo grande."
         else:
             try:
-                esito = servizi.importa_file_ddt(request.user, f.name, f.read())
+                esito = servizi.importa_file_ddt(request.user, f.name, f.read(), cliente)
             except OperazioneNonConsentita as exc:
                 errore = str(exc)
     return render(
@@ -622,7 +694,8 @@ def ddt_importa(request: HttpRequest) -> HttpResponse:
             "errore": errore,
             "scarti": esito.scarti[:MAX_ESITI_SCARTI] if esito else [],
             "altri_scarti": max(0, len(esito.scarti) - MAX_ESITI_SCARTI) if esito else 0,
-            "max_mb": servizi.dimensione_massima_file() // (1024 * 1024),
+            "max_mb": servizi.dimensione_massima_file(cliente) // (1024 * 1024),
+            "cliente": cliente,
         },
     )
 
@@ -637,7 +710,7 @@ def materiali(request: HttpRequest) -> HttpResponse:
         data_da=_data(g.get("data_da")),
         data_a=_data(g.get("data_a")),
         solo_da_verificare=g.get("da_verificare") == "1",
-    )
+    ).filter(ddt__committente__in=committenti.ids(request))
     if g.get("esporta") == "1":
         return _download(*servizi.xlsx_materiali(qs))
     return render(request, "magazzino/materiali.html", {"f": g, **_pagina(request, qs)})

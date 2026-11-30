@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block titolo %}Richiesta materiali{% endblock %}
 {% block contenuto %}
-<h1 class="h4">Richiesta materiali</h1>
+<h1 class="h4">Richiesta materiali{% if cliente and committenti_utente %} <span class="badge text-bg-light border fw-normal align-middle">{% include "committenti/_badge.html" with c=cliente %} {{ cliente.nome }}</span>{% endif %}</h1>
+{% if senza_cliente %}<div class="alert alert-info">Scegli in alto il cliente a cui chiedere i materiali: ogni cliente ha i suoi reparti, le sue richieste e i suoi destinatari.</div>{% endif %}
 <div class="row g-3">
   {% for r, aperte in reparti %}<div class="col-md-4 col-lg-3"><a class="card text-decoration-none h-100" href="{% url 'magazzino:richieste_reparto' r.codice %}">
     <div class="card-body"><div class="h5 mb-1">{{ r.nome }}</div><div class="small text-muted">{{ r.codice }}</div>

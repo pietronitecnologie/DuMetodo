@@ -755,7 +755,7 @@ Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
 - **Client desktop**: voci del menu del tasto destro e scorciatoie da tastiera.
 
 Tutto quello che può cambiare da un cliente all'altro si imposta in **Clienti committenti → Impostazioni** del
-cliente (vedi *Impostazioni del cliente*): Produzione (resa oraria, settimane dei report), Importazione ordini e
+cliente (vedi *Impostazioni del cliente*): Produzione (resa oraria, settimane dei report), Magazzino, Importazione ordini e
 Casella ordini (IMAP), Note e comunicazioni, Indirizzi email del cliente (note, file tecnico, report di
 pianificazione), Bolla, file tecnico ed etichette (tracciati), Flusso produttivo. In cima a Configurazione c'è un
 pulsante per ogni cliente.
@@ -848,7 +848,11 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
     dell'intera azienda.
 - **Tracciature**: quelle collegate a un ordine o a un DDT seguono il committente; quelle senza ordine e
   senza DDT (materiali in ingresso, lotti, riferimenti liberi) sono dell'intera azienda e si vedono sempre.
-- **Magazzino** è dell'intera azienda: componenti, distinte e inventario non cambiano con il selettore.
+- **Magazzino**: componenti, distinte e inventario sono dell'intera azienda. **Richieste materiali** e **DDT in
+  ingresso** sono invece di un cliente: si lavora sul cliente scelto in alto (con *Tutti i clienti* la pagina
+  chiede di sceglierlo). Reparti proposti nelle richieste, destinatari delle email al magazzino del cliente, dimensione
+  massima dei file e tipi di documento XML sono nelle impostazioni del cliente (*Magazzino*, *Indirizzi email*).
+  L'arrivo di un materiale con un DDT chiude solo le richieste fatte a quel cliente.
 - **Funzioni per cliente** (**Clienti committenti → Funzioni**): ogni voce di Produzione, Spedizioni,
   Magazzino, Report e Utilità si accende o si spegne per ciascun cliente.
   - Una funzione spenta non compare nel menu quando si lavora su quel cliente e le sue pagine rispondono

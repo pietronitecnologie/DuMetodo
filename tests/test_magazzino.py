@@ -250,7 +250,9 @@ def test_email_richieste_accodata_con_flag_e_escape(
     assert "B2.V - Materiale Urgente per commessa." in inviata.body
     html = inviata.alternatives[0][0]
     assert "<IMG" not in html and "&lt;IMG SRC=X ONERROR=ALERT(1)&gt;" in html
-    assert EmailInUscita.objects.get().riferimento == "richieste:GK01-PLS:URGENTE"
+    from metodo.committenti.models import predefinito_id
+
+    assert EmailInUscita.objects.get().riferimento == f"richieste:{predefinito_id()}:GK01-PLS:URGENTE"
 
 
 def test_email_senza_destinatari_non_segna_nulla(amministratore, operatore, pulsanti):

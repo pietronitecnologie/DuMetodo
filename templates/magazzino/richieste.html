@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titolo %}Richiesta materiali {{ reparto.nome }}{% endblock %}
 {% block contenuto %}
-<div class="d-flex align-items-center mb-3"><h1 class="h4 me-auto mb-0">Richiesta materiali — {{ reparto.nome }}</h1>
+<div class="d-flex align-items-center mb-3"><h1 class="h4 me-auto mb-0">Richiesta materiali — {{ reparto.nome }}{% if cliente and committenti_utente %} <span class="badge text-bg-light border fw-normal align-middle">{% include "committenti/_badge.html" with c=cliente %} {{ cliente.nome }}</span>{% endif %}</h1>
   <a class="btn btn-sm btn-outline-secondary me-2" href="{% url 'magazzino:richieste' %}">Altri reparti</a>
   <a class="btn btn-sm btn-outline-success" href="{% url 'magazzino:richieste_esporta' reparto.codice %}">Esporta Excel</a></div>
 <div class="row g-3">

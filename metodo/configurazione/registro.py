@@ -707,6 +707,11 @@ PER_COMMITTENTE: dict[str, str] = {
     "email.report_produzione_cc": PROPRIO,
     "produzione.prezzo_resa_oraria": EREDITA,
     "produzione.report_settimane": EREDITA,
+    "magazzino.reparti_richieste": EREDITA,
+    "magazzino.dimensione_massima_file_ddt_mb": EREDITA,
+    "magazzino.xml_tipi_documento": EREDITA,
+    "email.magazzino_cliente": PROPRIO,
+    "email.magazzino_fornitore": EREDITA,
     "flusso.lavorato_con_mancanze": EREDITA,
     "flusso.consegna_parziale": EREDITA,
     "flusso.tracciature_obbligatorie": EREDITA,
@@ -730,6 +735,7 @@ GRUPPI_PER_CLIENTE = {
     Gruppo.COMUNICAZIONI,
     Gruppo.CONSEGNA,
     Gruppo.FLUSSO,
+    Gruppo.MAGAZZINO,
 }
 
 REGISTRO: dict[str, Parametro] = {p.chiave: p for p in PARAMETRI}

@@ -23,6 +23,7 @@ from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from metodo.anagrafica.models import UnitaMisura
+from metodo.committenti.models import predefinito_id
 from metodo.core.models import ModelloTemporale
 
 
@@ -119,6 +120,15 @@ class RichiestaMateriale(models.Model):
     codice = models.CharField("codice", max_length=50)
     variante = models.CharField("variante", max_length=20, blank=True, default="")
     reparto = models.ForeignKey("core.Reparto", on_delete=models.PROTECT, related_name="richieste_materiali")
+    # Metodo v3: il materiale si chiede al magazzino di questo cliente (destinatari nelle sue impostazioni).
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        related_name="+",
+        default=predefinito_id,
+        verbose_name="cliente committente",
+    )
+
     data_richiesta = models.DateTimeField("ultima richiesta", default=timezone.now)
     numero_richieste = models.PositiveIntegerField("numero richieste", default=1)
     urgente = models.BooleanField("urgente", default=False)
@@ -151,9 +161,9 @@ class RichiestaMateriale(models.Model):
         ordering = ["-data_richiesta", "-id"]
         constraints = [
             models.UniqueConstraint(
-                fields=["codice", "variante", "reparto"],
+                fields=["committente", "codice", "variante", "reparto"],
                 condition=Q(ricevuta=False),
-                name="richiesta_aperta_unica_per_reparto",
+                name="richiesta_aperta_unica_per_cliente_e_reparto",
             ),
             models.CheckConstraint(condition=~Q(codice=""), name="richiesta_codice_non_vuoto"),
             models.CheckConstraint(
@@ -257,6 +267,14 @@ class DDTIngresso(ModelloTemporale):
     numero = models.CharField("numero DDT", max_length=50)
     data = models.DateField("data DDT")
     fornitore = models.CharField("fornitore", max_length=100)
+    # Metodo v3: il cliente da cui arriva il materiale (configurazione del magazzino del cliente).
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        related_name="+",
+        default=predefinito_id,
+        verbose_name="cliente committente",
+    )
     origine = models.CharField("origine", max_length=3, choices=OrigineDDT.choices, default=OrigineDDT.MANUALE)
     creato_da = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
 
@@ -265,7 +283,9 @@ class DDTIngresso(ModelloTemporale):
         verbose_name_plural = "DDT in ingresso"
         ordering = ["-data", "-id"]
         constraints = [
-            models.UniqueConstraint(fields=["fornitore", "numero", "data"], name="ddt_ingresso_unico"),
+            models.UniqueConstraint(
+                fields=["committente", "fornitore", "numero", "data"], name="ddt_ingresso_unico_per_cliente"
+            ),
             models.CheckConstraint(condition=~Q(numero=""), name="ddt_ingresso_numero_non_vuoto"),
         ]
 
