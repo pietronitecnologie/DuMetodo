@@ -128,9 +128,27 @@ TABELLE: dict[str, tuple[set[str], set[str]]] = {  # tabella -> (colonne obbliga
     # --- Timbrature (app Timbratura) e lavoratori (Plan.Resource)
     "Plan_resource": ({"id", "name", "lastname", "code"}, {"active"}),
     "Timbratura_timbratura": ({"id", "resource_id", "location_id"}, {"date", "date_created"}),
+    # --- Ticket (app Tickets)
+    "Tickets_ticket": (
+        {"id", "titolo", "stato"},
+        {
+            "corpo",
+            "mittente",
+            "oggetto_mail",
+            "data_inserimento",
+            "data_lavorazione",
+            "data_chiusura",
+            "num_persone",
+            "num_ore",
+            "ordine",
+            "created_by_id",
+            "assigned_to_id",
+        },
+    ),
+    "Tickets_ticketreply": ({"id", "ticket_id", "body"}, {"user_id", "from_email", "data", "is_email"}),
 }
 FACOLTATIVE = {"Prod_anagrafica", "Plan_location", "Plan_locpath", "Prod_storicoscadenza", "Prod_documentitrasporto"}
-FACOLTATIVE |= {"Plan_resource", "Timbratura_timbratura"}
+FACOLTATIVE |= {"Plan_resource", "Timbratura_timbratura", "Tickets_ticket", "Tickets_ticketreply"}
 FACOLTATIVE |= {
     "Prod_codicecomponente",
     "Prod_inventario",
