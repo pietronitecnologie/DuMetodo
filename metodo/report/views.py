@@ -1,5 +1,6 @@
 import datetime as dt
 import io
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -61,9 +62,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         request,
         "report/dashboard.html",
         {
-            **servizi.dashboard(
-                committenti=committenti.ids(request), parziale=committenti.filtrato(request) is not None
-            ),
+            **servizi.dashboard(committenti=committenti.ids(request)),
             **_ambito(request),
         },
     )
@@ -75,9 +74,15 @@ def produttivita(request: HttpRequest) -> HttpResponse:
     fino_a = _data(request.GET.get("fino_a")) or timezone.localdate()
     settimane = servizi.settimane_indietro(_numero_settimane(request), fino_a)
     ambito = _ambito(request)
-    dati = servizi.produttivita(
-        settimane, committenti.ids(request), parziale=ambito["committente_filtrato"] is not None
-    )
+    dati = servizi.produttivita(settimane, committenti.ids(request))
+    cliente = committenti.corrente(request)
+    if cliente is not None or committenti.accessibili(request.user).count() <= 1:
+        resa_riferimento = config.leggi("produzione.prezzo_resa_oraria", cliente)
+    else:
+        # Più clienti insieme: la resa media pesata (valore consegnato / ore teoriche, ognuna con la sua resa).
+        valore = sum((x.valore for x in dati if x.ore_teoriche), Decimal(0))
+        teoriche = sum((x.ore_teoriche for x in dati if x.ore_teoriche), Decimal(0))
+        resa_riferimento = (valore / teoriche).quantize(Decimal("0.01")) if teoriche else None
     if request.GET.get("formato") == "xlsx":
         righe = [
             [
@@ -127,7 +132,9 @@ def produttivita(request: HttpRequest) -> HttpResponse:
                 else None
             ),
             "dettaglio_lunedi": calendario.lunedi(giorno) if giorno else None,
-            "resa_riferimento": config.leggi("produzione.prezzo_resa_oraria", committenti.corrente(request)),
+            "resa_riferimento": resa_riferimento,
+            "cliente": cliente,
+            "correggibile": cliente is not None or committenti.accessibili(request.user).count() <= 1,
             **ambito,
         },
     )
@@ -137,6 +144,10 @@ def produttivita(request: HttpRequest) -> HttpResponse:
 @richiede_permesso(F.REPORT_PRODUTTIVITA)
 def ore_lavorate(request: HttpRequest) -> HttpResponse:
     errori = 0
+    cliente = committenti.corrente(request)
+    if cliente is None and committenti.accessibili(request.user).count() > 1:
+        messages.error(request, "Scegli in alto il cliente di cui correggere le ore lavorate.")
+        return redirect("report:produttivita")
     for chiave, valore in request.POST.items():
         if not chiave.startswith("ore_"):
             continue
@@ -144,7 +155,7 @@ def ore_lavorate(request: HttpRequest) -> HttpResponse:
         if lunedi is None:
             continue
         try:
-            servizi.salva_ore_lavorate(lunedi, valore, request.user)
+            servizi.salva_ore_lavorate(lunedi, valore, request.user, committente=cliente)
         except OperazioneNonConsentita as exc:
             errori += 1
             messages.error(request, f"{lunedi:%d/%m/%Y}: {exc}")

@@ -2,13 +2,17 @@
 {% block titolo %}Analisi produttività{% endblock %}
 {% block contenuto %}
 <h1 class="h4">Analisi produttività</h1>
-{% include "committenti/_avviso_report.html" with nota="Efficienza e pezzi/ora non sono calcolati: le ore lavorate sono dell'intera azienda" %}
+{% include "committenti/_avviso_report.html" with nota="Ore lavorate dalle timbrature nelle sue aree, ore teoriche con la sua resa oraria" %}
 <p class="small text-muted">Pezzi consegnati per settimana (data di consegna; escluse righe annullate e scorporate), valore e ore teoriche
-(valore / resa oraria). Le <strong>ore lavorate</strong> arrivano dalle timbrature (presenza meno mensa e pausa, di tutti i lavoratori):
+(valore / resa oraria del cliente di ogni ordine). Le <strong>ore lavorate</strong> arrivano dalle timbrature (presenza meno mensa e pausa) nelle aree
+(reparti) del cliente, di qualunque lavoratore; le ore in un'area condivisa si dividono fra i clienti in proporzione alle ore prodotte
+da ognuno in quell'area{% if not cliente and committenti_utente %}, e si sommano per tutti i clienti{% endif %}:
 da qui pezzi/ora ed efficienza (ore teoriche / ore lavorate). Una <strong>correzione</strong> scritta a mano prende il posto delle timbrature
 per quella settimana (es. settimane prima delle timbrature); vuota = si usano le timbrature.
-La <strong>resa oraria</strong> è il valore consegnato diviso le ore lavorate (€/ora){% if resa_riferimento %}: quella di riferimento,
-usata per le ore teoriche, è <strong>{{ resa_riferimento|floatformat:2 }} €/ora</strong>{% endif %}.</p>
+La <strong>resa oraria</strong> è il valore consegnato diviso le ore lavorate (€/ora){% if resa_riferimento %}: quella di riferimento{% if cliente %}
+di {{ cliente.nome }}{% elif committenti_utente %} (media dei clienti, pesata sul valore){% endif %}, usata per le ore teoriche, è
+<strong>{{ resa_riferimento|floatformat:2 }} €/ora</strong>{% endif %}.{% if not correggibile %} Per correggere le ore scegli in alto un
+cliente: le correzioni sono di un cliente.{% endif %}</p>
 {% include "report/_periodo.html" %}
 <form method="post" action="{% url 'report:ore_lavorate' %}">{% csrf_token %}
 <input type="hidden" name="settimane" value="{{ n }}"><input type="hidden" name="fino_a" value="{{ fino_a|date:'Y-m-d' }}">
@@ -19,11 +23,11 @@ usata per le ore teoriche, è <strong>{{ resa_riferimento|floatformat:2 }} €/o
     {% for v in s.per_categoria %}<td>{% if v %}{{ v|floatformat:"-3" }}{% endif %}</td>{% endfor %}
     <td><strong>{{ s.pezzi_totali|floatformat:"-3" }}</strong></td><td>{{ s.valore|floatformat:2 }}</td><td>{{ s.ore_teoriche|default_if_none:"—" }}</td>
     <td class="text-nowrap">{{ s.ore_lavorate|default_if_none:"—" }}{% if s.fonte_ore %}<div class="small {% if s.ore_manuali is not None %}text-warning-emphasis{% else %}text-muted{% endif %}">{{ s.fonte_ore }}</div>{% endif %}</td>
-    <td>{% if perms.core.report_produttivita %}<input class="form-control form-control-sm text-end" name="ore_{{ s.lunedi|date:'Y-m-d' }}" value="{{ s.ore_manuali|default_if_none:'' }}" placeholder="{{ s.ore_timbrate|default_if_none:'' }}" inputmode="decimal" title="Vuoto = ore dalle timbrature">{% else %}{{ s.ore_manuali|default_if_none:"" }}{% endif %}</td>
+    <td>{% if perms.core.report_produttivita and correggibile %}<input class="form-control form-control-sm text-end" name="ore_{{ s.lunedi|date:'Y-m-d' }}" value="{{ s.ore_manuali|default_if_none:'' }}" placeholder="{{ s.ore_timbrate|default_if_none:'' }}" inputmode="decimal" title="Vuoto = ore dalle timbrature">{% else %}{{ s.ore_manuali|default_if_none:"" }}{% endif %}</td>
     <td>{{ s.pezzi_ora|default_if_none:"—" }}</td>
     <td class="text-nowrap{% if s.resa_oraria is not None and resa_riferimento %}{% if s.resa_oraria >= resa_riferimento %} text-success{% else %} text-danger{% endif %}{% endif %}">{% if s.resa_oraria is not None %}{{ s.resa_oraria|floatformat:2 }} €{% else %}—{% endif %}</td><td>{% if s.efficienza is not None %}{{ s.efficienza }}%{% else %}—{% endif %}</td>
   </tr>{% endfor %}</tbody></table></div>
-<div class="text-end"><button class="btn btn-sm btn-primary">Salva le correzioni</button></div>
+{% if correggibile %}<div class="text-end"><button class="btn btn-sm btn-primary">Salva le correzioni{% if cliente and committenti_utente %} di {{ cliente.nome }}{% endif %}</button></div>{% endif %}
 </form>
 {% if dettaglio %}<div class="card mt-3"><div class="card-header"><strong>Dettaglio giornaliero — settimana del {{ dettaglio_lunedi|date:"d/m/Y" }}</strong></div>
 <table class="table table-sm mb-0 text-end"><thead><tr><th class="text-start">Giorno</th>{% for c in categorie %}<th>{{ c }}</th>{% endfor %}<th>Totale</th></tr></thead><tbody>

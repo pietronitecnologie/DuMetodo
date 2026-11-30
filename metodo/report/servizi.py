@@ -100,8 +100,7 @@ def dashboard(oggi: dt.date | None = None, committenti: Committenti = None, parz
     massimo = max(pezzi.values(), default=ZERO) or Decimal(1)
     # Ore lavorate della settimana: dalle timbrature, o la correzione a mano dell'Analisi produttività.
     # Sono di tutta l'azienda: con un solo committente l'efficienza non sarebbe confrontabile.
-    ore = {lunedi: v["totale"] for lunedi, v in ore_timbrate(settimane).items()}
-    ore.update(OreLavorate.objects.filter(settimana__in=settimane).values_list("settimana", "ore"))
+    ore = {lunedi: v["usate"] for lunedi, v in ore_lavorate(settimane, committenti).items()}
     p = piano.calcola(committenti=committenti)
     carico = sum((r.settimane[0].ore for r in p.righe), ZERO) if p.righe else ZERO
     capacita = sum((r.settimane[0].capacita or ZERO for r in p.righe), ZERO)
@@ -121,7 +120,7 @@ def dashboard(oggi: dt.date | None = None, committenti: Committenti = None, parz
                 "valore": valore[s].quantize(Decimal("0.01")),
                 "percentuale": int(pezzi[s] / massimo * 100),
                 "ore": ore.get(s),
-                "efficienza": _percentuale(_ore(ore_prodotte[s]), ore.get(s)) if ore.get(s) and not parziale else None,
+                "efficienza": _percentuale(_ore(ore_prodotte[s]), ore.get(s)) if ore.get(s) else None,
             }
             for s in settimane
         ],
@@ -142,14 +141,18 @@ class SettimanaProduttivita:
     parziale: bool = False
     ore_timbrate: Decimal | None = None  # dalle timbrature (presenza meno mensa e pausa), in automatico
     ore_manuali: Decimal | None = None  # correzione scritta a mano: se c'è, vale questa
+    # Con più clienti: per ognuno la correzione (se c'è) o le timbrature, poi la somma.
+    ore_effettive: Decimal | None = None
 
     @property
     def ore_lavorate(self) -> Decimal | None:
+        if self.ore_effettive is not None:
+            return self.ore_effettive
         return self.ore_manuali if self.ore_manuali is not None else self.ore_timbrate
 
     @ore_lavorate.setter
     def ore_lavorate(self, valore: Decimal | None) -> None:
-        self.ore_manuali = valore
+        self.ore_manuali, self.ore_effettive = valore, None
 
     @property
     def fonte_ore(self) -> str:
@@ -171,14 +174,14 @@ class SettimanaProduttivita:
 
     @property
     def pezzi_ora(self) -> Decimal | None:
-        if self.parziale or not self.ore_lavorate:
+        if not self.ore_lavorate:
             return None
         return (self.pezzi_totali / self.ore_lavorate).quantize(Decimal("0.01"))
 
     @property
     def resa_oraria(self) -> Decimal | None:
         """Resa oraria reale in €/ora: valore consegnato / ore lavorate (da confrontare con quella di riferimento)."""
-        if self.parziale or not self.ore_lavorate:
+        if not self.ore_lavorate:
             return None
         return (self.valore / self.ore_lavorate).quantize(Decimal("0.01"))
 
@@ -186,8 +189,6 @@ class SettimanaProduttivita:
     def efficienza(self) -> Decimal | None:
         """Ore teoriche consegnate / ore lavorate."""
         t = self.ore_teoriche
-        if self.parziale:
-            return None
         return (t / self.ore_lavorate * 100).quantize(Decimal("0.1")) if t is not None and self.ore_lavorate else None
 
 
@@ -203,7 +204,9 @@ def _righe_consegnate(dal: dt.date, al: dt.date, committenti: Committenti = None
 def produttivita(
     settimane: list[dt.date], committenti: Committenti = None, parziale: bool = False
 ) -> list[SettimanaProduttivita]:
-    """``parziale``: i committenti sono solo una parte dell'azienda (niente efficienza né pezzi/ora)."""
+    """Pezzi, valore e ore teoriche dagli ordini evasi dei committenti (ore teoriche con la resa oraria del cliente
+    di ogni riga); ore lavorate dalle timbrature dei loro lavoratori, o dalla correzione a mano. Così pezzi/ora,
+    resa oraria ed efficienza valgono anche per un solo cliente. ``parziale`` resta per compatibilità."""
     risultato = {s: SettimanaProduttivita(s, parziale=parziale) for s in settimane}
     dal, al = settimane[0], settimane[-1] + dt.timedelta(days=6)
     tabella = config.rese()
@@ -214,10 +217,9 @@ def produttivita(
         s.pezzi[categoria(appendice)] += qta
         s.valore += qta * (prezzo or 0)
         s.ore_prodotte = _somma_ore(s.ore_prodotte, qta * (prezzo or 0), cid, tabella)
-    for lunedi, ore in ore_timbrate(settimane).items():
-        risultato[lunedi].ore_timbrate = ore["totale"]
-    for ol in OreLavorate.objects.filter(settimana__in=settimane):
-        risultato[ol.settimana].ore_manuali = ol.ore
+    for lunedi, ore in ore_lavorate(settimane, committenti).items():
+        s = risultato[lunedi]
+        s.ore_timbrate, s.ore_manuali, s.ore_effettive = ore["timbrate"], ore["manuali"], ore["usate"]
     return list(risultato.values())
 
 
@@ -234,13 +236,19 @@ def produttivita_giornaliera(lunedi: dt.date, committenti: Committenti = None) -
 
 
 @transaction.atomic
-def salva_ore_lavorate(lunedi: dt.date, ore: str, utente: Any, note: str = "") -> OreLavorate | None:
+def salva_ore_lavorate(
+    lunedi: dt.date, ore: str, utente: Any, note: str = "", committente: Any = None
+) -> OreLavorate | None:
+    """Correzione a mano delle ore di una settimana, per un cliente (None = il predefinito)."""
+    from metodo.committenti.models import predefinito_id
+
+    cid = getattr(committente, "pk", committente) or predefinito_id()
     if not ha_permesso(utente, Fn.REPORT_PRODUTTIVITA):
         raise OperazioneNonConsentita("Non hai i permessi per inserire le ore lavorate.")
     lunedi = calendario.lunedi(lunedi)
     testo = (ore or "").strip().replace(",", ".")
     if not testo:
-        OreLavorate.objects.filter(settimana=lunedi).delete()
+        OreLavorate.objects.filter(settimana=lunedi, committente_id=cid).delete()
         return None
     try:
         valore = Decimal(testo)
@@ -249,7 +257,7 @@ def salva_ore_lavorate(lunedi: dt.date, ore: str, utente: Any, note: str = "") -
     if not valore.is_finite() or valore < 0 or valore > 100000:
         raise OperazioneNonConsentita("Le ore devono essere un numero tra 0 e 100000.")
     obj, _ = OreLavorate.objects.update_or_create(
-        settimana=lunedi, defaults={"ore": valore, "note": note[:200], "aggiornato_da": utente}
+        settimana=lunedi, committente_id=cid, defaults={"ore": valore, "note": note[:200], "aggiornato_da": utente}
     )
     return obj
 
@@ -427,6 +435,90 @@ def _turni_per_settimana(
 
 def _ore_da_secondi(secondi: float) -> Decimal:
     return (Decimal(str(secondi)) / 3600).quantize(Decimal("0.01"))
+
+
+def _ore_prodotte_per_area(settimane: list[dt.date]) -> dict[tuple[int, int, dt.date], Decimal]:
+    """Ore teoriche consegnate per (reparto dell'articolo, cliente, settimana): servono a dividere le ore timbrate
+    in un'area condivisa fra i clienti che ci hanno prodotto."""
+    reparto_di = dict(Articolo.objects.exclude(reparto=None).values_list("codice", "reparto_id"))
+    tabella = config.rese()
+    dal, al = settimane[0], settimane[-1] + dt.timedelta(days=6)
+    out: dict[tuple[int, int, dt.date], Decimal] = defaultdict(lambda: ZERO)
+    for art, qta, prezzo, data, cid in (
+        RigaOrdine.objects.filter(bolla_emessa=True, data_consegna__range=(dal, al))
+        .exclude(stato=StatoRiga.ANNULLATA)
+        .exclude(prezzo_unitario=None)
+        .values_list("articolo", "qta", "prezzo_unitario", "data_consegna", "ordine__committente_id")
+    ):
+        rep = reparto_di.get(art)
+        ore = config.ore_da_valore(qta * prezzo, cid, tabella)
+        if rep and ore:
+            out[(rep, cid, calendario.lunedi(data))] += ore
+    return out
+
+
+def ore_lavorate(settimane: list[dt.date], committenti: Committenti = None) -> dict[dt.date, dict[str, Any]]:
+    """Per settimana: ore lavorate per gli ordini dei committenti, dalle timbrature nelle loro aree.
+
+    - Ore timbrate in un reparto (area) di un solo cliente: di quel cliente, qualunque sia il lavoratore.
+    - Ore in un'area condivisa (di più clienti o di tutti): divise fra i clienti in proporzione alle ore prodotte
+      (consegnate) da ognuno in quell'area nella settimana; se nessuno ha prodotto, al cliente del lavoratore.
+    - Ore di presenza fuori da ogni area: al cliente del lavoratore.
+    Per ogni cliente la correzione a mano della settimana, se c'è, sostituisce le ore timbrate; poi si sommano.
+    {lunedì: {"timbrate": ore | None, "manuali": ore | None, "usate": ore | None}}."""
+    from metodo.committenti.models import Committente
+    from metodo.core.models import Reparto
+
+    tutti = list(Committente.objects.values_list("pk", flat=True))
+    clienti = tutti if committenti is None else list(committenti)
+    aree: dict[int, set[int]] = defaultdict(set)
+    for rid, cid in Reparto.committenti.through.objects.values_list("reparto_id", "committente_id"):
+        aree[rid].add(cid)
+    prodotte = _ore_prodotte_per_area(settimane)
+    lavoratori, per_lav = _turni_per_settimana(settimane)  # tutti i lavoratori: contano le aree, non chi timbra
+    cliente_di = {lav.pk: lav.committente_id for lav in lavoratori}
+    secondi: dict[tuple[int, dt.date], float] = defaultdict(float)
+    for lav_id, settimane_lav in per_lav.items():
+        for lun, turni in settimane_lav.items():
+            for t in turni:
+                secondi[(cliente_di[lav_id], lun)] += t.non_assegnato
+                for rid, sec in t.per_reparto.items():
+                    candidati = sorted(aree.get(rid) or tutti)
+                    if len(candidati) == 1:
+                        secondi[(candidati[0], lun)] += sec
+                        continue
+                    pesi = {c: prodotte.get((rid, c, lun), ZERO) for c in candidati}
+                    totale = sum(pesi.values(), ZERO)
+                    if totale:
+                        for c, peso in pesi.items():
+                            if peso:
+                                secondi[(c, lun)] += sec * float(peso / totale)
+                    elif cliente_di[lav_id] in candidati:
+                        secondi[(cliente_di[lav_id], lun)] += sec
+                    else:
+                        for c in candidati:
+                            secondi[(c, lun)] += sec / len(candidati)
+    manuali = {
+        (c, s): ore
+        for c, s, ore in OreLavorate.objects.filter(settimana__in=settimane, committente__in=clienti).values_list(
+            "committente_id", "settimana", "ore"
+        )
+    }
+    out = {}
+    for lun in settimane:
+        timbrate = [_ore_da_secondi(secondi[(c, lun)]) for c in clienti if secondi.get((c, lun))]
+        corrette = [manuali[(c, lun)] for c in clienti if (c, lun) in manuali]
+        usate = [
+            manuali[(c, lun)] if (c, lun) in manuali else _ore_da_secondi(secondi[(c, lun)])
+            for c in clienti
+            if (c, lun) in manuali or secondi.get((c, lun))
+        ]
+        out[lun] = {
+            "timbrate": sum(timbrate, ZERO) if timbrate else None,
+            "manuali": sum(corrette, ZERO) if corrette else None,
+            "usate": sum(usate, ZERO) if usate else None,
+        }
+    return out
 
 
 def ore_timbrate(settimane: list[dt.date]) -> dict[dt.date, dict[str, Any]]:

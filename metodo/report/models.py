@@ -2,14 +2,23 @@ from django.conf import settings
 from django.db import models
 from simple_history.models import HistoricalRecords
 
+from metodo.committenti.models import predefinito_id
+
 
 class OreLavorate(models.Model):
-    """Ore effettivamente lavorate in produzione in una settimana.
+    """Correzione a mano delle ore lavorate in produzione in una settimana, per un cliente committente.
 
-    In Metodo arrivavano dalle timbrature (app separata, fuori da Metodo v2): qui si inseriscono a
-    mano o si importano, e servono a calcolare la produttività reale (pezzi/ora, efficienza)."""
+    Le ore arrivano dalle timbrature dei lavoratori del cliente; questa correzione le sostituisce per quella
+    settimana (es. settimane prima delle timbrature). Servono a pezzi/ora, resa oraria ed efficienza."""
 
-    settimana = models.DateField("settimana (lunedì)", unique=True)
+    settimana = models.DateField("settimana (lunedì)")
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        related_name="+",
+        default=predefinito_id,
+        verbose_name="cliente committente",
+    )
     ore = models.DecimalField(max_digits=10, decimal_places=2)
     note = models.CharField(max_length=200, blank=True, default="")
     aggiornato_il = models.DateTimeField(auto_now=True)
@@ -22,6 +31,7 @@ class OreLavorate(models.Model):
         verbose_name_plural = "ore lavorate"
         ordering = ["-settimana"]
         constraints = [
+            models.UniqueConstraint(fields=["settimana", "committente"], name="ore_lavorate_settimana_cliente"),
             models.CheckConstraint(condition=models.Q(ore__gte=0), name="ore_lavorate_non_negative"),
             models.CheckConstraint(condition=models.Q(settimana__week_day=2), name="ore_lavorate_di_lunedi"),
         ]

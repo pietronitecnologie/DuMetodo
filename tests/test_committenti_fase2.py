@@ -118,7 +118,8 @@ def test_report_per_committente(produzione, dmg, abb):
     solo_abb = report.produttivita(settimane, [abb.pk], parziale=True)[0]
     assert (tutti.pezzi_totali, solo_abb.pezzi_totali) == (14, 4)
     solo_abb.ore_lavorate = Decimal(10)
-    assert solo_abb.efficienza is None and solo_abb.pezzi_ora is None  # ore dell'intera azienda
+    # Anche per un solo cliente: 4 pezzi in 10 ore; 4 × 2 € / 10 € l'ora = 0,8 ore teoriche su 10 lavorate.
+    assert solo_abb.pezzi_ora == Decimal("0.40") and solo_abb.efficienza == Decimal("8.0")
     assert report.dashboard(committenti=[dmg.pk])["per_stato"][0][1] == 1  # un ordine inserito di DMG
     assert (
         report.controllo_prezzi(report.FiltriPrezzi(solo_differenze=False, dal=None, committenti=[abb.pk])).count() == 1

@@ -153,3 +153,35 @@ def test_serie_fast_express_solo_del_cliente(due):
     assert list(form.filtra(Ordine.objects.all())) == [f_dmg]
     form = FiltroOrdini({"categoria": "standard"})
     assert form.is_valid() and list(form.filtra(Ordine.objects.all())) == [f_abb]
+
+
+def test_ore_lavorate_dalle_aree_del_cliente(due):
+    """Ore di un cliente = timbrate nelle sue aree (da chiunque); area condivisa divisa per ore prodotte."""
+    from metodo.report import servizi as report
+    from metodo.timbrature.models import Lavoratore, Timbratura
+
+    dmg, abb = due
+    pls = Reparto.objects.get(codice="PLS")  # di tutti (area condivisa)
+    solo_abb = Reparto.objects.create(codice="ABB-CAB", nome="Cablaggi ABB")
+    solo_abb.committenti.add(abb)
+    lun = OGGI - dt.timedelta(days=OGGI.weekday())
+    if lun + dt.timedelta(days=1) > OGGI:
+        lun -= dt.timedelta(days=7)
+    giorno = lun + dt.timedelta(days=1)
+    mario = Lavoratore.objects.create(nome="Mario", cognome="Rossi", matricola="1", committente=dmg)
+
+    def t(h, tipo, rep=None):
+        momento = timezone.make_aware(dt.datetime.combine(giorno, dt.time(h)))
+        Timbratura.objects.create(lavoratore=mario, tipo=tipo, momento=momento, reparto=rep)
+
+    # Mario (lavoratore di DMG): 2 ore nell'area di ABB, 4 ore nell'area condivisa, poi esce.
+    t(8, "ENT"), t(8, "IRP", solo_abb), t(10, "IRP", pls), t(14, "USC")
+    # Nell'area condivisa DMG ha prodotto 3 volte ABB: 3 ore a DMG, 1 ad ABB.
+    for c, n, valore in ((dmg, "0000020", 30), (abb, "0000021", 20)):
+        _ordine(c, n, valore, stato=StatoOrdine.CONSEGNATO, bolla_emessa=True, data_consegna=giorno)
+    ore = report.ore_lavorate([lun], [abb.pk])[lun]
+    assert ore["usate"] == Decimal("3.00")  # 2 nella sua area + 1 della condivisa
+    assert report.ore_lavorate([lun], [dmg.pk])[lun]["usate"] == Decimal("3.00")
+    assert report.ore_lavorate([lun])[lun]["usate"] == Decimal("6.00")
+    (s,) = report.produttivita([lun], [abb.pk])
+    assert s.pezzi_ora == Decimal("6.67") and s.ore_teoriche == Decimal("1.00")  # 20 pezzi, 20 € / 20 €/h

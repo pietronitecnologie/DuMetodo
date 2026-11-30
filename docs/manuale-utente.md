@@ -846,8 +846,13 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
 - **Un documento, un cliente**: una bolla di consegna e un DDT sono sempre di un solo committente. Con *Tutti
   i clienti* e una selezione mista Metodo v2 si ferma e chiede di scegliere il committente.
 - **Report**: con un committente scelto, un riquadro azzurro ricorda che i dati sono parziali.
-  - *Analisi produttività* non calcola efficienza e pezzi/ora, perché le ore lavorate sono dell'intera
-    azienda.
+  - *Analisi produttività* e *Dashboard* calcolano pezzi/ora, resa oraria ed efficienza anche per il singolo
+    cliente: pezzi e valore dei suoi ordini evasi, ore teoriche con la sua resa oraria, ore lavorate dalle
+    timbrature nelle **sue aree** (di qualunque lavoratore). Le ore timbrate in un'area condivisa (di più clienti
+    o di tutti) si dividono fra i clienti in proporzione alle ore prodotte da ognuno in quell'area nella
+    settimana; le ore di presenza fuori da ogni area restano al cliente del lavoratore. La **correzione a mano**
+    delle ore è di un cliente: si scrive con il cliente scelto in alto. Con *Tutti i clienti* i valori sono la
+    somma e la resa di riferimento è la media pesata dei clienti.
   - *Efficienza per reparto* e *Ore per lavoratore* usano le timbrature dei lavoratori del committente e,
     per le ore prodotte, i suoi ordini.
   - In *Pianificazione* il carico è quello del committente; la capacità dei reparti resta quella
