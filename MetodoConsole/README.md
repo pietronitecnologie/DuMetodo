@@ -155,9 +155,11 @@ parte: `metodoconsole allinea --automatico stato`; spegnere: `--automatico off`;
 metodoconsole-allinea`. Se il server era spento a quell'ora parte alla riaccensione; se non riesce manda
 un'email agli amministratori. Evita le 02:30, quando parte il backup notturno.
 
-**Attenzione: durante la coesistenza vale Metodo.** Su un ordine arrivato da Metodo, quello che si cambia in
-Metodo v2 (stato, scadenze, righe) viene riportato al valore di Metodo dal successivo allineamento. Le cose che
-esistono solo in Metodo v2 (ordini creati in Metodo v2, note scritte in Metodo v2, ticket, tracciature) restano.
+**Attenzione: durante la coesistenza vale Metodo.** Su un ordine che c'è anche in Metodo, quello che si cambia in
+Metodo v2 (stato, scadenze, righe) viene riportato al valore di Metodo dal successivo allineamento. Vale anche per
+gli ordini arrivati a Metodo v2 dalla casella email condivisa (tutti e due leggono la stessa casella): sono gli
+stessi ordini di Metodo, e vengono allineati con le loro righe, senza copie. Le cose che esistono solo in Metodo v2
+(ordini che in Metodo non ci sono, note scritte in Metodo v2, ticket, tracciature) restano.
 Le note modificate o cancellate in Metodo dopo il primo prelievo non cambiano in Metodo v2.
 
 ## Diagnostica

@@ -260,14 +260,54 @@ def test_allineamento_porta_i_cambi_degli_ordini_vivi(metodo_db):
 
 
 @pytest.mark.django_db
-def test_ordine_gia_presente_in_metodo_non_viene_toccato(metodo_db, ordine):
+def test_ordine_gia_in_metodo_v2_viene_allineato(metodo_db, ordine):
+    """Lo stesso ordine già in Metodo v2 (es. arrivato dall'email) è lo stesso ordine: vale Metodo."""
     ordine.serie, ordine.numero, ordine.appendice, ordine.anno = "00042", "0004302", "", 2024
     ordine.stato = StatoOrdine.CONSEGNATO
     ordine.save()
     out = _preleva(metodo_db)
     ordine.refresh_from_db()
-    assert ordine.stato == StatoOrdine.CONSEGNATO
-    assert "già presenti in Metodo v2" in out
+    assert ordine.stato == StatoOrdine.IN_LAVORAZIONE  # come in Metodo («Lav»)
+    assert "ordini già in Metodo v2 (dall'email) allineati: 1" in out
+
+
+# Come gli ordini delle serie 41-43: arrivati a tutti e due dalla casella email condivisa, poi consegnati in Metodo.
+ORDINE_DA_EMAIL = """
+INSERT INTO "Prod_ordine" VALUES (30,current_date,now() - interval '3 days','2026-09-18','CON','NRM','ASM',null,'0001952','2026','00043','T1');
+INSERT INTO "Prod_linea" VALUES
+  (300,'2026-09-18',now() - interval '3 days',current_date,'0001952','2026','T1','ART-X',5,'1,00',null,null,'',null,'','00043','0000001',false,true,false,false,false,false),
+  (301,'2026-09-18',now() - interval '3 days',current_date,'0001952','2026','T1','ART-Y',3,'2,00',null,null,'',null,'','00043','0000002',false,true,false,false,false,false);
+"""
+
+
+@pytest.mark.django_db
+def test_ordini_arrivati_dall_email_si_allineano_senza_doppioni(metodo_db):
+    from .test_importazione import file_txt, importa, riga
+
+    _preleva(metodo_db)  # prelievo iniziale, prima che l'ordine esista
+    contenuto = file_txt(
+        riga(ordine="0001952", anno="2026", appendice="T1 ", n="0000001", art="ART-X", qta="5", prezzo="1,00").replace(
+            "@00040@", "@00043@", 1
+        ),
+        riga(ordine="0001952", anno="2026", appendice="T1 ", n="0000002", art="ART-Y", qta="3", prezzo="2,00").replace(
+            "@00040@", "@00043@", 1
+        ),
+    )
+    importa(contenuto)  # Metodo v2 legge la mail per primo
+    o = Ordine.objects.get(serie="00043", numero="0001952")
+    righe_email = set(o.righe.values_list("pk", flat=True))
+    assert o.stato == StatoOrdine.INSERITO and len(righe_email) == 2
+    with psycopg.connect(metodo_db, autocommit=True) as c:
+        c.execute(ORDINE_DA_EMAIL)  # intanto in Metodo è stato importato, messo in bolla e consegnato
+    out = _preleva(metodo_db)
+    o.refresh_from_db()
+    assert o.stato == StatoOrdine.CONSEGNATO
+    righe = list(o.righe.order_by("n_riga"))
+    assert {r.pk for r in righe} == righe_email  # le stesse righe, aggiornate: niente copie né «sostituite»
+    assert all(r.bolla_emessa and r.stato == "ATT" for r in righe)
+    assert "righe già in Metodo v2 (dall'email) allineate: 2" in out
+    out = _preleva(metodo_db)  # rilanciato: niente da cambiare
+    assert o.righe.count() == 2 and "0 modificati (0 cambi di stato), 0 righe modificate, 0 righe nuove" in out
 
 
 @pytest.mark.django_db

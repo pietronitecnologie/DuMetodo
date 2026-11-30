@@ -540,6 +540,7 @@ class Prelievo:
         nuovi: dict[Chiave, tuple[Ordine, list[int], tuple[bool, dt.datetime]]] = {}
         aggiornati: dict[int, Ordine] = {}
         coppie: list[tuple[int, int, bool]] = []
+        adottati: list[int] = []
         for o in blocco:
             k = chiavi.get(o["id"])
             if k is None:
@@ -556,16 +557,19 @@ class Prelievo:
             if esistente is None:
                 nuovi[k] = (Ordine(**valori_ordine(o, k, self.imp.reparti, self.r)), [o["id"]], chiave_vincente(o))
                 self.r.conteggi["ordini"] += 1
-            elif esistente.pk not in propri:
-                self.r.avviso(
-                    "ordini già presenti in Metodo v2",
-                    f"{_chiave_testo(k)} (id {o['id']}): non modificato; note e storico vengono collegati",
-                )
-                coppie.append((o["id"], esistente.pk, False))
             else:
-                if o["id"] not in gia:
-                    self.r.avviso("ordini duplicati", f"{_chiave_testo(k)}: altro record in Metodo (id {o['id']})")
-                attuale = (esistente.stato != StatoOrdine.ANNULLATO, esistente.creato_il)
+                # Un ordine già in Metodo v2 con la stessa chiave è lo STESSO ordine (di solito arrivato a tutti e
+                # due dalla casella email condivisa): lo si adotta e da qui in poi lo si allinea come gli altri,
+                # perché durante la coesistenza vale Metodo.
+                adottato = esistente.pk not in propri
+                if adottato:
+                    propri.add(esistente.pk)
+                    adottati.append(o["id"])
+                    attuale = (False, dt.datetime.min.replace(tzinfo=dt.UTC))
+                else:
+                    if o["id"] not in gia:
+                        self.r.avviso("ordini duplicati", f"{_chiave_testo(k)}: altro record in Metodo (id {o['id']})")
+                    attuale = (esistente.stato != StatoOrdine.ANNULLATO, esistente.creato_il)
                 if chiave_vincente(o) >= attuale:
                     valori = valori_ordine(o, k, self.imp.reparti, self.r)
                     for campo in CAMPI_ORDINE_AGGIORNABILI:
@@ -579,6 +583,10 @@ class Prelievo:
             Ordine.objects.bulk_update(aggiornati.values(), CAMPI_ORDINE_AGGIORNABILI)
             self.r.conteggi["ordini aggiornati"] += len(aggiornati)
         self._salva_mappe("Prod_ordine", coppie)
+        if adottati:
+            # Anche le corrispondenze già salvate come «non nostre» (prelievi precedenti) passano a gestite.
+            Corrispondenza.objects.filter(tabella="Prod_ordine", id_metodo__in=adottati).update(creato=True)
+            self.r.conteggi["ordini già in Metodo v2 (dall'email) allineati"] += len(adottati)
 
     # ---------------------------------------------------------------- righe
     def _passo_righe(self) -> None:
@@ -614,8 +622,15 @@ class Prelievo:
                 stato=StatoRiga.ATTIVA,
             ).order_by("pk")
         }
+        # Righe attive non ancora legate a una riga di Metodo: arrivate a Metodo v2 dall'email (casella condivisa).
+        mappate = set(
+            Corrispondenza.objects.filter(
+                tabella="Prod_linea", id_locale__in=[r.pk for r in attive.values()]
+            ).values_list("id_locale", flat=True)
+        )
         nuove: list[tuple[int, RigaOrdine]] = []
         da_salvare: dict[int, RigaOrdine] = {}
+        adottate: list[tuple[int, int, bool]] = []
         for ln in blocco:
             if ln["id"] not in chiavi:
                 continue
@@ -637,13 +652,29 @@ class Prelievo:
                     attive[k] = riga
                 self.r.conteggi["righe aggiornate"] += 1
                 continue
-            if valori["stato"] == StatoRiga.ATTIVA:
-                precedente = attive.get(k)
-                if precedente is not None:  # due righe attive con lo stesso numero: vince la più recente
-                    precedente.stato = StatoRiga.SOSTITUITA
-                    if precedente.pk:
-                        da_salvare[precedente.pk] = precedente
-                    self.r.avviso("righe", f"{ordine}: riga {k[1]} doppia, la precedente diventa 'sostituita'")
+            precedente = attive.get(k)
+            if (
+                precedente is not None
+                and precedente.pk
+                and precedente.pk not in mappate
+                and precedente.articolo == valori["articolo"]
+            ):
+                # La stessa riga arrivata dall'email: la si adotta e la si aggiorna (niente copia, niente «sostituita»).
+                for campo, v in valori.items():
+                    setattr(precedente, campo, v)
+                da_salvare[precedente.pk] = precedente
+                mappate.add(precedente.pk)
+                adottate.append((ln["id"], precedente.pk, True))
+                if precedente.stato != StatoRiga.ATTIVA:
+                    attive.pop(k, None)
+                self.r.conteggi["righe già in Metodo v2 (dall'email) allineate"] += 1
+                continue
+            if valori["stato"] == StatoRiga.ATTIVA and precedente is not None:
+                # due righe attive con lo stesso numero: vince la più recente
+                precedente.stato = StatoRiga.SOSTITUITA
+                if precedente.pk:
+                    da_salvare[precedente.pk] = precedente
+                self.r.avviso("righe", f"{ordine}: riga {k[1]} doppia, la precedente diventa 'sostituita'")
             riga = RigaOrdine(ordine=ordine, **valori)
             nuove.append((ln["id"], riga))
             if valori["stato"] == StatoRiga.ATTIVA:
@@ -655,7 +686,7 @@ class Prelievo:
             if gruppo:
                 RigaOrdine.objects.bulk_update(gruppo, CAMPI_RIGA, batch_size=2000)
         RigaOrdine.objects.bulk_create([r for _, r in nuove], batch_size=2000)
-        self._salva_mappe("Prod_linea", [(i, r.pk, True) for i, r in nuove])
+        self._salva_mappe("Prod_linea", [(i, r.pk, True) for i, r in nuove] + adottate)
         self._cliente_degli_ordini({o.pk for o in ordini.values()})
 
     @staticmethod
@@ -1227,9 +1258,9 @@ class Prelievo:
         # Aperti in Metodo v2 ma forse chiusi in Metodo da tempo: si rileggono per id.
         aperti_v2 = Ordine.objects.exclude(stato__in=[StatoOrdine.CONSEGNATO, StatoOrdine.ANNULLATO])
         ids = set(
-            Corrispondenza.objects.filter(
-                tabella="Prod_ordine", creato=True, id_locale__in=aperti_v2.values("pk")
-            ).values_list("id_metodo", flat=True)
+            Corrispondenza.objects.filter(tabella="Prod_ordine", id_locale__in=aperti_v2.values("pk")).values_list(
+                "id_metodo", flat=True
+            )
         ) - set(per_id)
         per_id.update((o["id"], o) for o in self.m.per_valori("Prod_ordine", "id", ids))
         return [per_id[i] for i in sorted(per_id)]
