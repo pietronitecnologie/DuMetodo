@@ -327,3 +327,17 @@ def test_avvisi_solo_per_gli_errori(tmp_path, monkeypatch):
     esiti.append(mc.Esito("Porta 5432 (PostgreSQL)", mc.ERRORE, "aperta", "sicurezza"))
     assert mc.cmd_diagnostica(conf, None, a) == 2
     assert inviati == ["ERRORE: Porta 5432 (PostgreSQL)"]
+
+
+def test_correzioni_dopo_la_prima_diagnostica_sul_server(tmp_path):
+    # server_name con l'indirizzo IP: non è un sito con certificato da controllare
+    conf = "server { listen 443 ssl; server_name 159.69.195.101 metodo2.esempio.it; }\n"
+    assert web.nomi_server(conf) == ["metodo2.esempio.it"]
+    # sudo: la regola di root e quelle con comandi precisi non sono un problema; «tutto senza password» sì
+    assert not sicurezza.regola_sudo_pericolosa("root ALL=(ALL) NOPASSWD:ALL")
+    assert not sicurezza.regola_sudo_pericolosa("claude ALL=(root) NOPASSWD: METODO_LETTURA")
+    assert not sicurezza.regola_sudo_pericolosa("# mario ALL=(ALL) NOPASSWD: ALL")
+    assert sicurezza.regola_sudo_pericolosa("mario ALL=(ALL) NOPASSWD: ALL")
+    # indirizzo pubblico scritto senza https://
+    (tmp_path / "m.conf").write_text("[metodo]\nurl_pubblico = metodo2.esempio.it/\n")
+    assert mc.leggi_conf(str(tmp_path / "m.conf")).url_pubblico == "https://metodo2.esempio.it"
