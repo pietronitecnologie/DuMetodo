@@ -6,6 +6,7 @@
   <a href="{% url 'committenti:lista' %}" class="btn btn-sm btn-outline-secondary">← Clienti committenti</a>
   <h1 class="h4 me-auto mb-0">{% include "committenti/_nome.html" with c=c %} · impostazioni</h1>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:modifica' c.pk %}">Codice, nome e colore</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:funzioni' c.pk %}">Funzioni</a>
 </div>
 <div class="alert alert-info small py-2">
   Qui si impostano i valori <b>propri di {{ c.nome }}</b>. Un campo lasciato vuoto usa il valore generale (Configurazione),

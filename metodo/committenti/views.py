@@ -143,3 +143,19 @@ def impostazioni(request: HttpRequest, pk: int) -> HttpResponse:
         "committenti/impostazioni.html",
         {"c": c, "forms": forms_, "aperto": request.GET.get("aperto", "")},
     )
+
+
+@richiede_permesso(F.COMMITTENTI)
+def funzioni(request: HttpRequest, pk: int) -> HttpResponse:
+    """Le funzioni di Produzione, Spedizioni, Magazzino, Report e Utilità accese o spente per il committente."""
+    from . import funzioni as registro_funzioni
+
+    c = get_object_or_404(Committente, pk=pk)
+    if request.method == "POST":
+        registro_funzioni.salva(c, set(request.POST.getlist("funzione")))
+        messages.success(request, f"Funzioni di {c.nome} salvate.")
+        return redirect("committenti:funzioni", pk=c.pk)
+    sezioni: dict[str, list] = {}  # type: ignore[type-arg]
+    for f in registro_funzioni.registro():
+        sezioni.setdefault(f.sezione, []).append({"f": f, "attiva": registro_funzioni.attiva(c, f.codice)})
+    return render(request, "committenti/funzioni.html", {"c": c, "sezioni": sezioni})

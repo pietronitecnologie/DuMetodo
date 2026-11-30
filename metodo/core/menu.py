@@ -133,11 +133,16 @@ MENU: tuple[Sezione, ...] = (
 )
 
 
-def menu_utente(user: Any, percorso: str, postazione: Any = None) -> dict[str, Any]:
+def menu_utente(
+    user: Any, percorso: str, postazione: Any = None, committenti: list[Any] | None = None
+) -> dict[str, Any]:
     """Sezioni e voci visibili all'utente, con la voce attiva segnata.
 
     ``postazione``: la postazione di timbratura a cui è associato questo PC; se c'è, in Timbrature compare
-    «Timbra» per chiunque usi il PC (la timbratura non richiede permessi: identifica il codice personale)."""
+    «Timbra» per chiunque usi il PC (la timbratura non richiede permessi: identifica il codice personale).
+    ``committenti``: quelli su cui l'utente sta lavorando; le funzioni spente per tutti loro non compaiono."""
+    from metodo.committenti import funzioni
+
     if not getattr(user, "is_authenticated", False):
         return {"sezioni": [], "attiva": None}
     sezioni: list[dict[str, Any]] = []
@@ -147,7 +152,7 @@ def menu_utente(user: Any, percorso: str, postazione: Any = None) -> dict[str, A
         for v in s.voci:
             # L'admin di Django serve solo per interventi tecnici: lo vede solo il superuser.
             visibile = user.is_superuser if v.solo_staff else ha_permesso(user, *v.permessi)
-            if not visibile:
+            if not visibile or (committenti and not funzioni.attiva_per_qualcuno(committenti, v.url)):
                 continue
             try:
                 url = reverse(v.url)

@@ -840,6 +840,15 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
 - **Tracciature**: quelle collegate a un ordine o a un DDT seguono il committente; quelle senza ordine e
   senza DDT (materiali in ingresso, lotti, riferimenti liberi) sono dell'intera azienda e si vedono sempre.
 - **Magazzino** è dell'intera azienda: componenti, distinte e inventario non cambiano con il selettore.
+- **Funzioni per cliente** (**Clienti committenti → Funzioni**): ogni voce di Produzione, Spedizioni,
+  Magazzino, Report e Utilità si accende o si spegne per ciascun cliente.
+  - Una funzione spenta non compare nel menu quando si lavora su quel cliente e le sue pagine rispondono
+    «funzione non attiva». Con *Tutti i clienti* è disponibile se è attiva per almeno uno dei clienti
+    dell'utente.
+  - I permessi degli utenti restano validi: qui si sceglie solo che cosa serve a quel cliente. L'elenco degli
+    ordini è sempre attivo.
+  - Le funzioni fatte apposta per un cliente compaiono nella stessa pagina con l'etichetta *su richiesta*: sono
+    spente per tutti e si accendono solo per i clienti che le usano.
 - **Timbrature per cliente**: ogni lavoratore e ogni postazione appartengono a un committente.
   - Alla postazione timbrano solo i lavoratori del suo committente (il codice di un altro cliente non è
     riconosciuto). La matricola è unica per committente.

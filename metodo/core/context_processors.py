@@ -36,7 +36,7 @@ def navigazione(request: HttpRequest) -> dict[str, object]:
 
         postazione = postazione_del_pc(request)
     contesto: dict[str, object] = {
-        "menu": menu_utente(request.user, request.path, postazione),
+        "menu": menu_utente(request.user, request.path, postazione, _ambito(request)),
         "oggi": timezone.localdate(),
     }
     if getattr(request.user, "is_authenticated", False):
@@ -66,3 +66,9 @@ def navigazione(request: HttpRequest) -> dict[str, object]:
         contesto["capitolo_manuale"] = capitolo_per(vista)
         contesto["nel_manuale"] = vista == "manuale"
     return contesto
+
+
+def _ambito(request: HttpRequest) -> list:  # type: ignore[type-arg]
+    from metodo.committenti.funzioni import ambito
+
+    return ambito(request) if request.user.is_authenticated else []

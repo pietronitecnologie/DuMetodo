@@ -25,6 +25,8 @@ class Committente(ModelloTemporale):
         "predefinito", default=False, help_text="Usato quando il committente non è indicato (es. importazioni)."
     )
     attivo = models.BooleanField("attivo", default=True)
+    # Funzioni accese o spente per questo cliente (solo le scelte diverse dal valore di base): vedi funzioni.py.
+    funzioni = models.JSONField("funzioni attive", default=dict, blank=True)
 
     history = HistoricalRecords()
 

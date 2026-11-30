@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titolo %}Funzione non attiva{% endblock %}
+{% block contenuto %}
+<div class="alert alert-warning" style="max-width: 44rem">
+  <h1 class="h5">«{{ funzione.etichetta }}» non è attiva</h1>
+  <p class="mb-2">La funzione è spenta per {% for c in committenti %}<b>{{ c.nome }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}.
+  {% if committenti|length == 1 and committenti_utente %}Scegli un altro cliente dal selettore in alto, oppure{% else %}Se serve,{% endif %}
+  chiedi a chi gestisce i clienti committenti di attivarla (Amministrazione → Clienti committenti → Funzioni).</p>
+  <a class="btn btn-sm btn-outline-secondary" href="/">Torna alla home</a>
+</div>
+{% endblock %}
