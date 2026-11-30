@@ -77,3 +77,16 @@ def test_ticket_importati_e_allineati(con_ticket):
     assert "0 nuovi, 1 aggiornati, 0 risposte" in out  # il ticket 1 è chiuso in Metodo: torna chiuso
     t2.refresh_from_db()
     assert t2.stato == Stato.CHIUSO
+
+
+@pytest.mark.django_db
+def test_reparto_eliminato_non_ricreato_dall_allineamento(metodo_db):
+    from metodo.anagrafica.models import Articolo
+    from metodo.core.models import Reparto, RepartoEliminato
+
+    dest = Reparto.objects.create(codice="NUOVO", nome="Reparto unito")
+    RepartoEliminato.objects.create(codice="GK01-PLS", nome="Pulsanti", sostituito_da=dest)
+    _preleva(metodo_db, "--solo", "anagrafica")
+    assert not Reparto.objects.filter(codice="GK01-PLS").exists()
+    assert set(Articolo.objects.exclude(reparto=None).values_list("reparto__codice", flat=True)) <= {"NUOVO"}
+    assert Articolo.objects.filter(reparto=dest).exists()

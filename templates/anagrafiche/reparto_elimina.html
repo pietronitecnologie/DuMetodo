@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titolo %}Elimina reparto {{ reparto.nome }}{% endblock %}
+{% block contenuto %}
+{% include "_indietro.html" with url="/reparti/" etichetta="Reparti" %}
+<h1 class="h4">Elimina il reparto {{ reparto.codice }} · {{ reparto.nome }}</h1>
+<form method="post" class="card" style="max-width: 44rem">{% csrf_token %}
+  <div class="card-body">
+    {% if usi %}
+    <p class="mb-2">Il reparto è usato da:</p>
+    <ul>{% for u in usi %}<li><b>{{ u.n }}</b> {{ u.etichetta }}{% if not u.serve_destinazione %} <span class="text-muted small">(senza destinazione restano senza reparto)</span>{% endif %}</li>{% endfor %}</ul>
+    <label class="form-label" for="destinazione">Sposta tutto nel reparto</label>
+    <select class="form-select" name="destinazione" id="destinazione"{% if serve_destinazione %} required{% endif %}>
+      <option value="">{% if serve_destinazione %}— scegli —{% else %}— nessuno: lascia senza reparto —{% endif %}</option>
+      {% for r in altri %}<option value="{{ r.pk }}">{{ r.codice }} · {{ r.nome }}{% if not r.attivo %} (disattivato){% endif %}</option>{% endfor %}
+    </select>
+    <div class="form-text">Ordini, timbrature, articoli, lavoratori, postazioni e richieste materiali passano al reparto scelto: è come
+      unire i due reparti. La capacità settimanale e il gruppo dei report restano quelli del reparto scelto.</div>
+    {% else %}
+    <p class="mb-0">Il reparto non è usato da nessun ordine, articolo, timbratura, lavoratore, postazione o richiesta materiali: si può
+      eliminare senza conseguenze.</p>
+    {% endif %}
+    <div class="alert alert-light border small mt-3 mb-0">Non si torna indietro. Il codice <b>{{ reparto.codice }}</b> viene ricordato:
+      l'allineamento con il vecchio Metodo non ricrea il reparto e manda i suoi dati al reparto scelto. Se vuoi solo nasconderlo,
+      <a href="{% url 'reparti:modifica' reparto.pk %}">disattivalo</a>.</div>
+  </div>
+  <div class="card-footer d-flex gap-2 justify-content-end">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'reparti:lista' %}">Annulla</a>
+    <button class="btn btn-sm btn-danger" onclick="return confirm('Eliminare definitivamente il reparto {{ reparto.nome|escapejs }}?')">Elimina il reparto</button>
+  </div>
+</form>
+{% endblock %}

@@ -58,6 +58,30 @@ class Reparto(ModelloTemporale):
         return self.nome
 
 
+class RepartoEliminato(models.Model):
+    """Reparto eliminato: il codice resta qui perché l'allineamento con il vecchio Metodo non lo ricrei.
+
+    I dati che arrivano da Metodo con quel reparto vanno a ``sostituito_da`` (o restano senza reparto)."""
+
+    codice = models.CharField("codice", max_length=30, unique=True)
+    nome = models.CharField("nome", max_length=80)
+    sostituito_da = models.ForeignKey(
+        Reparto, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="spostato in"
+    )
+    eliminato_il = models.DateTimeField(auto_now_add=True)
+    eliminato_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "reparto eliminato"
+        verbose_name_plural = "reparti eliminati"
+        ordering = ["-eliminato_il"]
+
+    def __str__(self) -> str:
+        return f"{self.codice} {self.nome}"
+
+
 class Funzionalita(models.Model):
     """Modello "contenitore" dei permessi per funzione (nessuna tabella: managed=False).
     I permessi sono dichiarati in ``core/permessi.py`` e sincronizzati a ogni migrate."""

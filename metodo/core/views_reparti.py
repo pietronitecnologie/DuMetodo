@@ -6,6 +6,9 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from metodo.ordini.servizi import OperazioneNonConsentita
+
+from . import reparti as servizi
 from .models import Reparto
 from .permessi import F, richiede_permesso
 
@@ -58,5 +61,32 @@ def modifica(request: HttpRequest, pk: int | None = None) -> HttpResponse:
             "titolo": f"Reparto {reparto.nome}" if reparto else "Nuovo reparto",
             "indietro": reverse("reparti:lista"),
             "etichetta_indietro": "Reparti",
+            "elimina": reverse("reparti:elimina", args=[reparto.pk]) if reparto else "",
+        },
+    )
+
+
+@richiede_permesso(F.REPARTI)
+def elimina(request: HttpRequest, pk: int) -> HttpResponse:
+    """Elimina il reparto; se è usato, sposta tutto in un altro reparto (unione di reparti)."""
+    reparto = get_object_or_404(Reparto, pk=pk)
+    if request.method == "POST":
+        dest = request.POST.get("destinazione", "")
+        try:
+            messaggio = servizi.elimina(request.user, reparto.pk, int(dest) if dest.isdigit() else None)
+        except OperazioneNonConsentita as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, messaggio)
+            return redirect("reparti:lista")
+    usi = servizi.usi(reparto)
+    return render(
+        request,
+        "anagrafiche/reparto_elimina.html",
+        {
+            "reparto": reparto,
+            "usi": usi,
+            "serve_destinazione": any(u["serve_destinazione"] for u in usi),
+            "altri": Reparto.objects.exclude(pk=reparto.pk).order_by("-attivo", "nome"),
         },
     )
