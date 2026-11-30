@@ -25,6 +25,8 @@ class FiltriOrdiniForm(forms.Form):
         label="Stato", required=False, choices=StatoOrdine.choices, widget=forms.CheckboxSelectMultiple
     )
     aperti = forms.BooleanField(label="Solo aperti", required=False)
+    # Dalla lista dei reparti: gli ordini assegnati a un reparto.
+    reparto = forms.IntegerField(required=False, widget=forms.HiddenInput)
     categoria = forms.ChoiceField(label="Categoria", required=False, choices=CATEGORIE)
     scadenza_dal = forms.DateField(
         label="Scadenza dal", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -37,8 +39,16 @@ class FiltriOrdiniForm(forms.Form):
         """True se l'utente ha indicato almeno un criterio (la pagina parte vuota)."""
         return any(v not in (None, "", [], False) for v in self.cleaned_data.values())
 
+    def reparto_scelto(self) -> Any:
+        from metodo.core.models import Reparto
+
+        v = self.cleaned_data.get("reparto") if hasattr(self, "cleaned_data") else None
+        return Reparto.objects.filter(pk=v).first() if v else None
+
     def filtra(self, qs):  # type: ignore[no-untyped-def]
         d = self.cleaned_data
+        if d.get("reparto"):
+            qs = qs.filter(reparto_id=d["reparto"])
         if d.get("q"):
             qs = qs.filter(numero__icontains=d["q"].strip())
         if d.get("articolo"):

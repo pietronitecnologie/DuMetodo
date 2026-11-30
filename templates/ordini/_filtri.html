@@ -25,6 +25,9 @@
     <label class="me-2"><input type="checkbox" name="stato" value="{{ v }}" {% if v in form.stato.value %}checked{% endif %}> {{ l }}</label>
     {% endfor %}
   </div>
+  {% with rep=form.reparto_scelto %}{% if rep %}<div class="mt-2"><input type="hidden" name="reparto" value="{{ rep.pk }}">
+    <span class="badge text-bg-primary fw-normal">Reparto: {{ rep.nome }}
+      <a class="text-white ms-1 text-decoration-none" href="{{ azione }}" title="Togli il filtro del reparto" aria-label="Togli il filtro del reparto">✕</a></span></div>{% endif %}{% endwith %}
   <div class="d-flex align-items-center gap-2 mt-2">
     <button id="cerca-ordini" class="btn btn-sm btn-primary px-3">Cerca</button>
     <a class="btn btn-sm btn-outline-secondary" href="{{ azione }}">Azzera</a>

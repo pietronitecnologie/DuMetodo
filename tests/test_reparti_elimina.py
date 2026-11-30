@@ -85,3 +85,22 @@ def test_pagine(client, dati, amministratore):
     assert "scegli il reparto" in r.content.decode() and Reparto.objects.filter(pk=pls.pk).exists()
     r = client.post(f"/reparti/{pls.pk}/elimina/", {"destinazione": ett.pk}, follow=True)
     assert "spostati in Elettronica" in r.content.decode() and not Reparto.objects.filter(pk=pls.pk).exists()
+
+
+def test_lista_reparti_con_articoli_e_ordini(client, dati, amministratore):
+    pls, ett, _ = dati
+    Articolo.objects.create(codice="A1", reparto=pls)
+    Articolo.objects.create(codice="A2", reparto=pls)
+    Ordine.objects.create(serie="00040", numero="10", anno=2026, reparto=pls)
+    Ordine.objects.create(serie="00040", numero="11", anno=2026, reparto=pls, stato="CON")
+    client.force_login(amministratore)
+    html = client.get("/reparti/").content.decode()
+    assert f'href="/magazzino/articoli/?reparto={pls.pk}"' in html and ">2</a>" in html
+    assert f'href="/ordini/?reparto={pls.pk}&amp;aperti=on"' in html and f'href="/ordini/?reparto={pls.pk}"' in html
+    # L'elenco ordini filtrato per reparto, con l'etichetta del filtro.
+    html = client.get("/ordini/", {"reparto": pls.pk}).content.decode()
+    assert "Reparto: Pulsanti" in html
+    r = client.get("/ordini/", {"reparto": pls.pk, "aperti": "on"})
+    assert list(r.context["pagina"].object_list) == list(Ordine.objects.filter(numero="10"))
+    r = client.get("/ordini/", {"reparto": ett.pk})
+    assert not list(r.context["pagina"].object_list)

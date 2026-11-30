@@ -42,7 +42,21 @@ class RepartoForm(forms.ModelForm):
 
 @richiede_permesso(F.REPARTI)
 def lista(request: HttpRequest) -> HttpResponse:
-    return render(request, "anagrafiche/reparti.html", {"reparti": Reparto.objects.order_by("-attivo", "nome")})
+    """Reparti con gli articoli e gli ordini assegnati (ordini: dei clienti scelti in alto)."""
+    from django.db.models import Count, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+
+    from metodo.committenti import servizi as committenti
+    from metodo.ordini.models import Ordine, StatoOrdine
+
+    ordini = committenti.filtra(Ordine.objects.filter(reparto=OuterRef("pk")), request).order_by().values("reparto")
+    chiusi = [StatoOrdine.CONSEGNATO, StatoOrdine.ANNULLATO]
+    reparti = Reparto.objects.annotate(
+        n_articoli=Count("articoli", distinct=True),
+        n_ordini=Coalesce(Subquery(ordini.annotate(n=Count("pk")).values("n")), 0),
+        n_ordini_aperti=Coalesce(Subquery(ordini.exclude(stato__in=chiusi).annotate(n=Count("pk")).values("n")), 0),
+    ).order_by("-attivo", "nome")
+    return render(request, "anagrafiche/reparti.html", {"reparti": reparti})
 
 
 @richiede_permesso(F.REPARTI)
