@@ -12,6 +12,7 @@
     <div class="card-header">Dati</div><div class="card-body row g-2">
       <div class="col-sm-6"><label class="form-label">Nome *</label><input class="form-control form-control-sm" name="nome" value="{{ lav.nome|default:'' }}" required maxlength="60"></div>
       <div class="col-sm-6"><label class="form-label">Cognome *</label><input class="form-control form-control-sm" name="cognome" value="{{ lav.cognome|default:'' }}" required maxlength="60"></div>
+{% if committenti_utente %}{% with sel_committente=lav.committente_id|default:committente_corrente.pk %}<div class="col-sm-6"><label class="form-label">Cliente committente</label><select class="form-select form-select-sm" name="committente">{% for c in committenti_scelta %}<option value="{{ c.pk }}"{% if c.pk == sel_committente %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>{% endwith %}{% endif %}
       <div class="col-sm-6"><label class="form-label">Matricola *</label><input class="form-control form-control-sm" name="matricola" value="{{ lav.matricola|default:'' }}" required maxlength="30"></div>
       <div class="col-sm-6"><label class="form-label">Reparto abituale</label><select class="form-select form-select-sm" name="reparto"><option value="">—</option>
         {% for r in reparti %}<option value="{{ r.pk }}"{% if lav.reparto_id == r.pk %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}</select></div>

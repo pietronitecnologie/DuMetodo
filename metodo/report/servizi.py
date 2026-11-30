@@ -395,12 +395,15 @@ def _percentuale(parte: Decimal | None, totale: Decimal | None) -> Decimal | Non
     return (parte / totale * 100).quantize(Decimal("1"))
 
 
-def _turni_per_settimana(settimane: list[dt.date]) -> tuple[list[Any], dict[int, dict[dt.date, list[Any]]]]:
+def _turni_per_settimana(
+    settimane: list[dt.date], committenti: Committenti = None
+) -> tuple[list[Any], dict[int, dict[dt.date, list[Any]]]]:
     """Turni delle timbrature nel periodo, raggruppati per lavoratore e settimana (lunedì del giorno del turno)."""
     from metodo.timbrature import servizi as timbrature
     from metodo.timbrature.models import Lavoratore
 
-    lavoratori = list(Lavoratore.objects.order_by("cognome", "nome"))
+    qs = Lavoratore.objects.order_by("cognome", "nome")
+    lavoratori = list(qs if committenti is None else qs.filter(committente__in=committenti))
     per_lav: dict[int, dict[dt.date, list[Any]]] = defaultdict(lambda: defaultdict(list))
     for lav_id, tt in timbrature.turni(settimane[0], settimane[-1] + dt.timedelta(days=6), lavoratori).items():
         for t in tt:
@@ -443,7 +446,9 @@ def ore_timbrate(settimane: list[dt.date]) -> dict[dt.date, dict[str, Any]]:
     }
 
 
-def efficienza_reparti(settimane: list[dt.date], con_costi: bool = False) -> dict[str, Any]:
+def efficienza_reparti(
+    settimane: list[dt.date], con_costi: bool = False, committenti: Committenti = None
+) -> dict[str, Any]:
     """Per settimana e reparto: ore timbrate (Timbrature) contro ore prodotte (valore consegnato / resa oraria).
 
     Efficienza = ore prodotte / ore timbrate. Le ore timbrate fuori da ogni reparto e le righe consegnate di
@@ -452,7 +457,7 @@ def efficienza_reparti(settimane: list[dt.date], con_costi: bool = False) -> dic
     from metodo.core.models import Reparto
 
     nomi = dict(Reparto.objects.values_list("pk", "nome"))
-    lavoratori, per_lav = _turni_per_settimana(settimane)
+    lavoratori, per_lav = _turni_per_settimana(settimane, committenti)
     costo = {lav.pk: lav.costo_orario for lav in lavoratori}
     sec: dict[dt.date, dict[str | None, float]] = {s: defaultdict(float) for s in settimane}
     euro: dict[dt.date, Decimal] = defaultdict(lambda: ZERO)
@@ -466,7 +471,7 @@ def efficienza_reparti(settimane: list[dt.date], con_costi: bool = False) -> dic
                         senza_costo = senza_costo or s > 0
                     else:
                         euro[lun] += Decimal(str(s)) / 3600 * costo[lav_id]
-    prodotte_reparto, _ = materiale_per_reparto(settimane)
+    prodotte_reparto, _ = materiale_per_reparto(settimane, committenti)
     prodotte: dict[dt.date, dict[str, Decimal | None]] = {s: {} for s in settimane}
     for r in prodotte_reparto:
         for i, s in enumerate(settimane):
@@ -568,12 +573,12 @@ def puntualita_arretrato(settimane: list[dt.date], committenti: Committenti = No
     return righe
 
 
-def ore_per_lavoratore(settimane: list[dt.date]) -> dict[str, Any]:
+def ore_per_lavoratore(settimane: list[dt.date], committenti: Committenti = None) -> dict[str, Any]:
     """Per lavoratore e settimana: ore lavorate (presenza meno mensa e pausa) e quota passata in un reparto.
 
     «In reparto» basso significa ore di presenza non attribuite a nessun reparto: tempo che non si sa dove
     sia andato (o timbrature di reparto dimenticate)."""
-    lavoratori, per_lav = _turni_per_settimana(settimane)
+    lavoratori, per_lav = _turni_per_settimana(settimane, committenti)
     righe = []
     for lav in lavoratori:
         celle = []

@@ -18,14 +18,14 @@
 </div>{% endif %}
 <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="presenti">
   <thead><tr>{% if puo_gestire %}<th style="width:2rem"><input class="form-check-input" type="checkbox" id="tutti" aria-label="Seleziona tutti"></th>{% endif %}
-    <th>Lavoratore</th><th>Matricola</th><th>Reparto abituale</th><th>Area adesso</th><th>In turno dalle</th></tr></thead>
+    <th>Lavoratore</th>{% if committenti_utente %}<th>Cliente</th>{% endif %}<th>Matricola</th><th>Reparto abituale</th><th>Area adesso</th><th>In turno dalle</th></tr></thead>
   <tbody>{% for x in presenti %}<tr>
     {% if puo_gestire %}<td><input class="form-check-input" type="checkbox" name="lavoratore" value="{{ x.lavoratore.pk }}" aria-label="{{ x.lavoratore }}"></td>{% endif %}
-    <td>{{ x.lavoratore.cognome }} {{ x.lavoratore.nome }}</td><td>{{ x.lavoratore.matricola }}</td>
+    <td>{{ x.lavoratore.cognome }} {{ x.lavoratore.nome }}</td>{% if committenti_utente %}<td>{% include "committenti/_badge.html" with c=x.lavoratore.committente %}</td>{% endif %}<td>{{ x.lavoratore.matricola }}</td>
     <td>{{ x.lavoratore.reparto.nome|default:"—" }}</td>
     <td>{% if x.descrizione %}{{ x.descrizione }}{% else %}<span class="badge text-bg-warning">senza area</span>{% endif %}</td>
     <td>{{ x.stato.dal|date:"d/m H:i" }}</td></tr>
-  {% empty %}<tr><td colspan="6" class="text-muted">Nessuno in impianto adesso.</td></tr>{% endfor %}</tbody>
+  {% empty %}<tr><td colspan="7" class="text-muted">Nessuno in impianto adesso.</td></tr>{% endfor %}</tbody>
 </table></div>
 </form>
 {% if puo_gestire %}<script>

@@ -833,13 +833,22 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
 - **Report**: con un committente scelto, un riquadro azzurro ricorda che i dati sono parziali.
   - *Analisi produttività* non calcola efficienza e pezzi/ora, perché le ore lavorate sono dell'intera
     azienda.
-  - *Efficienza per reparto* è sempre dell'intera azienda, perché le timbrature non sono divise per cliente.
+  - *Efficienza per reparto* e *Ore per lavoratore* usano le timbrature dei lavoratori del committente e,
+    per le ore prodotte, i suoi ordini.
   - In *Pianificazione* il carico è quello del committente; la capacità dei reparti resta quella
     dell'intera azienda.
 - **Tracciature**: quelle collegate a un ordine o a un DDT seguono il committente; quelle senza ordine e
   senza DDT (materiali in ingresso, lotti, riferimenti liberi) sono dell'intera azienda e si vedono sempre.
-- **Magazzino e timbrature** sono dell'intera azienda: componenti, distinte, inventario e presenze non
-  cambiano con il selettore.
+- **Magazzino** è dell'intera azienda: componenti, distinte e inventario non cambiano con il selettore.
+- **Timbrature per cliente**: ogni lavoratore e ogni postazione appartengono a un committente.
+  - Alla postazione timbrano solo i lavoratori del suo committente (il codice di un altro cliente non è
+    riconosciuto). La matricola è unica per committente.
+  - Le **aree** sono i reparti del committente (Amministrazione → Reparti, *clienti committenti*; un reparto
+    senza committenti è di tutti). Lavoratori, postazioni, scelta del reparto all'ingresso, correzioni e
+    *In impianto ora* propongono e accettano solo le aree del committente del lavoratore.
+  - Presenze, In impianto ora, cartellino, timbrature, lavoratori, postazioni e costi mostrano solo i
+    committenti scelti nel selettore; un utente apre e corregge solo i lavoratori dei committenti che vede.
+  - Un lavoratore o una postazione nuovi sono del committente scelto in alto, o di quello indicato nel modulo.
 - **Impostazioni del cliente** (**Clienti committenti → Impostazioni**): ogni committente può avere valori
   suoi. Un campo vuoto usa il valore generale, scritto in grigio nel campo.
   - *Casella ordini*: una casella propria del cliente (server, utente, password), oppure la casella generale

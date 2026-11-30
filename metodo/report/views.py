@@ -281,7 +281,9 @@ def _periodo(request: HttpRequest) -> tuple[dt.date, list[dt.date]]:
 def efficienza_reparti(request: HttpRequest) -> HttpResponse:
     """Ore timbrate contro ore prodotte, per settimana e reparto."""
     fino_a, settimane = _periodo(request)
-    dati = servizi.efficienza_reparti(settimane, con_costi=ha_permesso(request.user, F.TIMBRATURE_COSTI))
+    dati = servizi.efficienza_reparti(
+        settimane, con_costi=ha_permesso(request.user, F.TIMBRATURE_COSTI), committenti=committenti.ids(request)
+    )
     if request.GET.get("formato") == "xlsx":
         intestazione = ["Settimana dal", "Al"]
         for rep in dati["reparti"]:
@@ -303,7 +305,7 @@ def efficienza_reparti(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "report/efficienza_reparti.html",
-        {**dati, "fino_a": fino_a, "n": len(settimane), "tutta_azienda": _ambito(request)["committente_filtrato"]},
+        {**dati, "fino_a": fino_a, "n": len(settimane), **_ambito(request)},
     )
 
 
@@ -360,7 +362,7 @@ def puntualita(request: HttpRequest) -> HttpResponse:
 def ore_lavoratori(request: HttpRequest) -> HttpResponse:
     """Ore lavorate per lavoratore e settimana, con la quota passata in un reparto."""
     fino_a, settimane = _periodo(request)
-    dati = servizi.ore_per_lavoratore(settimane)
+    dati = servizi.ore_per_lavoratore(settimane, committenti.ids(request))
     if request.GET.get("formato") == "xlsx":
         intestazione = ["Matricola", "Lavoratore"]
         for s in dati["settimane"]:

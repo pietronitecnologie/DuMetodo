@@ -15,7 +15,7 @@ registrano inizio e fine del lavoro nel reparto.</p>
 <div class="row g-2">
 {% for x in postazioni %}{% with p=x.p %}
   <div class="col-xl-6"><div class="card h-100{% if not p.attiva %} opacity-75{% endif %}">
-    <div class="card-header d-flex align-items-center gap-2"><span class="fw-semibold me-auto">{{ p.nome }}</span>
+    <div class="card-header d-flex align-items-center gap-2"><span class="fw-semibold me-auto">{{ p.nome }}{% if committenti_utente %} {% include "committenti/_badge.html" with c=p.committente %}{% endif %}</span>
       {% if p.reparto %}<span class="badge text-bg-light border">Reparto {{ p.reparto.nome }}</span>{% else %}<span class="badge text-bg-primary">Ingresso e uscita</span>{% endif %}
       {% if not p.attiva %}<span class="badge text-bg-secondary">non attiva</span>{% elif x.collegata %}<span class="badge text-bg-success">collegata</span>{% else %}<span class="badge text-bg-warning">non collegata</span>{% endif %}</div>
     <div class="card-body small">
@@ -62,6 +62,8 @@ ripristina_schede = false</pre></details>
   <div class="card-header">Nuova postazione</div>
   <div class="card-body row g-2">
     <div class="col-sm-6"><label class="form-label">Nome</label><input class="form-control form-control-sm" name="nome" required maxlength="60" placeholder="es. Ingresso principale"></div>
+    {% if committenti_utente %}<div class="col-sm-6"><label class="form-label">Cliente committente</label><select class="form-select form-select-sm" name="committente">{% for c in committenti_scelta %}<option value="{{ c.pk }}"{% if c.pk == committente_corrente.pk %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>{% endif %}
+
     <div class="col-sm-6"><label class="form-label">Reparto</label><select class="form-select form-select-sm" name="reparto"><option value="">Ingresso e uscita (nessun reparto)</option>
       {% for r in reparti %}<option value="{{ r.pk }}">{{ r.nome }}</option>{% endfor %}</select></div>
     <div class="col-12"><div class="form-text mt-0 mb-1">Come ci si identifica:</div>

@@ -3,6 +3,9 @@
 Una postazione SENZA reparto è l'ingresso/uscita dello stabilimento; una postazione di reparto registra
 l'inizio e la fine del lavoro in quel reparto. Le ore per reparto (e quindi i costi) si ricavano dalla
 sequenza delle timbrature: vedi ``calcolo.py``.
+
+Metodo v3: lavoratori e postazioni sono di un cliente committente; le timbrature seguono il lavoratore. Le aree
+sono i reparti del committente (``Reparto.committenti``; vuoto = reparto di tutti).
 """
 
 from __future__ import annotations
@@ -12,13 +15,21 @@ from django.db import models
 from django.urls import reverse
 from simple_history.models import HistoricalRecords
 
+from metodo.committenti.models import predefinito_id
 from metodo.core.models import ModelloTemporale
 
 
 class Lavoratore(ModelloTemporale):
     nome = models.CharField("nome", max_length=60)
     cognome = models.CharField("cognome", max_length=60)
-    matricola = models.CharField("matricola", max_length=30, unique=True)
+    matricola = models.CharField("matricola", max_length=30)
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        related_name="lavoratori",
+        default=predefinito_id,
+        verbose_name="cliente committente",
+    )
     reparto = models.ForeignKey(
         "core.Reparto",
         on_delete=models.SET_NULL,
@@ -54,6 +65,9 @@ class Lavoratore(ModelloTemporale):
         verbose_name = "lavoratore"
         verbose_name_plural = "lavoratori"
         ordering = ["cognome", "nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["committente", "matricola"], name="lavoratore_matricola_per_committente")
+        ]
 
     def __str__(self) -> str:
         return f"{self.cognome} {self.nome}"
@@ -100,6 +114,14 @@ class ModalitaPostazione(models.TextChoices):
 
 class Postazione(ModelloTemporale):
     nome = models.CharField("nome", max_length=60, unique=True)
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        related_name="postazioni",
+        default=predefinito_id,
+        verbose_name="cliente committente",
+        help_text="Alla postazione timbrano solo i lavoratori di questo cliente.",
+    )
     reparto = models.ForeignKey(
         "core.Reparto",
         on_delete=models.PROTECT,

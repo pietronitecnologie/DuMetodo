@@ -15,6 +15,7 @@ from typing import Any
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from metodo.core.models import Reparto
@@ -94,17 +95,51 @@ def normalizza(valore: str) -> str:
     return "".join(c for c in (valore or "") if not c.isspace() and c != ":").upper()[:64]
 
 
-def lavoratore_da_codice(codice: str) -> Lavoratore | None:
-    """Dal codice personale digitato o dal valore di un badge / tessera letto da un lettore o dalla fotocamera."""
+# ------------------------------------------------------------------------------- Metodo v3: committenti
+def reparti_del(committente_id: int | None) -> QuerySet[Reparto]:
+    """Aree (reparti attivi) di un cliente committente: i suoi e quelli di tutti (senza committenti)."""
+    qs = Reparto.objects.filter(attivo=True)
+    if committente_id is not None:
+        qs = qs.filter(Q(committenti__isnull=True) | Q(committenti=committente_id))
+    return qs.distinct().order_by("nome")
+
+
+def _reparto_del(reparto_id: Any, committente_id: int | None) -> Reparto | None:
+    """Il reparto, solo se è un'area del committente (altrimenti errore); None se non indicato."""
+    if not reparto_id:
+        return None
+    rep = Reparto.objects.filter(pk=reparto_id).first()
+    if rep is None or (committente_id is not None and not reparti_del(committente_id).filter(pk=rep.pk).exists()):
+        if rep is not None and not rep.attivo:
+            return rep  # reparto disattivato già usato: lo storico resta valido
+        raise OperazioneNonConsentita("Il reparto non è tra le aree di questo cliente committente.")
+    return rep
+
+
+def limita(qs: QuerySet[Any], committenti: Sequence[int] | None, campo: str = "committente") -> QuerySet[Any]:
+    """``committenti``: id dei committenti da mostrare (da ``committenti.servizi.ids``); None = nessun filtro."""
+    return qs if committenti is None else qs.filter(**{f"{campo}__in": list(committenti)})
+
+
+def lavoratore_da_codice(codice: str, committente_id: int | None = None) -> Lavoratore | None:
+    """Dal codice personale digitato o dal valore di un badge / tessera letto da un lettore o dalla fotocamera.
+
+    Con ``committente_id`` (quello della postazione) si riconoscono solo i lavoratori di quel cliente."""
     codice = (codice or "").strip()
     if not codice:
         return None
+    filtro = {} if committente_id is None else {"committente_id": committente_id}
     if codice.isdigit():
-        lav = Lavoratore.objects.filter(codice_impronta=impronta(codice), attivo=True).select_related("reparto").first()
+        lav = (
+            Lavoratore.objects.filter(codice_impronta=impronta(codice), attivo=True, **filtro)
+            .select_related("reparto")
+            .first()
+        )
         if lav is not None:
             return lav
+    filtro = {} if committente_id is None else {"lavoratore__committente_id": committente_id}
     ident = (
-        Identificativo.objects.filter(valore=normalizza(codice), attivo=True, lavoratore__attivo=True)
+        Identificativo.objects.filter(valore=normalizza(codice), attivo=True, lavoratore__attivo=True, **filtro)
         .select_related("lavoratore__reparto")
         .first()
     )
@@ -165,13 +200,23 @@ def disattiva_identificativo(utente: Any, identificativo_id: int, attivo: bool =
 def salva_lavoratore(utente: Any, lavoratore_id: int | None, dati: dict[str, Any]) -> Lavoratore:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     lav = Lavoratore.objects.get(pk=lavoratore_id) if lavoratore_id else Lavoratore()
-    nome, cognome, matricola = (dati.get(k, "").strip() for k in ("nome", "cognome", "matricola"))
+    nome, cognome, matricola = (str(dati.get(k, "")).strip() for k in ("nome", "cognome", "matricola"))
     if not (nome and cognome and matricola):
         raise OperazioneNonConsentita("Nome, cognome e matricola sono obbligatori.")
-    if Lavoratore.objects.filter(matricola__iexact=matricola).exclude(pk=lav.pk).exists():
+    if str(dati.get("committente") or "").isdigit():
+        lav.committente_id = int(dati["committente"])
+    elif lav.committente_id is None:
+        from metodo.committenti.models import predefinito_id
+
+        lav.committente_id = predefinito_id()
+    if (
+        Lavoratore.objects.filter(committente_id=lav.committente_id, matricola__iexact=matricola)
+        .exclude(pk=lav.pk)
+        .exists()
+    ):
         raise OperazioneNonConsentita(f"La matricola {matricola} è già di un altro lavoratore.")
     lav.nome, lav.cognome, lav.matricola = nome[:60], cognome[:60], matricola[:30]
-    lav.reparto = Reparto.objects.filter(pk=dati.get("reparto") or None).first()
+    lav.reparto = _reparto_del(dati.get("reparto"), lav.committente_id)
     lav.note = (dati.get("note") or "").strip()[:200]
     lav.attivo = bool(dati.get("attivo", True))
     if str(dati.get("ore_giornaliere") or "").strip():
@@ -201,6 +246,7 @@ def salva_postazione(
     attiva: bool,
     metodi: dict[str, bool] | None = None,
     modalita: str | None = None,
+    committente_id: int | None = None,
 ) -> Postazione:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     p = Postazione.objects.get(pk=postazione_id) if postazione_id else Postazione(token=secrets.token_urlsafe(24))
@@ -210,7 +256,13 @@ def salva_postazione(
     if Postazione.objects.filter(nome__iexact=nome).exclude(pk=p.pk).exists():
         raise OperazioneNonConsentita(f"Esiste già una postazione «{nome}».")
     p.nome, p.attiva = nome, attiva
-    p.reparto = Reparto.objects.filter(pk=reparto_id or None).first()
+    if committente_id is not None:
+        p.committente_id = committente_id
+    elif p.committente_id is None:
+        from metodo.committenti.models import predefinito_id
+
+        p.committente_id = predefinito_id()
+    p.reparto = _reparto_del(reparto_id, p.committente_id)
     if metodi is not None:
         p.usa_tastierino = metodi.get("tastierino", False)
         p.usa_lettori = metodi.get("lettori", False)
@@ -258,12 +310,13 @@ def stato(lavoratore: Lavoratore, adesso: dt.datetime | None = None) -> calcolo.
     return calcolo.calcola(eventi, adesso, _giorno)[1]
 
 
-def esiste_ingresso() -> bool:
-    return Postazione.objects.filter(reparto__isnull=True, attiva=True).exists()
+def esiste_ingresso(committente_id: int | None = None) -> bool:
+    qs = Postazione.objects.filter(reparto__isnull=True, attiva=True)
+    return (qs if committente_id is None else qs.filter(committente_id=committente_id)).exists()
 
 
-def _reparti_attivi() -> list[Reparto]:
-    return list(Reparto.objects.filter(attivo=True).order_by("nome"))
+def _reparti_attivi(committente_id: int | None = None) -> list[Reparto]:
+    return list(reparti_del(committente_id))
 
 
 def tipo_e_reparto(postazione: Postazione, tipo: str) -> tuple[str, int | None]:
@@ -282,7 +335,7 @@ def azioni(postazione: Postazione, s: calcolo.Stato) -> list[str]:
         return [T.FINE_PAUSA]
     if postazione.is_ingresso:
         # Dall'ingresso si può anche andare (o passare) in qualsiasi reparto: «IRP:<id del reparto>».
-        reparti = [r for r in _reparti_attivi() if r.pk != s.reparto_id]
+        reparti = [r for r in _reparti_attivi(postazione.committente_id) if r.pk != s.reparto_id]
         if not s.presente:
             return [T.ENTRATA, *(f"{T.INIZIO_REPARTO}:{r.pk}" for r in reparti)]
         lista = [T.USCITA, T.INIZIO_MENSA, T.INIZIO_PAUSA]
@@ -290,7 +343,7 @@ def azioni(postazione: Postazione, s: calcolo.Stato) -> list[str]:
             lista.append(f"{T.FINE_REPARTO}:{s.reparto_id}")
         return [*lista, *(f"{T.INIZIO_REPARTO}:{r.pk}" for r in reparti)]
     # Postazione di reparto. Se lo stabilimento non ha una postazione di ingresso, si entra ed esce anche da qui.
-    ingresso_qui = not esiste_ingresso()
+    ingresso_qui = not esiste_ingresso(postazione.committente_id)
     if not s.presente:
         # Prima timbratura della giornata direttamente in reparto: si accetta e si registra anche l'entrata
         # (vedi ``timbra``), così il turno inizia comunque e non resta un buco nelle presenze.
@@ -333,7 +386,7 @@ def _controlla_blocco(postazione: Postazione) -> None:
 
 def _riconosci(postazione: Postazione, codice: str) -> Lavoratore:
     _controlla_blocco(postazione)
-    lav = lavoratore_da_codice(codice)
+    lav = lavoratore_da_codice(codice, postazione.committente_id)
     if lav is None:
         chiave, secondi = _chiave_blocco(postazione), _limiti(postazione)[1]
         cache.add(chiave, 0, secondi)
@@ -517,18 +570,22 @@ class Presente:
     descrizione: str
 
 
-def presenti_ora(adesso: dt.datetime | None = None) -> list[Presente]:
+def presenti_ora(adesso: dt.datetime | None = None, committenti: Sequence[int] | None = None) -> list[Presente]:
     """Chi è in impianto adesso (turno aperto), con il reparto (area) in cui risulta."""
     adesso = adesso or timezone.now()
     dal = adesso - dt.timedelta(days=2)
     eventi: dict[int, list[calcolo.Evento]] = defaultdict(list)
-    for lid, m, t, r in Timbratura.objects.filter(
-        annullata_il__isnull=True, momento__gte=dal, momento__lte=adesso, lavoratore__attivo=True
+    for lid, m, t, r in limita(
+        Timbratura.objects.filter(
+            annullata_il__isnull=True, momento__gte=dal, momento__lte=adesso, lavoratore__attivo=True
+        ),
+        committenti,
+        "lavoratore__committente",
     ).values_list("lavoratore_id", "momento", "tipo", "reparto_id"):
         eventi[lid].append(calcolo.Evento(m, t, r))
     reparti = {r.pk: r.nome for r in Reparto.objects.all()}
     out = []
-    lavoratori = Lavoratore.objects.filter(pk__in=eventi).select_related("reparto")
+    lavoratori = Lavoratore.objects.filter(pk__in=eventi).select_related("reparto", "committente")
     for lav in lavoratori:
         s = calcolo.calcola(eventi[lav.pk], adesso, _giorno)[1]
         if not s.presente:
@@ -566,7 +623,13 @@ def assegna_area(
         raise OperazioneNonConsentita("Seleziona almeno un lavoratore.")
     nota = f"assegnato a mano da {utente}"[:200]
     fatti = 0
-    for lav in Lavoratore.objects.select_for_update().filter(pk__in=list(lavoratore_ids), attivo=True):
+    lavoratori = list(Lavoratore.objects.select_for_update().filter(pk__in=list(lavoratore_ids), attivo=True))
+    if reparto is not None:
+        fuori = [lav for lav in lavoratori if not reparti_del(lav.committente_id).filter(pk=reparto.pk).exists()]
+        if fuori:
+            nomi = ", ".join(str(x) for x in fuori[:5])
+            raise OperazioneNonConsentita(f"{reparto.nome} non è un'area del cliente di: {nomi}.")
+    for lav in lavoratori:
         s = stato(lav, adesso)
         gia_li = s.reparto_id == (reparto.pk if reparto else None) and not (s.in_mensa or s.in_pausa)
         if not s.presente or gia_li:
@@ -596,13 +659,14 @@ def timbratura_manuale(
     nota = (nota or "").strip()
     if not nota:
         raise OperazioneNonConsentita("Indica il motivo della correzione.")
+    lav = Lavoratore.objects.get(pk=lavoratore_id)
     reparto = None
     if tipo in (T.INIZIO_REPARTO, T.FINE_REPARTO):
-        reparto = Reparto.objects.filter(pk=reparto_id or None).first()
+        reparto = _reparto_del(reparto_id, lav.committente_id)
         if reparto is None:
             raise OperazioneNonConsentita("Indica il reparto.")
     return Timbratura.objects.create(
-        lavoratore=Lavoratore.objects.get(pk=lavoratore_id),
+        lavoratore=lav,
         tipo=tipo,
         momento=momento,
         reparto=reparto,
@@ -707,8 +771,10 @@ class RigaPresenze:
         return any(t.in_corso for t in self.turni)
 
 
-def presenze(dal: dt.date, al: dt.date, solo_attivi: bool = True) -> tuple[list[RigaPresenze], list[Reparto]]:
-    qs = Lavoratore.objects.select_related("reparto")
+def presenze(
+    dal: dt.date, al: dt.date, solo_attivi: bool = True, committenti: Sequence[int] | None = None
+) -> tuple[list[RigaPresenze], list[Reparto]]:
+    qs = limita(Lavoratore.objects.select_related("reparto", "committente"), committenti)
     if solo_attivi:
         qs = qs.filter(attivo=True)
     lavoratori = list(qs)
@@ -731,13 +797,13 @@ def presenze(dal: dt.date, al: dt.date, solo_attivi: bool = True) -> tuple[list[
     return righe, reparti
 
 
-def costi_per_reparto(dal: dt.date, al: dt.date) -> dict[str, Any]:
+def costi_per_reparto(dal: dt.date, al: dt.date, committenti: Sequence[int] | None = None) -> dict[str, Any]:
     """Ore lavorate e costo per reparto nel periodo, confrontati con le ore teoriche consegnate dal reparto."""
     from metodo.anagrafica.models import Articolo
     from metodo.configurazione import servizi as config
     from metodo.ordini.models import RigaOrdine, StatoRiga
 
-    lavoratori = list(Lavoratore.objects.all())
+    lavoratori = list(limita(Lavoratore.objects.all(), committenti))
     costo = {lav.pk: lav.costo_orario for lav in lavoratori}
     sec: dict[int | None, float] = defaultdict(float)
     euro: dict[int | None, Decimal] = defaultdict(Decimal)
@@ -758,7 +824,11 @@ def costi_per_reparto(dal: dt.date, al: dt.date) -> dict[str, Any]:
     teoriche: dict[int, Decimal] = defaultdict(Decimal)
     if resa:
         for art, qta, prezzo in (
-            RigaOrdine.objects.filter(stato=StatoRiga.ATTIVA, bolla_emessa=True, data_consegna__range=(dal, al))
+            limita(
+                RigaOrdine.objects.filter(stato=StatoRiga.ATTIVA, bolla_emessa=True, data_consegna__range=(dal, al)),
+                committenti,
+                "ordine__committente",
+            )
             .exclude(prezzo_unitario=None)
             .values_list("articolo", "qta", "prezzo_unitario")
         ):
@@ -868,13 +938,14 @@ def cartellino(
     lavoratore_id: int | None = None,
     giorni_vuoti: bool = False,
     tutti_i_giorni: bool = False,
+    committenti: Sequence[int] | None = None,
 ) -> list[Giornata]:
     """Le giornate (lavoratore × giorno) del periodo, con timbrature, giustificativi e anomalie.
 
     Le timbrature stanno nel giorno del turno a cui appartengono (un turno di notte resta nel giorno
     dell'entrata). Con ``giorni_vuoti`` compaiono anche i giorni feriali passati senza timbrature né
     giustificativi (come anomalia); con ``tutti_i_giorni`` ogni giorno del periodo, per poterlo compilare."""
-    qs = Lavoratore.objects.select_related("reparto").order_by("cognome", "nome")
+    qs = limita(Lavoratore.objects.select_related("reparto", "committente"), committenti).order_by("cognome", "nome")
     lavoratori = list(qs.filter(pk=lavoratore_id) if lavoratore_id else qs.filter(attivo=True))
     per_lav = turni(dal, al, lavoratori)
     inizio, fine = _inizio_giorno(dal) - dt.timedelta(days=1), _inizio_giorno(al) + dt.timedelta(days=2)

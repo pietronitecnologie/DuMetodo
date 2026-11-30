@@ -1,4 +1,5 @@
 import datetime as dt
+from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -8,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from metodo.committenti import servizi as committenti
 from metodo.core.models import Reparto
 from metodo.core.permessi import F, ha_permesso, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
@@ -15,6 +17,7 @@ from metodo.ordini.servizi import OperazioneNonConsentita
 from . import servizi
 from .models import (
     Causale,
+    Giustificativo,
     Identificativo,
     Lavoratore,
     ModalitaPostazione,
@@ -30,6 +33,44 @@ def _data(v: str | None, predefinita: dt.date) -> dt.date:
         return dt.date.fromisoformat(v) if v else predefinita
     except ValueError:
         return predefinita
+
+
+# ------------------------------------------------------------------------------- Metodo v3: committenti
+def _ids(request: HttpRequest) -> list[int]:
+    """Committenti di cui mostrare lavoratori, postazioni e timbrature (selettore in alto)."""
+    return committenti.ids(request)
+
+
+def _aree(request: HttpRequest):
+    """Aree (reparti) del committente scelto; con «Tutti i clienti» tutte quelle attive."""
+    c = committenti.corrente(request)
+    return servizi.reparti_del(c.pk if c else None)
+
+
+def _lavoratore(request: HttpRequest, pk: Any) -> Lavoratore:
+    """Il lavoratore, solo se è di un committente che l'utente può vedere (altrimenti errore)."""
+    lav = Lavoratore.objects.filter(pk=pk, committente__in=committenti.accessibili(request.user)).first()
+    if lav is None:
+        raise OperazioneNonConsentita("Lavoratore non disponibile.")
+    return lav
+
+
+def _timbratura(request: HttpRequest, pk: Any) -> Timbratura:
+    t = Timbratura.objects.filter(pk=pk, lavoratore__committente__in=committenti.accessibili(request.user)).first()
+    if t is None:
+        raise OperazioneNonConsentita("Timbratura non disponibile.")
+    return t
+
+
+def _committente_scelto(request: HttpRequest) -> int | None:
+    """Committente per un lavoratore o una postazione nuovi: quello del modulo (se visibile) o quello corrente."""
+    v = request.POST.get("committente", "")
+    if v.isdigit():
+        if not committenti.puo_vedere(request, int(v)):
+            raise OperazioneNonConsentita("Cliente committente non disponibile.")
+        return int(v)
+    c = committenti.corrente(request)
+    return c.pk if c else None
 
 
 # ------------------------------------------------------------------------------- postazione (senza login)
@@ -124,7 +165,7 @@ def presenze(request: HttpRequest) -> HttpResponse:
     al = max(_data(request.GET.get("al"), dal), dal)
     if (al - dal).days > 92:
         al = dal + dt.timedelta(days=92)
-    righe, reparti = servizi.presenze(dal, al)
+    righe, reparti = servizi.presenze(dal, al, committenti=_ids(request))
     if request.GET.get("formato") == "xlsx":
         from metodo.report.views import _xlsx
 
@@ -180,6 +221,7 @@ def in_impianto(request: HttpRequest) -> HttpResponse:
         ids = [int(x) for x in p.getlist("lavoratore") if x.isdigit()]
         dove = p.get("reparto", "")
         try:
+            committenti.controlla_ids(request, Lavoratore.objects.all(), ids)
             n = servizi.assegna_area(request.user, ids, int(dove) if dove.isdigit() else None)
         except OperazioneNonConsentita as exc:
             messages.error(request, str(exc))
@@ -192,8 +234,8 @@ def in_impianto(request: HttpRequest) -> HttpResponse:
             else:
                 messages.info(request, "Nessuna modifica: i lavoratori scelti erano già lì o non sono più in impianto.")
         return redirect("timbrature:in_impianto")
-    presenti = servizi.presenti_ora()
-    reparti = list(Reparto.objects.filter(attivo=True).order_by("nome"))
+    presenti = servizi.presenti_ora(committenti=_ids(request))
+    reparti = list(_aree(request))
     conteggio = {r.pk: 0 for r in reparti}
     senza = 0
     for x in presenti:
@@ -222,13 +264,13 @@ def timbrature(request: HttpRequest) -> HttpResponse:
         p = request.POST
         try:
             if p.get("azione") == "annulla":
-                servizi.annulla(request.user, int(p["timbratura"]), p.get("motivo", ""))
+                servizi.annulla(request.user, _timbratura(request, int(p["timbratura"])).pk, p.get("motivo", ""))
                 messages.success(request, "Timbratura annullata.")
             else:
                 momento = timezone.make_aware(dt.datetime.fromisoformat(p.get("momento", "")))
                 servizi.timbratura_manuale(
                     request.user,
-                    int(p["lavoratore"]),
+                    _lavoratore(request, int(p["lavoratore"])).pk,
                     p.get("tipo", ""),
                     momento,
                     int(p["reparto"]) if p.get("reparto", "").isdigit() else None,
@@ -242,8 +284,8 @@ def timbrature(request: HttpRequest) -> HttpResponse:
         return redirect(request.get_full_path())
     dal = _data(request.GET.get("dal"), oggi)
     al = max(_data(request.GET.get("al"), dal), dal)
-    qs = Timbratura.objects.select_related("lavoratore", "postazione", "reparto", "creata_da").filter(
-        momento__date__gte=dal, momento__date__lte=al
+    qs = Timbratura.objects.select_related("lavoratore__committente", "postazione", "reparto", "creata_da").filter(
+        momento__date__gte=dal, momento__date__lte=al, lavoratore__committente__in=_ids(request)
     )
     lav = request.GET.get("lavoratore", "")
     if lav.isdigit():
@@ -256,8 +298,8 @@ def timbrature(request: HttpRequest) -> HttpResponse:
             "dal": dal,
             "al": al,
             "lavoratore": lav,
-            "lavoratori": Lavoratore.objects.filter(attivo=True),
-            "reparti": Reparto.objects.filter(attivo=True).order_by("nome"),
+            "lavoratori": Lavoratore.objects.filter(attivo=True, committente__in=_ids(request)),
+            "reparti": _aree(request),
             "tipi": TipoTimbratura.choices,
             "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
             "adesso": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
@@ -269,7 +311,7 @@ def timbrature(request: HttpRequest) -> HttpResponse:
 @require_GET
 @richiede_permesso(F.TIMBRATURE_VEDERE)
 def lavoratori(request: HttpRequest) -> HttpResponse:
-    qs = Lavoratore.objects.select_related("reparto")
+    qs = Lavoratore.objects.select_related("reparto", "committente").filter(committente__in=_ids(request))
     if request.GET.get("tutti") != "1":
         qs = qs.filter(attivo=True)
     return render(
@@ -286,16 +328,15 @@ def lavoratori(request: HttpRequest) -> HttpResponse:
 
 @richiede_permesso(F.TIMBRATURE_GESTIRE)
 def lavoratore(request: HttpRequest, pk: int | None = None) -> HttpResponse:
-    lav = get_object_or_404(Lavoratore, pk=pk) if pk else None
+    lav = committenti.oggetto_o_404(request, Lavoratore.objects.all(), pk) if pk else None
     codice_mostrato = ""
     if request.method == "POST":
         p = request.POST
         azione = p.get("azione", "dati")
         try:
             if azione == "dati":
-                lav = servizi.salva_lavoratore(
-                    request.user, lav.pk if lav else None, {**p.dict(), "attivo": "attivo" in p}
-                )
+                dati = {**p.dict(), "attivo": "attivo" in p, "committente": _committente_scelto(request)}
+                lav = servizi.salva_lavoratore(request.user, lav.pk if lav else None, dati)
                 messages.success(request, f"{lav} salvato.")
                 if not pk:
                     codice_mostrato = servizi.genera_codice(request.user, lav.pk)
@@ -325,7 +366,8 @@ def lavoratore(request: HttpRequest, pk: int | None = None) -> HttpResponse:
         "timbrature/lavoratore.html",
         {
             "lav": lav,
-            "reparti": Reparto.objects.filter(attivo=True).order_by("nome"),
+            "reparti": servizi.reparti_del(lav.committente_id) if lav else _aree(request),
+            "committenti_scelta": list(committenti.accessibili(request.user)),
             "codice_mostrato": codice_mostrato,
             "puo_costi": ha_permesso(request.user, F.TIMBRATURE_COSTI),
             "identificativi": lav.identificativi.all() if lav else [],
@@ -342,6 +384,8 @@ def postazioni(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         p = request.POST
         try:
+            if p.get("postazione", "").isdigit():
+                committenti.controlla_ids(request, Postazione.objects.all(), [int(p["postazione"])])
             if p.get("azione") == "rigenera":
                 servizi.rigenera_link(request.user, int(p["postazione"]))
                 messages.success(request, "Nuovo link creato: aggiornalo nel client della postazione.")
@@ -366,6 +410,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
                     "attiva" in p or not pk,
                     {k: k in p for k in ("tastierino", "lettori", "fotocamera")},
                     p.get("modalita") or None,
+                    _committente_scelto(request) if not pk else None,
                 )
                 messages.success(request, f"Postazione «{pos}» salvata.")
         except (KeyError, ValueError):
@@ -375,7 +420,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
         return redirect("timbrature:postazioni")
     adesso = timezone.now()
     lista = []
-    for pos in Postazione.objects.select_related("reparto"):
+    for pos in Postazione.objects.select_related("reparto", "committente").filter(committente__in=_ids(request)):
         lista.append(
             {
                 "p": pos,
@@ -389,7 +434,8 @@ def postazioni(request: HttpRequest) -> HttpResponse:
         "timbrature/postazioni.html",
         {
             "postazioni": lista,
-            "reparti": Reparto.objects.filter(attivo=True).order_by("nome"),
+            "reparti": _aree(request),
+            "committenti_scelta": list(committenti.accessibili(request.user)),
             "modalita": ModalitaPostazione.choices,
             "questo_pc": servizi.postazione_del_pc(request),
             "indirizzo_server": request.build_absolute_uri("/"),
@@ -407,7 +453,7 @@ def costi(request: HttpRequest) -> HttpResponse:
     al = max(_data(request.GET.get("al"), oggi), dal)
     if (al - dal).days > 370:
         al = dal + dt.timedelta(days=370)
-    dati = servizi.costi_per_reparto(dal, al)
+    dati = servizi.costi_per_reparto(dal, al, committenti=_ids(request))
     if request.GET.get("formato") == "xlsx":
         from metodo.report.views import _xlsx
 
@@ -433,7 +479,12 @@ def costi(request: HttpRequest) -> HttpResponse:
 @richiede_permesso(F.TIMBRATURE_GESTIRE)
 def badge(request: HttpRequest, pk: int) -> HttpResponse:
     """Badge stampabile: nome, matricola, codice a barre (Code 128) e QR con lo stesso valore."""
-    i = get_object_or_404(Identificativo.objects.select_related("lavoratore"), pk=pk, tipo=TipoIdentificativo.BADGE)
+    i = committenti.oggetto_o_404(
+        request,
+        Identificativo.objects.select_related("lavoratore").filter(tipo=TipoIdentificativo.BADGE),
+        pk,
+        "lavoratore__committente",
+    )
     r = render(request, "timbrature/badge.html", {"i": i, "lav": i.lavoratore})
     r["Cache-Control"] = "no-store"
     return r
@@ -457,14 +508,19 @@ def cartellino(request: HttpRequest) -> HttpResponse:
         al = dal + dt.timedelta(days=62)
     lav = request.GET.get("lavoratore", "")
     if request.GET.get("parte") == "totali" and lav.isdigit():  # i totali di un lavoratore, dopo una modifica
-        totali = servizi.totali(servizi.cartellino(dal, al, int(lav), tutti_i_giorni=True))
+        totali = servizi.totali(servizi.cartellino(dal, al, int(lav), tutti_i_giorni=True, committenti=_ids(request)))
         return render(request, "timbrature/_totali_cartellino.html", {"totali": totali})
     filtrato = bool(request.GET)
     vista = "giorno" if request.GET.get("vista") == "giorno" else "lavoratore"
     vuoti = request.GET.get("vuoti") == "on" if filtrato else True
     solo_anomalie = request.GET.get("anomalie") == "on"
     giornate = servizi.cartellino(
-        dal, al, int(lav) if lav.isdigit() else None, giorni_vuoti=vuoti, tutti_i_giorni=vista == "lavoratore"
+        dal,
+        al,
+        int(lav) if lav.isdigit() else None,
+        giorni_vuoti=vuoti,
+        tutti_i_giorni=vista == "lavoratore",
+        committenti=_ids(request),
     )
     if solo_anomalie:
         giornate = [g for g in giornate if g.anomalie]
@@ -527,8 +583,9 @@ def cartellino(request: HttpRequest) -> HttpResponse:
             "vuoti": vuoti,
             "solo_anomalie": solo_anomalie,
             "con_anomalie": sum(1 for g in giornate if g.anomalie),
-            "lavoratori": Lavoratore.objects.order_by("-attivo", "cognome", "nome"),
-            "reparti": [r for r in reparti.values() if r.attivo],
+            "lavoratori": Lavoratore.objects.filter(committente__in=_ids(request)).order_by(
+                "-attivo", "cognome", "nome"
+            ),
             "nomi_reparti": {k: r.nome for k, r in reparti.items()},
             **_contesto_riga(request, vista),
         },
@@ -539,7 +596,7 @@ def _contesto_riga(request: HttpRequest, vista: str) -> dict:
     return {
         "vista": vista,
         "nomi_reparti": {r.pk: r.nome for r in Reparto.objects.all()},
-        "reparti": list(Reparto.objects.filter(attivo=True).order_by("nome")),
+        "reparti": list(_aree(request)),
         "causali": list(Causale.objects.filter(attiva=True)),
         "tipi": TipoTimbratura.choices,
         "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
@@ -559,7 +616,16 @@ def _cartellino_post(request: HttpRequest) -> HttpResponse:
     try:
         reparto = int(p["reparto"]) if p.get("reparto", "").isdigit() else None
         if p.get("lavoratore", "").isdigit() and p.get("giorno"):
-            lavoratore_id, giorno = int(p["lavoratore"]), dt.date.fromisoformat(p["giorno"])
+            lavoratore_id, giorno = _lavoratore(request, int(p["lavoratore"])).pk, dt.date.fromisoformat(p["giorno"])
+        if p.get("timbratura", "").isdigit():
+            _timbratura(request, int(p["timbratura"]))
+        if (
+            p.get("giustificativo", "").isdigit()
+            and not Giustificativo.objects.filter(
+                pk=int(p["giustificativo"]), lavoratore__committente__in=committenti.accessibili(request.user)
+            ).exists()
+        ):
+            raise OperazioneNonConsentita("Giustificativo non disponibile.")
         # «azione» arriva dalle celle (HTMX), «op» dai moduli di correzione dentro la riga.
         match p.get("azione") or p.get("op"):
             case "orari":
@@ -586,7 +652,7 @@ def _cartellino_post(request: HttpRequest) -> HttpResponse:
             case _:
                 servizi.timbratura_manuale(
                     request.user,
-                    int(p["lavoratore"]),
+                    _lavoratore(request, int(p["lavoratore"])).pk,
                     p.get("tipo", ""),
                     _momento(p["momento"]),
                     reparto,
