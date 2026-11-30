@@ -85,7 +85,7 @@ def genera(piano: Piano, bloccate: list[dict[str, object]]) -> bytes:
         c.alignment = Alignment(wrap_text=True, horizontal="center", vertical="center")
         c.border = BORDO
         if i - 1 in spiegazioni:
-            c.comment = Comment(spiegazioni[i - 1], "Metodo v2", width=220, height=90)
+            c.comment = Comment(spiegazioni[i - 1], "Metodo", width=220, height=90)
     ws.row_dimensions[5].height = 42
 
     riga = 6

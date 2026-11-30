@@ -1,8 +1,8 @@
-# Metodo v2 Client
+# Metodo Client
 
-Browser desktop personalizzato per Metodo v2, scritto in Rust (`wry` + `tao` + `muda`).
+Browser desktop personalizzato per Metodo, scritto in Rust (`wry` + `tao` + `muda`).
 
-**La grafica resta sul server**: il client mostra le pagine di Metodo v2 e non ha un'interfaccia
+**La grafica resta sul server**: il client mostra le pagine di Metodo e non ha un'interfaccia
 propria. Aggiunge solo ciò che un browser normale non può fare:
 
 | Funzione | Dove si configura |
@@ -26,9 +26,9 @@ sul PC.
 
 ## Come funzionano i menu
 
-1. Le pagine di Metodo v2 marcano gli elementi: `data-dm-menu="ordine" data-dm-id="12" data-dm-codice="..."`.
+1. Le pagine di Metodo marcano gli elementi: `data-dm-menu="ordine" data-dm-id="12" data-dm-codice="..."`.
 2. Quando la pagina è aperta dal client (che si presenta con `MetodoClient/<versione>` nello user agent),
-   Metodo v2 include `static/client/client.js`, che legge i menu da `/client/configurazione.json`.
+   Metodo include `static/client/client.js`, che legge i menu da `/client/configurazione.json`.
 3. Al clic destro lo script compone le voci e chiede al client di mostrare un **menu nativo**. Alla scelta
    il client richiama `MetodoClient.esegui(id)` nella pagina, che esegue l'azione: naviga, post con
    CSRF, copia, stampa, ricarica, indietro, avanti, schermo intero.
@@ -40,7 +40,7 @@ mostra menu, stampa, schermo intero, zoom. Non esegue nient'altro.
 
 Al primo avvio viene creato `client.toml`, da compilare:
 
-- **Windows:** `%APPDATA%\Metodo v2\Metodo v2 Client\config\client.toml`
+- **Windows:** `%APPDATA%\Metodo\Metodo Client\config\client.toml`
 - **Linux:** `~/.config/metodoclient/client.toml`
 
 ```toml
@@ -69,7 +69,7 @@ l'avviso compare al primo clic nella pagina e le azioni sono bloccate lo stesso.
 
 ## Installazione su Debian / Ubuntu
 
-Ogni versione pubblicata (Release di GitHub *Metodo v2 Client X.Y.Z*) contiene, oltre all'`.exe` per Windows,
+Ogni versione pubblicata (Release di GitHub *Metodo Client X.Y.Z*) contiene, oltre all'`.exe` per Windows,
 il pacchetto `metodo-client_X.Y.Z_amd64.deb` per **Debian 12 o più recente** e **Ubuntu 24.04 o più recente**.
 Si installa con le dipendenze, che apt scarica da solo (WebKitGTK):
 
@@ -77,7 +77,7 @@ Si installa con le dipendenze, che apt scarica da solo (WebKitGTK):
 sudo apt install ./metodo-client_0.3.0_amd64.deb
 ```
 
-Il client compare nel menu delle applicazioni come **Metodo v2**; da terminale si avvia con `metodo-client`
+Il client compare nel menu delle applicazioni come **Metodo**; da terminale si avvia con `metodo-client`
 (anche `metodo-client --url https://metodo.azienda.it`). Configurazione e schede salvate sono per utente,
 in `~/.config/metodoclient/`.
 
@@ -114,6 +114,6 @@ powershell -ExecutionPolicy Bypass -File .\client\pubblica-versione.ps1 0.3.0
 ```
 
 Lo script porta `Cargo.toml` alla nuova versione, fa commit, crea il tag `client-v0.3.0` e lo invia. Il
-workflow *client* controlla il tag, compila e crea la Release **Metodo v2 Client 0.3.0** con allegato
-`metodo-client-0.3.0.exe` e `metodo-client_0.3.0_amd64.deb` con le loro impronte SHA-256. Per distribuirla: in Metodo v2, *Amministrazione →
+workflow *client* controlla il tag, compila e crea la Release **Metodo Client 0.3.0** con allegato
+`metodo-client-0.3.0.exe` e `metodo-client_0.3.0_amd64.deb` con le loro impronte SHA-256. Per distribuirla: in Metodo, *Amministrazione →
 Aggiornamenti del client*, carica quel file con la versione `0.3.0`; i client la propongono da soli.

@@ -1,4 +1,4 @@
-// Comportamenti comuni dell'interfaccia Metodo v2 (senza dipendenze oltre a htmx).
+// Comportamenti comuni dell'interfaccia Metodo (senza dipendenze oltre a htmx).
 (function () {
   "use strict";
 

@@ -92,7 +92,7 @@ def test_cliente_corrente_in_cookie_e_titolo(client, due, amministratore):
     r = client.get("/ordini/")
     html = r.content.decode()
     assert client.cookies["dm_cliente"].value == str(abb.pk) and f'data-dm-cliente="{abb.pk}"' in html
-    assert "<title>Ordini · ABB · Metodo v2" in html  # nella scheda del client: «Ordini · ABB»
+    assert "<title>Ordini · ABB · Metodo ·" in html  # nella scheda del client: «Ordini · ABB»
     # Utente con un solo cliente: niente cookie, niente controllo.
     profilo(amministratore).committenti.add(dmg)
     client.force_login(User.objects.get(pk=amministratore.pk))

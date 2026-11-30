@@ -1,9 +1,9 @@
-# Manuale utente di Metodo v2
+# Manuale utente di Metodo
 
-Metodo v2 gestisce la produzione: gli ordini del Cliente, la pianificazione dei reparti, le consegne con bolla e
+Metodo gestisce la produzione: gli ordini del Cliente, la pianificazione dei reparti, le consegne con bolla e
 DDT, il magazzino, la qualità e la tracciabilità. Questo manuale descrive ogni sezione dell'applicazione.
 
-Ogni pagina di Metodo v2 ha in alto a destra un piccolo pulsante **?**: apre in una scheda separata il capitolo
+Ogni pagina di Metodo ha in alto a destra un piccolo pulsante **?**: apre in una scheda separata il capitolo
 del manuale che riguarda quella pagina.
 
 Ognuno vede solo le sezioni per cui ha il permesso: se nel tuo menu manca una voce descritta qui, chiedi a un
@@ -14,7 +14,7 @@ amministratore di abilitarla (vedi [Utenti e permessi](#utenti-e-permessi)).
 ### Accesso e password
 
 - Entra con il nome utente e la password ricevuti dall'amministratore.
-- Se la password è stata impostata da un amministratore, al primo accesso Metodo v2 chiede di sceglierne una
+- Se la password è stata impostata da un amministratore, al primo accesso Metodo chiede di sceglierne una
   nuova: scrivi la password attuale, poi due volte la nuova. Finché non la cambi le altre pagine non si aprono.
 - La password deve avere almeno 10 caratteri, non solo numeri, non troppo simile al nome utente e non tra le
   più comuni.
@@ -24,7 +24,7 @@ amministratore di abilitarla (vedi [Utenti e permessi](#utenti-e-permessi)).
 
 ### La barra in alto
 
-- **Logo e scritta Metodo v2**: riportano alla pagina iniziale.
+- **Logo e scritta Metodo**: riportano alla pagina iniziale.
 - **Menu**: le sezioni (Ordini, Produzione, Spedizioni, Magazzino, Qualità, Report, Utilità, Amministrazione).
   Le sezioni con più pagine si aprono a tendina.
 - **Cerca ordine**: il campo a destra apre subito un ordine. Scrivi una parte del numero, la serie, l'appendice
@@ -60,14 +60,14 @@ pagina all'accesso. **Chiudi** li nasconde.
 
 ### Uso da telefono e tablet
 
-Metodo v2 funziona anche da telefono: il menu si apre con il pulsante ☰, e le tabelle larghe diventano schede
+Metodo funziona anche da telefono: il menu si apre con il pulsante ☰, e le tabelle larghe diventano schede
 una sotto l'altra. Dal telefono si possono anche scattare foto e allegarle a un ordine, con una tracciatura che
 ha un campo *Fotografia* (vedi [Tracciatura](#tracciatura)).
 
 ## Il client desktop
 
-Il client desktop (`metodo-client.exe`) è il programma consigliato per lavorare con Metodo v2 sui PC: apre
-solo Metodo v2 e aggiunge funzioni che un browser non ha.
+Il client desktop (`metodo-client.exe`) è il programma consigliato per lavorare con Metodo sui PC: apre
+solo Metodo e aggiunge funzioni che un browser non ha.
 
 ### Schede
 
@@ -154,7 +154,7 @@ premi **Cerca** (o Invio).
   dell'**Agenda ordini** e dell'**Agenda pulsanti**) per segnare dove sei arrivato a controllare. L'ordine resta
   evidenziato in giallo, in elenco e in agenda, anche cambiando pagina o filtri (la pagina ci si porta da sola).
   Puoi segnarne quanti vuoi: segnarne un altro non toglie i precedenti. Un segnalibro si toglie solo con un altro
-  clic sullo stesso 🔖, oppure tutti insieme uscendo da Metodo v2. Se un ordine segnato è in un'altra pagina
+  clic sullo stesso 🔖, oppure tutti insieme uscendo da Metodo. Se un ordine segnato è in un'altra pagina
   dell'elenco, in alto compare il link per andarci.
 
 Il pulsante **←** in alto nelle pagine (ordine, DDT, anagrafiche…) torna alla **pagina da cui sei
@@ -258,7 +258,7 @@ materiale mancante, una macchina ferma, un disegno da chiarire, una richiesta de
 - **Stati**: *Aperto* → *In lavorazione* (chi lo prende in carico ne diventa l'assegnatario) → *In attesa* (di
   materiale, del cliente…: scrivi di cosa) → *Chiuso*. Per chiudere serve la **soluzione**. Un ticket chiuso si può
   **riaprire**.
-- **Ore**: Metodo v2 conta le ore dall'apertura alla chiusura (⏱ = ancora aperto, le ore salgono):
+- **Ore**: Metodo conta le ore dall'apertura alla chiusura (⏱ = ancora aperto, le ore salgono):
   - **dall'apertura**: tutte le ore passate;
   - **in attesa**: le ore passate *In attesa* (e da chiuso, se riaperto);
   - **effettive**: dall'apertura meno l'attesa;
@@ -438,7 +438,7 @@ scarica i dati.
 - **Importa ordini da file**: caricamento manuale dei file d'ordine `.txt`, anche più insieme, con l'anteprima
   da confermare (vedi *Importazione ordini*).
 - **Reparto degli articoli**: gli articoli senza reparto, anche i codici usati negli ordini ma non ancora in
-  anagrafica (segnati *nuovo*: vengono creati al salvataggio). Per ognuno Metodo v2 **propone** il reparto degli
+  anagrafica (segnati *nuovo*: vengono creati al salvataggio). Per ognuno Metodo **propone** il reparto degli
   ordini che lo contengono (quello dell'ordine o, se manca, quello dell'appendice: CL Conto lavoro, T Pulsanti,
   R Elettronica) e dice quanto è sicuro: *tutti gli N ordini* (verde) o *X ordini su N* (giallo). Controlla,
   cambia il reparto se serve, spunta **Accetta** e premi **Salva gli accettati**; *Spunta i suggerimenti sicuri*
@@ -539,7 +539,7 @@ Ogni modello ha:
   Ognuno può essere *non previsto*, *facoltativo* od *obbligatorio*;
 - **a quali codici si applica**: codici articolo o finiti, uno per riga, anche con `*` (es. `18090*` = tutti i
   codici che iniziano così). È così che si stabilisce **quale test va fatto su quale codice**:
-  - Metodo v2 propone il modello sugli ordini di quei codici;
+  - Metodo propone il modello sugli ordini di quei codici;
   - non permette di usarlo per codici diversi.
 
   Vuoto = vale per tutti;
@@ -566,9 +566,9 @@ tracciature vecchie. Un modello non più usato si disattiva.
 ## Timbrature
 
 Il modulo **Timbrature** registra le entrate e le uscite dei lavoratori e **il tempo passato in ogni reparto**,
-per avere ore e costi per reparto. Si timbra alle **postazioni**: PC o tablet con il client Metodo v2
+per avere ore e costi per reparto. Si timbra alle **postazioni**: PC o tablet con il client Metodo
 all'ingresso dello stabilimento e nei reparti. Un PC associato a una postazione si usa anche per tutto il resto
-di Metodo v2: la timbratura si apre dal menu **Timbrature → Timbra**.
+di Metodo: la timbratura si apre dal menu **Timbrature → Timbra**.
 
 ### Postazioni di timbratura
 
@@ -580,10 +580,10 @@ di Metodo v2: la timbratura si apre dal menu **Timbrature → Timbra**.
 - **Associare il PC alla postazione**: sul PC della postazione apri **Timbrature → Postazioni** e premi
   **Associa questo PC** sulla postazione giusta.
   - In alternativa basta aprire una volta, su quel PC, il **link segreto** della postazione.
-  - Da quel momento, su quel PC, chiunque usi Metodo v2 trova in **Timbrature** la voce **Timbra · nome della
+  - Da quel momento, su quel PC, chiunque usi Metodo trova in **Timbrature** la voce **Timbra · nome della
     postazione**, anche senza permessi sulle timbrature. Per timbrare non serve un utente: basta il codice
     personale.
-  - Dalla timbratura, **Apri Metodo v2** (in alto a destra) porta al resto del programma.
+  - Dalla timbratura, **Apri Metodo** (in alto a destra) porta al resto del programma.
   - **Scollega questo PC** toglie l'associazione.
 - **PC solo per timbrare** (chiosco): nel `client.toml` del PC si mette come indirizzo il link segreto, a
   schermo intero. Il client apre subito la timbratura. La pagina Postazioni mostra le due configurazioni da
@@ -626,7 +626,7 @@ un'ora, serve ai costi per reparto: lo vede solo chi ha il permesso dei costi).
 
 Ogni lavoratore ha un **codice personale** da digitare alla postazione.
 
-- Alla creazione Metodo v2 genera un codice di 6 cifre e lo mostra **una sola volta**: comunicalo al lavoratore.
+- Alla creazione Metodo genera un codice di 6 cifre e lo mostra **una sola volta**: comunicalo al lavoratore.
 - In alternativa si imposta un codice scelto, da 4 a 10 cifre (es. il numero del badge).
 - Il codice non è leggibile da nessuno, nemmeno dagli amministratori. Se il lavoratore lo dimentica, se ne genera
   uno nuovo e il vecchio smette di funzionare.
@@ -634,7 +634,7 @@ Ogni lavoratore ha un **codice personale** da digitare alla postazione.
 
 Oltre al codice, ogni lavoratore può avere **badge e tessere** (scheda del lavoratore → *Badge e tessere*).
 
-- **Crea un badge da stampare**: Metodo v2 genera un codice (es. `DMHAURVXYC`).
+- **Crea un badge da stampare**: Metodo genera un codice (es. `DMHAURVXYC`).
   - **Stampa** produce una tessera 85,6 × 54 mm con nome, matricola, **codice a barre** e **QR** dello stesso
     codice. Va bene per una stampante per badge o per un cartoncino da plastificare.
 - **Associa una tessera NFC/RFID** o un badge che il lavoratore ha già (es. il badge della mensa):
@@ -746,7 +746,7 @@ per aprirlo, oppure **Espandi tutto**.
 
 Qui ci sono solo le impostazioni **comuni a tutti i clienti**:
 
-- **Azienda**: nome del Fornitore (l'azienda che usa Metodo v2) e **logo** (compare in alto e nel menu del tasto
+- **Azienda**: nome del Fornitore (l'azienda che usa Metodo) e **logo** (compare in alto e nel menu del tasto
   destro). Il nome dei clienti è quello di ogni cliente committente.
 - **Pianificazione e tabulati**, **Tracciabilità**, **Ticket**: i parametri di funzionamento di ciascuna sezione
   (settimane del piano, dimensione degli allegati, tempi dei ticket…).
@@ -784,7 +784,7 @@ Per ognuno:
 - Ultima esecuzione ed esito, presi dal *Registro attività*; se un lavoro non gira da troppo è segnalato (di
   solito è fermo il servizio dei lavori programmati sul server).
 
-Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti di Metodo v2. I destinatari del
+Le modifiche valgono entro qualche secondo e restano anche dopo gli aggiornamenti di Metodo. I destinatari del
 report si impostano nelle impostazioni di ogni cliente (*Indirizzi email*): con più clienti parte un report per
 cliente, con i suoi ordini, a chi ha i destinatari impostati.
 
@@ -844,7 +844,7 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   - Il selettore restringe gli elenchi; quello che un utente può aprire dipende dai committenti visibili
     nella sua scheda.
 - **Un documento, un cliente**: una bolla di consegna e un DDT sono sempre di un solo committente. Con *Tutti
-  i clienti* e una selezione mista Metodo v2 si ferma e chiede di scegliere il committente.
+  i clienti* e una selezione mista Metodo si ferma e chiede di scegliere il committente.
 - **Report**: con un committente scelto, un riquadro azzurro ricorda che i dati sono parziali.
   - *Analisi produttività* e *Dashboard* calcolano pezzi/ora, resa oraria ed efficienza anche per il singolo
     cliente: pezzi e valore dei suoi ordini evasi, ore teoriche con la sua resa oraria, ore lavorate dalle

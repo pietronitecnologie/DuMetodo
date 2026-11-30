@@ -13,4 +13,4 @@ sed -i "s/^version = \".*\"$/version = \"$versione\"/" client/Cargo.toml
 sed -i "/^name = \"metodo-client\"$/{n;s/^version = .*/version = \"$versione\"/}" client/Cargo.lock
 git add client/Cargo.toml client/Cargo.lock && git commit -m "Client $versione" && git tag "client-v$versione"
 git push && git push origin "client-v$versione"
-echo "Pubblicazione avviata: tra qualche minuto in GitHub > Releases trovi 'Metodo v2 Client $versione'."
+echo "Pubblicazione avviata: tra qualche minuto in GitHub > Releases trovi 'Metodo Client $versione'."

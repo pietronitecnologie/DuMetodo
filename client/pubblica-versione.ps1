@@ -1,5 +1,5 @@
 ﻿# Pubblica una nuova versione del client su GitHub (Release con l'exe allegato).
-# Uso, nella cartella di Metodo v2:  powershell -ExecutionPolicy Bypass -File .\client\pubblica-versione.ps1 0.3.0
+# Uso, nella cartella di Metodo:  powershell -ExecutionPolicy Bypass -File .\client\pubblica-versione.ps1 0.3.0
 # Non serve Rust: compila GitHub. Dopo qualche minuto la trovi in GitHub > Releases.
 param([Parameter(Mandatory = $true)][string]$Versione)
 $ErrorActionPreference = "Stop"
@@ -34,5 +34,5 @@ git tag "client-v$Versione"
 git push
 git push origin "client-v$Versione"
 Write-Host ""
-Write-Host "Pubblicazione avviata: tra qualche minuto in GitHub > Releases trovi 'Metodo v2 Client $Versione'" -ForegroundColor Green
-Write-Host "con metodo-client-$Versione.exe. Poi caricalo in Metodo v2 > Amministrazione > Aggiornamenti del client."
+Write-Host "Pubblicazione avviata: tra qualche minuto in GitHub > Releases trovi 'Metodo Client $Versione'" -ForegroundColor Green
+Write-Host "con metodo-client-$Versione.exe. Poi caricalo in Metodo > Amministrazione > Aggiornamenti del client."

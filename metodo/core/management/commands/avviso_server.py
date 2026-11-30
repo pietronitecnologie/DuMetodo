@@ -24,11 +24,9 @@ class Command(BaseCommand):
             self.stderr.write("Nessun destinatario: Configurazione → Indirizzi email → Destinatari avvisi del server.")
             raise SystemExit(3)
         testo = sys.stdin.read()[:20000]
-        nome = config.leggi("azienda.nome_fornitore") or "Metodo v2"
+        nome = config.leggi("azienda.nome_fornitore") or "Metodo"
         mittente = config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL
         from metodo.comunicazioni.email import connessione
 
-        send_mail(
-            f"[Metodo v2 {nome}] {opzioni['oggetto'][:150]}", testo, mittente, destinatari, connection=connessione()
-        )
+        send_mail(f"[Metodo {nome}] {opzioni['oggetto'][:150]}", testo, mittente, destinatari, connection=connessione())
         self.stdout.write(f"Avviso inviato a {len(destinatari)} destinatari.")

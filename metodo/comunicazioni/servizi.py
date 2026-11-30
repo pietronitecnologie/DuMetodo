@@ -70,7 +70,7 @@ def _accoda_notifica(nota: Nota) -> None:
         "url": settings.SITE_URL + nota.ordine.get_absolute_url(),
     }
     email.accoda(
-        oggetto=f"[Metodo v2][Nota ordine {nota.ordine.codice_breve}]",
+        oggetto=f"[Metodo][Nota ordine {nota.ordine.codice_breve}]",
         corpo_testo=render_to_string("comunicazioni/email_nota.txt", contesto),
         corpo_html=render_to_string("comunicazioni/email_nota.html", contesto),  # autoescape attivo
         mittente=mittente,

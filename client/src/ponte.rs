@@ -1,4 +1,4 @@
-//! Messaggi dalla pagina (client.js servito da Metodo v2) al client.
+//! Messaggi dalla pagina (client.js servito da Metodo) al client.
 
 use serde::Deserialize;
 

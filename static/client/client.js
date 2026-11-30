@@ -1,4 +1,4 @@
-/* Metodo v2 – ponte con il client desktop (caricato solo se la pagina è aperta dal client).
+/* Metodo – ponte con il client desktop (caricato solo se la pagina è aperta dal client).
  *
  * Clic destro: cerca l'elemento più vicino con data-dm-menu="<tipo>", compone le voci di quel tipo
  * più quelle della "pagina" (definite in Configurazione e già filtrate per i permessi dal server),
@@ -211,7 +211,7 @@
     box.style.cssText = "background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:18px 22px;" +
       "width:min(460px,92vw);max-height:85vh;overflow:auto;font:14px 'Segoe UI',system-ui,sans-serif;color:#18212e";
     const titolo = document.createElement("div");
-    titolo.textContent = "Scorciatoie da tastiera" + (versioneInUso ? ` · Metodo v2 Client ${versioneInUso}` : "");
+    titolo.textContent = "Scorciatoie da tastiera" + (versioneInUso ? ` · Metodo Client ${versioneInUso}` : "");
     titolo.style.cssText = "font-weight:650;font-size:16px;margin-bottom:10px";
     box.append(titolo);
     const riga = (tasto, testo) => {
@@ -291,7 +291,7 @@
           "padding:12px 14px;font:14px 'Segoe UI',system-ui,sans-serif";
         const titolo = document.createElement("div");
         titolo.style.cssText = "font-weight:650;margin-bottom:4px";
-        titolo.textContent = `È disponibile Metodo v2 Client ${a.versione}`;
+        titolo.textContent = `È disponibile Metodo Client ${a.versione}`;
         const testo = document.createElement("div");
         testo.style.cssText = "font-size:13px;color:#46536a;white-space:pre-line";
         testo.textContent = `Versione in uso: ${versioneInUso}.` + (a.note ? `\n${a.note}` : "");

@@ -55,7 +55,7 @@
 <body>
 <header><div><div class="dove">{{ p.nome }}</div><div class="tipo">{% if p.reparto %}Reparto {{ p.reparto.nome }}{% else %}Ingresso e uscita{% endif %}</div></div>
   <div class="ora" id="ora">--:--</div>
-  <a class="apri-metodo" href="/" title="Usa Metodo v2 con il tuo utente; per tornare qui: Timbrature → Timbra">Apri Metodo v2</a></header>
+  <a class="apri-metodo" href="/" title="Usa Metodo con il tuo utente; per tornare qui: Timbrature → Timbra">Apri Metodo</a></header>
 <main{% if p.is_rapida %} class="rapida"{% endif %}>
   <section class="pannello" id="fase-codice">
     {% if p.is_rapida %}<div class="modalita">{% if p.modalita == "ENT" %}Solo entrata{% elif p.modalita == "USC" %}Solo uscita{% else %}Entrata e uscita{% endif %}</div>{% endif %}
@@ -81,7 +81,7 @@
   </section>
   <section class="pannello esito" id="fase-esito" hidden><div class="segno" id="segno"></div><div class="testo" id="esito"></div></section>
 </main>
-<footer>Metodo v2 · Timbrature — i dati delle timbrature sono trattati secondo l'informativa aziendale sulla privacy.</footer>
+<footer>Metodo · Timbrature — i dati delle timbrature sono trattati secondo l'informativa aziendale sulla privacy.</footer>
 <form id="csrf">{% csrf_token %}</form>
 {% if p.usa_fotocamera %}<script src="{% static 'vendor/jsQR.js' %}"></script>{% endif %}
 <script>

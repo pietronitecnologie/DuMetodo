@@ -4,7 +4,7 @@
 <div class="d-flex align-items-center mb-2"><h1 class="h4 me-auto mb-0">DDT: registra il numero e invia il file tecnico</h1>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'consegne:ddt_storico' %}">DDT registrati</a></div>
 <p class="small text-muted">Righe segnate come consegnate e non ancora in un DDT. Emetti il DDT con il gestionale esterno,
-poi scrivi qui il suo numero e la data: Metodo v2 lo collega alle righe scelte e invia il <b>file tecnico</b>.</p>
+poi scrivi qui il suo numero e la data: Metodo lo collega alle righe scelte e invia il <b>file tecnico</b>.</p>
 <form method="post" class="row g-3">{% csrf_token %}
 <div class="col-xl-8">
   <table class="table table-sm align-middle"><thead><tr>

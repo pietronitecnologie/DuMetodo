@@ -55,7 +55,7 @@ jobs:
           name: Metodo-Client-Debian
           path: pacchetto/*.deb
   rilascio:
-    # Solo per i tag client-vX.Y.Z: Release "Metodo v2 Client X.Y.Z" con l'eseguibile allegato.
+    # Solo per i tag client-vX.Y.Z: Release "Metodo Client X.Y.Z" con l'eseguibile allegato.
     if: startsWith(github.ref, 'refs/tags/client-v')
     needs: [linux, windows, debian]
     runs-on: windows-latest
@@ -84,7 +84,7 @@ jobs:
           $hash = (Get-FileHash $nome -Algorithm SHA256).Hash.ToLower()
           $deb = (Get-ChildItem pacchetto/*.deb)[0]
           $hashDeb = (Get-FileHash $deb.FullName -Algorithm SHA256).Hash.ToLower()
-          $note = "Client desktop Metodo v2 $env:VERSIONE.`n`n" +
-            "**Windows** — $nome`nSHA-256: $hash`nPer distribuirlo agli utenti: in Metodo v2, Amministrazione > Aggiornamenti del client, carica questo file con la versione $env:VERSIONE.`n`n" +
+          $note = "Client desktop Metodo $env:VERSIONE.`n`n" +
+            "**Windows** — $nome`nSHA-256: $hash`nPer distribuirlo agli utenti: in Metodo, Amministrazione > Aggiornamenti del client, carica questo file con la versione $env:VERSIONE.`n`n" +
             "**Debian 12+ / Ubuntu 24.04+** — $($deb.Name)`nSHA-256: $hashDeb`nInstallazione: sudo apt install ./$($deb.Name)"
-          gh release create "${{ github.ref_name }}" $nome $deb.FullName --title "Metodo v2 Client $env:VERSIONE" --notes $note
+          gh release create "${{ github.ref_name }}" $nome $deb.FullName --title "Metodo Client $env:VERSIONE" --notes $note

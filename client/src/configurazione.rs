@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 use serde::Deserialize;
 
-pub const MODELLO: &str = r#"# Configurazione del client Metodo v2 (questo PC).
-# Indirizzo del server Metodo v2, ad esempio: url = "https://metodo.esempio.it"
+pub const MODELLO: &str = r#"# Configurazione del client Metodo (questo PC).
+# Indirizzo del server Metodo, ad esempio: url = "https://metodo.esempio.it"
 url = ""
 
 # Modalità chiosco per le postazioni di reparto: schermo intero, senza strumenti di sviluppo.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titolo %}Metodo v2{% endblock %}{% if committenti_utente and committente_corrente %} · {{ committente_corrente.codice }}{% endif %} · Metodo v2 · {{ nome_fornitore }}</title>
+  <title>{% block titolo %}Metodo{% endblock %}{% if committenti_utente and committente_corrente %} · {{ committente_corrente.codice }}{% endif %} · Metodo · {{ nome_fornitore }}</title>
   <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
   <link rel="icon" href="{% static 'img/metodo.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{% static 'img/metodo-180.png' %}">
@@ -27,8 +27,8 @@
 <header class="dm-testata">
   {% if logo_azienda %}<a class="dm-logo-azienda" href="{% url 'home' %}" title="{{ nome_fornitore }}">
     <img src="{% url 'configurazione:logo' %}?v={{ logo_azienda }}" alt="{{ nome_fornitore }}"></a>{% endif %}
-  <a class="dm-marchio" href="{% url 'home' %}" title="Metodo v2">
-    <span class="dm-marchio-testo"><b>Metodo v2</b><small>{{ nome_fornitore }}</small></span>
+  <a class="dm-marchio" href="{% url 'home' %}" title="Metodo">
+    <span class="dm-marchio-testo"><b>Metodo</b><small>{{ nome_fornitore }}</small></span>
   </a>
   <button type="button" class="dm-pulsante-icona dm-solo-piccolo" data-dm-apri-menu aria-controls="dm-menu" title="Menu">
     <svg class="dm-icona"><use href="#i-menu"/></svg></button>
@@ -96,7 +96,7 @@
   {% endfor %}
   {% block contenuto %}{% endblock %}
 </main>
-<footer class="dm-piede">Metodo v2 · {{ nome_fornitore }} · server {{ versione_metodo }}{% if versione_client %} · client {{ versione_client }}{% endif %}</footer>
+<footer class="dm-piede">Metodo · {{ nome_fornitore }} · server {{ versione_metodo }}{% if versione_client %} · client {{ versione_client }}{% endif %}</footer>
 {% if user.is_authenticated %}<div hx-get="{% url 'utilita:annunci_attivi' %}" hx-trigger="load"></div>{% endif %}
 </body>
 </html>

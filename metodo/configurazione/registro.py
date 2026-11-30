@@ -238,7 +238,7 @@ PARAMETRI: tuple[Parametro, ...] = (
         Tipo.TESTO,
         Gruppo.AZIENDA,
         "Nome dell'azienda (Fornitore)",
-        "Ragione sociale o nome breve dell'azienda che usa Metodo v2: compare nell'intestazione, nelle note "
+        "Ragione sociale o nome breve dell'azienda che usa Metodo: compare nell'intestazione, nelle note "
         "e nelle email.",
         default="Fornitore",
     ),
@@ -484,7 +484,7 @@ PARAMETRI: tuple[Parametro, ...] = (
         Tipo.EMAIL,
         Gruppo.EMAIL,
         "Mittente email di sistema",
-        "Indirizzo 'From' delle email inviate da Metodo v2.",
+        "Indirizzo 'From' delle email inviate da Metodo.",
         legacy=("EMAIL_METODO_ADDRESS",),
     ),
     Parametro(

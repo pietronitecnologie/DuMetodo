@@ -218,7 +218,7 @@ def _notifica_errori(file: FileImportato) -> None:
         "url": settings.SITE_URL + f"/importazione/file/{file.pk}/",
     }
     email.accoda(
-        oggetto=f"[Metodo v2] Errori nell'importazione di {file.nome}",
+        oggetto=f"[Metodo] Errori nell'importazione di {file.nome}",
         corpo_testo=render_to_string("importazione/email_errori.txt", contesto),
         mittente=config.leggi("email.mittente") or settings.DEFAULT_FROM_EMAIL,
         destinatari=destinatari,

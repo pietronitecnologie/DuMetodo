@@ -27,7 +27,7 @@ for lato in 16 24 32 48 64 256; do
     install -D -m 644 "../static/img/metodo-$lato.png" "$RADICE/usr/share/icons/hicolor/${lato}x$lato/apps/metodo-client.png"
 done
 install -D -m 644 /dev/null "$RADICE/usr/share/doc/metodo-client/copyright"
-printf 'Metodo v2 Client %s\nSoftware proprietario. Tutti i diritti riservati.\n' "$VERSIONE" > "$RADICE/usr/share/doc/metodo-client/copyright"
+printf 'Metodo Client %s\nSoftware proprietario. Tutti i diritti riservati.\n' "$VERSIONE" > "$RADICE/usr/share/doc/metodo-client/copyright"
 
 # Dipendenze calcolate dalle librerie usate davvero (dpkg-shlibdeps), altrimenti l'elenco noto.
 DIPENDENZE="libwebkit2gtk-4.1-0, libgtk-3-0, libxdo3, libc6"
@@ -43,7 +43,7 @@ cat > "$RADICE/DEBIAN/control" <<FINE
 Package: metodo-client
 Version: $VERSIONE
 Architecture: $ARCH
-Maintainer: Metodo v2 <metodo@localhost>
+Maintainer: Metodo <metodo@localhost>
 Installed-Size: $(du -sk "$RADICE/usr" | cut -f1)
 Depends: $DIPENDENZE
 Recommends: xdg-utils
@@ -52,8 +52,8 @@ Conflicts: dumetodo-client
 Section: misc
 Priority: optional
 Homepage: https://github.com/pietronitecnologie/DuMetodo
-Description: Client desktop di Metodo v2
- Browser dedicato a Metodo v2: schede, menu del tasto destro, scorciatoie da
+Description: Client desktop di Metodo
+ Browser dedicato a Metodo: schede, menu del tasto destro, scorciatoie da
  tastiera, chat con notifiche. La grafica e le funzioni arrivano dal server.
 FINE
 mkdir -p "$USCITA"

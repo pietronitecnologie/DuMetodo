@@ -1,7 +1,7 @@
-//! Metodo v2 Client: browser desktop personalizzato per Metodo v2.
+//! Metodo Client: browser desktop personalizzato per Metodo.
 //!
 //! La grafica, i menu del tasto destro e le azioni restano sul SERVER: il client mostra le pagine di
-//! Metodo v2, limita la navigazione al server configurato, mostra menu NATIVI composti dalla pagina e
+//! Metodo, limita la navigazione al server configurato, mostra menu NATIVI composti dalla pagina e
 //! salva i download nelle cartelle configurate su questo PC (es. la bolla nella cartella del gestionale).
 //! Più pagine si aprono in SCHEDE nella stessa finestra (Ctrl+T, Ctrl+W, Ctrl+Tab, Ctrl+clic sui link).
 
@@ -111,7 +111,7 @@ fn errore_fatale(percorso_conf: &Path, messaggio: &str) -> ! {
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
         let testo: Vec<u16> = messaggio.encode_utf16().chain(std::iter::once(0)).collect();
-        let titolo: Vec<u16> = "Metodo v2".encode_utf16().chain(std::iter::once(0)).collect();
+        let titolo: Vec<u16> = "Metodo".encode_utf16().chain(std::iter::once(0)).collect();
         unsafe {
             MessageBoxW(std::ptr::null_mut(), testo.as_ptr(), titolo.as_ptr(), MB_OK | MB_ICONERROR);
         }
@@ -120,7 +120,7 @@ fn errore_fatale(percorso_conf: &Path, messaggio: &str) -> ! {
     std::process::exit(1)
 }
 
-/// Prova a collegarsi a `url`: se raggiungibile carica Metodo v2, altrimenti mostra una pagina che lo spiega.
+/// Prova a collegarsi a `url`: se raggiungibile carica Metodo, altrimenti mostra una pagina che lo spiega.
 fn collega(webview: &WebView, origine: &Origine, url: &Url) {
     match avvio::raggiungibile(url) {
         Ok(()) => {
@@ -152,7 +152,7 @@ fn main() {
     let event_loop: EventLoop<Evento> = EventLoopBuilder::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = match WindowBuilder::new()
-        .with_title("Metodo v2")
+        .with_title("Metodo")
         .with_inner_size(tao::dpi::LogicalSize::new(1366.0, 860.0))
         .with_maximized(true)
         .with_window_icon(icona_finestra())
@@ -174,7 +174,7 @@ fn main() {
     }));
 
     let contenitore = crea_contenitore(&window);
-    // Un solo contesto per tutte le schede: stessi cookie, quindi un solo accesso a Metodo v2.
+    // Un solo contesto per tutte le schede: stessi cookie, quindi un solo accesso a Metodo.
     // Cartella fissa per i dati del motore web (cookie compresi): l'accesso resta valido tra un avvio e l'altro.
     let mut contesto = WebContext::new(percorso_conf.parent().map(|c| c.join("dati-web")));
     let origine: Origine = Rc::new(RefCell::new(None));
@@ -193,7 +193,7 @@ fn main() {
     let pagina_iniziale = match (&errore_conf, &url_corrente) {
         (Some(e), _) => avvio::pagina_indirizzo(&conf.url, e, &percorso_conf),
         (None, None) => avvio::pagina_indirizzo(&conf.url, "", &percorso_conf),
-        (None, Some(_)) => "<!doctype html><meta charset=utf-8><title>Metodo v2</title><body>".to_string(),
+        (None, Some(_)) => "<!doctype html><meta charset=utf-8><title>Metodo</title><body>".to_string(),
     };
     let mut prossimo_id: u32 = 1;
     let prima = match costruisci_pagina(
@@ -209,7 +209,7 @@ fn main() {
         Ok(w) => w,
         Err(e) => errore_fatale(&percorso_conf, &format!("Impossibile creare la pagina: {e}")),
     };
-    let mut schede: Vec<Scheda> = vec![Scheda { id: prossimo_id, pagina: prima, titolo: "Metodo v2".into() }];
+    let mut schede: Vec<Scheda> = vec![Scheda { id: prossimo_id, pagina: prima, titolo: "Metodo".into() }];
     // Pannello chat: una pagina del server (id 0), sempre caricata anche se nascosta, per le notifiche.
     let chat_web = match costruisci_pagina(
         &contenitore,
@@ -259,7 +259,7 @@ fn main() {
                 Ok(pagina) => {
                     let _ = pagina.zoom(zoom);
                     let _ = pagina.set_visible(false);
-                    schede.push(Scheda { id: prossimo_id, pagina, titolo: "Metodo v2".into() });
+                    schede.push(Scheda { id: prossimo_id, pagina, titolo: "Metodo".into() });
                     prossimo_id += 1;
                 }
                 Err(e) => registra(&percorso_conf, &format!("Ripristino scheda non riuscito: {e}")),
@@ -326,8 +326,8 @@ fn main() {
             },
             Event::UserEvent(Evento::Titolo { scheda, titolo }) => {
                 if let Some(s) = schede.iter_mut().find(|s| s.id == scheda) {
-                    // "Ordini · Metodo v2 · Fornitore" -> "Ordini": nella scheda basta la pagina.
-                    let breve = titolo.split(" · Metodo v2").next().unwrap_or(&titolo).trim();
+                    // "Ordini · Metodo · Fornitore" -> "Ordini": nella scheda basta la pagina.
+                    let breve = titolo.split(" · Metodo").next().unwrap_or(&titolo).trim();
                     s.titolo = breve.chars().take(120).collect();
                     salva_sessione(&percorso_sessione, &origine, &schede, attiva);
                     // Dopo l'accesso in una scheda, il pannello chat (fermo sulla pagina di accesso) si ricarica.
@@ -336,7 +336,7 @@ fn main() {
                     }
                     aggiorna_barra(&barra, &schede, attiva, &origine);
                     if schede.get(attiva).is_some_and(|s| s.id == scheda) {
-                        window.set_title(&format!("{} - Metodo v2", schede[attiva].titolo));
+                        window.set_title(&format!("{} - Metodo", schede[attiva].titolo));
                     }
                 }
             }
@@ -666,7 +666,7 @@ fn main() {
             // Metodo v3: la scheda appena attivata ricontrolla il cliente scelto (può essere cambiato in un'altra
             // scheda); la pagina avvisa e blocca le azioni se mostra ancora il cliente precedente.
             let _ = schede[attiva].pagina.evaluate_script(SCRIPT_SCHEDA_ATTIVATA);
-            window.set_title(&format!("{} - Metodo v2", schede[attiva].titolo));
+            window.set_title(&format!("{} - Metodo", schede[attiva].titolo));
             aggiorna_barra(&barra, &schede, attiva, &origine);
             salva_sessione(&percorso_sessione, &origine, &schede, attiva);
         }
@@ -676,7 +676,7 @@ fn main() {
 /// Script eseguito nella scheda che diventa attiva: le pagine di Metodo ascoltano «focus» (metodo.js).
 const SCRIPT_SCHEDA_ATTIVATA: &str = "window.dispatchEvent(new Event('focus'))";
 
-/// Icona di Metodo v2 (quadrante di misura), 64×64 RGBA, ricavata da static/img/metodo-64.png.
+/// Icona di Metodo (quadrante di misura), 64×64 RGBA, ricavata da static/img/metodo-64.png.
 fn icona_finestra() -> Option<tao::window::Icon> {
     tao::window::Icon::from_rgba(include_bytes!("icona-64.rgba").to_vec(), 64, 64).ok()
 }

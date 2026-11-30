@@ -352,7 +352,7 @@ def test_pc_associato_usa_metodo_e_timbra_dal_menu(client, impianto, operatore):
     assert r.status_code == 302 and r["Location"] == "/"  # PC non associato
 
     html = client.get(f"/timbrature/p/{ing.token}/").content.decode()  # aprire il link associa il PC
-    assert "Apri Metodo v2" in html
+    assert "Apri Metodo" in html
     pagina = client.get("/ordini/").content.decode()
     # unica voce di Timbrature per chi non ha altri permessi: il menu «Timbrature» porta diritto alla timbratura
     assert 'href="/timbrature/timbra/"' in pagina
