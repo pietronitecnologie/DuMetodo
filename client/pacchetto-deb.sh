@@ -51,7 +51,7 @@ Replaces: dumetodo-client
 Conflicts: dumetodo-client
 Section: misc
 Priority: optional
-Homepage: https://github.com/pietronitecnologie/DuMetodo
+Homepage: https://github.com/pietronitecnologie/Metodo
 Description: Client desktop di Metodo
  Browser dedicato a Metodo: schede, menu del tasto destro, scorciatoie da
  tastiera, chat con notifiche. La grafica e le funzioni arrivano dal server.

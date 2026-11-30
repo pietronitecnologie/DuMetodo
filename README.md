@@ -1,43 +1,70 @@
-# Metodo v2
+# Metodo
 
-Gestione della **Produzione** del **Fornitore** (l'azienda che possiede Metodo v2): ordini (commesse),
-importazione degli ordini inviati dal **Cliente**,
-comunicazione con il cliente tramite note. È la riscrittura completa dell'app `Prod` di
-[Metodo](https://github.com/pietronitecnologie/Metodo) (branch `Metodo`), con Django 5.2 LTS.
+Gestione della **produzione** del **Fornitore** (l'azienda che usa Metodo) per uno o più **clienti
+committenti**: ordini (commesse) importati da file o email, pianificazione dei reparti, spedizioni con bolla e
+DDT, magazzino, tracciature, timbrature, report e comunicazione con i clienti tramite note. Django 5.2 LTS,
+PostgreSQL, Celery, client desktop in Rust.
 
-L'analisi funzionale del codice originale, che fa da specifica per la riscrittura, è in
-[`docs/analisi-metodo/`](docs/analisi-metodo/).
+## Versioni e rami
 
+| Ramo | Versione | Stato |
+|---|---|---|
+| `main` | **Metodo v3**: più clienti committenti, ognuno con ordini, impostazioni, funzioni, aree e timbrature propri | in sviluppo, in produzione |
+| `v2` | Metodo v2: riscrittura completa del vecchio Metodo, un solo cliente | bloccato |
+| `v1` | il vecchio Metodo (Django, app `Prod`, `Plan`, `Reports`, `Tickets`, `Timbratura`…) | archivio |
+| `v1-main`, `v1-LanxessOre` | altri rami del vecchio Metodo | archivio |
 
-> **Aggiornamento da DuMetodo.** Il progetto si chiamava *DuMetodo*. Ora si chiama **Metodo v2**, con nome
-> tecnico `metodo`. Le installazioni precedenti vanno spostate una volta: vedi
-> [docs/aggiornamento-a-metodo-v2.md](docs/aggiornamento-a-metodo-v2.md).
+Una base dati v2 passa a v3 con un normale aggiornamento (`sudo metodoconsole aggiorna`): i dati esistenti vanno
+al cliente committente **predefinito**, creato da solo. L'analisi funzionale del vecchio Metodo, usata come
+specifica della riscrittura, è in [`docs/analisi-metodo/`](docs/analisi-metodo/).
 
-> **Messa in produzione** accanto al Metodo attuale (dominio di prova, prelievo dei dati, passaggio):
-> [docs/messa-in-produzione.md](docs/messa-in-produzione.md). Script in [`produzione/`](produzione/).
+> **Messa in produzione** accanto al vecchio Metodo (dominio di prova, prelievo dei dati, allineamento,
+> passaggio): [docs/messa-in-produzione.md](docs/messa-in-produzione.md). Script in [`produzione/`](produzione/),
+> controllo del server con [MetodoConsole](MetodoConsole/README.md).
 
-## Stato dei lavori
+## Cosa fa
 
-Tutte le funzioni dell'app `Prod` di Metodo sono state riscritte.
-
-| Area | Stato |
+| Area | Contenuto |
 |---|---|
-| Fondamenta: reparti, audit, Docker, CI | ✅ |
-| **Configurazione** (sostituisce la tabella `Configuration`), nome azienda e Cliente | ✅ |
-| **Ordini**: chiave univoca, macchina a stati, azioni sulle righe, divisione, scadenze | ✅ |
-| **Importazione ordini**: file TXT, casella email, problemi da gestire | ✅ |
-| **Note / comunicazione con il Cliente** | ✅ |
-| **Tracciati**: formato dei file per il gestionale definibile in Configurazione (default ReadyPro) | ✅ |
-| **Consegna** con bolla, **DDT** con file tecnico, **etichette** | ✅ |
-| **Anagrafica articoli**, **agenda** ordini e pulsanti, **pianificazione** con report email, **tabulati** | ✅ |
-| **Magazzino**: componenti, inventario, richieste materiali, distinte base, DDT in ingresso | ✅ |
-| **Tracciature**: controlli qualità, lotti, operazioni, foto e documenti, tracce di Metodo (modelli configurabili) | ✅ |
-| **Report**: dashboard, analisi produttività, materiale per reparto/settimana, controllo prezzi | ✅ |
-| **Utilità**: errori di importazione, ristampa etichette da DDT, annunci, scorporazione di massa, cambia ordine | ✅ |
-| **Permessi granulari** per funzione, pagina Utenti e permessi | ✅ |
-| **Migrazione dei dati da Metodo** (ordini, magazzino, tracciabilità, utenti) | ✅ |
-| **MetodoConsole** (cartella `MetodoConsole/`): controllo del server di produzione, diagnostica, backup e ripristino | ✅ |
-| **Client desktop** (browser personalizzato in Rust, cartella `client/`): menu del tasto destro nativi definiti dal server | ✅ |
+| **Clienti committenti** (v3) | selettore del cliente in alto, utenti con i propri clienti, menu diviso per cliente, funzioni accese o spente per cliente, impostazioni per cliente |
+| **Ordini** | chiave univoca per cliente, macchina a stati, azioni sulle righe, divisione, scadenze, agenda ordini e pulsanti |
+| **Importazione ordini** | file TXT, casella email (una generale e una per cliente, o smistamento per mittente), anteprima del caricamento manuale, problemi da gestire |
+| **Note** | comunicazione con il cliente, con notifica email |
+| **Pianificazione e tabulati** | carico dei reparti sulla capacità, report email per cliente |
+| **Spedizioni** | consegna con bolla, DDT del gestionale esterno con file tecnico, etichette; tracciati dei file configurabili |
+| **Magazzino** | componenti, inventario, distinte base; richieste materiali e DDT in ingresso per cliente |
+| **Tracciature** | controlli qualità, lotti, operazioni, foto e documenti (modelli configurabili, obbligatori per cliente) |
+| **Timbrature** | postazioni (anche rapide per la fila di ingresso), lettori di badge, cartellino con giustificativi, presenti per area, costi per reparto; lavoratori e aree per cliente |
+| **Ticket** | segnalazioni di produzione con tempi e cronologia |
+| **Report** | dashboard, produttività (pezzi/ora, resa, efficienza anche per cliente), materiale per reparto, puntualità, efficienza per reparto, controllo prezzi |
+| **Utilità** | importa ordini da file, errori di importazione, registro attività, ristampa etichette, annunci, scorporazione, cambia ordine, reparto degli articoli |
+| **Amministrazione** | configurazione, lavori e report programmati, utenti e permessi, reparti, clienti committenti, aggiornamenti del client |
+| **Allineamento con il vecchio Metodo** | prelievo e coesistenza: ordini, righe, consegne, note, tracce, timbrature, ticket |
+| **MetodoConsole** | controllo del server: diagnostica, backup e ripristino, aggiornamento, allineamento automatico |
+| **Client desktop** | browser dedicato (Windows e Debian/Ubuntu): schede, menu del tasto destro, scorciatoie, chat, aggiornamento automatico |
+
+La sezione *Gestionale* di v2 (DDT di legge, fatture elettroniche) è stata eliminata: i DDT si emettono con il
+gestionale esterno e Metodo ne invia il file tecnico.
+
+## Clienti committenti (v3)
+
+* **Ogni dato di un cliente porta il suo committente**: ordini e righe, consegne e DDT, richieste materiali e
+  DDT in ingresso, lavoratori, postazioni e timbrature, correzioni delle ore. Lo stesso numero d'ordine può
+  esistere per clienti diversi.
+* **Chi vede cosa**: ogni utente ha i suoi clienti (*Utenti e permessi → Clienti con cui lavora*; un utente interno
+  senza clienti li vede tutti). Il selettore in alto restringe tutte le pagine; un oggetto di un cliente non
+  visibile risponde 404.
+* **Impostazioni per cliente** (*Clienti committenti → Impostazioni*): produzione (resa oraria), ordini (serie
+  Fast/Express), importazione e casella, note, indirizzi email, tracciati di bolla e file tecnico, flusso
+  produttivo, magazzino. Il predefinito ha i valori generali; per gli altri un campo vuoto vale come il
+  predefinito, salvo i dati che appartengono a un solo cliente (indirizzi, casella, serie).
+* **Funzioni per cliente** (*Clienti committenti → Funzioni*): ogni voce di Produzione, Spedizioni, Magazzino,
+  Report e Utilità si accende o si spegne per cliente (`metodo/committenti/funzioni.py`). Chi lavora con più
+  clienti trova le tendine del menu divise in una colonna per cliente.
+* **Aree**: i reparti possono essere di uno o più clienti (vuoto = di tutti). Le ore timbrate nelle aree di un
+  cliente sono sue; quelle di un'area condivisa si dividono in proporzione alle ore prodotte.
+* **Schede**: il cliente scelto vale per tutta la sessione. Una scheda rimasta su un altro cliente avvisa e
+  blocca le azioni finché non si ricarica.
 
 ## Regole di progetto
 
@@ -57,18 +84,23 @@ Tutte le funzioni dell'app `Prod` di Metodo sono state riscritte.
 5. **Nessuna modifica di dati con GET.** Tutte le azioni sono POST con protezione CSRF.
 6. **Ogni modifica a ordini, righe e parametri è storicizzata** con l'utente che l'ha fatta
    (django-simple-history).
+7. **Ogni dato di un cliente porta il suo committente** e ogni elenco, servizio e accesso lo rispetta
+   (`metodo/committenti/servizi.py`: `filtra`, `ids`, `oggetto_o_404`).
 
-## Configurazione: come è cambiata
+## Configurazione
 
-La tabella chiave/valore `Configuration` di Metodo è stata divisa in quattro parti.
+La tabella chiave/valore `Configuration` del vecchio Metodo è stata divisa così.
 
 | Cosa | Dove sta ora | Esempi |
 |---|---|---|
-| Credenziali e infrastruttura | variabili d'ambiente | password SMTP, database |
-| Casella ordini (IMAP) | Configurazione → Casella ordini | server, utente, password **cifrata** (mai mostrata né storicizzata), mittenti ammessi, pulsante *Prova connessione* |
-| Parametri di business | registro tipizzato `configurazione/registro.py`, modificabile dalla pagina **Configurazione** (solo amministratori), con validazione e storico | resa oraria, indirizzi email, serie Fast/Express |
+| Infrastruttura | variabili d'ambiente (`.env`) | database, chiave segreta, server di posta di riserva |
+| Impostazioni comuni | **Amministrazione → Configurazione** (registro tipizzato `configurazione/registro.py`, validazione e storico) | azienda e logo, server di posta (SMTP) con *Prova invio* e firma HTML, pianificazione, ticket, client desktop |
+| Impostazioni per cliente | **Clienti committenti → Impostazioni** | resa oraria, serie Fast/Express, casella ordini (password **cifrata**, *Prova connessione*), indirizzi email, tracciati, flusso produttivo, magazzino |
+| Funzioni per cliente | **Clienti committenti → Funzioni** | voci di menu accese o spente |
 | Capacità dei reparti | campo `Reparto.soglia_ore_settimanali` | ex `SOGLIA_<AREA>` |
 | Cursori tecnici | tabelle dedicate | ex `ID_EMAIL` → `StatoCasella` |
+
+Le password (casella ordini, SMTP) sono salvate cifrate, mai mostrate né storicizzate.
 
 Per importare la vecchia tabella: esportala dall'admin di Metodo in CSV o JSON, poi lancia
 
@@ -81,8 +113,9 @@ Le password non vengono importate: il comando dice in quale variabile d'ambiente
 
 ## Importazione ordini
 
-* **Origini:** la casella IMAP (ogni 30 minuti, con un solo lettore alla volta) oppure il
-  caricamento manuale di file `.txt` dalla pagina **Importazione**.
+* **Origini:** la casella IMAP (ogni 30 minuti, con un solo lettore alla volta: la casella generale, che
+  smista per mittente, e quelle proprie dei clienti) oppure il caricamento manuale di file `.txt`, con anteprima
+  e conferma (**Utilità → Importa ordini da file**). Ogni ordine è del cliente della casella o di quello scelto.
 * **Ogni file viene conservato** con il suo esito. Un file identico a uno già importato viene saltato.
 * **Ogni ordine del file è una fotografia completa** ed è applicato in una transazione propria.
   Il confronto avviene per numero di riga:
@@ -141,8 +174,8 @@ Il linguaggio si usa oggi per:
   * Il file bolla è conservato e riscaricabile dallo storico.
   * Se il file non si può generare (es. un carattere non rappresentabile), non viene consegnato nulla.
 * **Righe consegnate:** sono collegate alla riga d'ordine e quindi all'ordine. Restano in attesa di DDT.
-* **DDT:**
-  * numero + anno sono univoci;
+* **DDT** (emesso dal gestionale esterno: in Metodo si registra numero e data):
+  * numero + anno sono univoci; un DDT è di un solo cliente;
   * il file tecnico è generato con il tracciato, conservato e inviato tramite la coda email
     con allegato;
   * l'amministratore può reinviarlo.
@@ -151,10 +184,11 @@ Il linguaggio si usa oggi per:
 
 ## Magazzino
 
-Metodo v2, come Metodo, **non gestisce i movimenti di magazzino**: la giacenza è l'ultimo conteggio
-d'inventario. Quando un materiale arriva con un DDT in ingresso (inserito a mano o importato), le
-richieste materiali aperte per lo stesso codice e variante, di qualsiasi reparto, vengono **chiuse
-automaticamente**; sulla richiesta resta la riga del DDT che l'ha chiusa. La giacenza non cambia.
+Metodo, come il vecchio Metodo, **non gestisce i movimenti di magazzino**: la giacenza è l'ultimo conteggio
+d'inventario. Componenti, distinte e inventario sono comuni a tutti i clienti; richieste materiali e DDT in
+ingresso sono di un cliente. Quando un materiale arriva con un DDT in ingresso (inserito a mano o importato), le
+richieste aperte **dello stesso cliente** per lo stesso codice e variante, di qualsiasi reparto, vengono
+**chiuse automaticamente**; sulla richiesta resta la riga del DDT che l'ha chiusa. La giacenza non cambia.
 
 ## Tracciature
 
@@ -182,8 +216,9 @@ Tutto ciò che si registra (controlli qualità, lotti, operazioni, foto e docume
 ## Permessi
 
 Ogni funzione del sito è un permesso assegnabile al singolo utente dalla pagina **Amministrazione → Utenti e
-permessi**, raggruppato per sezione (Produzione, Magazzino, Tracciature, Report, Utilità,
-Amministrazione). I **profili** (Operatore, Caporeparto, Amministratore, Cliente) sono punti di partenza:
+permessi**, raggruppato per sezione (Produzione, Spedizioni, Magazzino, Tracciature, Timbrature, Report, Utilità,
+Amministrazione). I permessi valgono insieme alle funzioni accese per il cliente: una voce compare solo se
+l'utente ha il permesso e la funzione è accesa. I **profili** (Operatore, Caporeparto, Amministratore, Cliente) sono punti di partenza:
 applicati a un utente, gli assegnano un insieme di permessi che poi si personalizza funzione per funzione.
 Il catalogo delle funzioni è in `metodo/core/permessi.py`; un test controlla che ogni pagina richieda
 login e permesso.
@@ -195,7 +230,7 @@ i permessi dell'area; il ruolo superuser lo cambia solo un superuser. Le passwor
 mostrate una volta) e quelle dei nuovi utenti vanno cambiate al primo accesso; ognuno cambia la propria da
 *Cambia password* nel menu utente. Ogni modifica finisce nello storico dell'utente.
 
-Tutto si gestisce da Metodo v2: utenti, reparti, modelli di tracciatura, articoli. L'admin di Django
+Tutto si gestisce da Metodo: utenti, clienti committenti, reparti, modelli di tracciatura, articoli. L'admin di Django
 (menu *Admin tecnico*, solo superuser) serve solo per interventi tecnici.
 
 Da riga di comando: `python manage.py assegna_profilo <utente> Amministratore`.
@@ -204,7 +239,7 @@ Il gruppo **Cliente** indica solo l'identità: chi ne fa parte scrive le note co
 interne. Nella migrazione da Metodo i gruppi `Geko`, `GekoCapRep`, `Geko Admin` e `Customer` diventano i
 profili Operatore, Caporeparto, Amministratore e Cliente (unione dei permessi se l'utente era in più gruppi).
 
-## Migrazione da Metodo
+## Migrazione dal vecchio Metodo
 
 ```bash
 python manage.py migrate && python manage.py crea_ruoli
@@ -253,12 +288,16 @@ python manage.py preleva_da_metodo --stato           # a che punto è
     Metodo fermo;
   * per ricaricare anche le modifiche ai record già presi (cambi di stato, DDT emessi dopo) usa
     `--ricomincia ordini righe consegne`;
-  * gli ordini che esistono già in Metodo v2 e non vengono da Metodo non vengono modificati.
+  * gli ordini che esistono già in Metodo e non vengono dal vecchio Metodo non vengono modificati.
+* **Allineamento (coesistenza):** finché il vecchio Metodo resta in uso, `preleva_da_metodo` (o
+  `metodoconsole allinea`, anche in automatico ogni giorno con `--automatico HH:MM`) prende i record nuovi e
+  rilegge gli ordini vivi dell'anno in corso (`--dal-anno` per quelli precedenti), con lavoratori, timbrature
+  e ticket. I dati del vecchio Metodo vanno al cliente predefinito; i reparti eliminati non vengono ricreati.
 * **Avvisi:** tutti gli avvisi vanno in un file con `--log prelievo.log`; a video ne compaiono solo i primi.
 * **Volumi:**
   * in prova sono stati elaborati circa 6000 record al secondo, a circa 220 byte per riga d'ordine;
   * 6 milioni di righe sono circa 1,3 GB, cioè poco più di 20 minuti a 1 MB/s.
-* **Da un computer con Metodo v2 in Docker:**
+* **Da un computer con Metodo in Docker:**
   * `./preleva-da-metodo.sh` chiede i dati del server e del database di Metodo, apre il tunnel SSH, verifica e
     avvia il prelievo; alla fine chiude il tunnel;
   * le opzioni vengono passate al comando, es. `./preleva-da-metodo.sh --max-kb 256 --pausa 1`;
@@ -293,7 +332,7 @@ powershell -ExecutionPolicy Bypass -File .\avvia-metodo-semplice.ps1
 
 Lo script crea l'ambiente Python, genera `.env` con segreti casuali, usa un database **SQLite** in `dati\`,
 crea l'utente `admin` (password stampata una sola volta) e avvia il server (waitress) su
-`http://localhost:8000`: la finestra resta aperta finché Metodo v2 è attivo. Per riavviarlo, rilancia lo script.
+`http://localhost:8000`: la finestra resta aperta finché Metodo è attivo. Per riavviarlo, rilancia lo script.
 
 Per provarlo con **dati di prova realistici** (48 ordini importati da un file del Cliente, consegne,
 DDT, note, tracce, controlli qualità, magazzino, annunci, ore lavorate e utenti `operatore`,
@@ -322,7 +361,7 @@ Su Linux/macOS: `./avvia-metodo.sh`. Lo script:
 3. crea l'utente `admin` con una password casuale e la stampa **una sola volta**;
 4. collega il client desktop a `http://localhost:8000` e lo apre (o apre il browser).
 
-Gli altri PC della rete raggiungono Metodo v2 su `http://<nome-del-pc>:8000`.
+Gli altri PC della rete raggiungono Metodo su `http://<nome-del-pc>:8000`.
 Fermare: `docker compose down` (i dati restano nei volumi). Riavviare: rilanciare lo script.
 
 ## Produzione (Docker)
@@ -332,3 +371,6 @@ cp .env.example .env          # compila tutti i valori
 docker compose up -d --build  # web (gunicorn), worker Celery, beat, PostgreSQL, Redis
 docker compose exec web python manage.py crea_amministratore
 ```
+
+Sul server di produzione l'installazione, gli aggiornamenti (`sudo metodoconsole aggiorna`, che segue il ramo
+`main`), i backup e l'allineamento si gestiscono con [MetodoConsole](MetodoConsole/README.md).

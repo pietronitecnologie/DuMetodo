@@ -27,11 +27,11 @@ Sul server, scarica il codice in una cartella provvisoria e lancia la verifica. 
 non modifica e non riavvia niente.
 
 ```bash
-git clone --branch v2 https://github.com/pietronitecnologie/DuMetodo.git /tmp/metodo-v2
+git clone https://github.com/pietronitecnologie/Metodo.git /tmp/metodo-nuovo
 ```
 
 ```bash
-sudo sh /tmp/metodo-v2/produzione/verifica-server.sh metodo.esempio.it metodo2.esempio.it
+sudo sh /tmp/metodo-nuovo/produzione/verifica-server.sh metodo.esempio.it metodo2.esempio.it
 ```
 
 Mostra sistema, dischi, Docker, porte occupate, web server e siti, certificati, PostgreSQL, dove e come gira il
@@ -48,7 +48,7 @@ Deploy keys) oppure un token personale con accesso in lettura.
 ## Fase 1 — Installazione sul dominio di prova
 
 ```bash
-sudo git clone --branch v2 https://github.com/pietronitecnologie/DuMetodo.git /opt/metodo
+sudo git clone https://github.com/pietronitecnologie/Metodo.git /opt/metodo
 ```
 
 ```bash
