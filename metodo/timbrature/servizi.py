@@ -824,8 +824,10 @@ def assegna_area(
 ) -> int:
     """Sposta a mano i presenti in un reparto (area), oppure li toglie dal reparto (``reparto_id`` None).
 
-    Si registra una timbratura «inserita a mano» adesso: le ore da qui in avanti vanno al nuovo reparto e resta
-    traccia di chi ha fatto lo spostamento. Chi non è più in impianto o è già lì non viene toccato.
+    Si registra una timbratura «inserita a mano» con il nome di chi ha fatto lo spostamento. Di norma vale da
+    adesso: le ore da qui in avanti vanno al nuovo reparto. Se però nel turno in corso il lavoratore non è mai
+    stato in un'area (entrato e mai assegnato), l'inizio nel reparto vale dall'entrata: tutto il turno va lì.
+    Chi non è più in impianto o è già lì non viene toccato.
     """
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     adesso = adesso or timezone.now()
@@ -855,7 +857,24 @@ def assegna_area(
                 continue
             Timbratura.objects.create(tipo=T.FINE_REPARTO, reparto_id=s.reparto_id, nota=nota, **comuni)
         else:
+            mai_in_area = (
+                s.reparto_id is None
+                and not (s.in_mensa or s.in_pausa)
+                and s.dal is not None
+                and not Timbratura.objects.filter(
+                    lavoratore=lav,
+                    annullata_il__isnull=True,
+                    momento__gte=s.dal,
+                    momento__lte=adesso,
+                    tipo__in=[T.INIZIO_REPARTO, T.FINE_REPARTO, T.INIZIO_MENSA, T.INIZIO_PAUSA],
+                ).exists()
+            )
+            if mai_in_area:
+                # Un secondo dopo l'entrata: l'ordine resta certo (prima l'entrata, poi l'inizio nell'area).
+                comuni["momento"] = min(s.dal + dt.timedelta(seconds=1), adesso)
+                nota = f"assegnato a mano da {utente}, dall'entrata"[:200]
             Timbratura.objects.create(tipo=T.INIZIO_REPARTO, reparto=reparto, nota=nota, **comuni)
+            nota = f"assegnato a mano da {utente}"[:200]
         fatti += 1
     return fatti
 

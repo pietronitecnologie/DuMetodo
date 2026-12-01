@@ -846,6 +846,13 @@ def test_in_impianto_e_assegnazione_manuale_alle_aree(client, impianto, capo, op
     assert servizi.stato(impianto["mario"]).reparto_id == cab.pk and servizi.stato(luigi).reparto_id == cab.pk
     t = Timbratura.objects.filter(tipo="IRP", lavoratore=luigi).latest("momento")
     assert t.origine == "MAN" and t.creata_da == capo and "a mano" in t.nota
+    assert t.momento > t0 + dt.timedelta(minutes=30)  # Luigi era già in Pulsanti: Cablaggi vale da adesso
+    # Mario non era mai stato in un'area: Cablaggi vale dall'entrata, tutto il turno va lì.
+    tm = Timbratura.objects.get(tipo="IRP", lavoratore=impianto["mario"])
+    assert tm.momento == t0 + dt.timedelta(seconds=1) and "dall'entrata" in tm.nota
+    giorno = timezone.localtime(t0).date()
+    (turno,) = servizi.turni(giorno, giorno, [impianto["mario"]])[impianto["mario"].pk]
+    assert turno.non_assegnato < 2 and turno.per_reparto[cab.pk] > 7000
     # Già lì: niente da fare; «nessuna area» li toglie dal reparto.
     assert servizi.assegna_area(capo, [luigi.pk], cab.pk) == 0
     r = client.post("/timbrature/in-impianto/", {"lavoratore": [luigi.pk], "reparto": "nessuno"}, follow=True)

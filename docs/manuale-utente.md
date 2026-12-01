@@ -654,6 +654,11 @@ Si registra una timbratura *inserita a mano* con il nome di chi l'ha fatto: le o
 nuova area. Se lo spostamento non è possibile, la carta torna dov'era con il motivo. Per spostare molti
 lavoratori insieme c'è, sotto, l'**Elenco con selezione multipla**.
 
+Le aree vanno a capo su più righe e ognuna si **comprime** con un clic sul titolo (*Espandi tutte*, *Comprimi
+tutte*, *Comprimi le vuote*; la scelta resta sul browser). Si può trascinare un lavoratore anche su un'area
+compressa. Se un lavoratore entrato **non era ancora mai stato in un'area** nel turno, l'area assegnata a mano
+vale **dalla sua entrata** (tutto il turno va lì); altrimenti vale da adesso.
+
 ### Lavoratori e codici
 
 **Timbrature → Lavoratori**: nome, cognome, matricola, reparto abituale e **costo orario** (costo aziendale di

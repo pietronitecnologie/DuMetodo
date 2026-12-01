@@ -9,13 +9,24 @@
   <span class="badge text-bg-warning fw-normal fs-6">Senza area: <b>{{ senza_area }}</b></span>
 </div>
 <style>
-  .dm-tavola { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start; }
-  .dm-colonna { flex: 0 0 210px; background: var(--bs-tertiary-bg, #f3f5f8); border: 1px solid var(--bs-border-color, #dee2e6);
-    border-radius: 10px; display: flex; flex-direction: column; max-height: 70vh; }
+  /* Le aree vanno a capo su più righe (niente barra di scorrimento orizzontale) e ognuna si può comprimere. */
+  .dm-tavola { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; align-items: start; }
+  .dm-colonna { background: var(--bs-tertiary-bg, #f3f5f8); border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 10px; display: flex; flex-direction: column; min-width: 0; }
   .dm-colonna-testa { padding: 8px 10px; font-weight: 600; font-size: .9rem; display: flex; align-items: center; gap: 6px;
-    border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+    border: 0; background: none; width: 100%; text-align: left; color: inherit; cursor: pointer; }
+  .dm-colonna-testa .dm-titolo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-colonna-testa .badge { margin-left: auto; }
-  .dm-colonna-corpo { padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 64px; overflow-y: auto; }
+  .dm-colonna-testa .dm-freccia { flex: none; width: 14px; height: 14px; transition: transform .15s; color: var(--bs-secondary-color, #6c757d); }
+  .dm-colonna.dm-chiusa .dm-freccia { transform: rotate(-90deg); }
+  .dm-colonna-corpo { padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 40px; max-height: 50vh; overflow-y: auto;
+    border-top: 1px solid var(--bs-border-color, #dee2e6); }
+  .dm-colonna.dm-chiusa .dm-colonna-corpo { display: none; }
+  .dm-colonna-corpo:not(:has(.dm-presente))::before { content: "Trascina qui"; color: var(--bs-secondary-color, #6c757d); font-size: .8rem; text-align: center; padding: 4px 0; }
+  .dm-fissa .dm-colonna-corpo:not(:has(.dm-presente))::before { content: "Nessuno"; }
+  .dm-cliente > summary { list-style: none; cursor: pointer; } .dm-cliente > summary::-webkit-details-marker { display: none; }
+  .dm-cliente > summary::before { content: "▾"; font-size: 1.1rem; display: inline-block; margin-right: 4px; transition: transform .15s; color: var(--bs-secondary-color, #6c757d); }
+  .dm-cliente:not([open]) > summary::before { transform: rotate(-90deg); }
   .dm-colonna.dm-bersaglio { outline: 3px solid var(--dm-accento, #2f74f0); outline-offset: -2px; background: #e8f0fe; }
   .dm-colonna.dm-fissa { opacity: .85; }
   .dm-presente { background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 8px;
@@ -27,12 +38,16 @@
   .dm-presente.dm-salvataggio { border-style: dashed; }
 </style>
 {% for t in tavole %}
-<section class="mb-4 {% if puo_gestire %}dm-trascinabile{% endif %}" data-cliente="{{ t.cliente.pk }}">
-  {% if committenti_utente %}<h2 class="h6 d-flex align-items-center gap-2 mb-2"><span class="dm-committente-colore" style="background: {{ t.cliente.colore }}"></span>
-    {{ t.cliente.nome }} <span class="badge text-bg-success">{{ t.n }}</span></h2>{% endif %}
+<details class="dm-cliente mb-4 {% if puo_gestire %}dm-trascinabile{% endif %}" data-cliente="{{ t.cliente.pk }}" open>
+  <summary class="h6 d-flex flex-wrap align-items-center gap-2 mb-2">{% if committenti_utente %}<span class="dm-committente-colore" style="background: {{ t.cliente.colore }}"></span>
+    {{ t.cliente.nome }} <span class="badge text-bg-success">{{ t.n }}</span>{% else %}Aree <span class="badge text-bg-success">{{ t.n }}</span>{% endif %}
+    <span class="ms-auto d-flex gap-1"><button type="button" class="btn btn-sm btn-outline-secondary py-0" data-tutte="apri">Espandi tutte</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-tutte="chiudi">Comprimi tutte</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-tutte="vuote">Comprimi le vuote</button></span></summary>
   <div class="dm-tavola">
     {% for col in t.colonne %}<div class="dm-colonna{% if col.fissa %} dm-fissa{% endif %}" data-reparto="{{ col.chiave }}" data-titolo="{{ col.titolo }}"{% if col.fissa %} data-fissa="1"{% endif %}>
-      <div class="dm-colonna-testa">{{ col.titolo }} <span class="badge {% if col.chiave == 'nessuno' and col.presenti %}text-bg-warning{% else %}text-bg-light border{% endif %}" data-conta>{{ col.presenti|length }}</span></div>
+      <button type="button" class="dm-colonna-testa" aria-expanded="true"><svg class="dm-freccia" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="dm-titolo" title="{{ col.titolo }}">{{ col.titolo }}</span>
+        <span class="badge {% if col.chiave == 'nessuno' and col.presenti %}text-bg-warning{% else %}text-bg-light border{% endif %}" data-conta>{{ col.presenti|length }}</span></button>
       <div class="dm-colonna-corpo">
         {% for x in col.presenti %}<div class="dm-presente" data-lavoratore="{{ x.lavoratore.pk }}">
           <b>{{ x.lavoratore.cognome }} {{ x.lavoratore.nome }}</b>
@@ -41,10 +56,34 @@
       </div>
     </div>{% endfor %}
   </div>
-</section>
+</details>
 {% endfor %}
-{% if puo_gestire %}<p class="small text-muted">Trascina un lavoratore in un'area (anche col dito, su tablet): si registra una timbratura «inserita a mano» con
-il tuo nome e le ore da adesso vanno alla nuova area. «Senza area» lo toglie dal reparto. Da «Mensa e pausa» lo si porta direttamente in
+<script>
+// Aree comprimibili: clic sul titolo; lo stato resta su questo browser.
+(() => {
+  const chiave = (col) => `dm-area-chiusa:${col.closest("[data-cliente]").dataset.cliente}:${col.dataset.reparto}`;
+  const imposta = (col, chiusa) => {
+    col.classList.toggle("dm-chiusa", chiusa);
+    col.querySelector(".dm-colonna-testa").setAttribute("aria-expanded", String(!chiusa));
+    try { chiusa ? localStorage.setItem(chiave(col), "1") : localStorage.removeItem(chiave(col)); } catch (e) {}
+  };
+  document.querySelectorAll(".dm-colonna").forEach((col) => {
+    let chiusa = false; try { chiusa = localStorage.getItem(chiave(col)) === "1"; } catch (e) {}
+    if (chiusa) imposta(col, true);
+    col.querySelector(".dm-colonna-testa").addEventListener("click", () => imposta(col, !col.classList.contains("dm-chiusa")));
+  });
+  document.querySelectorAll("[data-tutte]").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();  // dentro il titolo della tavola: non deve comprimere la tavola intera
+    b.closest("details").querySelectorAll(".dm-colonna").forEach((col) => {
+      const vuota = !col.querySelector(".dm-presente");
+      imposta(col, b.dataset.tutte === "chiudi" || (b.dataset.tutte === "vuote" && vuota));
+    });
+  }));
+})();
+</script>
+{% if puo_gestire %}<p class="small text-muted">Trascina un lavoratore in un'area (anche col dito, su tablet), anche su un'area compressa: si registra una
+timbratura «inserita a mano» con il tuo nome e le ore da adesso vanno alla nuova area; se nel turno non era ancora mai stato in
+un'area, la nuova area vale dalla sua entrata. «Senza area» lo toglie dal reparto. Da «Mensa e pausa» lo si porta direttamente in
 un'area (fine della mensa o della pausa).</p>{% endif %}
 <details class="mt-3"{% if not tavole %} open{% endif %}><summary class="mb-2">Elenco{% if puo_gestire %} con selezione multipla{% endif %}</summary>
 <form method="post">{% csrf_token %}
@@ -78,7 +117,7 @@ un'area (fine della mensa o della pausa).</p>{% endif %}
   const colonnaSotto = (x, y) => {
     const el = document.elementFromPoint(x, y);
     const col = el && el.closest(".dm-colonna");
-    return col && !col.dataset.fissa && col.closest("section") === carta.closest("section") ? col : null;
+    return col && !col.dataset.fissa && col.closest("[data-cliente]") === carta.closest("[data-cliente]") ? col : null;
   };
   const conta = (col) => { const b = col.querySelector("[data-conta]"); const n = col.querySelectorAll(".dm-presente").length;
     b.textContent = n; b.className = "badge " + (col.dataset.reparto === "nessuno" && n ? "text-bg-warning" : "text-bg-light border"); };
