@@ -399,6 +399,10 @@ def lavoratore(request: HttpRequest, pk: int | None = None) -> HttpResponse:
                 i = get_object_or_404(lav.identificativi, pk=int(p.get("identificativo", "0")))
                 servizi.disattiva_identificativo(request.user, i.pk, attivo=azione == "riattiva")
                 messages.success(request, "Badge o tessera aggiornati.")
+            elif azione == "elimina_identificativo" and lav:
+                i = get_object_or_404(lav.identificativi, pk=int(p.get("identificativo", "0")))
+                eliminato = servizi.elimina_identificativo(request.user, i.pk)
+                messages.success(request, f"{eliminato}: associazione eliminata.")
         except OperazioneNonConsentita as exc:
             messages.error(request, str(exc))
         if not codice_mostrato and lav:
@@ -532,6 +536,8 @@ def _stampa_badge(request: HttpRequest, schede: list[dict[str, Any]], mancanti: 
             "mancanti": mancanti,
             "formato": formato,
             "retro": retro,
+            # Sul badge un solo codice: QR (anche fotocamera del tablet) oppure codice a barre.
+            "simbolo": "barre" if request.GET.get("simbolo") == "barre" else "qr",
             "fogli": list(zip(fogli, retri, strict=True)),
             "parametri": request.GET.copy(),
         },

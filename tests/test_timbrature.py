@@ -152,6 +152,10 @@ def test_badge_professionali_dei_lavoratori(client, impianto, capo, caporeparto)
     assert html.count('class="foglio"') == 2 and "Badge personale" in html and "non cedibile" in html
     tessere = client.get(f"/timbrature/lavoratori/badge/?lav={mario.pk}").content.decode()
     assert 'class="anteprima tessera"' in tessere and "non cedibile" not in tessere
+    # Un solo simbolo per badge: QR (predefinito) oppure codice a barre.
+    assert 'class="badge solo-qr"' in tessere and '<div class="piede">' not in tessere
+    barre = client.get(f"/timbrature/lavoratori/badge/?lav={mario.pk}&simbolo=barre").content.decode()
+    assert 'class="badge solo-barre"' in barre and '<div class="qr">' not in barre and '<div class="piede">' in barre
     assert client.get("/timbrature/lavoratori/badge/").status_code == 302
     assert client.get("/timbrature/lavoratori/badge/?lav=999999").status_code == 404
     client.force_login(caporeparto)
@@ -383,6 +387,21 @@ def test_pagine_badge(client, impianto, capo, caporeparto):
     stampa = client.get(f"/timbrature/badge/{badge.pk}/").content.decode()
     assert badge.valore in stampa and "Matricola <b>M1</b>" in stampa and "qrcode-generator.js" in stampa
     assert client.get(f"/timbrature/badge/{mario.identificativi.get(tipo='NFC').pk}/").status_code == 404
+    nfc = mario.identificativi.get(tipo="NFC")
+    client.post(f"/timbrature/lavoratori/{mario.pk}/", {"azione": "elimina_identificativo", "identificativo": nfc.pk})
+    assert not mario.identificativi.filter(pk=nfc.pk).exists()
+    assert servizi.lavoratore_da_codice("AABBCCDD") is None  # non timbra più e il codice torna libero
+    luigi = servizi.salva_lavoratore(capo, None, {"nome": "Luigi", "cognome": "Verdi", "matricola": "M2"})
+    assert servizi.aggiungi_identificativo(capo, luigi.pk, "NFC", "AABBCCDD").lavoratore == luigi
+    # Non si elimina il badge di un altro lavoratore passando dalla scheda di Mario.
+    altro = luigi.identificativi.get()
+    assert (
+        client.post(
+            f"/timbrature/lavoratori/{mario.pk}/", {"azione": "elimina_identificativo", "identificativo": altro.pk}
+        ).status_code
+        == 404
+    )
+    assert luigi.identificativi.filter(pk=altro.pk).exists()
     client.force_login(caporeparto)
     assert client.get(f"/timbrature/badge/{badge.pk}/").status_code == 403
 

@@ -650,8 +650,9 @@ lavoratori → *Badge selezionati*) si stampano i badge con:
 
 - logo e nome dell'azienda, nel colore del cliente committente;
 - nome, cognome, matricola, reparto abituale e cliente del lavoratore, con le iniziali;
-- **QR** e **codice a barre** (Code 128) del codice personale: alla postazione passare il badge sul lettore vale
-  come digitare il codice;
+- il codice personale come **QR** (predefinito; si legge anche con la fotocamera del tablet) **oppure** come
+  **codice a barre** (Code 128), mai entrambi: si sceglie dai pulsanti della scheda o nella pagina di stampa.
+  Alla postazione passare il badge sul lettore vale come digitare il codice;
 - a scelta il **retro** (badge personale e non cedibile, a chi restituirlo se trovato).
 
 Formati: *tessera* 85,6 × 54 mm, una per pagina, per le stampanti di badge; *foglio A4* con 10 badge e le linee
@@ -666,7 +667,8 @@ Oltre al codice, ogni lavoratore può avere **badge e tessere** (scheda del lavo
 - **Associa una tessera NFC/RFID** o un badge che il lavoratore ha già (es. il badge della mensa):
   1. collega un lettore al PC da cui lavori;
   2. clicca nel campo *Codice* e passa la tessera: il codice si scrive da solo.
-- Un badge perso si **disattiva**: non identifica più nessuno, e si può riattivare. Per ogni badge si vede l'ultimo
+- Un badge perso si **disattiva**: non identifica più nessuno, e si può riattivare. Con **Elimina** l'associazione
+  si cancella del tutto e il codice torna libero (per esempio per dare la tessera a un altro lavoratore). Per ogni badge si vede l'ultimo
   uso.
 - Codici personali e badge non possono coincidere, e ogni badge o tessera appartiene a un solo lavoratore.
 

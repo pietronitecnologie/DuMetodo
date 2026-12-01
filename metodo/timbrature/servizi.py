@@ -211,6 +211,15 @@ def disattiva_identificativo(utente: Any, identificativo_id: int, attivo: bool =
     return i
 
 
+def elimina_identificativo(utente: Any, identificativo_id: int) -> str:
+    """Toglie l'associazione di un badge o di una tessera: il codice torna libero (si può associare ad altri)."""
+    _richiedi(utente, F.TIMBRATURE_GESTIRE)
+    i = Identificativo.objects.get(pk=identificativo_id)
+    descrizione = f"{i.get_tipo_display()} {i.valore}"
+    i.delete()
+    return descrizione
+
+
 # ----------------------------------------------------------------------------------------------- anagrafiche
 def salva_lavoratore(utente: Any, lavoratore_id: int | None, dati: dict[str, Any]) -> Lavoratore:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)

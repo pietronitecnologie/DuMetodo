@@ -26,9 +26,9 @@
   {% if lav %}<div class="col-lg-6"><div class="card"><div class="card-header">Codice personale</div><div class="card-body">
     {% if codice_chiaro %}<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <code class="fs-3 px-2 bg-light border rounded user-select-all">{{ codice_chiaro }}</code>
-      <a class="btn btn-sm btn-primary" href="{% url 'timbrature:badge_lavoratori' %}?lav={{ lav.pk }}" target="_blank">Stampa il badge</a>
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:badge_lavoratori' %}?lav={{ lav.pk }}&amp;retro=1" target="_blank">Con retro</a></div>
-    <p class="small text-muted mb-2">Impostato il {{ lav.codice_impostato_il|date:"d/m/Y H:i" }}. Il badge riporta i dati del lavoratore, il codice a barre e il QR con questo codice: alla postazione vale come digitarlo.</p>
+      <a class="btn btn-sm btn-primary" href="{% url 'timbrature:badge_lavoratori' %}?lav={{ lav.pk }}" target="_blank">Badge con QR</a>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'timbrature:badge_lavoratori' %}?lav={{ lav.pk }}&amp;simbolo=barre" target="_blank">Badge con codice a barre</a></div>
+    <p class="small text-muted mb-2">Impostato il {{ lav.codice_impostato_il|date:"d/m/Y H:i" }}. Il badge riporta i dati del lavoratore e questo codice come QR oppure come codice a barre: alla postazione passarlo sul lettore vale come digitarlo. Nella pagina di stampa si sceglie anche il retro e il foglio A4.</p>
     {% elif lav.codice_impronta %}<p class="small mb-2">Impostato il {{ lav.codice_impostato_il|date:"d/m/Y H:i" }}, <span class="text-warning-emphasis">prima che Metodo conservasse i codici in modo leggibile</span>: per vederlo e stampare il badge generane uno nuovo o reimpostalo (quello attuale smetterà di funzionare).</p>
     {% else %}<p class="small mb-2"><span class="text-danger">Nessun codice: il lavoratore non può timbrare.</span></p>{% endif %}
     <form method="post" class="mb-3" onsubmit="return confirm('Generare un nuovo codice? Quello attuale smetterà di funzionare.')">{% csrf_token %}<input type="hidden" name="azione" value="genera">
@@ -46,11 +46,12 @@
       <td class="text-end text-nowrap">{% if i.tipo == "BDG" and i.attivo %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:badge' i.pk %}" target="_blank">Stampa badge</a>{% endif %}
         <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="identificativo" value="{{ i.pk }}">
           {% if i.attivo %}<button class="btn btn-sm btn-outline-danger" name="azione" value="disattiva" onclick="return confirm('Disattivare? Non identificherà più il lavoratore.')">Disattiva</button>
-          {% else %}<button class="btn btn-sm btn-outline-primary" name="azione" value="riattiva">Riattiva</button>{% endif %}</form></td></tr>{% endfor %}
+          {% else %}<button class="btn btn-sm btn-outline-primary" name="azione" value="riattiva">Riattiva</button>{% endif %}
+          <button class="btn btn-sm btn-outline-danger" name="azione" value="elimina_identificativo" title="Elimina l'associazione" onclick="return confirm('Eliminare l\'associazione di {{ i.valore|escapejs }}? Il codice non identificherà più {{ lav|escapejs }} e potrà essere associato ad altri.')">Elimina</button></form></td></tr>{% endfor %}
     </tbody></table>{% else %}<p class="small">Nessun badge o tessera.</p>{% endif %}
     <form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="azione" value="genera_badge">
       <button class="btn btn-sm btn-outline-primary">Crea un badge da stampare</button>
-      <span class="form-text ms-1">Un codice diverso da quello personale (es. per un secondo badge): codice a barre e QR con lo stesso valore.</span></form>
+      <span class="form-text ms-1">Un codice diverso da quello personale (es. per un secondo badge), da stampare come QR o codice a barre.</span></form>
     <form method="post" class="row g-2 align-items-end" autocomplete="off">{% csrf_token %}<input type="hidden" name="azione" value="associa">
       <div class="col-sm-4"><label class="form-label">Associa</label><select class="form-select form-select-sm" name="tipo">{% for v, e in tipi_identificativo %}<option value="{{ v }}"{% if v == "NFC" %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></div>
       <div class="col-sm-5"><label class="form-label">Codice</label><input class="form-control form-control-sm" name="valore" id="valore-lettore" required maxlength="80" placeholder="Clicca qui e passa la tessera"></div>

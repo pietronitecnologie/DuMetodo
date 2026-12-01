@@ -31,6 +31,14 @@
   .qr svg { width: 20mm; height: 20mm; display: block; }
   .piede { padding: .5mm 4mm 1.6mm; display: flex; flex-direction: column; justify-content: flex-end; border-top: .3mm solid #e4e8ee; margin: 0 4mm; padding-left: 0; padding-right: 0; }
   .piede svg { width: 100%; height: 11.5mm; display: block; }
+  /* Solo QR: niente piede, QR più grande. Solo codice a barre: niente colonna del QR, barre più alte. */
+  .badge.solo-qr { grid-template-rows: 11mm 1fr; }
+  .solo-qr .corpo { grid-template-columns: 14mm 1fr 27mm; padding-bottom: 2.5mm; }
+  .solo-qr .qr svg { width: 27mm; height: 27mm; }
+  .solo-qr .codice { font: 600 6.5pt monospace; color: #5a6676; text-align: center; margin-top: .5mm; letter-spacing: .08em; }
+  .badge.solo-barre { grid-template-rows: 11mm 1fr 17mm; }
+  .solo-barre .corpo { grid-template-columns: 14mm 1fr; }
+  .solo-barre .piede svg { height: 15mm; }
   .fascia { position: absolute; left: 0; bottom: 0; width: 100%; height: 1mm; background: var(--colore); }
 
   /* Retro */
@@ -59,6 +67,7 @@
   {% else %}<span>Formato tessera 85,6 × 54 mm, una per pagina (stampante per badge).</span>{% endif %}
   <a href="?{% for k, vs in p.lists %}{% if k != 'formato' %}{% for v in vs %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}{% endif %}{% endfor %}formato={% if formato == 'a4' %}tessera{% else %}a4{% endif %}">{% if formato == "a4" %}Formato tessera{% else %}Foglio A4{% endif %}</a>
   <a href="?{% for k, vs in p.lists %}{% if k != 'retro' %}{% for v in vs %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}{% endif %}{% endfor %}retro={% if retro %}0{% else %}1{% endif %}">{% if retro %}Senza retro{% else %}Con retro{% endif %}</a>
+  <a href="?{% for k, vs in p.lists %}{% if k != 'simbolo' %}{% for v in vs %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}{% endif %}{% endfor %}simbolo={% if simbolo == 'qr' %}barre{% else %}qr{% endif %}">{% if simbolo == "qr" %}Con codice a barre invece del QR{% else %}Con QR invece del codice a barre{% endif %}</a>
   {% endwith %}</div>
 {% if mancanti %}<div class="avviso">Senza badge perché non hanno un codice leggibile né un badge attivo: {% for l in mancanti %}<b>{{ l }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}. Genera o imposta il codice personale nella scheda del lavoratore.</div>{% endif %}
 
@@ -79,9 +88,12 @@
   });
   document.querySelectorAll(".badge[data-valore]").forEach((b) => {
     const valore = b.dataset.valore;
-    const qr = qrcode(0, "M"); qr.addData(valore); qr.make();
-    b.querySelector(".qr").innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
-    JsBarcode(b.querySelector(".piede svg"), valore, { format: "CODE128", displayValue: true, fontSize: 13, textMargin: 1, height: 32, margin: 0, width: 2, font: "monospace" });
+    if (b.querySelector(".qr")) {
+      const qr = qrcode(0, "M"); qr.addData(valore); qr.make();
+      b.querySelector(".qr .simbolo").innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    } else {
+      JsBarcode(b.querySelector(".piede svg"), valore, { format: "CODE128", displayValue: true, fontSize: 14, textMargin: 1, height: 40, margin: 0, width: 2.2, font: "monospace" });
+    }
   });
 </script>
 </body></html>
