@@ -702,6 +702,47 @@ def test_timbratura_rapida_entrata_uscita_e_ripetizione(impianto, capo):
     assert servizi.timbra_rapida(ing, "1234", t1 + dt.timedelta(minutes=40))["tipo"] == "FME"
 
 
+def test_timbratura_veloce_con_area_automatica(client, impianto, capo):
+    mario, pulsanti = impianto["mario"], impianto["pulsanti"]
+    Lavoratore.objects.filter(pk=mario.pk).update(reparto=pulsanti)
+    mario.refresh_from_db()
+    # Il flag rende rapida la postazione di ingresso (prima lettura entra, seconda esce).
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, None, None, True)
+    assert ing.area_automatica and ing.modalita == "RAP"
+    t0 = timezone.now() - dt.timedelta(hours=9)
+    r = servizi.timbra_rapida(ing, "1234", t0)
+    assert r["tipo"] == "ENT" and "entrata e inizio lavoro – Pulsanti" in r["messaggio"]
+    s = servizi.stato(mario, t0 + dt.timedelta(minutes=5))
+    assert s.presente and s.reparto_id == pulsanti.pk  # già al lavoro nella sua area, senza sceglierla
+    assert servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(seconds=30))["esito"] == "ripetuta"
+    r = servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(hours=8))
+    assert r["tipo"] == "USC" and not servizi.stato(mario).presente
+    giorno = timezone.localtime(t0).date()
+    (turno,) = servizi.turni(giorno, giorno, [mario])[mario.pk]
+    assert round(turno.per_reparto[pulsanti.pk] / 3600, 2) == 8.0 and not turno.anomalie  # ore all'area
+    # Senza reparto abituale: solo l'entrata.
+    luigi = servizi.salva_lavoratore(
+        capo, None, {"nome": "Luigi", "cognome": "Verdi", "matricola": "M2", "attivo": True}
+    )
+    servizi.imposta_codice(capo, luigi.pk, "4321")
+    r = servizi.timbra_rapida(ing, "4321", t0)
+    assert r["messaggio"].startswith("Buon") and "inizio lavoro" not in r["messaggio"]
+    assert servizi.stato(luigi, t0 + dt.timedelta(minutes=1)).reparto_id is None
+    # Una postazione di reparto non può avere l'area automatica.
+    pls = servizi.salva_postazione(
+        capo, impianto["pls"].pk, "Banco pulsanti", pulsanti.pk, True, None, None, None, True
+    )
+    assert not pls.area_automatica
+    # Dalla pagina delle postazioni.
+    client.force_login(capo)
+    client.post(
+        "/timbrature/postazioni/",
+        {"postazione": ing.pk, "nome": "Ingresso", "reparto": "", "attiva": "on", "lettori": "on", "modalita": "RAP"},
+    )
+    ing.refresh_from_db()
+    assert not ing.area_automatica
+
+
 def test_postazioni_solo_entrata_e_solo_uscita(impianto, capo):
     ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "ENT")
     uscita = servizi.salva_postazione(capo, None, "Uscita", None, True, None, "USC")

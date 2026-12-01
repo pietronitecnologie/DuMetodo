@@ -149,6 +149,13 @@ class Postazione(ModelloTemporale):
     modalita = models.CharField(
         "modalità", max_length=3, choices=ModalitaPostazione.choices, default=ModalitaPostazione.SCELTA
     )
+    # Timbratura veloce: all'entrata il lavoratore inizia subito il lavoro nella sua area abituale (reparto
+    # abituale), senza sceglierla; la seconda lettura (lavoratore presente) registra l'uscita.
+    area_automatica = models.BooleanField(
+        "area automatica",
+        default=False,
+        help_text="Solo ingresso e uscita: l'entrata apre anche il lavoro nel reparto abituale del lavoratore.",
+    )
     ultimo_contatto = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:

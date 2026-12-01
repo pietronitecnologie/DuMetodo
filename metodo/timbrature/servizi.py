@@ -271,6 +271,7 @@ def salva_postazione(
     metodi: dict[str, bool] | None = None,
     modalita: str | None = None,
     committente_id: int | None = None,
+    area_automatica: bool | None = None,
 ) -> Postazione:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     p = Postazione.objects.get(pk=postazione_id) if postazione_id else Postazione(token=secrets.token_urlsafe(24))
@@ -301,6 +302,12 @@ def salva_postazione(
         p.modalita = modalita
     elif p.reparto_id:
         p.modalita = ModalitaPostazione.SCELTA
+    if area_automatica is not None:
+        p.area_automatica = area_automatica
+    if p.reparto_id:
+        p.area_automatica = False  # vale solo per l'ingresso e uscita
+    elif p.area_automatica and p.modalita == ModalitaPostazione.SCELTA:
+        p.modalita = ModalitaPostazione.RAPIDA  # timbratura veloce: la prima lettura entra, la seconda esce
     p.save()
     return p
 
@@ -529,6 +536,14 @@ def _azione_rapida(postazione: Postazione, s: calcolo.Stato) -> str | None:
     return T.USCITA if s.presente else T.ENTRATA
 
 
+def _area_automatica(postazione: Postazione, lav: Lavoratore) -> Reparto | None:
+    """Area in cui inizia il lavoro all'entrata: il reparto abituale del lavoratore, se la postazione ha l'area
+    automatica e il reparto è attivo e tra le aree del suo cliente; altrimenti None (solo entrata)."""
+    if not postazione.area_automatica or lav.reparto_id is None:
+        return None
+    return reparti_del(lav.committente_id).filter(pk=lav.reparto_id).first()
+
+
 def saluto(t: Timbratura) -> str:
     ora = timezone.localtime(t.momento)
     if t.tipo == T.USCITA:
@@ -564,7 +579,7 @@ def timbra_rapida(postazione: Postazione, codice: str, adesso: dt.datetime | Non
             "tipo": ultima.tipo,
             "etichetta": cosa,
             "ora": f"{ora:%H:%M}",
-            "messaggio": f"{nome}: {cosa.lower()} già registrata alle {ora:%H:%M}.",
+            "messaggio": f"{nome}: {cosa[:1].lower()}{cosa[1:]} già registrata alle {ora:%H:%M}.",
         }
     tipo = _azione_rapida(postazione, stato(lav, adesso))
     if tipo is None:
@@ -576,13 +591,24 @@ def timbra_rapida(postazione: Postazione, codice: str, adesso: dt.datetime | Non
     t = Timbratura.objects.create(lavoratore=lav, tipo=tipo, momento=adesso, postazione=postazione)
     ora = timezone.localtime(t.momento)
     cosa = etichetta_timbratura(t)
+    area = _area_automatica(postazione, lav) if tipo == T.ENTRATA else None
+    if area is not None:
+        # Un secondo dopo l'entrata, così l'ordine resta certo: entrata, poi inizio lavoro nell'area.
+        Timbratura.objects.create(
+            lavoratore=lav,
+            tipo=T.INIZIO_REPARTO,
+            reparto=area,
+            momento=adesso + dt.timedelta(seconds=1),
+            postazione=postazione,
+        )
+        cosa = f"Entrata e inizio lavoro – {area.nome}"
     return {
         "esito": "fatta",
         "nome": nome,
         "tipo": tipo,
         "etichetta": cosa,
         "ora": f"{ora:%H:%M}",
-        "messaggio": f"{saluto(t)} {lav.nome}: {cosa.lower()} alle {ora:%H:%M}.",
+        "messaggio": f"{saluto(t)} {lav.nome}: {cosa[:1].lower()}{cosa[1:]} alle {ora:%H:%M}.",
     }
 
 

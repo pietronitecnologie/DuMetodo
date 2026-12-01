@@ -458,6 +458,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
                     {k: k in p for k in ("tastierino", "lettori", "fotocamera")},
                     p.get("modalita") or None,
                     _committente_scelto(request) if not pk else None,
+                    "area_automatica" in p,
                 )
                 messages.success(request, f"Postazione «{pos}» salvata.")
         except (KeyError, ValueError):

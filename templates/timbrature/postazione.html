@@ -58,7 +58,7 @@
   <a class="apri-metodo" href="/" title="Usa Metodo con il tuo utente; per tornare qui: Timbrature → Timbra">Apri Metodo</a></header>
 <main{% if p.is_rapida %} class="rapida"{% endif %}>
   <section class="pannello" id="fase-codice">
-    {% if p.is_rapida %}<div class="modalita">{% if p.modalita == "ENT" %}Solo entrata{% elif p.modalita == "USC" %}Solo uscita{% else %}Entrata e uscita{% endif %}</div>{% endif %}
+    {% if p.is_rapida %}<div class="modalita">{% if p.modalita == "ENT" %}Solo entrata{% elif p.modalita == "USC" %}Solo uscita{% else %}Entrata e uscita{% endif %}{% if p.area_automatica and p.modalita != "USC" %} · area automatica{% endif %}</div>{% endif %}
     <div class="invito">{% if p.usa_tastierino %}Digita il tuo codice{% if p.usa_lettori %} o passa il badge / la tessera sul lettore{% endif %}{% elif p.usa_lettori %}Passa il badge o la tessera sul lettore{% else %}Inquadra il QR del tuo badge{% endif %}</div>
     {% if p.usa_tastierino or p.usa_lettori %}<div class="codice" id="codice"></div>{% endif %}
     {% if p.usa_tastierino %}<div class="tasti">{% for n in "123456789" %}<button type="button" data-n="{{ n }}">{{ n }}</button>{% endfor %}

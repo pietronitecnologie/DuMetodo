@@ -611,6 +611,12 @@ di Metodo: la timbratura si apre dal menu **Timbrature → Timbra**.
   - Se la stessa persona ripassa entro 3 minuti non si registra niente (niente uscita per un badge letto due
     volte): compare la timbratura di prima. Se la rete si interrompe un attimo, la pagina riprova da sola.
   - I codici sbagliati bloccano la postazione solo dopo 10 tentativi di fila, per 20 secondi.
+- **Timbratura veloce con area automatica** (flag della postazione di ingresso e uscita): non si chiede l'area.
+  La prima lettura del badge registra l'**entrata** e l'**inizio del lavoro nel reparto abituale** del
+  lavoratore (scheda del lavoratore → *Reparto abituale*); la seconda, con il lavoratore presente, registra
+  l'**uscita**. Attivando il flag la postazione passa da sola alla modalità rapida. Chi non ha un reparto
+  abituale (o ne ha uno non attivo o di un altro cliente) registra solo l'entrata. L'area si può sempre
+  cambiare da *In impianto ora*.
 
 ### In impianto ora
 
