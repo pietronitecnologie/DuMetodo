@@ -1,11 +1,11 @@
-{% with lav=s.lav %}<div class="badge solo-{{ simbolo }}" data-valore="{{ s.valore }}" style="--colore: {{ lav.committente.colore|default:'#2f74f0' }}">
+{% with lav=s.lav %}<div class="badge solo-{{ simbolo }}" data-valore="{{ s.valore }}" style="--colore: #2f74f0">
   <div class="testa">{% if logo_azienda %}<div class="logo"><img src="{% url 'configurazione:logo' %}?v={{ logo_azienda }}" alt=""></div>{% endif %}
     <div class="azienda">{{ nome_fornitore }}</div><div class="tipo">Badge<br>personale</div></div>
   <div class="corpo"><div class="iniziali">{{ s.iniziali }}</div>
     <div class="dati"><div class="nome">{{ lav.nome }}</div><div class="cognome">{{ lav.cognome }}</div>
       <div class="riga">Matricola <b>{{ lav.matricola }}</b></div>
       {% if lav.reparto %}<div class="riga">Reparto <b>{{ lav.reparto.nome }}</b></div>{% endif %}
-      <div class="riga">Cliente <b>{{ lav.committente.nome }}</b></div></div>
+      </div>
     {% if simbolo == "qr" %}<div class="qr"><div class="simbolo"></div><div class="codice">{{ s.valore }}</div></div>{% endif %}</div>
   {% if simbolo == "barre" %}<div class="piede"><svg></svg></div>{% endif %}
   <div class="fascia"></div>

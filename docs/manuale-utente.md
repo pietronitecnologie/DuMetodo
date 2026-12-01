@@ -648,8 +648,8 @@ Ogni lavoratore ha un **codice personale** da digitare alla postazione.
 **Badge professionali.** Dalla scheda del lavoratore (*Stampa il badge*) o dall'elenco *Lavoratori* (spunta i
 lavoratori → *Badge selezionati*) si stampano i badge con:
 
-- logo e nome dell'azienda, nel colore del cliente committente;
-- nome, cognome, matricola, reparto abituale e cliente del lavoratore, con le iniziali;
+- logo e nome dell'azienda;
+- nome, cognome, matricola e reparto abituale del lavoratore, con le iniziali (il cliente committente non compare);
 - il codice personale come **QR** (predefinito; si legge anche con la fotocamera del tablet) **oppure** come
   **codice a barre** (Code 128), mai entrambi: si sceglie dai pulsanti della scheda o nella pagina di stampa.
   Alla postazione passare il badge sul lettore vale come digitare il codice;

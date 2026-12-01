@@ -154,6 +154,7 @@ def test_badge_professionali_dei_lavoratori(client, impianto, capo, caporeparto)
     assert 'class="anteprima tessera"' in tessere and "non cedibile" not in tessere
     # Un solo simbolo per badge: QR (predefinito) oppure codice a barre.
     assert 'class="badge solo-qr"' in tessere and '<div class="piede">' not in tessere
+    assert "Cliente <b>" not in tessere  # il cliente committente non va sul badge
     barre = client.get(f"/timbrature/lavoratori/badge/?lav={mario.pk}&simbolo=barre").content.decode()
     assert 'class="badge solo-barre"' in barre and '<div class="qr">' not in barre and '<div class="piede">' in barre
     assert client.get("/timbrature/lavoratori/badge/").status_code == 302
