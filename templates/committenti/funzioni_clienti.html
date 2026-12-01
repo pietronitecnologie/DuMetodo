@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titolo %}Funzioni e clienti{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Funzioni e clienti</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:lista' %}">Clienti committenti</a></div>
+<p class="small text-muted">Per ogni funzione spunta i clienti che la usano. Una funzione senza spunta per un cliente non compare nel
+menu quando si lavora su quel cliente e le sue pagine non si aprono; con «Tutti i clienti» è disponibile se è accesa per almeno uno dei
+clienti dell'utente. I permessi degli utenti restano validi. L'elenco degli ordini è sempre acceso.
+{% if predefinito %}Le funzioni <span class="badge text-bg-info">specifica di {{ predefinito.nome }}</span> sono costruite sul processo di
+{{ predefinito.nome }} (formati dei file, bolla, etichette, magazzino): di base sono accese solo per {{ predefinito.nome }}; per un altro cliente
+spuntale se le usa anche lui. Il segno compare solo qui, non nel menu.{% endif %}</p>
+<form method="post">{% csrf_token %}
+<div class="table-responsive"><table class="table table-sm table-hover align-middle bg-white" id="funzioni">
+  <thead class="sticky-top bg-body"><tr><th>Funzione</th>
+    {% for c in clienti %}<th class="text-center" id="cliente-{{ c.pk }}" style="min-width:6rem">
+      <span class="dm-committente-colore" style="background: {{ c.colore }}"></span> {{ c.nome }}
+      <div><button type="button" class="btn btn-link btn-sm p-0 small" data-colonna="{{ c.pk }}">tutte / nessuna</button></div></th>{% endfor %}</tr></thead>
+  {% for sezione, voci in sezioni.items %}<tbody>
+    <tr class="table-light"><th colspan="{{ clienti|length|add:1 }}">{{ sezione }}</th></tr>
+    {% for x in voci %}<tr>
+      <td>{{ x.f.etichetta }}{% if x.f.del_predefinito and predefinito %} <span class="badge text-bg-info">specifica di {{ predefinito.nome }}</span>{% endif %}{% if not x.f.di_base and not x.f.del_predefinito %} <span class="badge text-bg-secondary">su richiesta</span>{% endif %}</td>
+      {% for c, accesa in x.clienti %}<td class="text-center"><input class="form-check-input" type="checkbox" name="assegna" value="{{ x.f.codice }}@{{ c.pk }}" data-cliente="{{ c.pk }}"{% if accesa %} checked{% endif %} aria-label="{{ x.f.etichetta }} per {{ c.nome }}"></td>{% endfor %}
+    </tr>{% endfor %}
+  </tbody>{% endfor %}
+</table></div>
+<button class="btn btn-primary">Salva</button>
+</form>
+<script>
+document.querySelectorAll("[data-colonna]").forEach((b) => b.addEventListener("click", () => {
+  const caselle = [...document.querySelectorAll(`input[data-cliente="${b.dataset.colonna}"]`)];
+  const accendi = caselle.some((c) => !c.checked);
+  caselle.forEach((c) => { c.checked = accendi; });
+}));
+</script>
+{% endblock %}

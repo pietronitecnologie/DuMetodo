@@ -194,15 +194,40 @@ def _impostazioni_predefinito(request: HttpRequest, c: Committente) -> HttpRespo
 
 @richiede_permesso(F.COMMITTENTI)
 def funzioni(request: HttpRequest, pk: int) -> HttpResponse:
-    """Le funzioni di Produzione, Spedizioni, Magazzino, Report e Utilità accese o spente per il committente."""
+    """Vecchio indirizzo (funzioni di un cliente): ora si assegnano i clienti alle funzioni, in una pagina sola."""
+    get_object_or_404(Committente, pk=pk)
+    return redirect(f"{reverse('committenti:funzioni_clienti')}#cliente-{pk}")
+
+
+@richiede_permesso(F.COMMITTENTI)
+def funzioni_clienti(request: HttpRequest) -> HttpResponse:
+    """Per ogni funzione di Produzione, Spedizioni, Magazzino, Report e Utilità, i clienti che la usano."""
     from . import funzioni as registro_funzioni
 
-    c = get_object_or_404(Committente, pk=pk)
+    clienti = list(Committente.objects.filter(attivo=True).order_by("-predefinito", "nome"))
     if request.method == "POST":
-        registro_funzioni.salva(c, set(request.POST.getlist("funzione")))
-        messages.success(request, f"Funzioni di {c.nome} salvate.")
-        return redirect("committenti:funzioni", pk=c.pk)
+        assegnate = set()
+        for v in request.POST.getlist("assegna"):
+            codice, _, cid = v.rpartition("@")
+            if cid.isdigit() and codice in registro_funzioni.per_codice():
+                assegnate.add((codice, int(cid)))
+        # I clienti disattivati (non in pagina) conservano le loro scelte.
+        attivi = {c.pk for c in clienti}
+        for c in Committente.objects.exclude(pk__in=attivi):
+            for f in registro_funzioni.registro():
+                if registro_funzioni.attiva(c, f.codice):
+                    assegnate.add((f.codice, c.pk))
+        registro_funzioni.salva_assegnazioni(assegnate)
+        messages.success(request, "Funzioni e clienti salvati.")
+        return redirect("committenti:funzioni_clienti")
+    predefinito = next((c for c in clienti if c.predefinito), None)
     sezioni: dict[str, list] = {}  # type: ignore[type-arg]
     for f in registro_funzioni.registro():
-        sezioni.setdefault(f.sezione, []).append({"f": f, "attiva": registro_funzioni.attiva(c, f.codice)})
-    return render(request, "committenti/funzioni.html", {"c": c, "sezioni": sezioni})
+        sezioni.setdefault(f.sezione, []).append(
+            {"f": f, "clienti": [(c, registro_funzioni.attiva(c, f.codice)) for c in clienti]}
+        )
+    return render(
+        request,
+        "committenti/funzioni_clienti.html",
+        {"clienti": clienti, "sezioni": sezioni, "predefinito": predefinito},
+    )

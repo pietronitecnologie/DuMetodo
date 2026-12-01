@@ -6,7 +6,7 @@
   <a href="{% url 'committenti:lista' %}" class="btn btn-sm btn-outline-secondary">← Clienti committenti</a>
   <h1 class="h4 me-auto mb-0">{% include "committenti/_nome.html" with c=c %} · impostazioni</h1>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:modifica' c.pk %}">Codice, nome e colore</a>
-  <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:funzioni' c.pk %}">Funzioni</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'committenti:funzioni_clienti' %}#cliente-{{ c.pk }}">Funzioni e clienti</a>
 </div>
 <div class="alert alert-info small py-2">
   {% if predefinito %}{{ c.nome }} è il committente <b>predefinito</b>: i suoi valori valgono anche per gli altri clienti che non ne

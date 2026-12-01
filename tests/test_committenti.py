@@ -13,6 +13,7 @@ from metodo.core.utenti import profilo
 from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
 from metodo.ordini.servizi import OperazioneNonConsentita
 
+from .aiuti import con_tutte_le_funzioni
 from .conftest import _utente
 
 
@@ -23,7 +24,7 @@ def dmg(db):
 
 @pytest.fixture
 def abb(db):
-    return Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    return con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
 
 
 def _ordine(committente, numero="0000100", stato=StatoOrdine.INSERITO):

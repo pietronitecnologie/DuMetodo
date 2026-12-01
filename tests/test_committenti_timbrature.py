@@ -14,12 +14,14 @@ from metodo.ordini.servizi import OperazioneNonConsentita
 from metodo.timbrature import servizi
 from metodo.timbrature.models import Lavoratore, Timbratura
 
+from .aiuti import con_tutte_le_funzioni
+
 
 @pytest.fixture
 def due(db, amministratore):
     cache.clear()
     dmg = Committente.objects.get(predefinito=True)
-    abb = Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    abb = con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
     comune = Reparto.objects.create(codice="PLS", nome="Pulsanti")  # di tutti
     solo_abb = Reparto.objects.create(codice="ABB-CAB", nome="Cablaggi ABB")
     solo_abb.committenti.add(abb)

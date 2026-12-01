@@ -21,6 +21,7 @@ from metodo.importazione import servizi as importazione
 from metodo.importazione.models import EsitoMessaggio, FileImportato, MessaggioEmail
 from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
 
+from .aiuti import con_tutte_le_funzioni
 from .test_importazione import file_txt, riga
 from .test_posta import IMAP, FakeIMAP
 
@@ -35,7 +36,7 @@ def dmg(db):
 
 @pytest.fixture
 def abb(db):
-    return Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    return con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
 
 
 @pytest.fixture
@@ -135,7 +136,7 @@ def test_casella_generale_smista_per_mittente():
     from metodo.importazione.models import StatoCasella
 
     dmg = Committente.objects.get(pk=predefinito_id())  # anche dopo lo svuotamento dei test con transazioni
-    abb = Committente.objects.create(codice="ABB", nome="ABB")
+    abb = con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB"))
     StatoCasella.objects.create(  # casella già letta: si prendono i messaggi arrivati da ieri
         casella=f"{IMAP['USER']}@{IMAP['HOST']}/{IMAP['FOLDER']}", letto_fino_al=timezone.now() - dt.timedelta(days=1)
     )

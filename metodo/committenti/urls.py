@@ -10,5 +10,6 @@ urlpatterns = [
     path("<int:pk>/impostazioni/", views.impostazioni, name="impostazioni"),
     path("<int:pk>/funzioni/", views.funzioni, name="funzioni"),
     path("scegli/", views.scegli, name="scegli"),
+    path("funzioni/", views.funzioni_clienti, name="funzioni_clienti"),
     path("<int:pk>/apri/", views.apri, name="apri"),
 ]

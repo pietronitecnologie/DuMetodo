@@ -874,15 +874,17 @@ L'anagrafica è in **Amministrazione → Clienti committenti** (permesso *Gestir
   chiede di sceglierlo). Reparti proposti nelle richieste, destinatari delle email al magazzino del cliente, dimensione
   massima dei file e tipi di documento XML sono nelle impostazioni del cliente (*Magazzino*, *Indirizzi email*).
   L'arrivo di un materiale con un DDT chiude solo le richieste fatte a quel cliente.
-- **Funzioni per cliente** (**Clienti committenti → Funzioni**): ogni voce di Produzione, Spedizioni,
-  Magazzino, Report e Utilità si accende o si spegne per ciascun cliente.
-  - Una funzione spenta non compare nel menu quando si lavora su quel cliente e le sue pagine rispondono
-    «funzione non attiva». Con *Tutti i clienti* è disponibile se è attiva per almeno uno dei clienti
-    dell'utente.
-  - I permessi degli utenti restano validi: qui si sceglie solo che cosa serve a quel cliente. L'elenco degli
-    ordini è sempre attivo.
-  - Le funzioni fatte apposta per un cliente compaiono nella stessa pagina con l'etichetta *su richiesta*: sono
-    spente per tutti e si accendono solo per i clienti che le usano.
+- **Funzioni e clienti** (*Amministrazione → Funzioni e clienti*, o dalla pagina Clienti committenti): una tabella
+  con le funzioni di Produzione, Spedizioni, Magazzino, Report e Utilità sulle righe e i clienti sulle colonne;
+  per ogni funzione si spuntano i clienti che la usano (*tutte / nessuna* per un cliente intero).
+  - Una funzione non assegnata a un cliente non compare nel menu quando si lavora su quel cliente e le sue
+    pagine rispondono «funzione non attiva». Con *Tutti i clienti* è disponibile se è accesa per almeno uno dei
+    clienti dell'utente.
+  - Le funzioni costruite sul processo di DMG (il cliente predefinito) hanno il segno *specifica di DMG*: consegna,
+    DDT e importazione ordini, tutto il Magazzino, importa ordini da file, errori di importazione, ristampa
+    etichette da DDT, scorporazione di massa. Di base sono accese solo per DMG; per un altro cliente si spuntano se
+    le usa anche lui. Il segno compare solo in questa pagina, non nel menu.
+  - I permessi degli utenti restano validi. L'elenco degli ordini è sempre attivo.
 - **Timbrature per cliente**: ogni lavoratore e ogni postazione appartengono a un committente.
   - Alla postazione timbrano solo i lavoratori del suo committente (il codice di un altro cliente non è
     riconosciuto). La matricola è unica per committente.

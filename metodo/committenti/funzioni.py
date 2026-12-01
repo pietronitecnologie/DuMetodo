@@ -1,7 +1,12 @@
-"""Funzioni attivabili per cliente committente (Clienti committenti → Funzioni).
+"""Funzioni attivabili per cliente committente (Clienti committenti → Funzioni e clienti).
 
-Ogni voce del menu delle sezioni Produzione, Spedizioni, Magazzino, Report e Utilità si accende o si spegne per
-ciascun committente. Spenta per un cliente, la voce sparisce dal menu quando si lavora su quel cliente e le sue
+Ogni voce del menu delle sezioni Produzione, Spedizioni, Magazzino, Report e Utilità si assegna ai clienti che
+la usano.
+
+Funzioni **specifiche di DMG** (``DEL_PREDEFINITO``): costruite sul processo del cliente predefinito (formati
+dei file, bolla, etichette, magazzino del cliente). Di base sono accese solo per il predefinito; per un altro
+cliente si accendono dalla pagina di assegnazione, dove il segno compare accanto al nome (nel menu no).
+ Spenta per un cliente, la voce sparisce dal menu quando si lavora su quel cliente e le sue
 pagine (l'indirizzo della voce e tutto quello che sta sotto) rispondono «funzione non attiva».
 
 Con «Tutti i clienti» una funzione è disponibile se è attiva per almeno uno dei committenti dell'utente.
@@ -29,6 +34,30 @@ class FunzioneCliente:
     sezione: str
     etichetta: str
     di_base: bool = True  # attiva per i committenti che non hanno una scelta propria
+    del_predefinito: bool = False  # specifica del cliente predefinito (DMG): di base accesa solo per lui
+
+
+# Spedizioni, DDT, Magazzino e Utilità costruite sul processo del cliente predefinito (DMG): file d'ordine TXT,
+# bolla ReadyPro ed etichette, file tecnico del DDT, magazzino e richieste al suo magazzino, DDT in ingresso nel suo
+# formato, scorporazione per la sua fatturazione. Generiche (per tutti): registro attività, annunci, cambia ordine,
+# reparto degli articoli, Produzione e Report.
+DEL_PREDEFINITO = {
+    "consegne:pagina",
+    "consegne:ddt",
+    "importazione:pagina",
+    "magazzino:richieste",
+    "magazzino:inventario",
+    "magazzino:distinte",
+    "magazzino:ddt_lista",
+    "magazzino:ddt_importa",
+    "magazzino:materiali",
+    "magazzino:componenti",
+    "magazzino:articoli",
+    "utilita:importa_ordini",
+    "importazione:problemi",
+    "utilita:ristampa_etichette",
+    "utilita:scorporazione",
+}
 
 
 # Funzioni fatte per alcuni clienti (spente di base). Esempio:
@@ -41,7 +70,7 @@ def registro() -> tuple[FunzioneCliente, ...]:
     from metodo.core.menu import MENU
 
     elenco = [
-        FunzioneCliente(v.url, s.titolo, v.etichetta, di_base=_di_base(v.url))
+        FunzioneCliente(v.url, s.titolo, v.etichetta, di_base=_di_base(v.url), del_predefinito=v.url in DEL_PREDEFINITO)
         for s in MENU
         if s.titolo in SEZIONI
         for v in s.voci
@@ -60,12 +89,19 @@ def per_codice() -> dict[str, FunzioneCliente]:
     return {f.codice: f for f in registro()}
 
 
+def di_base(f: FunzioneCliente, committente: Any) -> bool:
+    """Accesa o spenta per un cliente che non ha fatto una scelta propria."""
+    if f.del_predefinito:
+        return bool(getattr(committente, "predefinito", False))
+    return f.di_base
+
+
 def attiva(committente: Any, codice: str) -> bool:
     f = per_codice().get(codice)
     if f is None:
         return True  # non è una funzione per cliente
     scelte = getattr(committente, "funzioni", None) or {}
-    return bool(scelte.get(codice, f.di_base))
+    return bool(scelte.get(codice, di_base(f, committente)))
 
 
 def attiva_per_qualcuno(committenti: list[Any], codice: str) -> bool:
@@ -99,8 +135,18 @@ def funzione_del_percorso(percorso: str) -> str | None:
 
 def salva(committente: Any, attive: set[str]) -> None:
     """Le scelte della pagina Funzioni: si salvano solo quelle diverse dal valore di base."""
-    committente.funzioni = {f.codice: f.codice in attive for f in registro() if (f.codice in attive) != f.di_base}
+    committente.funzioni = {
+        f.codice: f.codice in attive for f in registro() if (f.codice in attive) != di_base(f, committente)
+    }
     committente.save(update_fields=["funzioni", "aggiornato_il"])
+
+
+def salva_assegnazioni(assegnate: set[tuple[str, int]]) -> None:
+    """La pagina «Funzioni e clienti»: ``assegnate`` = coppie (funzione, id del cliente) spuntate."""
+    from .models import Committente
+
+    for c in Committente.objects.all():
+        salva(c, {codice for codice, cid in assegnate if cid == c.pk})
 
 
 def ambito(request: Any) -> list[Any]:

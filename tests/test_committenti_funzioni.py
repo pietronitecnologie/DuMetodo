@@ -26,9 +26,10 @@ def test_registro_delle_funzioni():
 
 def test_spenta_per_un_cliente(client, due, amministratore):
     dmg, abb = due
-    funzioni.salva(abb, {f.codice for f in funzioni.registro()} - {"utilita:scorporazione", "report:prezzi"})
+    # Di base ABB non ha le funzioni specifiche di DMG (scorporazione); si spegne anche «Controllo prezzi».
+    funzioni.salva(abb, {f.codice for f in funzioni.registro() if not f.del_predefinito} - {"report:prezzi"})
     abb.refresh_from_db()
-    assert abb.funzioni == {"utilita:scorporazione": False, "report:prezzi": False}  # solo le differenze
+    assert abb.funzioni == {"report:prezzi": False}  # solo le differenze dal valore di base
     assert not funzioni.attiva(abb, "utilita:scorporazione") and funzioni.attiva(dmg, "utilita:scorporazione")
     client.force_login(amministratore)
     # «Tutti i clienti»: attiva per DMG, quindi disponibile.
@@ -50,17 +51,35 @@ def test_spenta_per_un_cliente(client, due, amministratore):
     assert client.get("/utilita/scorporazione/").status_code == 403
 
 
-def test_pagina_funzioni(client, due, amministratore):
-    _, abb = due
-    client.force_login(amministratore)
-    html = client.get(f"/committenti/{abb.pk}/funzioni/").content.decode()
-    assert "Produzione" in html and "Utilità" in html and "Scorporazione di massa" in html
-    attive = [f.codice for f in funzioni.registro() if f.codice != "magazzino:inventario"]
-    r = client.post(f"/committenti/{abb.pk}/funzioni/", {"funzione": attive})
-    assert r.status_code == 302
+def test_funzioni_specifiche_di_dmg(due):
+    dmg, abb = due
+    specifiche = {f.codice for f in funzioni.registro() if f.del_predefinito}
+    assert {"consegne:pagina", "consegne:ddt", "magazzino:richieste", "utilita:scorporazione"} <= specifiche
+    assert not {"utilita:registro", "utilita:annunci", "report:produttivita", "pianificazione:agenda"} & specifiche
+    assert all(funzioni.attiva(dmg, c) for c in specifiche) and not any(funzioni.attiva(abb, c) for c in specifiche)
+    funzioni.salva(abb, {f.codice for f in funzioni.registro() if not f.del_predefinito} | {"consegne:ddt"})
     abb.refresh_from_db()
-    assert abb.funzioni == {"magazzino:inventario": False}
-    assert "Funzioni" in client.get("/committenti/").content.decode()
+    assert abb.funzioni == {"consegne:ddt": True} and funzioni.attiva(abb, "consegne:ddt")
+
+
+def test_pagina_funzioni_e_clienti(client, due, amministratore):
+    dmg, abb = due
+    client.force_login(amministratore)
+    assert client.get(f"/committenti/{abb.pk}/funzioni/")["Location"] == f"/committenti/funzioni/#cliente-{abb.pk}"
+    html = client.get("/committenti/funzioni/").content.decode()
+    assert "Scorporazione di massa" in html and f"specifica di {dmg.nome}" in html and "Funzioni e clienti" in html
+    assert f'value="utilita:scorporazione@{dmg.pk}" data-cliente="{dmg.pk}" checked' in html
+    assert f'value="utilita:scorporazione@{abb.pk}" data-cliente="{abb.pk}" aria' in html  # ABB: non spuntata
+    # Si assegnano i clienti alle funzioni: DDT anche ad ABB, Inventario a nessuno.
+    assegna = [f"{f.codice}@{dmg.pk}" for f in funzioni.registro() if f.codice != "magazzino:inventario"]
+    assegna += [f"{f.codice}@{abb.pk}" for f in funzioni.registro() if not f.del_predefinito] + [
+        f"consegne:ddt@{abb.pk}"
+    ]
+    assert client.post("/committenti/funzioni/", {"assegna": assegna}).status_code == 302
+    dmg.refresh_from_db(), abb.refresh_from_db()
+    assert dmg.funzioni == {"magazzino:inventario": False} and abb.funzioni == {"consegne:ddt": True}
+    # Nel menu nessun segno «DMG» accanto alle voci.
+    assert f"specifica di {dmg.nome}" not in client.get("/ordini/").content.decode()
 
 
 def test_menu_diviso_per_cliente(client, due, amministratore):

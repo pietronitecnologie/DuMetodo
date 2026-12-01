@@ -22,6 +22,8 @@ from metodo.report import servizi as report
 from metodo.tracciatura import servizi as tracciatura
 from metodo.utilita import servizi as utilita
 
+from .aiuti import con_tutte_le_funzioni
+
 OGGI = timezone.localdate()
 
 
@@ -32,7 +34,7 @@ def dmg(db):
 
 @pytest.fixture
 def abb(db):
-    return Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    return con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
 
 
 @pytest.fixture

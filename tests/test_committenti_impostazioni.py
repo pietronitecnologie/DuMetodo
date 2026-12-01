@@ -15,13 +15,15 @@ from metodo.ordini.servizi import ore_teoriche
 from metodo.pianificazione import piano
 from metodo.report import servizi as report
 
+from .aiuti import con_tutte_le_funzioni
+
 OGGI = timezone.localdate()
 
 
 @pytest.fixture
 def due(db):
     dmg = Committente.objects.get(predefinito=True)
-    abb = Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    abb = con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
     config.scrivi("produzione.prezzo_resa_oraria", "10")  # predefinito (valore generale)
     config.scrivi_committente(abb, {"produzione.prezzo_resa_oraria": "20"})
     config.invalida_cache()

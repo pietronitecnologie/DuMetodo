@@ -299,6 +299,7 @@ class Importatore:
         # Reparti eliminati in Metodo v2: non si ricreano; i loro dati vanno al reparto in cui sono stati spostati.
         eliminati = {e.codice: e.sostituito_da for e in RepartoEliminato.objects.select_related("sostituito_da")}
         nomi_usati: Counter[str] = Counter()
+        self._crea_reparti = not Reparto.objects.exists()  # solo la prima migrazione crea i reparti
         for loc in self.m.righe("Plan_location"):
             codice = percorsi.get(loc.get("path_id")) or f"LOC-{loc['id']}"
             nome = _testo(loc["area"]) or codice
@@ -312,14 +313,19 @@ class Importatore:
                 if eliminati[codice[:30]] is not None:
                     self.reparti[loc["id"]] = eliminati[codice[:30]]
                 continue
-            self.reparti[loc["id"]] = self._reparto_per(codice[:30], nome[:80])
+            reparto = self._reparto_per(codice[:30], nome[:80])
+            if reparto is None:
+                self.r.conteggi["luoghi di Metodo senza reparto in Metodo v2 (non creati)"] += 1
+                continue
+            self.reparti[loc["id"]] = reparto
             self.r.conteggi["reparti"] += 1
 
-    def _reparto_per(self, codice: str, nome: str) -> Reparto:
+    def _reparto_per(self, codice: str, nome: str) -> Reparto | None:
         """Il reparto di Metodo v2 per un luogo di Metodo: per codice; se il codice è stato cambiato in Metodo v2,
-        per nome; altrimenti nuovo (con il codice nel nome se quel nome è già di un altro reparto)."""
+        per nome. I reparti NON si allineano: si creano solo alla prima migrazione (nessun reparto in Metodo v2);
+        dopo, un luogo senza reparto corrispondente resta senza reparto (i reparti si gestiscono in Metodo v2)."""
         reparto = Reparto.objects.filter(codice=codice).first() or Reparto.objects.filter(nome__iexact=nome).first()
-        if reparto is not None:
+        if reparto is not None or not self._crea_reparti:
             return reparto
         if Reparto.objects.filter(nome__iexact=nome).exists():
             nome = f"{nome} ({codice})"[:80]

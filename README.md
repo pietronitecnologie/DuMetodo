@@ -58,8 +58,10 @@ gestionale esterno e Metodo ne invia il file tecnico.
   Fast/Express), importazione e casella, note, indirizzi email, tracciati di bolla e file tecnico, flusso
   produttivo, magazzino. Il predefinito ha i valori generali; per gli altri un campo vuoto vale come il
   predefinito, salvo i dati che appartengono a un solo cliente (indirizzi, casella, serie).
-* **Funzioni per cliente** (*Clienti committenti → Funzioni*): ogni voce di Produzione, Spedizioni, Magazzino,
-  Report e Utilità si accende o si spegne per cliente (`metodo/committenti/funzioni.py`). Chi lavora con più
+* **Funzioni e clienti** (*Amministrazione → Funzioni e clienti*): a ogni voce di Produzione, Spedizioni,
+  Magazzino, Report e Utilità si assegnano i clienti che la usano (`metodo/committenti/funzioni.py`). Le funzioni
+  costruite sul processo di DMG (consegna, DDT, magazzino, alcune utilità) sono *specifiche di DMG*: di base accese
+  solo per il predefinito. Chi lavora con più
   clienti trova le tendine del menu divise in una colonna per cliente.
 * **Aree**: i reparti possono essere di uno o più clienti (vuoto = di tutti). Le ore timbrate nelle aree di un
   cliente sono sue; quelle di un'area condivisa si dividono in proporzione alle ore prodotte.
@@ -292,7 +294,9 @@ python manage.py preleva_da_metodo --stato           # a che punto è
 * **Allineamento (coesistenza):** finché il vecchio Metodo resta in uso, `preleva_da_metodo` (o
   `metodoconsole allinea`, anche in automatico ogni giorno con `--automatico HH:MM`) prende i record nuovi e
   rilegge gli ordini vivi dell'anno in corso (`--dal-anno` per quelli precedenti), con lavoratori, timbrature
-  e ticket. I dati del vecchio Metodo vanno al cliente predefinito; i reparti eliminati non vengono ricreati.
+  e ticket. I dati del vecchio Metodo vanno al cliente predefinito. I **reparti non si allineano**: si creano solo
+  alla prima migrazione; dopo si gestiscono in Metodo, e un luogo del vecchio Metodo si collega al reparto con lo
+  stesso codice o nome (altrimenti resta senza reparto).
 * **Avvisi:** tutti gli avvisi vanno in un file con `--log prelievo.log`; a video ne compaiono solo i primi.
 * **Volumi:**
   * in prova sono stati elaborati circa 6000 record al secondo, a circa 220 byte per riga d'ordine;

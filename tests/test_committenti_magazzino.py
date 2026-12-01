@@ -12,13 +12,14 @@ from metodo.magazzino import servizi
 from metodo.magazzino.models import DDTIngresso, RichiestaMateriale
 from metodo.ordini.servizi import OperazioneNonConsentita
 
+from .aiuti import con_tutte_le_funzioni
 from .test_magazzino import CSV
 
 
 @pytest.fixture
 def due(db):
     dmg = Committente.objects.get(predefinito=True)
-    abb = Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613")
+    abb = con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB", colore="#e30613"))
     pls = Reparto.objects.create(codice="GK01-PLS", nome="Pulsanti")
     ett = Reparto.objects.create(codice="GK01-ETT", nome="Elettronica")
     config.scrivi_molti({"email.magazzino_cliente": "mag@dmg.it", "magazzino.reparti_richieste": "GK01-PLS"})
@@ -40,7 +41,7 @@ def test_richieste_per_cliente(due, amministratore, django_capture_on_commit_cal
     assert m.destinatari == ["mag@abb.it"] and [r.pk for r in m.richieste] == [r_abb.pk]
     assert EmailInUscita.objects.get().destinatari == ["mag@abb.it"]
     # Un cliente senza destinatari suoi non usa quelli del predefinito.
-    altro = Committente.objects.create(codice="ALT", nome="Altro")
+    altro = con_tutte_le_funzioni(Committente.objects.create(codice="ALT", nome="Altro"))
     servizi.richiedi_materiale(amministratore, pls, "X2", committente=altro)
     with pytest.raises(OperazioneNonConsentita, match="impostazioni del cliente"):
         servizi.invia_email_richieste(amministratore, pls, "MANCANTE", tutte_da_comunicare=True, committente=altro)

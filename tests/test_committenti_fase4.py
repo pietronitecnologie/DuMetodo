@@ -16,6 +16,8 @@ from metodo.ordini.models import Ordine, RigaOrdine, StatoOrdine
 from metodo.ordini.servizi import OperazioneNonConsentita
 from metodo.tracciatura import servizi as tracciatura
 
+from .aiuti import con_tutte_le_funzioni
+
 OGGI = timezone.localdate()
 
 
@@ -26,7 +28,7 @@ def dmg(db):
 
 @pytest.fixture
 def abb(db):
-    return Committente.objects.create(codice="ABB", nome="ABB")
+    return con_tutte_le_funzioni(Committente.objects.create(codice="ABB", nome="ABB"))
 
 
 @pytest.fixture

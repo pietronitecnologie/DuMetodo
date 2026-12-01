@@ -126,5 +126,7 @@ def test_reparto_rinominato_non_blocca_l_allineamento(con_timbrature):
     out = _preleva(con_timbrature, "--solo", "timbrature")
     assert "timbrature: completato" in out
     assert not Reparto.objects.filter(codice="GK01-IN").exists() and Reparto.objects.get(pk=ingresso.pk)
+    # I reparti non si allineano: con dei reparti già in Metodo v2 non se ne creano di nuovi.
+    assert list(Reparto.objects.all()) == [ingresso]
     mario = Lavoratore.objects.get(matricola="R001")
     assert _eventi(mario)[0] == ("08:00", "ENT", "")  # l'ingresso non diventa un reparto
