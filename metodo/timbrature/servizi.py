@@ -44,7 +44,7 @@ DOPPIA_SECONDI = 60  # stessa timbratura ripetuta entro un minuto: ignorata (dop
 # codice ripetuto a breve distanza non diventa l'azione opposta (entrata e subito uscita per un doppio passaggio).
 TENTATIVI_RAPIDA = 10
 BLOCCO_RAPIDA_SECONDI = 20
-RIPETIZIONE_RAPIDA_SECONDI = 180
+RIPETIZIONE_MASSIMA_SECONDI = 3600  # limite del tempo «seconda lettura ignorata» della postazione
 
 
 def _richiedi(utente: Any, codice: str) -> None:
@@ -272,6 +272,7 @@ def salva_postazione(
     modalita: str | None = None,
     committente_id: int | None = None,
     area_automatica: bool | None = None,
+    ripetizione_secondi: Any = None,
 ) -> Postazione:
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     p = Postazione.objects.get(pk=postazione_id) if postazione_id else Postazione(token=secrets.token_urlsafe(24))
@@ -304,6 +305,14 @@ def salva_postazione(
         p.modalita = ModalitaPostazione.SCELTA
     if area_automatica is not None:
         p.area_automatica = area_automatica
+    if ripetizione_secondi not in (None, ""):
+        try:
+            secondi = int(str(ripetizione_secondi).strip())
+        except ValueError:
+            raise OperazioneNonConsentita("Indica i secondi come numero intero.") from None
+        if not 0 <= secondi <= RIPETIZIONE_MASSIMA_SECONDI:
+            raise OperazioneNonConsentita(f"I secondi vanno da 0 a {RIPETIZIONE_MASSIMA_SECONDI}.")
+        p.ripetizione_secondi = secondi
     if p.reparto_id:
         p.area_automatica = False  # vale solo per l'ingresso e uscita
     elif p.area_automatica and p.modalita == ModalitaPostazione.SCELTA:
@@ -570,7 +579,7 @@ def timbra_rapida(postazione: Postazione, codice: str, adesso: dt.datetime | Non
         .order_by("-momento", "-id")
         .first()
     )
-    if ultima is not None and (adesso - ultima.momento).total_seconds() < RIPETIZIONE_RAPIDA_SECONDI:
+    if ultima is not None and (adesso - ultima.momento).total_seconds() < postazione.ripetizione_secondi:
         ora = timezone.localtime(ultima.momento)
         cosa = etichetta_timbratura(ultima)
         return {
@@ -672,6 +681,7 @@ def dati_offline(postazione: Postazione, adesso: dt.datetime | None = None) -> d
             "reparto_nome": postazione.reparto.nome if postazione.reparto else "",
             "modalita": postazione.modalita,
             "area_automatica": postazione.area_automatica,
+            "ripetizione_secondi": postazione.ripetizione_secondi,
         },
         "lavoratori": lavoratori,
     }
@@ -690,7 +700,7 @@ def _registra_lettura_offline(
         .order_by("-momento", "-id")
         .first()
     )
-    if ultima is not None and (momento - ultima.momento).total_seconds() < RIPETIZIONE_RAPIDA_SECONDI:
+    if ultima is not None and (momento - ultima.momento).total_seconds() < postazione.ripetizione_secondi:
         return "ripetuta", "già registrata"
     s = stato(lav, momento)
     nuove: list[tuple[str, Reparto | None]] = []

@@ -743,6 +743,34 @@ def test_timbratura_veloce_con_area_automatica(client, impianto, capo):
     assert not ing.area_automatica
 
 
+def test_tempo_della_seconda_lettura_ignorata_configurabile(client, impianto, capo):
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "RAP")
+    assert ing.ripetizione_secondi == 180
+    ing = servizi.salva_postazione(capo, ing.pk, "Ingresso", None, True, None, None, None, None, "10")
+    t0 = timezone.now() - dt.timedelta(hours=1)
+    assert servizi.timbra_rapida(ing, "1234", t0)["tipo"] == "ENT"
+    assert servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(seconds=5))["esito"] == "ripetuta"
+    assert servizi.timbra_rapida(ing, "1234", t0 + dt.timedelta(seconds=15))["tipo"] == "USC"
+    with pytest.raises(OperazioneNonConsentita, match="da 0 a 3600"):
+        servizi.salva_postazione(capo, ing.pk, "Ingresso", None, True, None, None, None, None, "5000")
+    client.force_login(capo)
+    client.post(
+        "/timbrature/postazioni/",
+        {
+            "postazione": ing.pk,
+            "nome": "Ingresso",
+            "reparto": "",
+            "attiva": "on",
+            "lettori": "on",
+            "modalita": "RAP",
+            "ripetizione_secondi": "0",
+        },
+    )
+    ing.refresh_from_db()
+    assert ing.ripetizione_secondi == 0
+    assert client.get(f"/timbrature/p/{ing.token}/offline/").json()["postazione"]["ripetizione_secondi"] == 0
+
+
 def test_postazioni_solo_entrata_e_solo_uscita(impianto, capo):
     ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, "ENT")
     uscita = servizi.salva_postazione(capo, None, "Uscita", None, True, None, "USC")

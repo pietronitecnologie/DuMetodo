@@ -185,7 +185,7 @@
   };
   const accoda = (c) => {
     const t = performance.now();
-    if (recenti.has(c) && t - recenti.get(c) < 4000) return;  // stesso badge letto due volte di fila
+    if (recenti.has(c) && t - recenti.get(c) < Math.min(4000, {{ p.ripetizione_secondi }} * 1000)) return;  // stesso badge letto due volte di fila
     recenti.set(c, t);
     for (const [k, v] of recenti) if (t - v > 60000) recenti.delete(k);
     coda.push({ codice: c, ms: Date.now() }); mostraCoda(); svuota();

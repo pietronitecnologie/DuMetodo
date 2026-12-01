@@ -49,7 +49,10 @@ ripristina_schede = false</pre></details>
           <div class="col-12"><label class="form-label form-text mt-0 mb-1" for="mod-{{ p.pk }}">Modalità (solo postazioni di ingresso e uscita):</label>
             <select class="form-select form-select-sm" name="modalita" id="mod-{{ p.pk }}">{% for v, t in modalita %}<option value="{{ v }}"{% if p.modalita == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
             <div class="form-text">Nelle modalità rapide il codice timbra subito, senza pulsanti: adatte alla fila di inizio e fine turno.</div>
-            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="area_automatica" id="aut-{{ p.pk }}"{% if p.area_automatica %} checked{% endif %}><label class="form-check-label" for="aut-{{ p.pk }}"><b>Timbratura veloce con area automatica</b>: la prima lettura registra l'entrata e l'inizio del lavoro nel reparto abituale del lavoratore, la seconda (lavoratore presente) l'uscita. Non si chiede l'area.</label></div></div>
+            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="area_automatica" id="aut-{{ p.pk }}"{% if p.area_automatica %} checked{% endif %}><label class="form-check-label" for="aut-{{ p.pk }}"><b>Timbratura veloce con area automatica</b>: la prima lettura registra l'entrata e l'inizio del lavoro nel reparto abituale del lavoratore, la seconda (lavoratore presente) l'uscita. Non si chiede l'area.</label></div>
+            <div class="d-flex align-items-center gap-2 mt-2"><label class="form-label form-text m-0" for="rip-{{ p.pk }}">Seconda lettura ignorata entro</label>
+              <input class="form-control form-control-sm" style="width:6rem" type="number" min="0" max="3600" name="ripetizione_secondi" id="rip-{{ p.pk }}" value="{{ p.ripetizione_secondi }}"><span class="form-text m-0">secondi (0 = mai)</span></div>
+            <div class="form-text">Chi ripassa entro questo tempo vede «già registrata» e non esce: evita l'uscita per un badge letto due volte.</div></div>
           <div class="col-12 d-flex gap-3 align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="attiva" id="att-{{ p.pk }}"{% if p.attiva %} checked{% endif %}><label class="form-check-label" for="att-{{ p.pk }}">Attiva</label></div>
             <button class="btn btn-sm btn-outline-primary">Salva</button></div>
         </form>
@@ -74,7 +77,9 @@ ripristina_schede = false</pre></details>
     <div class="col-12"><label class="form-label" for="n-mod">Modalità</label>
       <select class="form-select form-select-sm" name="modalita" id="n-mod">{% for v, t in modalita %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select>
       <div class="form-text">Le modalità rapide valgono solo per le postazioni di ingresso e uscita (nessun reparto).</div>
-      <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="area_automatica" id="n-aut"><label class="form-check-label" for="n-aut"><b>Timbratura veloce con area automatica</b>: entrata e inizio lavoro nel reparto abituale alla prima lettura, uscita alla seconda.</label></div></div>
+      <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="area_automatica" id="n-aut"><label class="form-check-label" for="n-aut"><b>Timbratura veloce con area automatica</b>: entrata e inizio lavoro nel reparto abituale alla prima lettura, uscita alla seconda.</label></div>
+      <div class="d-flex align-items-center gap-2 mt-2"><label class="form-label form-text m-0" for="n-rip">Seconda lettura ignorata entro</label>
+        <input class="form-control form-control-sm" style="width:6rem" type="number" min="0" max="3600" name="ripetizione_secondi" id="n-rip" value="180"><span class="form-text m-0">secondi (0 = mai)</span></div></div>
     <div class="col-12"><button class="btn btn-sm btn-primary">Crea</button></div>
   </div>
 </form>

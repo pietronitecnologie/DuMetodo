@@ -16,8 +16,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use url::Url;
 
-/// Una lettura dello stesso lavoratore entro questo tempo non conta (badge letto due volte): come sul server.
-const RIPETIZIONE_MS: i64 = 180_000;
+/// Una lettura dello stesso lavoratore entro questo tempo non conta (badge letto due volte): come sul server,
+/// se i dati della postazione non indicano un altro tempo.
+const RIPETIZIONE_SECONDI: i64 = 180;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct DatiOffline {
@@ -39,6 +40,12 @@ pub struct InfoPostazione {
     pub modalita: String,
     #[serde(default)]
     pub area_automatica: bool,
+    #[serde(default = "ripetizione_predefinita")]
+    pub ripetizione_secondi: i64,
+}
+
+fn ripetizione_predefinita() -> i64 {
+    RIPETIZIONE_SECONDI
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -202,7 +209,7 @@ impl Archivio {
             .ok()
             .flatten();
         if let Some((m, tipo)) = &ultima
-            && (momento_ms - m).abs() < RIPETIZIONE_MS
+            && (momento_ms - m).abs() < dati.postazione.ripetizione_secondi * 1000
         {
             return Esito {
                 ok: true,
@@ -425,6 +432,7 @@ mod test {
                 reparto_nome: if reparto.is_some() { "Cablaggi".into() } else { String::new() },
                 modalita: modalita.into(),
                 area_automatica: true,
+                ripetizione_secondi: 180,
             },
             lavoratori: vec![
                 LavoratoreOffline {

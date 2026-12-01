@@ -485,6 +485,7 @@ def postazioni(request: HttpRequest) -> HttpResponse:
                     p.get("modalita") or None,
                     _committente_scelto(request) if not pk else None,
                     "area_automatica" in p,
+                    p.get("ripetizione_secondi"),
                 )
                 messages.success(request, f"Postazione «{pos}» salvata.")
         except (KeyError, ValueError):

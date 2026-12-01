@@ -609,7 +609,8 @@ di Metodo: la timbratura si apre dal menu **Timbrature → Timbra**.
     il precedente si registra. Sotto il codice compare l'esito (verde = registrata, giallo = già registrata, rosso
     = errore) con un segnale acustico; a destra c'è l'elenco delle ultime timbrature.
   - Se la stessa persona ripassa entro 3 minuti non si registra niente (niente uscita per un badge letto due
-    volte): compare la timbratura di prima. Se la rete si interrompe un attimo, la pagina riprova da sola.
+    volte): compare la timbratura di prima. Il tempo si cambia per ogni postazione (*Seconda lettura ignorata
+    entro … secondi*, da 0 a 3600; 0 = la seconda lettura vale sempre: utile per le prove). Se la rete si interrompe un attimo, la pagina riprova da sola.
   - I codici sbagliati bloccano la postazione solo dopo 10 tentativi di fila, per 20 secondi.
 - **Timbratura veloce con area automatica** (flag della postazione di ingresso e uscita): non si chiede l'area.
   La prima lettura del badge registra l'**entrata** e l'**inizio del lavoro nel reparto abituale** del

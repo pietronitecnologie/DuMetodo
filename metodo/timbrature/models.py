@@ -156,6 +156,12 @@ class Postazione(ModelloTemporale):
         default=False,
         help_text="Solo ingresso e uscita: l'entrata apre anche il lavoro nel reparto abituale del lavoratore.",
     )
+    ripetizione_secondi = models.PositiveIntegerField(
+        "seconda lettura ignorata entro (secondi)",
+        default=180,
+        help_text="Postazioni rapide: se la stessa persona ripassa entro questo tempo non si registra niente "
+        "(badge letto due volte). 0 = mai ignorata.",
+    )
     ultimo_contatto = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
