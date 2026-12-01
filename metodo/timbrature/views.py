@@ -212,10 +212,16 @@ def presenze(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------------------------------- in impianto
 @richiede_permesso(F.TIMBRATURE_VEDERE)
 def in_impianto(request: HttpRequest) -> HttpResponse:
-    """Chi è in impianto adesso e in quale area (reparto); chi gestisce le timbrature può spostarli a mano."""
+    """Chi è in impianto adesso e in quale area (reparto), in una tavola per cliente; chi gestisce le timbrature
+    sposta i lavoratori trascinandoli fra le aree (o con l'elenco a selezione multipla)."""
+    vuole_json = "application/json" in request.headers.get("Accept", "")
     if request.method == "POST":
         p = request.POST
         if not ha_permesso(request.user, F.TIMBRATURE_GESTIRE):
+            if vuole_json:
+                return JsonResponse(
+                    {"ok": False, "messaggio": "Non hai il permesso di spostare i lavoratori."}, status=403
+                )
             messages.error(request, "Non hai il permesso di spostare i lavoratori.")
             return redirect("timbrature:in_impianto")
         ids = [int(x) for x in p.getlist("lavoratore") if x.isdigit()]
@@ -224,13 +230,18 @@ def in_impianto(request: HttpRequest) -> HttpResponse:
             committenti.controlla_ids(request, Lavoratore.objects.all(), ids)
             n = servizi.assegna_area(request.user, ids, int(dove) if dove.isdigit() else None)
         except OperazioneNonConsentita as exc:
+            if vuole_json:
+                return JsonResponse({"ok": False, "messaggio": str(exc)}, status=400)
             messages.error(request, str(exc))
         else:
+            dest = Reparto.objects.filter(pk=dove).first() if dove.isdigit() else None
+            o = "o" if n == 1 else "i"
+            cosa = f"assegnat{o} a {dest.nome}" if dest else f"tolt{o} dal reparto"
+            testo = f"{n} lavorator{'e' if n == 1 else 'i'} {cosa}." if n else "Nessuna modifica: era già lì."
+            if vuole_json:
+                return JsonResponse({"ok": True, "spostati": n, "messaggio": testo})
             if n:
-                dest = Reparto.objects.filter(pk=dove).first() if dove.isdigit() else None
-                o = "o" if n == 1 else "i"
-                cosa = f"assegnat{o} a {dest.nome}" if dest else f"tolt{o} dal reparto"
-                messages.success(request, f"{n} lavorator{'e' if n == 1 else 'i'} {cosa}.")
+                messages.success(request, testo)
             else:
                 messages.info(request, "Nessuna modifica: i lavoratori scelti erano già lì o non sono più in impianto.")
         return redirect("timbrature:in_impianto")
@@ -251,9 +262,34 @@ def in_impianto(request: HttpRequest) -> HttpResponse:
             "reparti": reparti,
             "riepilogo": [(r, conteggio[r.pk]) for r in reparti],
             "senza_area": senza,
+            "tavole": _tavole(request, presenti),
             "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
         },
     )
+
+
+def _tavole(request: HttpRequest, presenti: list[Any]) -> list[dict[str, Any]]:
+    """Una tavola per cliente: «Senza area», le sue aree (reparti) e «Mensa e pausa», con i suoi presenti."""
+    c = committenti.corrente(request)
+    clienti = [c] if c is not None else list(committenti.accessibili(request.user))
+    tavole = []
+    for cliente in clienti:
+        aree = list(servizi.reparti_del(cliente.pk))
+        suoi = [x for x in presenti if x.lavoratore.committente_id == cliente.pk]
+        # Un'area dove qualcuno risulta ma che non è (più) del cliente: compare lo stesso, per non perderlo.
+        altre = {x.stato.reparto_id for x in suoi if x.stato.reparto_id} - {r.pk for r in aree}
+        aree += list(Reparto.objects.filter(pk__in=altre).order_by("nome"))
+        colonne = [{"chiave": "nessuno", "titolo": "Senza area", "reparto": None, "presenti": []}]
+        colonne += [{"chiave": str(r.pk), "titolo": r.nome, "reparto": r, "presenti": []} for r in aree]
+        pausa = {"chiave": "pausa", "titolo": "Mensa e pausa", "reparto": None, "presenti": [], "fissa": True}
+        per_chiave = {col["chiave"]: col for col in colonne}
+        for x in suoi:
+            if x.stato.in_mensa or x.stato.in_pausa:
+                pausa["presenti"].append(x)
+            else:
+                per_chiave[str(x.stato.reparto_id) if x.stato.reparto_id else "nessuno"]["presenti"].append(x)
+        tavole.append({"cliente": cliente, "colonne": [*colonne, pausa], "n": len(suoi)})
+    return tavole
 
 
 # ----------------------------------------------------------------------------------------- timbrature

@@ -614,10 +614,20 @@ di Metodo: la timbratura si apre dal menu **Timbrature → Timbra**.
 
 ### In impianto ora
 
-**Timbrature → In impianto ora** mostra chi ha un turno aperto adesso e in quale area (reparto) risulta, con il
-conteggio per area e quelli **senza area**. Chi ha il permesso *Gestire lavoratori, postazioni e correzioni* può
-selezionare uno o più lavoratori e **assegnarli a un'area** (o toglierli dal reparto). Si registra una timbratura
-*inserita a mano* con il nome di chi ha fatto lo spostamento: le ore da quel momento vanno alla nuova area.
+**Timbrature → In impianto ora** mostra chi ha un turno aperto adesso e in quale area (reparto) risulta, in una
+**tavola per cliente**: una colonna *Senza area*, una per ogni area del cliente e una *Mensa e pausa*, con il
+numero di presenti in ognuna.
+
+Chi ha il permesso *Gestire lavoratori, postazioni e correzioni* **trascina** un lavoratore in un'altra colonna
+(con il mouse o con il dito, anche su tablet):
+
+- in un'area: il lavoratore passa a quel reparto; da *Mensa e pausa* la mensa o la pausa finiscono;
+- in *Senza area*: il lavoratore resta in impianto ma esce dal reparto;
+- un lavoratore si sposta solo fra le aree del suo cliente.
+
+Si registra una timbratura *inserita a mano* con il nome di chi l'ha fatto: le ore da quel momento vanno alla
+nuova area. Se lo spostamento non è possibile, la carta torna dov'era con il motivo. Per spostare molti
+lavoratori insieme c'è, sotto, l'**Elenco con selezione multipla**.
 
 ### Lavoratori e codici
 

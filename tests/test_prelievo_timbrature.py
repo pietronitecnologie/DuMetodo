@@ -116,3 +116,15 @@ def test_regole_di_conversione():
     # uscita senza entrata: registrata com'è
     assert tb.converti(tb.Stato(), tb.USCITA, None, t)[0] == [("USC", None)]
     assert tb.stato_da_evento("FME", None, t).dove == tb.INGRESSO
+
+
+@pytest.mark.django_db
+def test_reparto_rinominato_non_blocca_l_allineamento(con_timbrature):
+    """Un reparto con lo stesso nome di un luogo di Metodo ma un altro codice (cambiato in Metodo v2): l'allineamento
+    lo riusa invece di fermarsi sul nome duplicato, e l'ingresso resta l'ingresso."""
+    ingresso = Reparto.objects.create(codice="IN-NUOVO", nome="Ingresso")
+    out = _preleva(con_timbrature, "--solo", "timbrature")
+    assert "timbrature: completato" in out
+    assert not Reparto.objects.filter(codice="GK01-IN").exists() and Reparto.objects.get(pk=ingresso.pk)
+    mario = Lavoratore.objects.get(matricola="R001")
+    assert _eventi(mario)[0] == ("08:00", "ENT", "")  # l'ingresso non diventa un reparto

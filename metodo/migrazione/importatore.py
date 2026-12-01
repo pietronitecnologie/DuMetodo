@@ -228,6 +228,7 @@ class Importatore:
         self.utenti: dict[int, User] = {}
         self.clienti: set[int] = set()
         self.reparti: dict[int, Reparto] = {}
+        self.luoghi_metodo: dict[int, tuple[str, str]] = {}  # luogo di Metodo -> (codice, nome) originali
         self.ordini_per_id: dict[int, Ordine] = {}
         self.ordini_per_chiave: dict[Chiave, Ordine] = {}
         self.righe_per_id: dict[int, RigaOrdine] = {}
@@ -304,13 +305,25 @@ class Importatore:
             nomi_usati[nome] += 1
             if nomi_usati[nome] > 1:
                 nome = f"{nome} ({codice})"
+            # Il codice e il nome di Metodo dicono che cos'è il luogo (ingresso, mensa, reparto), anche se in
+            # Metodo v2 il reparto è stato rinominato o ricodificato.
+            self.luoghi_metodo[loc["id"]] = (codice, _testo(loc["area"]))
             if codice[:30] in eliminati:
                 if eliminati[codice[:30]] is not None:
                     self.reparti[loc["id"]] = eliminati[codice[:30]]
                 continue
-            reparto, _ = Reparto.objects.get_or_create(codice=codice[:30], defaults={"nome": nome[:80]})
-            self.reparti[loc["id"]] = reparto
+            self.reparti[loc["id"]] = self._reparto_per(codice[:30], nome[:80])
             self.r.conteggi["reparti"] += 1
+
+    def _reparto_per(self, codice: str, nome: str) -> Reparto:
+        """Il reparto di Metodo v2 per un luogo di Metodo: per codice; se il codice è stato cambiato in Metodo v2,
+        per nome; altrimenti nuovo (con il codice nel nome se quel nome è già di un altro reparto)."""
+        reparto = Reparto.objects.filter(codice=codice).first() or Reparto.objects.filter(nome__iexact=nome).first()
+        if reparto is not None:
+            return reparto
+        if Reparto.objects.filter(nome__iexact=nome).exists():
+            nome = f"{nome} ({codice})"[:80]
+        return Reparto.objects.create(codice=codice, nome=nome)
 
     # ------------------------------------------------------------------ anagrafica articoli
     def _anagrafica(self) -> None:

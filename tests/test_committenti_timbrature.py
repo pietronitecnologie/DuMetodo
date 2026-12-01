@@ -131,3 +131,32 @@ def test_pagine_separate_per_committente(client, due, amministratore):
         follow=True,
     )
     assert "non disponibile" in r.content.decode() and not Lavoratore.objects.filter(matricola="M10").exists()
+
+
+def test_tavola_dei_presenti_e_trascinamento(client, due, amministratore, operatore):
+    t0 = timezone.now() - dt.timedelta(hours=1)
+    servizi.timbra_rapida(due["ing_dmg"], "1111", t0)
+    servizi.timbra_rapida(due["ing_abb"], "2222", t0)
+    client.force_login(amministratore)
+    r = client.get("/timbrature/in-impianto/")
+    tavole = {t["cliente"].codice: t for t in r.context["tavole"]}
+    assert set(tavole) == {due["dmg"].codice, "ABB"}
+    colonne_abb = [c["titolo"] for c in tavole["ABB"]["colonne"]]
+    assert colonne_abb[0] == "Senza area" and "Cablaggi ABB" in colonne_abb and colonne_abb[-1] == "Mensa e pausa"
+    assert "Cablaggi ABB" not in [c["titolo"] for c in tavole[due["dmg"].codice]["colonne"]]  # aree per cliente
+    assert [x.lavoratore for x in tavole["ABB"]["colonne"][0]["presenti"]] == [due["anna"]]
+    # Trascinamento: un POST per lavoratore, risposta JSON.
+    json_ = {"HTTP_ACCEPT": "application/json"}
+    r = client.post("/timbrature/in-impianto/", {"lavoratore": due["anna"].pk, "reparto": due["solo_abb"].pk}, **json_)
+    assert r.json() == {"ok": True, "spostati": 1, "messaggio": "1 lavoratore assegnato a Cablaggi ABB."}
+    assert servizi.stato(due["anna"]).reparto_id == due["solo_abb"].pk
+    r = client.post("/timbrature/in-impianto/", {"lavoratore": due["anna"].pk, "reparto": due["solo_abb"].pk}, **json_)
+    assert r.json()["spostati"] == 0  # già lì: la carta torna indietro
+    r = client.post("/timbrature/in-impianto/", {"lavoratore": due["mario"].pk, "reparto": due["solo_abb"].pk}, **json_)
+    assert r.status_code == 400 and "non è un'area del cliente" in r.json()["messaggio"]
+    client.post("/committenti/scegli/", {"committente": due["abb"].pk, "torna": "/"})
+    r = client.get("/timbrature/in-impianto/")
+    assert [t["cliente"] for t in r.context["tavole"]] == [due["abb"]]
+    client.force_login(operatore)
+    r = client.post("/timbrature/in-impianto/", {"lavoratore": due["anna"].pk, "reparto": ""}, **json_)
+    assert r.status_code in (302, 403)

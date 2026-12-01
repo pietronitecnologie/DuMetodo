@@ -1082,7 +1082,8 @@ class Prelievo:
             self.scrivi("timbrature: tabelle non presenti in Metodo, saltate.")
             return
         self._lavoratori = self._importa_lavoratori()
-        self._luoghi = {loc_id: tb.luogo(r.codice, r.nome) for loc_id, r in self.imp.reparti.items()}
+        # Dal codice e dal nome ORIGINALI di Metodo: un reparto rinominato in Metodo v2 resta ingresso, mensa o reparto.
+        self._luoghi = {loc_id: tb.luogo(codice, nome) for loc_id, (codice, nome) in self.imp.luoghi_metodo.items()}
         self._stati: dict[int, tb.Stato] = {}
         self._a_blocchi("timbrature", "Timbratura_timbratura", self._blocco_timbrature)
 
