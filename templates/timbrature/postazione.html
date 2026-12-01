@@ -137,6 +137,38 @@
       $("avviso-nome").textContent = "Pronta"; $("avviso-testo").textContent = "Il codice timbra subito: non serve confermare."; }, tipo === "errore" ? 7000 : 4000);
   };
   const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  // ---- Client della postazione: modalità locale senza rete. Il client tiene un elenco dei lavoratori (impronte dei
+  // codici, mai i codici) per timbrare anche senza Metodo; al ritorno della rete le letture salvate arrivano qui.
+  const CLIENT = !!(window.ipc && window.ipc.postMessage);
+  const alClient = (m) => { try { window.ipc.postMessage(JSON.stringify(m)); return true; } catch (e) { return false; } };
+  const modalitaLocale = (letture) => CLIENT && alClient({ tipo: "modalita_locale", letture });
+  const datiOffline = async () => {
+    try {
+      const r = await fetch(base + "offline/", { credentials: "same-origin", cache: "no-store" });
+      if (r.ok) alClient({ tipo: "postazione_offline", dati: await r.json() });
+    } catch (e) { /* riprova al prossimo giro */ }
+  };
+  window.MetodoPostazione = {
+    // Chiamata dal client con le letture fatte senza rete: si inviano a Metodo e il client le cancella.
+    locali: async (eventi) => {
+      if (!Array.isArray(eventi) || !eventi.length) return;
+      try {
+        const r = await fetch(base + "sincronizza/", { method: "POST", credentials: "same-origin",
+          headers: { "X-CSRFToken": csrf, "Content-Type": "application/json" }, body: JSON.stringify({ eventi }) });
+        const d = await r.json();
+        if (!d.ok) return;
+        alClient({ tipo: "timbrature_sincronizzate", ids: d.esiti.map((e) => e.id) });
+        const fatte = d.esiti.filter((e) => e.esito === "registrata").length;
+        if (RAPIDA) avviso({ ok: true, esito: "fatta", nome: "Timbrature senza rete", etichetta: `${eventi.length} inviate a Metodo`,
+          messaggio: `${fatte} registrate, ${eventi.length - fatte} già presenti o scartate.` });
+        datiOffline();
+      } catch (e) { /* resteranno sul PC: si riprova al prossimo caricamento */ }
+    },
+  };
+  if (CLIENT) {
+    datiOffline(); setInterval(datiOffline, 10 * 60 * 1000);
+    alClient({ tipo: "timbrature_locali" });
+  }
   const svuota = async () => {
     if (lavora) return;
     lavora = true;
@@ -144,7 +176,9 @@
       const c = coda[0];
       let d = null;
       // Se la rete si interrompe si riprova: una timbratura già arrivata al server torna «già registrata».
-      for (let i = 0; i < 4; i++) { d = await invia(base + "rapida/", { codice: c }); if (!d.rete) break; await pausa(700 * (i + 1)); }
+      for (let i = 0; i < 4; i++) { d = await invia(base + "rapida/", { codice: c.codice }); if (!d.rete) break; await pausa(700 * (i + 1)); }
+      // Nel client, senza rete si passa alla modalità locale: le letture in coda si salvano sul PC.
+      if (d.rete && CLIENT && modalitaLocale(coda.splice(0))) break;
       coda.shift(); mostraCoda(); avviso(d);
     }
     lavora = false;
@@ -154,7 +188,7 @@
     if (recenti.has(c) && t - recenti.get(c) < 4000) return;  // stesso badge letto due volte di fila
     recenti.set(c, t);
     for (const [k, v] of recenti) if (t - v > 60000) recenti.delete(k);
-    coda.push(c); mostraCoda(); svuota();
+    coda.push({ codice: c, ms: Date.now() }); mostraCoda(); svuota();
   };
   const identifica = async () => {
     clearTimeout(invioAuto);
@@ -162,8 +196,10 @@
     if (codice.length < 4 || occupato) return;
     fermaCamera();
     occupato = true;  // finché il server non risponde, altri tasti non si aggiungono al codice già letto
+    const letturaMs = Date.now();
     const d = await invia(base + "identifica/", { codice });
     occupato = false; veloci = 0;
+    if (d.rete && modalitaLocale([{ codice, ms: letturaMs }])) return;
     if (!d.ok) { codice = ""; scrivi(); return esito(false, d.errore); }
     $("chi").textContent = d.nome; $("stato").textContent = d.stato;
     const box = $("azioni"); box.replaceChildren();

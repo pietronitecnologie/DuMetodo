@@ -15,6 +15,8 @@ PUBBLICHE = {
     "timbrature:postazione",
     "timbrature:postazione_identifica",
     "timbrature:postazione_timbra",
+    "timbrature:postazione_offline",  # impronte dei codici per la modalità locale del client
+    "timbrature:postazione_sincronizza",
     "chat:pannello",  # prima dell'accesso: pagina d'attesa senza dati (vedi test sotto); dopo, chiede il permesso
 }
 # Solo login: servono a ogni utente collegato e restituiscono dati già filtrati per i suoi permessi.

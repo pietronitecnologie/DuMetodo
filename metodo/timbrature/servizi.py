@@ -612,6 +612,161 @@ def timbra_rapida(postazione: Postazione, codice: str, adesso: dt.datetime | Non
     }
 
 
+# ------------------------------------------------------------------------------- modalità locale (senza rete)
+# Il client della postazione conserva un elenco dei lavoratori per riconoscerli anche senza rete: per ogni
+# lavoratore l'impronta (SHA-256 con un «sale» della postazione) del codice personale e dei badge attivi, mai i
+# codici. Le letture fatte senza rete restano nel database locale del client e arrivano qui al ritorno della rete.
+GIORNI_OFFLINE = 30  # letture più vecchie di così non si registrano (orologio del PC sbagliato o dati vecchi)
+
+
+def sale_offline(postazione: Postazione) -> str:
+    return hmac.new(settings.SECRET_KEY.encode(), f"offline:{postazione.token}".encode(), hashlib.sha256).hexdigest()[
+        :32
+    ]
+
+
+def impronta_offline(sale: str, codice: str) -> str:
+    return hashlib.sha256(f"{sale}:{codice}".encode()).hexdigest()
+
+
+def dati_offline(postazione: Postazione, adesso: dt.datetime | None = None) -> dict[str, Any]:
+    """Quello che serve al client per timbrare senza rete a questa postazione."""
+    from metodo.configurazione.segreti import decifra
+
+    adesso = adesso or timezone.now()
+    sale = sale_offline(postazione)
+    aree = {r.pk: r.nome for r in reparti_del(postazione.committente_id)}
+    presenti = {pr.lavoratore.pk: pr.stato for pr in presenti_ora(adesso, committenti=[postazione.committente_id])}
+    lavoratori = []
+    qs = (
+        Lavoratore.objects.filter(committente_id=postazione.committente_id, attivo=True)
+        .prefetch_related("identificativi")
+        .order_by("cognome", "nome")
+    )
+    for lav in qs:
+        codici = [impronta_offline(sale, i.valore) for i in lav.identificativi.all() if i.attivo]
+        personale = decifra(lav.codice_cifrato) if lav.codice_cifrato else None
+        if personale and impronta(personale) == lav.codice_impronta:
+            codici.append(impronta_offline(sale, personale))
+        if not codici:
+            continue
+        s = presenti.get(lav.pk)
+        area = lav.reparto_id if postazione.area_automatica and lav.reparto_id in aree else None
+        lavoratori.append(
+            {
+                "id": lav.pk,
+                "nome": f"{lav.nome} {lav.cognome}",
+                "codici": codici,
+                "area": area,
+                "area_nome": aree.get(area, "") if area else "",
+                "presente": bool(s and s.presente),
+            }
+        )
+    return {
+        "versione": 1,
+        "generato_ms": int(adesso.timestamp() * 1000),
+        "sale": sale,
+        "postazione": {
+            "nome": postazione.nome,
+            "reparto": postazione.reparto_id,
+            "reparto_nome": postazione.reparto.nome if postazione.reparto else "",
+            "modalita": postazione.modalita,
+            "area_automatica": postazione.area_automatica,
+        },
+        "lavoratori": lavoratori,
+    }
+
+
+_ID_LOCALE_VALIDO = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
+
+
+def _registra_lettura_offline(
+    postazione: Postazione, lav: Lavoratore, momento: dt.datetime, area_id: Any, id_locale: str
+) -> tuple[str, str]:
+    """Rigioca una lettura fatta senza rete al momento in cui è avvenuta: stesse regole della postazione rapida
+    (una postazione «con scelta» vale come «entrata se fuori, uscita se dentro»)."""
+    ultima = (
+        Timbratura.objects.filter(lavoratore=lav, annullata_il__isnull=True, momento__lte=momento)
+        .order_by("-momento", "-id")
+        .first()
+    )
+    if ultima is not None and (momento - ultima.momento).total_seconds() < RIPETIZIONE_RAPIDA_SECONDI:
+        return "ripetuta", "già registrata"
+    s = stato(lav, momento)
+    nuove: list[tuple[str, Reparto | None]] = []
+    if postazione.reparto_id:
+        if s.presente and s.reparto_id == postazione.reparto_id:
+            return "ripetuta", "già al lavoro in questo reparto"
+        nuove = [(T.ENTRATA, None)] if not s.presente else []
+        nuove.append((T.INIZIO_REPARTO, postazione.reparto))
+    else:
+        modalita = postazione.modalita
+        if modalita == ModalitaPostazione.SCELTA:
+            modalita = ModalitaPostazione.RAPIDA
+        tipo = _azione_rapida(Postazione(modalita=modalita), s)
+        if tipo is None:
+            return "scartata", "uscita senza entrata" if modalita == ModalitaPostazione.SOLO_USCITA else "già dentro"
+        nuove = [(tipo, None)]
+        if tipo == T.ENTRATA:
+            area = None
+            if str(area_id).isdigit():
+                area = reparti_del(lav.committente_id).filter(pk=int(area_id)).first()
+            area = area or _area_automatica(postazione, lav)
+            if area is not None:
+                nuove.append((T.INIZIO_REPARTO, area))
+    for n, (tipo, reparto) in enumerate(nuove):
+        Timbratura.objects.create(
+            lavoratore=lav,
+            tipo=tipo,
+            reparto=reparto,
+            momento=momento + dt.timedelta(seconds=n),
+            postazione=postazione,
+            origine=OrigineTimbratura.OFFLINE,
+            id_locale=id_locale if n == 0 else f"{id_locale}-{n}",
+        )
+    return "registrata", ", ".join(T(t).label.lower() for t, _ in nuove)
+
+
+def sincronizza_offline(
+    postazione: Postazione, eventi: Sequence[dict[str, Any]], adesso: dt.datetime | None = None
+) -> list[dict[str, str]]:
+    """Registra le letture fatte dal client senza rete, in ordine di tempo. Ogni lettura ha un id dato dal client:
+    se è già arrivata (sincronizzazione ripetuta) non si registra di nuovo. Restituisce l'esito di ognuna;
+    il client cancella dal suo database quelle con esito (anche «scartata»: non si potrebbero registrare mai)."""
+    adesso = adesso or timezone.now()
+    esiti = []
+    validi = []
+    for e in eventi:
+        id_locale = str(e.get("id", ""))[:40]
+        if not id_locale or not set(id_locale) <= _ID_LOCALE_VALIDO:
+            continue
+        try:
+            momento = dt.datetime.fromtimestamp(int(e.get("momento_ms")) / 1000, tz=dt.UTC)
+            lav_id = int(e.get("lavoratore"))
+        except (TypeError, ValueError, OverflowError, OSError):
+            esiti.append({"id": id_locale, "esito": "scartata", "messaggio": "dati non validi"})
+            continue
+        validi.append((momento, id_locale, lav_id, e.get("area")))
+    validi.sort(key=lambda v: v[0])
+    for momento, id_locale, lav_id, area_id in validi:
+        esito = {"id": id_locale}
+        if Timbratura.objects.filter(id_locale=id_locale).exists():
+            esiti.append({**esito, "esito": "gia", "messaggio": "già sincronizzata"})
+            continue
+        lav = Lavoratore.objects.filter(pk=lav_id, committente_id=postazione.committente_id).first()
+        if lav is None:
+            esiti.append({**esito, "esito": "scartata", "messaggio": "lavoratore non trovato"})
+            continue
+        if momento > adesso + dt.timedelta(minutes=5) or momento < adesso - dt.timedelta(days=GIORNI_OFFLINE):
+            esiti.append({**esito, "esito": "scartata", "messaggio": "orario non valido (orologio del PC?)"})
+            continue
+        with transaction.atomic():
+            Lavoratore.objects.select_for_update().filter(pk=lav.pk).first()
+            risultato, messaggio = _registra_lettura_offline(postazione, lav, momento, area_id, id_locale)
+        esiti.append({**esito, "esito": risultato, "messaggio": f"{lav}: {messaggio}"})
+    return esiti
+
+
 # --------------------------------------------------------------------------------------------- in impianto
 @dataclass
 class Presente:

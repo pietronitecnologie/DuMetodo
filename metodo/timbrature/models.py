@@ -190,6 +190,7 @@ class OrigineTimbratura(models.TextChoices):
     POSTAZIONE = "POS", "Postazione"
     MANUALE = "MAN", "Inserita a mano"
     METODO = "MET", "Importata da Metodo"
+    OFFLINE = "OFF", "Postazione senza rete (sincronizzata)"
 
 
 class Timbratura(models.Model):
@@ -209,6 +210,9 @@ class Timbratura(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     motivo_annullamento = models.CharField(max_length=200, blank=True, default="")
+    # Timbratura registrata dal client senza rete (modalità locale): id dato dal client, così una sincronizzazione
+    # ripetuta (rete caduta a metà invio) non la registra due volte.
+    id_locale = models.CharField(max_length=48, unique=True, null=True, blank=True, editable=False)
 
     history = HistoricalRecords()
 

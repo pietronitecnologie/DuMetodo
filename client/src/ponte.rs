@@ -57,6 +57,31 @@ pub enum Messaggio {
     },
     Riprova,
     CambiaServer,
+    /// Pagina della postazione (server): elenco dei lavoratori per timbrare senza rete.
+    PostazioneOffline {
+        dati: crate::locale::DatiOffline,
+    },
+    /// Pagina della postazione (server): chiede le letture fatte senza rete, da inviare a Metodo.
+    TimbratureLocali,
+    /// Pagina della postazione (server): letture arrivate a Metodo, da cancellare dal database locale.
+    TimbratureSincronizzate {
+        ids: Vec<String>,
+    },
+    /// Pagina della postazione (server): la rete è caduta, si passa alla modalità locale con le letture in coda.
+    ModalitaLocale {
+        #[serde(default)]
+        letture: Vec<LetturaInCoda>,
+    },
+    /// Solo dalla pagina locale: codice letto senza rete.
+    TimbraLocale {
+        codice: String,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LetturaInCoda {
+    pub codice: String,
+    pub ms: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -178,6 +203,18 @@ mod test {
             matches!(interpreta(r#"{"tipo":"copia","testo":"a\tb"}"#), Some(Messaggio::Copia { ref testo }) if testo == "a\tb")
         );
         assert!(matches!(interpreta(r#"{"tipo":"incolla"}"#), Some(Messaggio::Incolla)));
+        assert!(matches!(
+            interpreta(r#"{"tipo":"modalita_locale","letture":[{"codice":"1234","ms":5}]}"#),
+            Some(Messaggio::ModalitaLocale { ref letture }) if letture.len() == 1 && letture[0].ms == 5
+        ));
+        assert!(matches!(
+            interpreta(r#"{"tipo":"timbrature_sincronizzate","ids":["a"]}"#),
+            Some(Messaggio::TimbratureSincronizzate { ref ids }) if ids.len() == 1
+        ));
+        assert!(matches!(
+            interpreta(r#"{"tipo":"timbra_locale","codice":"1234"}"#),
+            Some(Messaggio::TimbraLocale { .. })
+        ));
         assert!(matches!(interpreta(r#"{"tipo":"nuova_scheda"}"#), Some(Messaggio::NuovaScheda { url: None })));
         assert!(matches!(
             interpreta(r#"{"tipo":"cambia_scheda","passo":-1}"#),

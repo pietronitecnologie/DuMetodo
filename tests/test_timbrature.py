@@ -832,3 +832,56 @@ def test_in_impianto_e_assegnazione_manuale_alle_aree(client, impianto, capo, op
     assert r.status_code in (302, 403) or "Assegna" not in r.content.decode()
     with pytest.raises(OperazioneNonConsentita):
         servizi.assegna_area(operatore, [luigi.pk], pul.pk)
+
+
+# ------------------------------------------------------------------------------- modalità locale (offline)
+def test_dati_per_la_postazione_senza_rete(client, impianto, capo):
+    mario, pulsanti = impianto["mario"], impianto["pulsanti"]
+    Lavoratore.objects.filter(pk=mario.pk).update(reparto=pulsanti)
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, None, None, True)
+    badge = servizi.genera_badge(capo, mario.pk)
+    r = client.get(f"/timbrature/p/{ing.token}/offline/")
+    assert r.status_code == 200 and r["Cache-Control"] == "no-store"
+    d = r.json()
+    sale = d["sale"]
+    assert sale and "1234" not in r.content.decode() and badge.valore not in r.content.decode()
+    (m,) = d["lavoratori"]
+    assert m["id"] == mario.pk and m["area"] == pulsanti.pk and m["area_nome"] == "Pulsanti" and not m["presente"]
+    assert servizi.impronta_offline(sale, "1234") in m["codici"]
+    # Stessa impronta calcolata dal client (client/src/locale.rs, test «utilita»).
+    assert servizi.impronta_offline("s", "1234") == "663e504d0f9c7f45da38f1fc40ca8c18dd1abe4614f49333762cc02ba8b47c97"
+    assert servizi.impronta_offline(sale, badge.valore) in m["codici"]
+    assert d["postazione"]["area_automatica"] and d["postazione"]["modalita"] == "RAP"
+    assert client.get("/timbrature/p/sbagliato/offline/").status_code == 404
+
+
+def test_sincronizzazione_delle_timbrature_senza_rete(client, impianto, capo):
+    import json
+
+    mario, pulsanti = impianto["mario"], impianto["pulsanti"]
+    Lavoratore.objects.filter(pk=mario.pk).update(reparto=pulsanti)
+    ing = servizi.salva_postazione(capo, impianto["ingresso"].pk, "Ingresso", None, True, None, None, None, True)
+    t0 = timezone.now() - dt.timedelta(hours=9)
+    ms = lambda t: int(t.timestamp() * 1000)  # noqa: E731
+    eventi = [
+        # in disordine: il server le mette in ordine di tempo
+        {"id": "b2", "lavoratore": mario.pk, "momento_ms": ms(t0 + dt.timedelta(hours=8)), "area": None},
+        {"id": "a1", "lavoratore": mario.pk, "momento_ms": ms(t0), "area": pulsanti.pk},
+        {"id": "a1bis", "lavoratore": mario.pk, "momento_ms": ms(t0 + dt.timedelta(seconds=20)), "area": None},
+        {"id": "x9", "lavoratore": 999999, "momento_ms": ms(t0), "area": None},
+        {"id": "fut", "lavoratore": mario.pk, "momento_ms": ms(timezone.now() + dt.timedelta(days=1))},
+        {"id": "no valido", "lavoratore": mario.pk, "momento_ms": ms(t0)},
+    ]
+    url = f"/timbrature/p/{ing.token}/sincronizza/"
+    r = client.post(url, json.dumps({"eventi": eventi}), content_type="application/json").json()
+    esiti = {e["id"]: e["esito"] for e in r["esiti"]}
+    assert esiti == {"a1": "registrata", "a1bis": "ripetuta", "b2": "registrata", "x9": "scartata", "fut": "scartata"}
+    tipi = list(Timbratura.objects.filter(lavoratore=mario).values_list("tipo", "reparto_id", "origine"))
+    assert tipi == [("ENT", None, "OFF"), ("IRP", pulsanti.pk, "OFF"), ("USC", None, "OFF")]
+    giorno = timezone.localtime(t0).date()
+    (turno,) = servizi.turni(giorno, giorno, [mario])[mario.pk]
+    assert round(turno.per_reparto[pulsanti.pk] / 3600, 2) == 8.0
+    # Sincronizzazione ripetuta (rete caduta a metà): niente doppioni.
+    r = client.post(url, json.dumps({"eventi": eventi[:2]}), content_type="application/json").json()
+    assert {e["esito"] for e in r["esiti"]} == {"gia"} and Timbratura.objects.filter(lavoratore=mario).count() == 3
+    assert client.post(url, "non json", content_type="application/json").status_code == 400

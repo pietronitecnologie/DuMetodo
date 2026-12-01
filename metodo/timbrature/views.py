@@ -156,6 +156,32 @@ def postazione_rapida(request: HttpRequest, token: str) -> JsonResponse:
         return JsonResponse({"ok": False, "errore": str(exc)}, status=400)
 
 
+@require_GET
+def postazione_offline(request: HttpRequest, token: str) -> JsonResponse:
+    """Dati per timbrare senza rete (client della postazione, modalità locale): impronte dei codici, mai i codici."""
+    r = JsonResponse(servizi.dati_offline(_postazione(token)))
+    r["Cache-Control"] = "no-store"
+    return r
+
+
+MASSIMO_EVENTI_OFFLINE = 5000
+
+
+@require_POST
+def postazione_sincronizza(request: HttpRequest, token: str) -> JsonResponse:
+    """Letture fatte dal client senza rete: si registrano al momento in cui sono avvenute."""
+    import json
+
+    p = _postazione(token)
+    try:
+        eventi = json.loads(request.body or b"{}").get("eventi", [])
+    except (ValueError, AttributeError):
+        return JsonResponse({"ok": False, "errore": "Dati non validi."}, status=400)
+    if not isinstance(eventi, list) or not all(isinstance(e, dict) for e in eventi):
+        return JsonResponse({"ok": False, "errore": "Dati non validi."}, status=400)
+    return JsonResponse({"ok": True, "esiti": servizi.sincronizza_offline(p, eventi[:MASSIMO_EVENTI_OFFLINE])})
+
+
 # ------------------------------------------------------------------------------------------- presenze
 @require_GET
 @richiede_permesso(F.TIMBRATURE_VEDERE)

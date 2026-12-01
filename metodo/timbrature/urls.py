@@ -22,4 +22,6 @@ urlpatterns = [
     path("p/<str:token>/identifica/", views.postazione_identifica, name="postazione_identifica"),
     path("p/<str:token>/timbra/", views.postazione_timbra, name="postazione_timbra"),
     path("p/<str:token>/rapida/", views.postazione_rapida, name="postazione_rapida"),
+    path("p/<str:token>/offline/", views.postazione_offline, name="postazione_offline"),
+    path("p/<str:token>/sincronizza/", views.postazione_sincronizza, name="postazione_sincronizza"),
 ]

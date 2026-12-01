@@ -618,6 +618,24 @@ di Metodo: la timbratura si apre dal menu **Timbrature → Timbra**.
   abituale (o ne ha uno non attivo o di un altro cliente) registra solo l'entrata. L'area si può sempre
   cambiare da *In impianto ora*.
 
+### Timbratura senza rete
+
+La postazione aperta nel **client Metodo** (0.5.0 o successivo) continua a timbrare anche se Metodo non è
+raggiungibile (rete o server fermi):
+
+- quando la rete cade, il client passa da solo alla **modalità locale**: una pagina con la fascia gialla «Senza
+  rete · modalità locale» che fa solo la timbratura (tastierino, lettori USB di badge e tessere);
+- ogni timbratura si salva sul PC, nel database locale del client, con lavoratore, ora e area; la pagina mostra
+  quante sono in attesa;
+- appena Metodo risponde (il client riprova ogni 20 secondi, o con *Riprova il collegamento*) la postazione
+  torna normale e le timbrature salvate arrivano a Metodo **con l'ora in cui sono state fatte**. Nel cartellino
+  risultano con origine «Postazione senza rete».
+
+Perché funzioni, la postazione deve essere stata aperta almeno una volta nel client con la rete: è allora che
+il client riceve l'elenco dei lavoratori (aggiornato ogni 10 minuti). Il client non riceve i codici, ma solo le
+loro impronte. Senza rete si riconoscono i lavoratori di quell'elenco; chi ha un codice personale impostato
+prima che Metodo li conservasse leggibili timbra con il badge (o si rigenera il codice).
+
 ### In impianto ora
 
 **Timbrature → In impianto ora** mostra chi ha un turno aperto adesso e in quale area (reparto) risulta, in una

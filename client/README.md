@@ -20,6 +20,7 @@ propria. Aggiunge solo ciò che un browser normale non può fare:
 | Download salvati in cartelle scelte per regola (es. la bolla direttamente nella cartella di importazione del gestionale) | sul **PC**: `client.toml` |
 | Modalità chiosco (schermo intero, senza strumenti di sviluppo) per le postazioni di reparto | sul **PC**: `client.toml` |
 | Stampa (Ctrl+P), zoom (Ctrl + / − / 0), schermo intero (F11), indietro/avanti (Alt + ←/→) | automatico |
+| **Timbratura senza rete** (0.5.0): sul PC di una postazione di timbratura, se Metodo non risponde il client passa alla **modalità locale**, che fa solo la timbratura e salva id, ora e area nel database locale `timbrature-locali.sqlite` (accanto a `client.toml`); al ritorno della rete le invia a Metodo da solo | automatico |
 
 Le cartelle dei download sono decise **solo** dal file locale: il server non può scegliere dove scrivere
 sul PC.
@@ -117,3 +118,23 @@ Lo script porta `Cargo.toml` alla nuova versione, fa commit, crea il tag `client
 workflow *client* controlla il tag, compila e crea la Release **Metodo Client 0.3.0** con allegato
 `metodo-client-0.3.0.exe` e `metodo-client_0.3.0_amd64.deb` con le loro impronte SHA-256. Per distribuirla: in Metodo, *Amministrazione →
 Aggiornamenti del client*, carica quel file con la versione `0.3.0`; i client la propongono da soli.
+
+## Timbratura senza rete (modalità locale)
+
+Serve sul PC (o tablet) di una postazione di timbratura che può perdere il collegamento con Metodo.
+
+1. Con la rete, la pagina della postazione manda al client l'elenco dei lavoratori della postazione
+   (aggiornato all'apertura e ogni 10 minuti). Per ogni lavoratore ci sono solo le **impronte** (SHA-256 con un
+   «sale» della postazione) del codice personale e dei badge attivi, mai i codici; c'è anche l'area abituale
+   (se la postazione ha l'area automatica) e se risultava presente.
+2. Se la rete cade mentre si timbra, o se all'avvio il server non risponde, il client mostra la **pagina locale**
+   (fascia gialla «Senza rete · modalità locale»): tastierino e lettori USB, nient'altro. Ogni lettura riconosciuta
+   si salva in `timbrature-locali.sqlite` con id univoco, ora del PC, lavoratore e area.
+3. Ogni 20 secondi il client riprova il server; appena risponde riapre la pagina della postazione, che invia le
+   letture a Metodo (`/timbrature/p/<token>/sincronizza/`). Metodo le registra **all'ora in cui sono avvenute**,
+   con le regole della postazione rapida (entrata se fuori, uscita se dentro, area automatica all'entrata), e il
+   client cancella quelle arrivate. Un invio ripetuto non crea doppioni (id univoco).
+
+Limiti: si riconoscono solo i lavoratori presenti nell'ultimo elenco scaricato e i codici personali impostati
+dopo l'introduzione dei codici leggibili (gli altri timbrano con il badge); l'ora è quella del PC, che deve
+essere giusta; letture più vecchie di 30 giorni non si registrano.

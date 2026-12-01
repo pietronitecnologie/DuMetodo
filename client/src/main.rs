@@ -12,6 +12,7 @@ mod avvio;
 mod barra;
 mod chat;
 mod configurazione;
+mod locale;
 mod ponte;
 mod sessione;
 mod sicurezza;
@@ -64,6 +65,37 @@ enum Evento {
         percorso: Option<PathBuf>,
         riuscito: bool,
     },
+    /// Modalità locale della postazione: il server risponde di nuovo (pagina della postazione da riaprire).
+    ReteTornata(Url),
+}
+
+/// Modalità locale della postazione di timbratura (senza rete): database locale, controllo della rete e
+/// scheda che mostra la pagina locale.
+struct ModoLocale {
+    archivio: Option<locale::Archivio>,
+    attesa: locale::AttesaRete,
+    scheda: std::cell::Cell<Option<u32>>,
+}
+
+impl ModoLocale {
+    /// Mostra la pagina locale se questo PC ha i dati di una postazione dello stesso server; altrimenti false.
+    fn entra(&self, webview: &WebView, scheda: u32, server: Option<&Url>, motivo: &str) -> bool {
+        let Some(a) = &self.archivio else { return false };
+        let Some((pagina, dati)) = a.postazione() else { return false };
+        let Ok(u) = Url::parse(&pagina) else { return false };
+        if server.is_some_and(|s| s.origin() != u.origin()) {
+            return false;
+        }
+        let _ = webview.load_html(&locale::pagina(&dati, a.in_sospeso(), motivo));
+        self.attesa.imposta(Some(u));
+        self.scheda.set(Some(scheda));
+        true
+    }
+
+    fn esci(&self) {
+        self.attesa.imposta(None);
+        self.scheda.set(None);
+    }
 }
 
 struct Scheda {
@@ -121,15 +153,22 @@ fn errore_fatale(percorso_conf: &Path, messaggio: &str) -> ! {
 }
 
 /// Prova a collegarsi a `url`: se raggiungibile carica Metodo, altrimenti mostra una pagina che lo spiega.
-fn collega(webview: &WebView, origine: &Origine, url: &Url) {
-    match avvio::raggiungibile(url) {
+/// Su una postazione di timbratura (dati salvati dal client) si passa invece alla modalità locale.
+/// `pagina`: indirizzo da aprire al posto di `url` (es. la pagina della postazione al ritorno della rete).
+fn collega(webview: &WebView, scheda: u32, origine: &Origine, url: &Url, pagina: Option<&Url>, ml: &ModoLocale) {
+    match avvio::raggiungibile(pagina.unwrap_or(url)) {
         Ok(()) => {
             *origine.borrow_mut() = Some(url.clone());
-            let _ = webview.load_url(url.as_str());
+            if ml.scheda.get() == Some(scheda) {
+                ml.esci();
+            }
+            let _ = webview.load_url(pagina.unwrap_or(url).as_str());
         }
         Err(e) => {
             *origine.borrow_mut() = None;
-            let _ = webview.load_html(&avvio::pagina_non_raggiungibile(url.as_str(), &e));
+            if !ml.entra(webview, scheda, Some(url), &format!("server non raggiungibile: {e}")) {
+                let _ = webview.load_html(&avvio::pagina_non_raggiungibile(url.as_str(), &e));
+            }
         }
     }
 }
@@ -151,6 +190,23 @@ fn main() {
 
     let event_loop: EventLoop<Evento> = EventLoopBuilder::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let percorso_db = percorso_conf.parent().map(|c| c.join("timbrature-locali.sqlite"));
+    let archivio = percorso_db.as_deref().and_then(|p| {
+        if let Some(c) = p.parent() {
+            let _ = std::fs::create_dir_all(c);
+        }
+        locale::Archivio::apri(p).map_err(|e| registra(&percorso_conf, &format!("Database locale: {e}"))).ok()
+    });
+    let proxy_rete = Mutex::new(proxy.clone());
+    let ml = ModoLocale {
+        archivio,
+        attesa: locale::AttesaRete::avvia(move |u| {
+            if let Ok(p) = proxy_rete.lock() {
+                let _ = p.send_event(Evento::ReteTornata(u));
+            }
+        }),
+        scheda: std::cell::Cell::new(None),
+    };
     let window = match WindowBuilder::new()
         .with_title("Metodo")
         .with_inner_size(tao::dpi::LogicalSize::new(1366.0, 860.0))
@@ -236,7 +292,7 @@ fn main() {
     if errore_conf.is_none()
         && let Some(u) = &url_corrente
     {
-        collega(&schede[0].pagina, &origine, u);
+        collega(&schede[0].pagina, schede[0].id, &origine, u, None, &ml);
     }
     // Riapre le schede dell'ultima volta (solo se il server è lo stesso e risponde).
     let percorso_sessione = sessione::percorso(&percorso_conf);
@@ -390,7 +446,7 @@ fn main() {
                                 registra(&percorso_conf, &format!("Salvataggio indirizzo non riuscito: {e}"));
                             }
                             url_corrente = Some(u.clone());
-                            collega(webview, &origine, &u);
+                            collega(webview, scheda, &origine, &u, None, &ml);
                             carica_chat(&chat_web, &origine);
                             ridisegna = true;
                         }
@@ -400,7 +456,9 @@ fn main() {
                     },
                     Some(Messaggio::Riprova) if !dal_server => {
                         if let Some(u) = &url_corrente {
-                            collega(webview, &origine, u);
+                            // In modalità locale si torna alla pagina della postazione.
+                            let postazione = ml.attesa.attiva().filter(|_| ml.scheda.get() == Some(scheda));
+                            collega(webview, scheda, &origine, u, postazione.as_ref(), &ml);
                             carica_chat(&chat_web, &origine);
                             ridisegna = true;
                         }
@@ -408,6 +466,54 @@ fn main() {
                     Some(Messaggio::CambiaServer) if !dal_server => {
                         let attuale = url_corrente.as_ref().map(|u| u.to_string()).unwrap_or_default();
                         let _ = webview.load_html(&avvio::pagina_indirizzo(&attuale, "", &percorso_conf));
+                    }
+                    // Modalità locale della postazione di timbratura.
+                    Some(Messaggio::TimbraLocale { codice }) if !dal_server && ml.scheda.get() == Some(scheda) => {
+                        if let Some(a) = &ml.archivio {
+                            let esito = a.registra(&codice, locale::adesso_ms());
+                            let json = serde_json::to_string(&esito).unwrap_or_default();
+                            let _ =
+                                webview.evaluate_script(&format!("window.esitoLocale && window.esitoLocale({json})"));
+                        }
+                    }
+                    Some(Messaggio::PostazioneOffline { dati }) if dal_server => {
+                        if let (Some(a), Some(pagina)) =
+                            (&ml.archivio, webview.url().ok().and_then(|u| locale::chiave_pagina(&u)))
+                            && let Err(e) = a.salva_postazione(&pagina, &dati)
+                        {
+                            registra(&percorso_conf, &format!("Dati della postazione non salvati: {e}"));
+                        }
+                    }
+                    Some(Messaggio::TimbratureLocali) if dal_server => {
+                        if let (Some(a), Some(pagina)) =
+                            (&ml.archivio, webview.url().ok().and_then(|u| locale::chiave_pagina(&u)))
+                        {
+                            let letture = a.letture(&pagina);
+                            if !letture.is_empty() {
+                                let json = serde_json::to_string(&letture).unwrap_or_default();
+                                let _ = webview.evaluate_script(&format!(
+                                    "window.MetodoPostazione && window.MetodoPostazione.locali({json})"
+                                ));
+                            }
+                        }
+                    }
+                    Some(Messaggio::TimbratureSincronizzate { ids }) if dal_server => {
+                        if let Some(a) = &ml.archivio {
+                            let n = a.elimina(&ids);
+                            registra(&percorso_conf, &format!("Timbrature senza rete inviate a Metodo: {n}"));
+                        }
+                    }
+                    Some(Messaggio::ModalitaLocale { letture }) if dal_server => {
+                        let server = origine.borrow().clone();
+                        if ml.entra(webview, scheda, server.as_ref(), "rete interrotta") {
+                            if let Some(a) = &ml.archivio {
+                                for l in letture.iter().take(500) {
+                                    a.registra(&l.codice, l.ms);
+                                }
+                            }
+                            // Ripresenta la pagina con il numero aggiornato delle letture in attesa.
+                            ml.entra(webview, scheda, server.as_ref(), "rete interrotta");
+                        }
                     }
                     // Pagine del server.
                     Some(Messaggio::Menu { voci, intestazione }) if dal_server => {
@@ -525,6 +631,17 @@ fn main() {
                         }
                     }
                     _ => {}
+                }
+            }
+            Event::UserEvent(Evento::ReteTornata(pagina)) => {
+                // Il server risponde di nuovo: si riapre la pagina della postazione, che invia le letture salvate.
+                if let Some(id) = ml.scheda.get()
+                    && let Some(s) = schede.iter().find(|s| s.id == id)
+                    && let Some(u) = url_corrente.clone()
+                {
+                    collega(&s.pagina, id, &origine, &u, Some(&pagina), &ml);
+                    carica_chat(&chat_web, &origine);
+                    ridisegna = true;
                 }
             }
             Event::UserEvent(Evento::VoceMenu(id)) => {
