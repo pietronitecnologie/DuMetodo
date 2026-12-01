@@ -59,16 +59,31 @@ def impronta(codice: str) -> str:
 
 
 def _salva_codice(lavoratore: Lavoratore, codice: str) -> None:
+    from metodo.configurazione.segreti import cifra
+
+    codice = codice.strip()
     lavoratore.codice_impronta, lavoratore.codice_impostato_il = impronta(codice), timezone.now()
+    lavoratore.codice_cifrato = cifra(codice)
     try:
         with transaction.atomic():
-            lavoratore.save(update_fields=["codice_impronta", "codice_impostato_il", "aggiornato_il"])
+            lavoratore.save(update_fields=["codice_impronta", "codice_cifrato", "codice_impostato_il", "aggiornato_il"])
     except IntegrityError as exc:
         raise OperazioneNonConsentita("Questo codice è già di un altro lavoratore: scegline un altro.") from exc
 
 
+def codice_in_chiaro(lavoratore: Lavoratore) -> str | None:
+    """Codice personale leggibile; None se non c'è o è stato impostato prima che se ne conservasse la copia
+    cifrata (o la chiave è cambiata): in quel caso va generato o reimpostato."""
+    from metodo.configurazione.segreti import decifra
+
+    if not lavoratore.codice_impronta or not lavoratore.codice_cifrato:
+        return None
+    codice = decifra(lavoratore.codice_cifrato)
+    return codice if codice and impronta(codice) == lavoratore.codice_impronta else None
+
+
 def genera_codice(utente: Any, lavoratore_id: int) -> str:
-    """Nuovo codice casuale di 6 cifre (mostrato una sola volta): il vecchio smette di funzionare."""
+    """Nuovo codice casuale di 6 cifre: il vecchio smette di funzionare."""
     _richiedi(utente, F.TIMBRATURE_GESTIRE)
     lav = Lavoratore.objects.get(pk=lavoratore_id)
     for _ in range(50):

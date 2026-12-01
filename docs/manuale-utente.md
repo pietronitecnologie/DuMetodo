@@ -636,17 +636,33 @@ un'ora, serve ai costi per reparto: lo vede solo chi ha il permesso dei costi).
 
 Ogni lavoratore ha un **codice personale** da digitare alla postazione.
 
-- Alla creazione Metodo genera un codice di 6 cifre e lo mostra **una sola volta**: comunicalo al lavoratore.
+- Alla creazione Metodo genera un codice di 6 cifre: comunicalo al lavoratore.
 - In alternativa si imposta un codice scelto, da 4 a 10 cifre (es. il numero del badge).
-- Il codice non è leggibile da nessuno, nemmeno dagli amministratori. Se il lavoratore lo dimentica, se ne genera
-  uno nuovo e il vecchio smette di funzionare.
+- Chi gestisce i lavoratori vede il codice **in chiaro** nella scheda del lavoratore e nell'elenco *Lavoratori*.
+  Nel database è conservato cifrato (la chiave è nel file `.env` del server): chi ha solo una copia del database
+  non lo legge. I codici impostati prima di questa versione non sono leggibili: per vederli si genera o si
+  reimposta il codice (il vecchio smette di funzionare).
+- Se il lavoratore lo dimentica, si legge dalla scheda; se è stato visto da altri, se ne genera uno nuovo.
 - Un lavoratore non attivo non può timbrare.
+
+**Badge professionali.** Dalla scheda del lavoratore (*Stampa il badge*) o dall'elenco *Lavoratori* (spunta i
+lavoratori → *Badge selezionati*) si stampano i badge con:
+
+- logo e nome dell'azienda, nel colore del cliente committente;
+- nome, cognome, matricola, reparto abituale e cliente del lavoratore, con le iniziali;
+- **QR** e **codice a barre** (Code 128) del codice personale: alla postazione passare il badge sul lettore vale
+  come digitare il codice;
+- a scelta il **retro** (badge personale e non cedibile, a chi restituirlo se trovato).
+
+Formati: *tessera* 85,6 × 54 mm, una per pagina, per le stampanti di badge; *foglio A4* con 10 badge e le linee
+di taglio, per un cartoncino da plastificare (stampare al 100%, senza adattare alla pagina; con il retro, il foglio
+dei retri va stampato sul lato opposto, girando sul lato lungo). Chi non ha un codice leggibile usa il suo primo
+badge attivo; chi non ha né l'uno né l'altro è segnalato in alto.
 
 Oltre al codice, ogni lavoratore può avere **badge e tessere** (scheda del lavoratore → *Badge e tessere*).
 
-- **Crea un badge da stampare**: Metodo genera un codice (es. `DMHAURVXYC`).
-  - **Stampa** produce una tessera 85,6 × 54 mm con nome, matricola, **codice a barre** e **QR** dello stesso
-    codice. Va bene per una stampante per badge o per un cartoncino da plastificare.
+- **Crea un badge da stampare**: un codice diverso da quello personale (es. `DMHAURVXYC`), per esempio per un
+  secondo badge; **Stampa badge** produce lo stesso badge professionale con quel codice.
 - **Associa una tessera NFC/RFID** o un badge che il lavoratore ha già (es. il badge della mensa):
   1. collega un lettore al PC da cui lavori;
   2. clicca nel campo *Codice* e passa la tessera: il codice si scrive da solo.

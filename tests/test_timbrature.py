@@ -115,6 +115,50 @@ def test_codici_personali(impianto, capo):
     assert servizi.lavoratore_da_codice("5555") is None  # non attivo: non timbra
 
 
+def test_codice_in_chiaro_cifrato(impianto, capo):
+    mario = impianto["mario"]
+    mario.refresh_from_db()
+    assert "1234" not in mario.codice_cifrato and servizi.codice_in_chiaro(mario) == "1234"
+    assert not hasattr(mario.history.first(), "codice_cifrato")  # i codici passati non restano nello storico
+    nuovo = servizi.genera_codice(capo, mario.pk)
+    mario.refresh_from_db()
+    assert servizi.codice_in_chiaro(mario) == nuovo
+    # Codice impostato prima della copia cifrata (o chiave cambiata): non leggibile, si rigenera.
+    type(mario).objects.filter(pk=mario.pk).update(codice_cifrato="")
+    mario.refresh_from_db()
+    assert servizi.codice_in_chiaro(mario) is None and servizi.lavoratore_da_codice(nuovo) == mario
+    type(mario).objects.filter(pk=mario.pk).update(codice_cifrato="non-valido")
+    mario.refresh_from_db()
+    assert servizi.codice_in_chiaro(mario) is None
+
+
+def test_badge_professionali_dei_lavoratori(client, impianto, capo, caporeparto):
+    mario = impianto["mario"]
+    luigi = servizi.salva_lavoratore(capo, None, {"nome": "Luigi", "cognome": "Verdi", "matricola": "M2"})
+    anna = servizi.salva_lavoratore(capo, None, {"nome": "Anna", "cognome": "Bianchi", "matricola": "M3"})
+    badge = servizi.genera_badge(capo, luigi.pk)  # Luigi: nessun codice personale, ma un badge
+    client.force_login(capo)
+    elenco = client.get("/timbrature/lavoratori/").content.decode()
+    assert "<code>1234</code>" in elenco and "Badge selezionati" in elenco
+    scheda = client.get(f"/timbrature/lavoratori/{mario.pk}/").content.decode()
+    assert "1234" in scheda and f"/timbrature/lavoratori/badge/?lav={mario.pk}" in scheda
+    url = f"/timbrature/lavoratori/badge/?lav={mario.pk}&lav={luigi.pk}&lav={anna.pk}&formato=a4&retro=1"
+    r = client.get(url)
+    html = r.content.decode()
+    assert r["Cache-Control"] == "no-store"
+    assert 'data-valore="1234"' in html and f'data-valore="{badge.valore}"' in html
+    assert "ROSSI" in html.upper() and "Matricola <b>M1</b>" in html and "Pulsanti" not in html
+    assert "Bianchi Anna" in html and "Senza badge" in html  # Anna: né codice né badge
+    assert html.count('class="foglio"') == 2 and "Badge personale" in html and "non cedibile" in html
+    tessere = client.get(f"/timbrature/lavoratori/badge/?lav={mario.pk}").content.decode()
+    assert 'class="anteprima tessera"' in tessere and "non cedibile" not in tessere
+    assert client.get("/timbrature/lavoratori/badge/").status_code == 302
+    assert client.get("/timbrature/lavoratori/badge/?lav=999999").status_code == 404
+    client.force_login(caporeparto)
+    assert client.get(f"/timbrature/lavoratori/badge/?lav={mario.pk}").status_code == 403
+    assert "1234" not in client.get("/timbrature/lavoratori/").content.decode()
+
+
 # ------------------------------------------------------------------------------------------ postazioni
 def test_regole_alle_postazioni(impianto):
     ing, pls = impianto["ingresso"], impianto["pls"]
@@ -337,7 +381,7 @@ def test_pagine_badge(client, impianto, capo, caporeparto):
     html = client.get(f"/timbrature/lavoratori/{mario.pk}/").content.decode()
     assert badge.valore in html and "AABBCCDD" in html
     stampa = client.get(f"/timbrature/badge/{badge.pk}/").content.decode()
-    assert badge.valore in stampa and "Matricola M1" in stampa and "qrcode-generator.js" in stampa
+    assert badge.valore in stampa and "Matricola <b>M1</b>" in stampa and "qrcode-generator.js" in stampa
     assert client.get(f"/timbrature/badge/{mario.identificativi.get(tipo='NFC').pk}/").status_code == 404
     client.force_login(caporeparto)
     assert client.get(f"/timbrature/badge/{badge.pk}/").status_code == 403

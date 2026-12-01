@@ -46,8 +46,10 @@ class Lavoratore(ModelloTemporale):
         blank=True,
         help_text="Costo aziendale di un'ora di lavoro: serve alle metriche di costo per reparto.",
     )
-    # Il codice personale non si conserva in chiaro: solo la sua impronta (HMAC), che basta per riconoscerlo.
+    # Il codice personale si riconosce dalla sua impronta (HMAC); per mostrarlo e stamparlo sul badge se ne
+    # conserva anche una copia cifrata (Fernet, chiave nel file .env): chi legge solo il database non lo ricava.
     codice_impronta = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
+    codice_cifrato = models.TextField(blank=True, default="", editable=False)
     codice_impostato_il = models.DateTimeField(null=True, blank=True, editable=False)
     attivo = models.BooleanField("attivo", default=True)
     note = models.CharField("note", max_length=200, blank=True, default="")
@@ -59,7 +61,7 @@ class Lavoratore(ModelloTemporale):
         help_text="Orario normale di una giornata: è la durata proposta per un giustificativo di giornata intera.",
     )
 
-    history = HistoricalRecords()
+    history = HistoricalRecords(excluded_fields=["codice_cifrato"])  # i codici passati non restano nello storico
 
     class Meta:
         verbose_name = "lavoratore"

@@ -1,31 +1,87 @@
 {% load static %}<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><title>Badge {{ lav }}</title>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badge{% if schede|length == 1 %} {{ schede.0.lav }}{% endif %} · Metodo</title>
 <style>
-  @page { size: 85.6mm 54mm; margin: 0; }
-  body { margin: 0; font: 12px Arial, Helvetica, sans-serif; }
-  .comandi { padding: 10px; } @media print { .comandi { display: none; } }
-  .badge { width: 85.6mm; height: 54mm; box-sizing: border-box; padding: 3.5mm 4mm; border: 1px dashed #bbb; display: grid;
-    grid-template-columns: 1fr 24mm; grid-template-rows: auto 1fr auto; gap: 1mm 3mm; overflow: hidden; }
-  @media print { .badge { border: 0; } }
-  .azienda { grid-column: 1 / 3; font-weight: bold; font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: .05em; }
-  .nome { font-size: 16px; font-weight: bold; } .matr { color: #444; margin-top: 1mm; }
-  #qr { grid-row: 2 / 4; grid-column: 2; align-self: end; } #qr svg, #qr img { width: 24mm; height: 24mm; display: block; }
-  #barcode { grid-column: 1; width: 100%; height: 14mm; }
+  {% if formato == "a4" %}@page { size: A4 portrait; margin: 0; }{% else %}@page { size: 85.6mm 54mm; margin: 0; }{% endif %}
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #1c2430; background: #eef1f5; }
+  .comandi { padding: 12px 16px; background: #fff; border-bottom: 1px solid #d9dee6; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+  .comandi button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #2f74f0; background: #2f74f0; color: #fff; cursor: pointer; }
+  .comandi a { color: #2f74f0; }
+  .avviso { margin: 12px 16px 0; padding: 8px 12px; background: #fff4e5; border: 1px solid #f0c27b; border-radius: 6px; font-size: 13px; }
+  .anteprima { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; }
+  @media print { body { background: #fff; } .comandi, .avviso { display: none; } .anteprima { display: block; padding: 0; } }
+
+  /* Tessera CR80 (85,6 × 54 mm) */
+  .badge { width: 85.6mm; height: 54mm; position: relative; overflow: hidden; background: #fff; border-radius: 3mm;
+    box-shadow: 0 1px 4px rgba(0,0,0,.18); display: grid; grid-template-rows: 11mm 1fr 13.5mm; }
+  .testa { background: var(--colore); color: #fff; display: flex; align-items: center; gap: 2.5mm; padding: 0 4mm; }
+  .testa .logo { height: 7.5mm; max-width: 24mm; background: #fff; border-radius: 1.2mm; padding: .6mm 1mm; display: flex; align-items: center; }
+  .testa .logo img { max-height: 100%; max-width: 100%; display: block; }
+  .testa .azienda { font-weight: 700; font-size: 9.5pt; line-height: 1.1; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .testa .tipo { font-size: 5.5pt; letter-spacing: .14em; text-transform: uppercase; opacity: .9; text-align: right; line-height: 1.2; }
+  .corpo { display: grid; grid-template-columns: 13mm 1fr 20mm; gap: 2.5mm; padding: 2mm 4mm 0; align-items: center; min-height: 0; }
+  .iniziali { width: 13mm; height: 13mm; border-radius: 50%; background: var(--colore); color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13pt; letter-spacing: .02em; border: .6mm solid #fff; box-shadow: 0 0 0 .3mm var(--colore); }
+  .dati { min-width: 0; line-height: 1.15; }
+  .dati .nome { font-size: 8.5pt; color: #3a4656; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dati .cognome { font-size: 12.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dati .riga { font-size: 6.5pt; color: #5a6676; margin-top: .6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dati .riga b { color: #1c2430; font-weight: 600; }
+  .qr svg { width: 20mm; height: 20mm; display: block; }
+  .piede { padding: .5mm 4mm 1.6mm; display: flex; flex-direction: column; justify-content: flex-end; border-top: .3mm solid #e4e8ee; margin: 0 4mm; padding-left: 0; padding-right: 0; }
+  .piede svg { width: 100%; height: 11.5mm; display: block; }
+  .fascia { position: absolute; left: 0; bottom: 0; width: 100%; height: 1mm; background: var(--colore); }
+
+  /* Retro */
+  .badge.retro { grid-template-rows: 1fr; }
+  .retro .contenuto { padding: 5mm 6mm; display: flex; flex-direction: column; justify-content: center; gap: 2mm; font-size: 7pt; color: #3a4656; line-height: 1.35; text-align: center; }
+  .retro .contenuto .titolo { font-size: 8.5pt; font-weight: 700; color: var(--colore); text-transform: uppercase; letter-spacing: .1em; }
+  .retro .contenuto .azienda { font-weight: 700; color: #1c2430; font-size: 8pt; }
+
+  /* Stampa: una tessera per pagina */
+  @media print { .tessera .badge { border-radius: 0; box-shadow: none; page-break-after: always; break-after: page; } }
+
+  /* Stampa A4: 2 × 5 badge con segni di taglio */
+  .foglio { width: 210mm; height: 297mm; background: #fff; position: relative; display: grid; grid-template-columns: repeat(2, 85.6mm);
+    grid-auto-rows: 54mm; gap: 0; justify-content: center; align-content: start; padding-top: 13.5mm; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .foglio .badge, .foglio .vuoto { border-radius: 0; box-shadow: none; outline: .1mm dashed #c4cad3; }
+  .a4 { display: flex; flex-direction: column; gap: 16px; }
+  @media print { .foglio { box-shadow: none; page-break-after: always; break-after: page; } }
 </style>
 <script src="{% static 'vendor/qrcode-generator.js' %}"></script>
 <script src="{% static 'vendor/JsBarcode.all.min.js' %}"></script>
 </head><body>
-<div class="comandi"><button onclick="window.print()">Stampa</button> <span>Formato tessera 85,6 × 54 mm (es. stampante per badge o cartoncino da ritagliare).</span></div>
-<div class="badge">
-  <div class="azienda">{{ nome_fornitore }} · Timbrature</div>
-  <div><div class="nome">{{ lav.nome }} {{ lav.cognome }}</div><div class="matr">Matricola {{ lav.matricola }}</div></div>
-  <div id="qr"></div>
-  <svg id="barcode"></svg>
-</div>
+<div class="comandi"><button onclick="window.print()">Stampa</button>
+  <span>{{ schede|length }} badge</span>
+  {% with p=parametri %}
+  {% if formato == "a4" %}<span>Foglio A4, 10 badge per pagina (stampa al 100%, senza adattare alla pagina).</span>
+  {% else %}<span>Formato tessera 85,6 × 54 mm, una per pagina (stampante per badge).</span>{% endif %}
+  <a href="?{% for k, vs in p.lists %}{% if k != 'formato' %}{% for v in vs %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}{% endif %}{% endfor %}formato={% if formato == 'a4' %}tessera{% else %}a4{% endif %}">{% if formato == "a4" %}Formato tessera{% else %}Foglio A4{% endif %}</a>
+  <a href="?{% for k, vs in p.lists %}{% if k != 'retro' %}{% for v in vs %}{{ k }}={{ v|urlencode }}&amp;{% endfor %}{% endif %}{% endfor %}retro={% if retro %}0{% else %}1{% endif %}">{% if retro %}Senza retro{% else %}Con retro{% endif %}</a>
+  {% endwith %}</div>
+{% if mancanti %}<div class="avviso">Senza badge perché non hanno un codice leggibile né un badge attivo: {% for l in mancanti %}<b>{{ l }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}. Genera o imposta il codice personale nella scheda del lavoratore.</div>{% endif %}
+
+{% if formato == "a4" %}<div class="anteprima a4">
+  {% for fronte, dietro in fogli %}
+  <div class="foglio">{% for s in fronte %}{% include "timbrature/_badge_fronte.html" %}{% endfor %}</div>
+  {% if retro %}<div class="foglio">{% for s in dietro %}{% if s %}{% include "timbrature/_badge_retro.html" %}{% else %}<div class="vuoto"></div>{% endif %}{% endfor %}</div>{% endif %}
+  {% endfor %}
+</div>{% else %}<div class="anteprima tessera">
+  {% for s in schede %}{% include "timbrature/_badge_fronte.html" %}{% if retro %}{% include "timbrature/_badge_retro.html" %}{% endif %}{% endfor %}
+</div>{% endif %}
+
 <script>
-  const valore = "{{ i.valore|escapejs }}";
-  const qr = qrcode(0, "M"); qr.addData(valore); qr.make();
-  document.getElementById("qr").innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
-  JsBarcode("#barcode", valore, { format: "CODE128", displayValue: true, fontSize: 11, height: 34, margin: 0, width: 1.6 });
+  // Cognomi lunghi: il carattere si riduce finché ci stanno (senza puntini).
+  document.querySelectorAll(".dati .cognome, .dati .nome").forEach((el) => {
+    let pt = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && pt > 6) { pt -= 0.5; el.style.fontSize = pt + "px"; }
+  });
+  document.querySelectorAll(".badge[data-valore]").forEach((b) => {
+    const valore = b.dataset.valore;
+    const qr = qrcode(0, "M"); qr.addData(valore); qr.make();
+    b.querySelector(".qr").innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    JsBarcode(b.querySelector(".piede svg"), valore, { format: "CODE128", displayValue: true, fontSize: 13, textMargin: 1, height: 32, margin: 0, width: 2, font: "monospace" });
+  });
 </script>
 </body></html>

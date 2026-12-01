@@ -350,16 +350,22 @@ def lavoratori(request: HttpRequest) -> HttpResponse:
     qs = Lavoratore.objects.select_related("reparto", "committente").filter(committente__in=_ids(request))
     if request.GET.get("tutti") != "1":
         qs = qs.filter(attivo=True)
-    return render(
+    puo_gestire = ha_permesso(request.user, F.TIMBRATURE_GESTIRE)
+    lista = list(qs)
+    for lav in lista:  # il codice in chiaro lo vede solo chi gestisce i lavoratori
+        lav.codice_chiaro = servizi.codice_in_chiaro(lav) if puo_gestire else None
+    r = render(
         request,
         "timbrature/lavoratori.html",
         {
-            "lavoratori": qs,
+            "lavoratori": lista,
             "tutti": request.GET.get("tutti") == "1",
-            "puo_gestire": ha_permesso(request.user, F.TIMBRATURE_GESTIRE),
+            "puo_gestire": puo_gestire,
             "puo_costi": ha_permesso(request.user, F.TIMBRATURE_COSTI),
         },
     )
+    r["Cache-Control"] = "no-store"  # i codici non restano nella cache del browser
+    return r
 
 
 @richiede_permesso(F.TIMBRATURE_GESTIRE)
@@ -405,6 +411,7 @@ def lavoratore(request: HttpRequest, pk: int | None = None) -> HttpResponse:
             "reparti": servizi.reparti_del(lav.committente_id) if lav else _aree(request),
             "committenti_scelta": list(committenti.accessibili(request.user)),
             "codice_mostrato": codice_mostrato,
+            "codice_chiaro": servizi.codice_in_chiaro(lav) if lav else None,
             "puo_costi": ha_permesso(request.user, F.TIMBRATURE_COSTI),
             "identificativi": lav.identificativi.all() if lav else [],
             "tipi_identificativo": TipoIdentificativo.choices,
@@ -511,19 +518,75 @@ def costi(request: HttpRequest) -> HttpResponse:
     return render(request, "timbrature/costi.html", {**dati, "dal": dal, "al": al})
 
 
+def _stampa_badge(request: HttpRequest, schede: list[dict[str, Any]], mancanti: list[Lavoratore]) -> HttpResponse:
+    formato = "a4" if request.GET.get("formato") == "a4" else "tessera"
+    retro = request.GET.get("retro") == "1"
+    # A4: 10 badge per foglio (2 × 5); il retro va sul foglio dopo, colonne scambiate (fronte/retro sul lato lungo).
+    fogli = [schede[n : n + 10] for n in range(0, len(schede), 10)] if formato == "a4" else []
+    retri = [[f[i ^ 1] if (i ^ 1) < len(f) else None for i in range(len(f) + len(f) % 2)] for f in fogli]
+    r = render(
+        request,
+        "timbrature/badge.html",
+        {
+            "schede": schede,
+            "mancanti": mancanti,
+            "formato": formato,
+            "retro": retro,
+            "fogli": list(zip(fogli, retri, strict=True)),
+            "parametri": request.GET.copy(),
+        },
+    )
+    r["Cache-Control"] = "no-store"
+    return r
+
+
+def _scheda(lav: Lavoratore, valore: str) -> dict[str, Any]:
+    return {"lav": lav, "valore": valore, "iniziali": f"{lav.nome[:1]}{lav.cognome[:1]}".upper()}
+
+
 @require_GET
 @richiede_permesso(F.TIMBRATURE_GESTIRE)
 def badge(request: HttpRequest, pk: int) -> HttpResponse:
-    """Badge stampabile: nome, matricola, codice a barre (Code 128) e QR con lo stesso valore."""
+    """Badge stampabile di un badge o tessera associati (Identificativo): codice a barre e QR con il suo valore."""
     i = committenti.oggetto_o_404(
         request,
-        Identificativo.objects.select_related("lavoratore").filter(tipo=TipoIdentificativo.BADGE),
+        Identificativo.objects.select_related("lavoratore__reparto", "lavoratore__committente").filter(
+            tipo=TipoIdentificativo.BADGE
+        ),
         pk,
         "lavoratore__committente",
     )
-    r = render(request, "timbrature/badge.html", {"i": i, "lav": i.lavoratore})
-    r["Cache-Control"] = "no-store"
-    return r
+    return _stampa_badge(request, [_scheda(i.lavoratore, i.valore)], [])
+
+
+@require_GET
+@richiede_permesso(F.TIMBRATURE_GESTIRE)
+def badge_lavoratori(request: HttpRequest) -> HttpResponse:
+    """Badge professionali di uno o più lavoratori (dati della persona, codice a barre e QR).
+
+    Il codice stampato è il codice personale (lo stesso da digitare alla postazione); se non è leggibile si usa
+    il primo badge attivo del lavoratore. Chi non ha né l'uno né l'altro è elencato a parte."""
+    ids = [int(v) for v in request.GET.getlist("lav") if v.isdigit()]
+    if not ids:
+        messages.warning(request, "Seleziona i lavoratori di cui stampare il badge.")
+        return redirect("timbrature:lavoratori")
+    qs = (
+        Lavoratore.objects.select_related("reparto", "committente")
+        .filter(pk__in=ids, committente__in=committenti.accessibili(request.user))
+        .prefetch_related("identificativi")
+    )
+    schede, mancanti = [], []
+    for lav in qs:
+        valore = servizi.codice_in_chiaro(lav) or next(
+            (i.valore for i in lav.identificativi.all() if i.tipo == TipoIdentificativo.BADGE and i.attivo), None
+        )
+        if valore:
+            schede.append(_scheda(lav, valore))
+        else:
+            mancanti.append(lav)
+    if not schede and not mancanti:
+        raise Http404
+    return _stampa_badge(request, schede, mancanti)
 
 
 # ------------------------------------------------------------------------------------------- cartellino
