@@ -48,7 +48,64 @@ class Consegna(models.Model):
 
 class OrigineDDT(models.TextChoices):
     ESTERNO = "EST", "Numero dal gestionale esterno"
-    INTERNO = "DUM", "Emesso da Metodo v2"
+    INTERNO = "DUM", "Bolla emessa da Metodo"
+
+
+class NumerazioneBolle(models.Model):
+    """Serie di numerazione delle bolle (DDT) emesse da Metodo: es. «Bolle» {numero}/{anno}, «Bolle ABB» B{numero}.
+
+    Il progressivo riparte da 1 ogni anno, o dal numero indicato per quell'anno (ContatoreBolle). Una numerazione
+    può valere per un solo cliente committente o per tutti. Il numero formattato è unico nell'anno fra tutti i
+    DDT: due numerazioni attive devono avere formati diversi."""
+
+    nome = models.CharField("nome", max_length=60, unique=True)
+    formato = models.CharField(
+        "formato",
+        max_length=30,
+        unique=True,
+        default="{numero}",
+        help_text="{numero} = progressivo dell'anno, {anno} = anno (es. {numero}/{anno}, B{numero}).",
+    )
+    committente = models.ForeignKey(
+        "committenti.Committente",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="numerazioni_bolle",
+        verbose_name="cliente committente",
+        help_text="Vuoto = per tutti i clienti.",
+    )
+    predefinita = models.BooleanField("predefinita", default=False)
+    attiva = models.BooleanField("attiva", default=True)
+
+    class Meta:
+        verbose_name = "numerazione delle bolle"
+        verbose_name_plural = "numerazioni delle bolle"
+        ordering = ["-predefinita", "nome"]
+
+    def __str__(self) -> str:
+        return self.nome
+
+    def numero(self, progressivo: int, anno: int) -> str:
+        return self.formato.replace("{numero}", str(progressivo)).replace("{anno}", str(anno))
+
+
+class ContatoreBolle(models.Model):
+    """Ultimo progressivo usato da una numerazione in un anno (riga bloccata all'emissione: niente buchi né doppi).
+
+    Per partire da un numero (es. 120, perché fino al 119 le bolle le faceva un altro programma): ultimo = 119."""
+
+    numerazione = models.ForeignKey(NumerazioneBolle, on_delete=models.CASCADE, related_name="contatori")
+    anno = models.PositiveSmallIntegerField("anno")
+    ultimo = models.PositiveIntegerField("ultimo numero usato", default=0)
+
+    class Meta:
+        verbose_name = "contatore delle bolle"
+        verbose_name_plural = "contatori delle bolle"
+        constraints = [models.UniqueConstraint(fields=["numerazione", "anno"], name="contatore_bolle_unico")]
+
+    def __str__(self) -> str:
+        return f"{self.numerazione} {self.anno}: {self.ultimo}"
 
 
 class DDT(models.Model):
@@ -82,6 +139,26 @@ class DDT(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     motivo_annullamento = models.CharField(max_length=200, blank=True, default="")
+    # --- Bolla emessa da Metodo (origine INTERNO): numerazione e dati del documento di trasporto.
+    numerazione = models.ForeignKey(
+        NumerazioneBolle, on_delete=models.PROTECT, null=True, blank=True, related_name="bolle"
+    )
+    progressivo = models.PositiveIntegerField(null=True, blank=True)
+    # Intestazioni fotografate all'emissione: una bolla stampata resta uguale anche se le anagrafiche cambiano.
+    mittente = models.JSONField(default=dict, blank=True)
+    destinatario = models.JSONField(default=dict, blank=True)
+    destinazione = models.JSONField(default=dict, blank=True)
+    causale = models.CharField("causale del trasporto", max_length=60, blank=True, default="")
+    porto = models.CharField("porto", max_length=30, blank=True, default="")
+    trasporto_a_cura = models.CharField("trasporto a cura del", max_length=20, blank=True, default="")
+    vettore = models.CharField("vettore", max_length=120, blank=True, default="")
+    aspetto = models.CharField("aspetto esteriore dei beni", max_length=60, blank=True, default="")
+    colli = models.PositiveIntegerField("numero colli", null=True, blank=True)
+    peso = models.DecimalField("peso (kg)", max_digits=10, decimal_places=2, null=True, blank=True)
+    inizio_trasporto = models.DateTimeField("inizio del trasporto", null=True, blank=True)
+    note = models.TextField("annotazioni", blank=True, default="")
+    # Righe come stampate (ordine, articolo, descrizione, quantità): restano anche se la bolla viene annullata.
+    righe_bolla = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "DDT"

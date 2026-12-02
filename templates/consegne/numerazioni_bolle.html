@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titolo %}Numerazioni delle bolle{% endblock %}
+{% block contenuto %}
+<div class="d-flex align-items-center gap-2 mb-2">{% url 'consegne:bolle' as url_indietro %}{% include "_indietro.html" with url=url_indietro etichetta="Bolle" classi="btn-outline-secondary" %}
+  <h1 class="h4 mb-0">Numerazioni delle bolle</h1></div>
+<p class="small text-muted">Ogni numerazione ha un formato ({numero} = progressivo dell'anno, {anno} = anno: es. <code>{numero}/{anno}</code>,
+<code>B{numero}</code>) e riparte da 1 ogni anno. Una numerazione può valere per un solo cliente o per tutti; la <b>predefinita</b> è
+proposta nell'emissione. Per partire da un numero (es. 120, perché fino al 119 le bolle le faceva un altro programma) imposta
+l'<b>ultimo numero usato</b> a 119.</p>
+<div class="row g-3">
+{% for n in numerazioni %}<div class="col-lg-6"><div class="card h-100{% if not n.attiva %} opacity-75{% endif %}"><div class="card-header d-flex align-items-center gap-2">
+  <b>{{ n.nome }}</b>{% if n.predefinita %}<span class="badge text-bg-primary">predefinita</span>{% endif %}{% if not n.attiva %}<span class="badge text-bg-secondary">non attiva</span>{% endif %}
+  <span class="ms-auto small text-muted">{% if n.committente %}{{ n.committente.nome }}{% else %}tutti i clienti{% endif %}</span></div>
+  <div class="card-body small">
+    <p class="mb-2">Formato <code>{{ n.formato }}</code> · nel {{ anno }}: {{ n.emesse }} bolle emesse, la prossima sarà <b>{{ n.prossimo }}</b>.</p>
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-end mb-3">{% csrf_token %}<input type="hidden" name="azione" value="ultimo"><input type="hidden" name="numerazione" value="{{ n.pk }}">
+      <div><label class="form-label mb-0">Anno</label><input class="form-control form-control-sm" style="width:6rem" name="anno" type="number" value="{{ anno }}" min="2000" max="2100"></div>
+      <div><label class="form-label mb-0">Ultimo numero usato</label><input class="form-control form-control-sm" style="width:8rem" name="ultimo" type="number" min="0" value="{{ n.ultimo }}"></div>
+      <button class="btn btn-sm btn-outline-primary">Imposta</button></form>
+    <details><summary>Modifica</summary>
+      <form method="post" class="row g-2 mt-1">{% csrf_token %}<input type="hidden" name="numerazione" value="{{ n.pk }}">
+        <div class="col-sm-6"><label class="form-label mb-0">Nome</label><input class="form-control form-control-sm" name="nome" value="{{ n.nome }}" required maxlength="60"></div>
+        <div class="col-sm-6"><label class="form-label mb-0">Formato</label><input class="form-control form-control-sm" name="formato" value="{{ n.formato }}" required maxlength="30"></div>
+        <div class="col-sm-6"><label class="form-label mb-0">Cliente</label><select class="form-select form-select-sm" name="committente"><option value="">Tutti i clienti</option>
+          {% for c in clienti %}<option value="{{ c.pk }}"{% if c.pk == n.committente_id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+        <div class="col-sm-6 d-flex gap-3 align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="predefinita" id="pr-{{ n.pk }}"{% if n.predefinita %} checked{% endif %}><label class="form-check-label" for="pr-{{ n.pk }}">Predefinita</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="attiva" id="at-{{ n.pk }}"{% if n.attiva %} checked{% endif %}><label class="form-check-label" for="at-{{ n.pk }}">Attiva</label></div>
+          <button class="btn btn-sm btn-primary ms-auto">Salva</button></div>
+      </form></details>
+  </div></div></div>
+{% empty %}<div class="col-12"><div class="alert alert-light border">Nessuna numerazione: creane una qui sotto.</div></div>{% endfor %}
+</div>
+<form method="post" class="card mt-3" style="max-width: 40rem">{% csrf_token %}<div class="card-header">Nuova numerazione</div>
+  <div class="card-body row g-2">
+    <div class="col-sm-6"><label class="form-label">Nome</label><input class="form-control form-control-sm" name="nome" required maxlength="60" placeholder="es. Bolle"></div>
+    <div class="col-sm-6"><label class="form-label">Formato</label><input class="form-control form-control-sm" name="formato" required maxlength="30" value="{numero}/{anno}"></div>
+    <div class="col-sm-6"><label class="form-label">Cliente</label><select class="form-select form-select-sm" name="committente"><option value="">Tutti i clienti</option>
+      {% for c in clienti %}<option value="{{ c.pk }}">{{ c.nome }}</option>{% endfor %}</select></div>
+    <div class="col-sm-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="predefinita" id="n-pr" checked><label class="form-check-label" for="n-pr">Predefinita</label></div></div>
+    <div class="col-12"><button class="btn btn-sm btn-primary">Crea</button></div>
+  </div></form>
+{% endblock %}

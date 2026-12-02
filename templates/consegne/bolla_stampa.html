@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolla {{ d.numero }} del {{ d.data|date:"d/m/Y" }}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 12mm 14mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 10pt/1.35 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #1c2430; background: #eef1f5; }
+  .comandi { padding: 10px 16px; background: #fff; border-bottom: 1px solid #d9dee6; display: flex; gap: 12px; align-items: center; font-size: 14px; }
+  .comandi button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #2f74f0; background: #2f74f0; color: #fff; cursor: pointer; }
+  .comandi a { color: #2f74f0; }
+  .foglio { width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff; padding: 12mm; box-shadow: 0 1px 4px rgba(0,0,0,.18); position: relative; }
+  @media print { body { background: #fff; } .comandi { display: none; } .foglio { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; } }
+  .testa { display: grid; grid-template-columns: 1fr 72mm; gap: 8mm; align-items: start; }
+  .mittente { display: flex; gap: 4mm; align-items: flex-start; }
+  .mittente img { max-height: 18mm; max-width: 40mm; }
+  .mittente .fw-semibold { font-size: 13pt; font-weight: 700; }
+  .documento { border: 1.5px solid #1c2430; border-radius: 2mm; padding: 3mm 4mm; }
+  .documento .tipo { font-weight: 700; font-size: 11pt; letter-spacing: .03em; }
+  .documento .legge { font-size: 7.5pt; color: #5a6676; margin-bottom: 2mm; }
+  .documento .numero { display: grid; grid-template-columns: auto 1fr; gap: 1mm 4mm; font-size: 10.5pt; }
+  .documento .numero b { font-size: 13pt; }
+  .indirizzi { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 7mm; }
+  .riquadro { border: 1px solid #b8c0cc; border-radius: 2mm; padding: 2.5mm 4mm; min-height: 26mm; }
+  .riquadro .etichetta { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #5a6676; margin-bottom: 1mm; }
+  .riquadro .fw-semibold { font-weight: 700; font-size: 11pt; }
+  table.righe { width: 100%; border-collapse: collapse; margin-top: 7mm; }
+  table.righe thead { display: table-header-group; }
+  table.righe th { background: #eef1f5; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; padding: 2mm; border-bottom: 1.5px solid #1c2430; }
+  table.righe td { padding: 1.8mm 2mm; border-bottom: 1px solid #dde2e8; vertical-align: top; }
+  table.righe tr { break-inside: avoid; }
+  .num { text-align: right; white-space: nowrap; }
+  .tenue { color: #5a6676; font-size: 8.5pt; }
+  .trasporto { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #b8c0cc; border-radius: 2mm; margin-top: 7mm; break-inside: avoid; }
+  .trasporto div { padding: 2mm 3mm; border-right: 1px solid #dde2e8; border-bottom: 1px solid #dde2e8; min-height: 11mm; }
+  .trasporto div:nth-child(4n) { border-right: 0; }
+  .trasporto .largo { grid-column: span 4; border-right: 0; border-bottom: 0; }
+  .trasporto span { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #5a6676; }
+  .firme { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; margin-top: 10mm; break-inside: avoid; }
+  .firme div { border-top: 1px solid #1c2430; padding-top: 1.5mm; font-size: 8pt; color: #5a6676; text-align: center; height: 14mm; }
+  .annullata { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .annullata span { transform: rotate(-30deg); font-size: 64pt; font-weight: 800; color: rgba(192,57,43,.22); border: 6px solid rgba(192,57,43,.22); padding: 4mm 10mm; }
+</style></head><body>
+<div class="comandi"><button onclick="window.print()">Stampa</button>
+  <a href="{% url 'consegne:bolle' %}">Torna alle bolle</a>
+  <span>A4 verticale. Ristampata è identica: le intestazioni sono quelle del momento dell'emissione.</span></div>
+<div class="foglio">
+  {% if d.annullato %}<div class="annullata"><span>ANNULLATA</span></div>{% endif %}
+  <div class="testa">
+    <div class="mittente">{% if logo_azienda %}<img src="{% url 'configurazione:logo' %}?v={{ logo_azienda }}" alt="">{% endif %}
+      <div>{% include "consegne/_intestazione.html" with a=d.mittente %}</div></div>
+    <div class="documento"><div class="tipo">DOCUMENTO DI TRASPORTO</div><div class="legge">D.D.T. – D.P.R. 472/1996</div>
+      <div class="numero"><span>Numero</span><b>{{ d.numero }}</b><span>Data</span><b>{{ d.data|date:"d/m/Y" }}</b></div></div>
+  </div>
+  <div class="indirizzi">
+    <div class="riquadro"><div class="etichetta">Destinatario</div>{% include "consegne/_intestazione.html" with a=d.destinatario %}</div>
+    <div class="riquadro"><div class="etichetta">Luogo di destinazione</div>
+      {% if d.destinazione %}{% include "consegne/_intestazione.html" with a=d.destinazione %}{% else %}<div class="tenue">Come destinatario</div>{% endif %}</div>
+  </div>
+  <table class="righe"><thead><tr><th>Ordine</th><th>Riga</th><th>Codice articolo</th><th>Descrizione</th><th>U.M.</th><th class="num">Quantità</th></tr></thead><tbody>
+  {% for r in righe %}<tr><td>{{ r.ordine }}</td><td>{{ r.n_riga }}</td><td><b>{{ r.articolo }}</b>{% if r.variante %}<div class="tenue">var. {{ r.variante }}</div>{% endif %}</td>
+    <td>{{ r.descrizione }}</td><td>{{ r.um }}</td><td class="num"><b>{{ r.qta }}</b></td></tr>{% endfor %}
+  </tbody></table>
+  <div class="trasporto">
+    <div><span>Causale del trasporto</span>{{ d.causale }}</div><div><span>Porto</span>{{ d.porto }}</div>
+    <div><span>Trasporto a cura del</span>{{ d.trasporto_a_cura }}</div><div><span>Inizio trasporto</span>{{ d.inizio_trasporto|date:"d/m/Y H:i" }}</div>
+    <div><span>Aspetto esteriore dei beni</span>{{ d.aspetto }}</div><div><span>Numero colli</span>{{ d.colli|default_if_none:"" }}</div>
+    <div><span>Peso (kg)</span>{{ d.peso|default_if_none:"" }}</div><div><span>Vettore</span>{{ d.vettore }}</div>
+    {% if d.note %}<div class="largo"><span>Annotazioni</span>{{ d.note|linebreaksbr }}</div>{% endif %}
+  </div>
+  <div class="firme"><div>Firma del conducente</div><div>Firma del vettore</div><div>Firma del destinatario</div></div>
+</div>
+</body></html>

@@ -300,6 +300,36 @@ L'elenco mostra solo gli ordini che hanno davvero qualcosa da consegnare.
 **Consegne effettuate** mostra lo storico: numero, data, utente, selezione e file della bolla, sempre
 riscaricabile.
 
+### Bolle
+
+**Spedizioni → Bolle** emette le bolle (documenti di trasporto) direttamente da Metodo, per qualsiasi cliente.
+
+1. Le righe sono quelle segnate come consegnate (*Consegna*) e non ancora in un DDT; una bolla è di un solo
+   cliente: se ce n'è più d'uno, in alto si sceglie il cliente.
+2. Si scelgono le righe, la **numerazione** (è proposta la predefinita, con il numero che avrà la bolla), la data
+   e i dati del trasporto: causale, porto, trasporto a cura del, vettore, aspetto dei beni, colli, peso, inizio
+   del trasporto, annotazioni. Sono proposti quelli dell'ultima bolla dello stesso cliente.
+3. **Emetti la bolla**: Metodo le dà il numero successivo (senza buchi né doppi, anche con più persone insieme)
+   e apre la pagina di **stampa** (A4, con il logo, le firme di conducente, vettore e destinatario). Se il
+   cliente ha i destinatari del file tecnico, parte anche quello, come per gli altri DDT.
+
+Le intestazioni vengono dalle **anagrafiche**:
+- **mittente**: *Configurazione → Azienda* (ragione sociale, indirizzo, CAP, città, provincia, partita IVA,
+  codice fiscale, telefono, email);
+- **destinatario**: *Clienti committenti → (cliente)*: ragione sociale, indirizzo, partita IVA… e, se la merce va
+  altrove, la **destinazione** (presso, indirizzo, città).
+
+La pagina le mostra prima dell'emissione e non emette la bolla se mancano indirizzo e città (o la partita IVA
+del Fornitore). All'emissione vengono fotografate nella bolla: ristampata, resta identica anche se le anagrafiche
+cambiano. Sotto c'è l'elenco delle **bolle emesse**, con *Stampa* e *Annulla* (con il motivo): una bolla
+annullata resta con la scritta ANNULLATA, il suo numero non si riusa e le sue righe tornano da mettere in bolla.
+
+**Spedizioni → Numerazioni delle bolle** (permesso *Numerazioni delle bolle*): ogni numerazione ha un nome, un
+formato (`{numero}` = progressivo dell'anno, `{anno}` = anno: es. `{numero}/{anno}`, `B{numero}`), vale per un
+cliente o per tutti, può essere la predefinita e riparte da 1 ogni anno. Per partire da un numero (es. 120,
+perché fino al 119 le bolle le faceva un altro programma) si imposta l'**ultimo numero usato** a 119; non si può
+scendere sotto una bolla già emessa. Due numerazioni non possono avere lo stesso formato.
+
 ### DDT
 
 **Spedizioni → DDT** collega le righe consegnate al DDT emesso con il **gestionale esterno** e invia il file

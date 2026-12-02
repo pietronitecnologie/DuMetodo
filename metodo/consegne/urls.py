@@ -15,4 +15,8 @@ urlpatterns = [
     path("ddt/storico/", views.ddt_storico, name="ddt_storico"),
     path("ddt/<int:pk>/file/", views.ddt_file, name="ddt_file"),
     path("ddt/<int:pk>/reinvia/", views.ddt_reinvia, name="ddt_reinvia"),
+    path("bolle/", views.bolle, name="bolle"),
+    path("bolle/numerazioni/", views.numerazioni_bolle, name="numerazioni_bolle"),
+    path("bolle/<int:pk>/", views.bolla, name="bolla"),
+    path("bolle/<int:pk>/annulla/", views.bolla_annulla, name="bolla_annulla"),
 ]

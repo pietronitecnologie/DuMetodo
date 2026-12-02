@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titolo %}Bolle{% endblock %}
+{% block contenuto %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Bolle</h1>
+  {% if perms.core.ddt_numerazioni %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'consegne:numerazioni_bolle' %}">Numerazioni</a>{% endif %}</div>
+<p class="small text-muted">Righe segnate come consegnate e non ancora in un DDT. Scegli le righe, la numerazione e i dati del trasporto:
+Metodo emette la bolla con il numero successivo, le intestazioni prese dalle anagrafiche e la prepara per la stampa.</p>
+{% if clienti|length > 1 %}<div class="d-flex flex-wrap gap-2 mb-3">{% for c, n in clienti %}
+  <a class="btn btn-sm {% if c == cliente %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?cliente={{ c.pk }}">{{ c.nome }} <span class="badge text-bg-light">{{ n }}</span></a>{% endfor %}</div>{% endif %}
+{% if cliente %}
+<form method="post" class="row g-3">{% csrf_token %}<input type="hidden" name="cliente" value="{{ cliente.pk }}">
+<div class="col-xl-7">
+  <div class="table-responsive"><table class="table table-sm align-middle bg-white"><thead><tr>
+    <th><input type="checkbox" class="form-check-input" checked onclick="document.querySelectorAll('input[name=riga]').forEach(c => c.checked = this.checked)" title="Tutte"></th>
+    <th>Ordine</th><th>Riga</th><th>Articolo</th><th>Var.</th><th class="text-end">Qtà</th><th>Consegnata il</th></tr></thead><tbody>
+  {% for rc in righe %}<tr><td><input type="checkbox" class="form-check-input" name="riga" value="{{ rc.pk }}" checked></td>
+    <td><a href="{% url 'ordini:dettaglio' rc.riga.ordine_id %}">{{ rc.riga.ordine.codice_breve }}</a></td><td>{{ rc.riga.n_riga }}</td><td>{{ rc.riga.articolo }}</td><td>{{ rc.riga.variante }}</td>
+    <td class="text-end">{{ rc.qta|floatformat:"-3" }}</td><td>{{ rc.consegna.creata_il|date:"d/m/Y" }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="row g-2">
+    <div class="col-md-6"><div class="card h-100"><div class="card-header small">Mittente (Configurazione → Azienda)</div>
+      <div class="card-body small">{% include "consegne/_intestazione.html" with a=mittente %}</div></div></div>
+    <div class="col-md-6"><div class="card h-100"><div class="card-header small d-flex">Destinatario
+      {% if perms.core.committenti %}<a class="ms-auto" href="{% url 'committenti:modifica' cliente.pk %}">Modifica</a>{% endif %}</div>
+      <div class="card-body small">{% with a=cliente.anagrafica %}{% include "consegne/_intestazione.html" %}{% endwith %}
+        {% with d=cliente.destinazione %}{% if d %}<div class="mt-2 text-muted">Destinazione merce:</div>{% include "consegne/_intestazione.html" with a=d %}{% endif %}{% endwith %}</div></div></div>
+  </div>
+  {% for m in mancanze %}<div class="alert alert-warning py-2 small mt-2 mb-0">Per emettere la bolla manca: {{ m }}.</div>{% endfor %}
+</div>
+<div class="col-xl-5"><div class="card"><div class="card-header">Bolla per {{ cliente.nome }}</div><div class="card-body row g-2">
+  <div class="col-sm-7"><label class="form-label" for="numerazione">Numerazione</label>
+    <select class="form-select form-select-sm" name="numerazione" id="numerazione" required>
+      {% for n in numerazioni %}<option value="{{ n.pk }}"{% if n == predefinita %} selected{% endif %}>{{ n.nome }} · prossima {{ n.prossimo }}</option>
+      {% empty %}<option value="">Nessuna numerazione: creane una</option>{% endfor %}</select></div>
+  <div class="col-sm-5"><label class="form-label" for="data">Data</label><input class="form-control form-control-sm" type="date" name="data" id="data" value="{{ valori.data }}" required></div>
+  <div class="col-sm-6"><label class="form-label" for="causale">Causale del trasporto</label><input class="form-control form-control-sm" name="causale" id="causale" list="l-causali" value="{{ valori.causale }}" maxlength="60" required>
+    <datalist id="l-causali">{% for x in causali %}<option value="{{ x }}">{% endfor %}</datalist></div>
+  <div class="col-sm-6"><label class="form-label" for="porto">Porto</label><input class="form-control form-control-sm" name="porto" id="porto" list="l-porti" value="{{ valori.porto }}" maxlength="30">
+    <datalist id="l-porti">{% for x in porti %}<option value="{{ x }}">{% endfor %}</datalist></div>
+  <div class="col-sm-6"><label class="form-label" for="trasporto_a_cura">Trasporto a cura del</label><select class="form-select form-select-sm" name="trasporto_a_cura" id="trasporto_a_cura">
+    {% for x in a_cura %}<option{% if valori.trasporto_a_cura == x %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+  <div class="col-sm-6"><label class="form-label" for="vettore">Vettore</label><input class="form-control form-control-sm" name="vettore" id="vettore" value="{{ valori.vettore }}" maxlength="120"></div>
+  <div class="col-sm-6"><label class="form-label" for="aspetto">Aspetto esteriore dei beni</label><input class="form-control form-control-sm" name="aspetto" id="aspetto" value="{{ valori.aspetto }}" maxlength="60"></div>
+  <div class="col-3"><label class="form-label" for="colli">Colli</label><input class="form-control form-control-sm" name="colli" id="colli" inputmode="numeric" value="{{ valori.colli|default:'' }}"></div>
+  <div class="col-3"><label class="form-label" for="peso">Peso kg</label><input class="form-control form-control-sm" name="peso" id="peso" inputmode="decimal" value="{{ valori.peso|default:'' }}"></div>
+  <div class="col-sm-6"><label class="form-label" for="inizio_trasporto">Inizio trasporto</label><input class="form-control form-control-sm" type="datetime-local" name="inizio_trasporto" id="inizio_trasporto" value="{{ valori.inizio_trasporto|default:'' }}"></div>
+  <div class="col-12"><label class="form-label" for="note">Annotazioni</label><textarea class="form-control form-control-sm" name="note" id="note" rows="2" maxlength="2000">{{ valori.note|default:'' }}</textarea></div>
+  <div class="col-12"><button class="btn btn-primary w-100" {% if not righe or not numerazioni or mancanze %}disabled{% endif %}
+    onclick="return confirm('Emettere la bolla con le righe selezionate? Il numero non si potrà riusare.')">Emetti la bolla</button>
+    <div class="form-text">Viene inviato anche il file tecnico del DDT, se il cliente ha i destinatari impostati.</div></div>
+</div></div></div>
+</form>
+{% else %}<div class="alert alert-light border">Nessuna riga consegnata in attesa di bolla.</div>{% endif %}
+
+<h2 class="h6 mt-4">Bolle emesse</h2>
+<div class="table-responsive"><table class="table table-sm bg-white align-middle"><thead><tr><th>Numero</th><th>Data</th>{% if committenti_utente %}<th>Cliente</th>{% endif %}<th>Causale</th><th>Emessa da</th><th></th></tr></thead><tbody>
+{% for d in emesse %}<tr class="{% if d.annullato %}text-muted{% endif %}"><td>{% if d.annullato %}<s>{{ d.numero }}</s> <span class="badge text-bg-secondary" title="{{ d.motivo_annullamento }}">annullata</span>{% else %}<a href="{% url 'consegne:bolla' d.pk %}">{{ d.numero }}</a>{% endif %}</td>
+  <td>{{ d.data|date:"d/m/Y" }}</td>{% if committenti_utente %}<td>{% include "committenti/_badge.html" with c=d.committente %}</td>{% endif %}<td>{{ d.causale }}</td><td>{{ d.creato_da|default:"" }}</td>
+  <td class="text-end text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{% url 'consegne:bolla' d.pk %}" target="_blank">Stampa</a>
+    {% if not d.annullato %}<form method="post" action="{% url 'consegne:bolla_annulla' d.pk %}" class="d-inline" onsubmit="const m = prompt('Motivo dell\'annullamento della bolla {{ d.numero|escapejs }}:'); if (!m) return false; this.motivo.value = m;">{% csrf_token %}
+      <input type="hidden" name="motivo"><button class="btn btn-sm btn-outline-danger">Annulla</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="text-muted text-center">Nessuna bolla emessa.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

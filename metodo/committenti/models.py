@@ -27,6 +27,21 @@ class Committente(ModelloTemporale):
     attivo = models.BooleanField("attivo", default=True)
     # Funzioni accese o spente per questo cliente (solo le scelte diverse dal valore di base): vedi funzioni.py.
     funzioni = models.JSONField("funzioni attive", default=dict, blank=True)
+    # Anagrafica: intestazione del destinatario nelle bolle (DDT) emesse da Metodo.
+    ragione_sociale = models.CharField("ragione sociale", max_length=120, blank=True, default="")
+    indirizzo = models.CharField("indirizzo", max_length=120, blank=True, default="")
+    cap = models.CharField("CAP", max_length=10, blank=True, default="")
+    citta = models.CharField("città", max_length=60, blank=True, default="")
+    provincia = models.CharField("provincia", max_length=2, blank=True, default="")
+    nazione = models.CharField("nazione", max_length=2, blank=True, default="IT")
+    partita_iva = models.CharField("partita IVA", max_length=20, blank=True, default="")
+    codice_fiscale = models.CharField("codice fiscale", max_length=20, blank=True, default="")
+    # Destinazione della merce, se diversa dalla sede (es. il magazzino del cliente).
+    dest_ragione_sociale = models.CharField("destinazione: presso", max_length=120, blank=True, default="")
+    dest_indirizzo = models.CharField("destinazione: indirizzo", max_length=120, blank=True, default="")
+    dest_cap = models.CharField("destinazione: CAP", max_length=10, blank=True, default="")
+    dest_citta = models.CharField("destinazione: città", max_length=60, blank=True, default="")
+    dest_provincia = models.CharField("destinazione: provincia", max_length=2, blank=True, default="")
 
     history = HistoricalRecords()
 
@@ -40,6 +55,31 @@ class Committente(ModelloTemporale):
 
     def __str__(self) -> str:
         return self.nome
+
+    def anagrafica(self) -> dict[str, str]:
+        """Intestazione del cliente per le bolle (fotografata nel DDT all'emissione)."""
+        return {
+            "ragione_sociale": self.ragione_sociale or self.nome,
+            "indirizzo": self.indirizzo,
+            "cap": self.cap,
+            "citta": self.citta,
+            "provincia": self.provincia,
+            "nazione": self.nazione,
+            "partita_iva": self.partita_iva,
+            "codice_fiscale": self.codice_fiscale,
+        }
+
+    def destinazione(self) -> dict[str, str]:
+        """Luogo di destinazione della merce, se diverso dalla sede ({} altrimenti)."""
+        if not self.dest_indirizzo:
+            return {}
+        return {
+            "ragione_sociale": self.dest_ragione_sociale or self.ragione_sociale or self.nome,
+            "indirizzo": self.dest_indirizzo,
+            "cap": self.dest_cap,
+            "citta": self.dest_citta,
+            "provincia": self.dest_provincia,
+        }
 
 
 def predefinito_id() -> int:

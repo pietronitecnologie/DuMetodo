@@ -250,6 +250,70 @@ PARAMETRI: tuple[Parametro, ...] = (
         "PNG o JPEG (meglio quadrato, con fondo trasparente). Compare in testa al menu del tasto destro del "
         "client desktop. Viene ridotto a 256 px.",
     ),
+    # Anagrafica del Fornitore: mittente delle bolle (DDT) emesse da Metodo.
+    Parametro(
+        "azienda.ragione_sociale",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Ragione sociale",
+        "Intestazione del mittente nelle bolle (DDT). Vuota: il nome dell'azienda.",
+    ),
+    Parametro(
+        "azienda.indirizzo",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Indirizzo",
+        "Via e numero della sede, per l'intestazione delle bolle.",
+    ),
+    Parametro(
+        "azienda.cap",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "CAP",
+        "Anagrafica del Fornitore: intestazione del mittente nelle bolle.",
+    ),
+    Parametro(
+        "azienda.citta",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Città",
+        "Anagrafica del Fornitore: intestazione del mittente nelle bolle.",
+    ),
+    Parametro(
+        "azienda.provincia",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Provincia",
+        "Sigla, es. MI.",
+    ),
+    Parametro(
+        "azienda.partita_iva",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Partita IVA",
+        "Anagrafica del Fornitore: intestazione del mittente nelle bolle.",
+    ),
+    Parametro(
+        "azienda.codice_fiscale",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Codice fiscale",
+        "Anagrafica del Fornitore: intestazione del mittente nelle bolle.",
+    ),
+    Parametro(
+        "azienda.telefono",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Telefono",
+        "Anagrafica del Fornitore: intestazione del mittente nelle bolle.",
+    ),
+    Parametro(
+        "azienda.email",
+        Tipo.TESTO,
+        Gruppo.AZIENDA,
+        "Email (per le bolle)",
+        "Indirizzo stampato nell'intestazione delle bolle.",
+    ),
     # --- Produzione -----------------------------------------------------------------
     Parametro(
         "produzione.prezzo_resa_oraria",

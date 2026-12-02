@@ -19,8 +19,39 @@ from .models import Committente
 class CommittenteForm(forms.ModelForm):
     class Meta:
         model = Committente
-        fields = ["codice", "nome", "colore", "attivo"]
+        fields = [
+            "codice",
+            "nome",
+            "colore",
+            "attivo",
+            "ragione_sociale",
+            "partita_iva",
+            "indirizzo",
+            "codice_fiscale",
+            "cap",
+            "citta",
+            "provincia",
+            "nazione",
+            "dest_ragione_sociale",
+            "dest_indirizzo",
+            "dest_cap",
+            "dest_citta",
+            "dest_provincia",
+        ]
         widgets = {"colore": forms.TextInput(attrs={"type": "color"})}
+        help_texts = {
+            "ragione_sociale": "Anagrafica del cliente: è il destinatario delle bolle emesse da Metodo.",
+            "dest_ragione_sociale": "Compila la destinazione solo se la merce va in un luogo diverso dalla sede.",
+        }
+
+    def clean_provincia(self) -> str:
+        return self.cleaned_data["provincia"].strip().upper()
+
+    def clean_dest_provincia(self) -> str:
+        return self.cleaned_data["dest_provincia"].strip().upper()
+
+    def clean_nazione(self) -> str:
+        return (self.cleaned_data["nazione"].strip().upper() or "IT")[:2]
 
     def clean_codice(self) -> str:
         codice = self.cleaned_data["codice"].strip().upper()

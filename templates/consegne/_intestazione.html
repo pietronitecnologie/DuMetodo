@@ -1,0 +1,5 @@
+{% if a.ragione_sociale %}<div class="fw-semibold">{{ a.ragione_sociale }}</div>{% endif %}
+{% if a.indirizzo %}<div>{{ a.indirizzo }}</div>{% endif %}
+{% if a.cap or a.citta %}<div>{{ a.cap }} {{ a.citta }}{% if a.provincia %} ({{ a.provincia }}){% endif %}{% if a.nazione and a.nazione != "IT" %} – {{ a.nazione }}{% endif %}</div>{% endif %}
+{% if a.partita_iva %}<div>P. IVA {{ a.partita_iva }}{% if a.codice_fiscale and a.codice_fiscale != a.partita_iva %} · C.F. {{ a.codice_fiscale }}{% endif %}</div>{% elif a.codice_fiscale %}<div>C.F. {{ a.codice_fiscale }}</div>{% endif %}
+{% if a.telefono or a.email %}<div>{% if a.telefono %}Tel. {{ a.telefono }}{% endif %}{% if a.telefono and a.email %} · {% endif %}{{ a.email }}</div>{% endif %}

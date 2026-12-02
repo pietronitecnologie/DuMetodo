@@ -49,7 +49,9 @@ MENU: tuple[Sezione, ...] = (
         "consegna",
         (
             Voce("Consegna", "consegne:pagina", (F.CONSEGNA,)),
+            Voce("Bolle", "consegne:bolle", (F.DDT,)),
             Voce("DDT", "consegne:ddt", (F.DDT,)),
+            Voce("Numerazioni delle bolle", "consegne:numerazioni_bolle", (F.DDT_NUMERAZIONI,)),
             Voce("Importazione ordini", "importazione:pagina", (F.IMPORTAZIONE,)),
         ),
     ),

@@ -69,6 +69,7 @@ class F:
     CONSEGNA = "consegna"
     DDT = "ddt"
     DDT_REINVIA = "ddt_reinvia"
+    DDT_NUMERAZIONI = "ddt_numerazioni"
     AGENDA = "agenda"
     PIANIFICAZIONE = "pianificazione"
     PIANIFICAZIONE_CAPACITA = "pianificazione_capacita"
@@ -145,6 +146,12 @@ FUNZIONI: list[Funzione] = [
     Funzione(F.CONSEGNA, Sezione.PRODUZIONE, "Consegnare (bolle ed etichette)"),
     Funzione(F.DDT, Sezione.PRODUZIONE, "Registrare DDT e inviare il file tecnico"),
     Funzione(F.DDT_REINVIA, Sezione.PRODUZIONE, "Reinviare il file tecnico di un DDT"),
+    Funzione(
+        F.DDT_NUMERAZIONI,
+        Sezione.PRODUZIONE,
+        "Numerazioni delle bolle",
+        "Creare le numerazioni delle bolle e impostare il numero da cui partono.",
+    ),
     Funzione(F.AGENDA, Sezione.PRODUZIONE, "Vedere le agende ordini e pulsanti"),
     Funzione(F.PIANIFICAZIONE, Sezione.PRODUZIONE, "Pianificazione e tabulati"),
     Funzione(F.PIANIFICAZIONE_CAPACITA, Sezione.PRODUZIONE, "Modificare la capacità dei reparti"),
@@ -299,6 +306,7 @@ PROFILI: dict[str, set[str]] = {
         F.NOTE_SCRIVERE,
         F.CONSEGNA,
         F.DDT,
+        F.DDT_NUMERAZIONI,
         F.TIMBRATURE_VEDERE,
         F.TIMBRATURE_COSTI,
     },
