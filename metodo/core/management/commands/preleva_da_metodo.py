@@ -93,6 +93,11 @@ class Command(BaseCommand):
             help="Allineamento: ricontrolla anche gli ordini degli anni precedenti, da questo anno (di base: solo "
             "l'anno in corso)",
         )
+        parser.add_argument(
+            "--forza",
+            action="store_true",
+            help="Allinea da Metodo anche se v3 è già il riferimento (dopo «allinea v1»): sovrascrive v3 con Metodo",
+        )
         parser.add_argument("--log", help="File in cui scrivere tutti gli avvisi")
         parser.add_argument("--max-avvisi", type=int, default=20, help="Avvisi mostrati per categoria")
         parser.add_argument("--verifica", action="store_true", help="Controlla schema e volumi, non importa")
@@ -113,6 +118,13 @@ class Command(BaseCommand):
                 "va nel .env oppure passata al container: docker compose exec -e METODO_DB_URL web python manage.py …"
             )
         controlla_url(opts["db"])
+        from metodo.migrazione.riporto import riporto_attivo
+
+        if riporto_attivo() and not opts["forza"] and not opts["verifica"]:
+            raise CommandError(
+                "v3 è già il riferimento: è stato fatto l'allineamento verso Metodo (allinea v1). Allineare da Metodo "
+                "riporterebbe in v3 i dati vecchi di Metodo. Se è proprio quello che vuoi, aggiungi --forza."
+            )
         if opts["blocco"] < 1:
             raise CommandError("--blocco deve essere almeno 1.")
         sorgente = SorgenteRemota(

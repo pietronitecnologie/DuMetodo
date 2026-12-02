@@ -216,6 +216,40 @@ def test_allinea_automatico_all_orario_scelto(tmp_path, monkeypatch):
     assert ["systemctl", "disable", "--now", mc.TIMER_ALLINEA] in comandi
 
 
+def test_allinea_v1_verso_il_vecchio_metodo(tmp_path, monkeypatch):
+    conf = _conf(tmp_path, "METODO_DB_URL='postgres://u:p@metodo/db'\n")
+    dc = _ComposeFinto()
+    monkeypatch.setattr(mc, "stato_container", lambda nome: None)
+    mc.cmd_allinea(conf, dc, mc.parser().parse_args(["allinea", "v1", "--prova"]))
+    ((argomenti, _),) = dc.chiamate
+    assert "allinea_metodo_v1" in argomenti and "--prova" in argomenti and "preleva_da_metodo" not in argomenti
+    assert "--conferma" not in argomenti and "--log" not in argomenti
+    dc.chiamate.clear()
+    mc.cmd_allinea(conf, dc, mc.parser().parse_args(["allinea", "v1", "--conferma", "--dal-anno", "2025"]))
+    ((argomenti, _),) = dc.chiamate
+    assert "--conferma" in argomenti and argomenti[argomenti.index("--dal-anno") + 1] == "2025"
+    # «allinea v3» (e «allinea» da solo, come prima) è il prelievo da Metodo v1; --forza passa al comando.
+    dc.chiamate.clear()
+    mc.cmd_allinea(conf, dc, mc.parser().parse_args(["allinea", "v3", "--forza"]))
+    ((argomenti, _),) = dc.chiamate
+    assert "preleva_da_metodo" in argomenti and "--forza" in argomenti
+    with pytest.raises(SystemExit):
+        mc.parser().parse_args(["allinea", "v2"])
+
+
+def test_allinea_automatico_nel_verso_scelto(tmp_path, monkeypatch):
+    monkeypatch.setattr(mc, "esegui", lambda cmd, **kw: mc.subprocess.CompletedProcess(cmd, 0, "", ""))
+    monkeypatch.setattr(mc, "SYSTEMD", tmp_path)
+    monkeypatch.setattr(mc, "root", lambda: True)
+    mc.cmd_allinea(None, None, mc.parser().parse_args(["allinea", "v1", "--automatico", "03:15"]))
+    assert (
+        "ExecStart=/usr/local/bin/metodoconsole allinea v1 --avvisa"
+        in (tmp_path / "metodoconsole-allinea.service").read_text()
+    )
+    mc.cmd_allinea(None, None, mc.parser().parse_args(["allinea", "--automatico", "03:15"]))
+    assert "allinea v3 --avvisa" in (tmp_path / "metodoconsole-allinea.service").read_text()
+
+
 def test_prelievo_nella_diagnostica():
     assert mc.descrivi_prelievo(None) is None
     assert mc.descrivi_prelievo({"Running": True, "StartedAt": "2026-11-22T20:00:00.1Z"}).esito == mc.OK

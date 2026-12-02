@@ -55,8 +55,9 @@ Poi controlla la configurazione e, in Metodo v2, imposta chi riceve gli avvisi:
 | `metodoconsole manage COMANDO` | Comando di Django, es. `metodoconsole manage changepassword admin` |
 | `metodoconsole psql` | Console SQL del database |
 | `metodoconsole prelievo verifica` / `avvia` / `stato` / `log [-f]` / `ferma` | Preleva i dati dal Metodo in produzione (vedi sotto) |
-| `metodoconsole allinea [--giorni N] [--dal-anno AAAA] [--backup]` | Coesistenza: porta i dati nuovi e riallinea gli ordini vivi, subito (vedi sotto) |
-| `sudo metodoconsole allinea --automatico 03:15` / `off` / `stato` | Allineamento automatico ogni giorno all'orario scelto |
+| `metodoconsole allinea v3 [--giorni N] [--dal-anno AAAA] [--backup]` | Coesistenza (vale Metodo v1): porta in v3 i dati nuovi e riallinea gli ordini vivi (vedi sotto). `allinea` da solo = `allinea v3` |
+| `metodoconsole allinea v1 [--prova] [--conferma] [--dal-anno AAAA]` | Dopo il passaggio (vale v3): riporta in Metodo v1 ordini, righe, note e storico scadenze cambiati in v3 (vedi sotto) |
+| `sudo metodoconsole allinea v3\|v1 --automatico 03:15` / `off` / `stato` | Allineamento automatico ogni giorno all'orario scelto, nel verso indicato |
 
 Dove serve un `NOME` di backup basta l'inizio (`20261120`), una parte della nota (`prima-di-abc1234`) oppure
 `ultimo`.
@@ -162,6 +163,33 @@ gli ordini arrivati a Metodo v2 dalla casella email condivisa (tutti e due leggo
 stessi ordini di Metodo, e vengono allineati con le loro righe, senza copie. Le cose che esistono solo in Metodo v2
 (ordini che in Metodo non ci sono, note scritte in Metodo v2, ticket, tracciature) restano.
 Le note modificate o cancellate in Metodo dopo il primo prelievo non cambiano in Metodo v2.
+
+### Dopo il passaggio a v3: allineamento verso Metodo v1
+
+Quando si passa in produzione a v3, **vale v3** e il vecchio Metodo (v1) resta solo in **consultazione**: nessuno
+ci lavora più. Per tenerlo aggiornato si allinea nel verso opposto:
+
+```bash
+metodoconsole allinea v1 --prova       # mostra cosa cambierebbe in Metodo v1, senza scrivere niente
+metodoconsole allinea v1 --conferma    # la prima volta: da qui in poi vale v3
+metodoconsole allinea v1               # le volte successive
+sudo metodoconsole allinea v1 --automatico 03:15   # ogni giorno (sostituisce l'automatico di «allinea v3»)
+```
+
+- **Ordini** del committente predefinito (DMG): stato, urgenza, tipo, reparto, scadenza e consegna; gli ordini
+  nati in v3 vengono creati in Metodo v1;
+- **righe**: articolo, quantità, prezzo, sconto, date, evasione, bolla, blocco, annullate e sostituite; le righe
+  nate in v3 vengono create (le divisioni «0/2» diventano «D0» come in Metodo v1);
+- **note condivise** scritte in v3 (le interne no) e **storico delle scadenze**: si aggiungono.
+
+Si confronta ogni ordine con Metodo v1 e si scrive solo la differenza: rilanciato non cambia niente. Si
+controllano gli ordini dell'anno in corso aperti, quelli con date negli ultimi 60 giorni (`--giorni N`) e tutti
+quelli cambiati in v3 dall'ultimo allineamento (`--dal-anno AAAA` per gli anni precedenti).
+
+Serve un utente del database di Metodo v1 **con permesso di scrittura** (INSERT e UPDATE su `Prod_ordine`,
+`Prod_linea`, `Prod_note`, `Prod_ordine_note`, `Prod_storicoscadenza` e le loro sequenze), in `METODO_DB_URL`.
+Dopo il primo `allinea v1`, **`allinea v3` si rifiuta**: riporterebbe in v3 i dati vecchi di Metodo v1 (se è
+proprio quello che vuoi: `--forza`). Prima del passaggio conviene fare un backup di Metodo v1.
 
 ## Diagnostica
 

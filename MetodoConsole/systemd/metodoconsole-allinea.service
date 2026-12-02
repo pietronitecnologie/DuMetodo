@@ -5,6 +5,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/metodoconsole allinea --avvisa
+ExecStart=/usr/local/bin/metodoconsole allinea v3 --avvisa
 Nice=10
 IOSchedulingClass=idle

@@ -12,7 +12,8 @@ Solo libreria standard di Python (3.10 o più recente: Debian 12, Ubuntu 22.04 e
     metodoconsole backup [--nota TESTO]
     metodoconsole ripristina NOME
     metodoconsole prelievo avvia    (dati da Metodo: verifica | avvia | stato | log | ferma)
-    metodoconsole allinea           (coesistenza: dati nuovi da Metodo e ordini vivi riallineati, subito)
+    metodoconsole allinea v3        (coesistenza: dati nuovi da Metodo v1 verso v3, ordini vivi riallineati)
+    metodoconsole allinea v1        (dopo il passaggio: da v3 verso Metodo v1, che resta in consultazione)
     metodoconsole                   (da un terminale: interfaccia a schermo intero, anche via SSH)
     metodoconsole --help            (tutti i comandi)
 
@@ -1180,12 +1181,17 @@ def root() -> bool:
 
 
 def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
-    """Allinea Metodo v2 con Metodo (che resta in uso): record nuovi + ordini vivi e le loro righe riletti.
+    """Allineamento tra Metodo v1 (il vecchio Metodo) e v3, nei due versi.
 
-    Rispetto a «prelievo avvia» resta in primo piano e finisce in pochi minuti: è pensato per essere lanciato
-    spesso, anche in automatico ogni giorno a un orario scelto (--automatico 03:15)."""
+    * ``allinea v3`` (coesistenza, vale Metodo v1): porta in v3 i record nuovi e rilegge gli ordini vivi.
+    * ``allinea v1`` (dopo il passaggio, vale v3): riporta in Metodo v1 ordini, righe, note e storico scadenze
+      cambiati in v3; Metodo v1 resta in consultazione. Dopo il primo, ``allinea v3`` si rifiuta (``--forza``).
+
+    Resta in primo piano e finisce in pochi minuti: si può lanciare spesso, anche in automatico ogni giorno a un
+    orario scelto (--automatico 03:15)."""
+    verso = getattr(a, "verso", None) or "v3"
     if a.automatico:
-        return _allinea_automatico(a.automatico)
+        return _allinea_automatico(a.automatico, verso)
     st = stato_container(nome_prelievo(conf))
     if st and st.get("Running"):
         raise Errore("È in corso un prelievo completo: aspetta che finisca (metodoconsole prelievo stato).")
@@ -1197,13 +1203,22 @@ def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
                 passo("Backup di sicurezza prima dell'allineamento…")
                 info(f"  backup {esegui_backup(conf, dc, 'prima-dell-allineamento', con_file=False).nome}")
         anni = f"dal {a.dal_anno}" if a.dal_anno else "dell'anno in corso"
-        passo(f"Allineo Metodo v2 con Metodo (dati nuovi; ordini {anni} aperti o degli ultimi {a.giorni} giorni)…")
-        opzioni = ["--log", LOG_PRELIEVO, "--giorni", str(a.giorni)]
+        opzioni = ["--giorni", str(a.giorni)]
         if a.dal_anno:
             opzioni += ["--dal-anno", str(a.dal_anno)]
-        for nome in ("max_kb", "pausa", "tentativi"):
-            if getattr(a, nome, None) is not None:
-                opzioni += [f"--{nome.replace('_', '-')}", str(getattr(a, nome))]
+        if verso == "v1":
+            passo(f"Allineo Metodo v1 con v3 (ordini {anni} aperti, degli ultimi {a.giorni} giorni o cambiati)…")
+            comando = "allinea_metodo_v1"
+            opzioni += [f"--{x}" for x in ("prova", "conferma") if getattr(a, x, False)]
+        else:
+            passo(f"Allineo v3 con Metodo v1 (dati nuovi; ordini {anni} aperti o degli ultimi {a.giorni} giorni)…")
+            comando = "preleva_da_metodo"
+            opzioni += ["--log", LOG_PRELIEVO]
+            for nome in ("max_kb", "pausa", "tentativi"):
+                if getattr(a, nome, None) is not None:
+                    opzioni += [f"--{nome.replace('_', '-')}", str(getattr(a, nome))]
+            if getattr(a, "forza", False):
+                opzioni.append("--forza")
         r = dc(
             "run",
             "--rm",
@@ -1212,7 +1227,7 @@ def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
             "web",
             "python",
             "manage.py",
-            "preleva_da_metodo",
+            comando,
             *opzioni,
             ambiente=amb,
             uscita=None,
@@ -1220,6 +1235,10 @@ def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
             timeout=a.durata_massima * 60,
         )
     if r.returncode != 0:
+        if verso == "v1":
+            if a.avvisa:
+                invia_avviso(conf, dc, "Allineamento verso Metodo v1 NON riuscito", "Vedi il registro di Metodo v3.\n")
+            raise Errore("Allineamento verso Metodo v1 non riuscito (vedi il messaggio sopra; rilancialo quando vuoi).")
         if a.avvisa:
             invia_avviso(conf, dc, "Allineamento con Metodo NON riuscito", "Vedi: metodoconsole prelievo log\n")
         raise Errore("Allineamento non riuscito: metodoconsole prelievo log (rilancialo: riprende da dov'era).")
@@ -1244,6 +1263,17 @@ def orari_allinea(testo: str) -> list[str]:
     return sorted(set(orari))
 
 
+def servizio_allinea(verso: str) -> str:
+    return (
+        "[Unit]\n"
+        f"Description=MetodoConsole: allineamento automatico (allinea {verso})\n"
+        "After=docker.service\nRequires=docker.service\n\n"
+        "[Service]\nType=oneshot\n"
+        f"ExecStart=/usr/local/bin/metodoconsole allinea {verso} --avvisa\n"
+        "Nice=10\nIOSchedulingClass=idle\n"
+    )
+
+
 def timer_allinea(orari: list[str]) -> str:
     calendari = "\n".join(f"OnCalendar=*-*-* {o}:00 {FUSO_ORARIO}" for o in orari)
     return (
@@ -1258,7 +1288,7 @@ def timer_allinea(orari: list[str]) -> str:
     )
 
 
-def _allinea_automatico(scelta: str) -> int:
+def _allinea_automatico(scelta: str, verso: str = "v3") -> int:
     scelta = scelta.strip().lower()
     if scelta == "stato":
         r = esegui(["systemctl", "list-timers", TIMER_ALLINEA, "--all", "--no-pager"], controlla=False, timeout=30)
@@ -1268,20 +1298,19 @@ def _allinea_automatico(scelta: str) -> int:
             info(r.stdout.rstrip())
         return 0
     if not root():
-        raise Errore("Serve root: sudo metodoconsole allinea --automatico HH:MM (oppure off)")
+        raise Errore(f"Serve root: sudo metodoconsole allinea {verso} --automatico HH:MM (oppure off)")
     if scelta == "off":
         esegui(["systemctl", "disable", "--now", TIMER_ALLINEA], timeout=60, controlla=False)
         info("Allineamento automatico spento.")
         return 0
     orari = orari_allinea(scelta)
-    servizio = Path(__file__).resolve().parent / "systemd" / "metodoconsole-allinea.service"
-    if servizio.exists():
-        shutil.copy(servizio, SYSTEMD / servizio.name)
+    # Un solo allineamento automatico: nel verso scelto (prima del passaggio v3, dopo v1).
+    (SYSTEMD / "metodoconsole-allinea.service").write_text(servizio_allinea(verso))
     (SYSTEMD / TIMER_ALLINEA).write_text(timer_allinea(orari))
     esegui(["systemctl", "daemon-reload"], timeout=60)
     esegui(["systemctl", "enable", TIMER_ALLINEA], timeout=60)
     esegui(["systemctl", "restart", TIMER_ALLINEA], timeout=60)  # riprende subito il nuovo orario
-    info(tinta(f"Allineamento automatico acceso: ogni giorno alle {', '.join(orari)} (ora italiana).", OK))
+    info(tinta(f"Allineamento automatico ({verso}) acceso: ogni giorno alle {', '.join(orari)} (ora italiana).", OK))
     info("  Quando:  sudo metodoconsole allinea --automatico stato")
     info("  Esito:   journalctl -u metodoconsole-allinea --since yesterday")
     if "02:30" in orari:
@@ -1462,8 +1491,18 @@ def parser() -> argparse.ArgumentParser:
     x = sub(
         "allinea",
         cmd_allinea,
-        "coesistenza con Metodo: porta i dati nuovi e riallinea stati, righe, note degli ordini vivi",
+        "v3: da Metodo v1 verso v3 (coesistenza) · v1: da v3 verso Metodo v1 (dopo il passaggio a v3)",
     )
+    x.add_argument(
+        "verso",
+        nargs="?",
+        choices=("v3", "v1"),
+        default="v3",
+        help="v3 = allinea v3 con Metodo v1 (predefinito) · v1 = allinea Metodo v1 con v3",
+    )
+    x.add_argument("--prova", action="store_true", help="con v1: mostra cosa cambierebbe, senza scrivere niente")
+    x.add_argument("--conferma", action="store_true", help="con v1, la prima volta: da qui in poi vale v3")
+    x.add_argument("--forza", action="store_true", help="con v3: anche se v3 è già il riferimento (dopo allinea v1)")
     x.add_argument("--giorni", type=int, default=60, help="oltre agli aperti, ordini degli ultimi N giorni (60)")
     x.add_argument(
         "--dal-anno",
