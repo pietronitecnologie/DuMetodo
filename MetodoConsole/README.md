@@ -56,6 +56,11 @@ Poi controlla la configurazione e, in Metodo v2, imposta chi riceve gli avvisi:
 | `metodoconsole psql` | Console SQL del database |
 | `metodoconsole prelievo verifica` / `avvia` / `stato` / `log [-f]` / `ferma` | Preleva i dati dal Metodo in produzione (vedi sotto) |
 | `metodoconsole allinea v3 [--giorni N] [--dal-anno AAAA] [--backup]` | Coesistenza (vale Metodo v1): porta in v3 i dati nuovi e riallinea gli ordini vivi (vedi sotto). `allinea` da solo = `allinea v3` |
+| `metodoconsole v1 stato` | Vecchio Metodo (v1) sullo stesso server: cartella, servizio, database, dominio, DNS, backup |
+| `sudo metodoconsole v1 backup [--nota TESTO]` / `v1 elenco` | Backup del vecchio Metodo: database (pg_dump) e applicazione (cartella con file caricati e ambiente Python), servizio e siti web |
+| `sudo metodoconsole v1 ripristina [NOME] [--solo-database\|--solo-applicazione]` | Ripristina il vecchio Metodo da un suo backup (predefinito: l'ultimo) |
+| `sudo metodoconsole v1 passa-a-v3 [--dominio D]` / `v1 torna-a-v1` | Il dominio del vecchio Metodo porta a v3 e il vecchio Metodo si ferma (oscurato); `torna-a-v1` annulla |
+| `sudo metodoconsole v1 elimina` | Cancella dal server applicazione e database del vecchio Metodo (dopo un backup) |
 | `metodoconsole allinea v1 [--prova] [--conferma] [--dal-anno AAAA]` | Dopo il passaggio (vale v3): riporta in Metodo v1 ordini, righe, note e storico scadenze cambiati in v3 (vedi sotto) |
 | `sudo metodoconsole allinea v3\|v1 --automatico 03:15` / `off` / `stato` | Allineamento automatico ogni giorno all'orario scelto, nel verso indicato |
 
@@ -190,6 +195,49 @@ Serve un utente del database di Metodo v1 **con permesso di scrittura** (INSERT 
 `Prod_linea`, `Prod_note`, `Prod_ordine_note`, `Prod_storicoscadenza` e le loro sequenze), in `METODO_DB_URL`.
 Dopo il primo `allinea v1`, **`allinea v3` si rifiuta**: riporterebbe in v3 i dati vecchi di Metodo v1 (se è
 proprio quello che vuoi: `--forza`). Prima del passaggio conviene fare un backup di Metodo v1.
+
+## Passaggio a v3 e dismissione del vecchio Metodo (v1)
+
+Il vecchio Metodo gira sullo stesso server senza container: un servizio systemd (gunicorn…), una cartella con
+`manage.py`, un database PostgreSQL locale e un sito di nginx o Apache per il suo dominio (es.
+`metodo.gekotecnologie.com`). MetodoConsole lo trova da solo (`metodoconsole v1 stato`); se serve, si indica in
+`metodoconsole.conf`:
+
+```ini
+[metodo1]
+cartella = /root/Metodo
+servizio = gunicorn_metodo
+database = metodo
+dominio = metodo.gekotecnologie.com
+backup = /var/backups/metodo-v1
+```
+
+Il giorno del passaggio:
+
+```bash
+sudo metodoconsole v1 backup --nota prima-del-passaggio   # database + applicazione del vecchio Metodo
+sudo metodoconsole v1 passa-a-v3                          # il dominio porta a Metodo v3, il vecchio Metodo si ferma
+```
+
+`passa-a-v3`:
+- spegne i siti di nginx/Apache del dominio (non li cancella) e ne crea uno che porta il dominio a Metodo v3
+  (`127.0.0.1:METODO_PORTA`), con lo **stesso certificato HTTPS**; se la configurazione non è valida torna tutto
+  com'era;
+- aggiunge il dominio al `.env` di Metodo v3 (`DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_URL`)
+  e lo riavvia;
+- ferma e disattiva il servizio del vecchio Metodo: resta installato ma non risponde più (oscurato);
+- controlla il **DNS**: se il dominio punta già a questo server non c'è altro da fare; se punta altrove, il
+  record A va cambiato dal pannello del provider del dominio (MetodoConsole lo segnala).
+
+Per tornare indietro: `sudo metodoconsole v1 torna-a-v1` (siti, `.env` e servizio come prima).
+Ripristinare il vecchio Metodo da un backup: `sudo metodoconsole v1 ripristina [NOME]` (database con
+`pg_restore`, applicazione in una cartella nuova: quella attuale resta accanto, rinominata).
+
+Quando il vecchio Metodo non serve più, `sudo metodoconsole v1 elimina`: fa un ultimo backup, poi cancella il
+servizio, il database, la cartella e i siti spenti, e spegne l'allineamento automatico e il ponte verso il suo
+database. Sul server resta solo Metodo v3; i backup del vecchio Metodo restano in `/var/backups/metodo-v1`
+(da copiare altrove e cancellare quando non servono più). Si rifiuta se il dominio non è ancora passato a v3
+(`--senza-passaggio` se il dominio non serve) o se la cartella non è quella del vecchio Metodo.
 
 ## Diagnostica
 

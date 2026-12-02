@@ -14,6 +14,7 @@ Solo libreria standard di Python (3.10 o più recente: Debian 12, Ubuntu 22.04 e
     metodoconsole prelievo avvia    (dati da Metodo: verifica | avvia | stato | log | ferma)
     metodoconsole allinea v3        (coesistenza: dati nuovi da Metodo v1 verso v3, ordini vivi riallineati)
     metodoconsole allinea v1        (dopo il passaggio: da v3 verso Metodo v1, che resta in consultazione)
+    metodoconsole v1 stato          (vecchio Metodo: backup | elenco | ripristina | passa-a-v3 | torna-a-v1 | elimina)
     metodoconsole                   (da un terminale: interfaccia a schermo intero, anche via SSH)
     metodoconsole --help            (tutti i comandi)
 
@@ -1075,6 +1076,557 @@ def cmd_pannello(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
     return app.avvia(conf, dc, sys.modules[__name__])
 
 
+# ============================================================================== vecchio Metodo (v1)
+# Il vecchio Metodo (v1) gira sullo stesso server senza container: un servizio systemd (gunicorn…), una cartella
+# con manage.py, un database PostgreSQL locale e un sito di nginx/Apache per il suo dominio. Questi comandi lo
+# salvano, lo ripristinano, spostano il suo dominio su Metodo v3 (oscurandolo) e alla fine lo eliminano.
+#
+#     [metodo1]                              ; in metodoconsole.conf (tutto facoltativo: si rileva da solo)
+#     cartella = /root/Metodo                ; dove c'è manage.py
+#     servizio = gunicorn_metodo             ; unità systemd
+#     database = metodo                      ; database PostgreSQL locale
+#     dominio = metodo.gekotecnologie.com
+#     backup = /var/backups/metodo-v1
+STATO_PASSAGGIO = "metodo1-passaggio.json"
+SITI_NGINX = (Path("/etc/nginx/sites-enabled"), Path("/etc/nginx/conf.d"))
+SITI_APACHE = (Path("/etc/apache2/sites-enabled"),)
+DISATTIVATO = ".disattivato-da-metodoconsole"
+
+
+@dataclass
+class Metodo1:
+    cartella: Path | None
+    servizio: str
+    database: str
+    dominio: str
+    backup: Path
+
+
+def _firma_metodo1(cartella: Path) -> bool:
+    """Una cartella del vecchio Metodo: manage.py con le app Prod e Plan."""
+    return (
+        (cartella / "manage.py").exists()
+        and (cartella / "Prod" / "models.py").exists()
+        and (cartella / "Plan").is_dir()
+    )
+
+
+def metodo1(conf: Conf) -> Metodo1:
+    s = conf.ini["metodo1"] if conf.ini.has_section("metodo1") else {}
+    cartella = Path(s["cartella"]) if s.get("cartella") else None
+    servizio = s.get("servizio", "").strip()
+    if cartella is None or not servizio:
+        from controlli.base import unita_attive
+        from controlli.django import da_unita
+
+        with contextlib.suppress(Exception):
+            for unita in unita_attive():
+                app = da_unita(unita)
+                if app is not None and app.cartella is not None and _firma_metodo1(app.cartella):
+                    cartella, servizio = cartella or app.cartella, servizio or unita
+                    break
+    dominio = s.get("dominio", "").strip()
+    if not dominio and cartella is not None:
+        # Il primo nome «vero» di ALLOWED_HOSTS nelle impostazioni del vecchio Metodo.
+        impostazioni = next(iter(sorted(cartella.glob("*/settings.py"))), None)
+        testo = impostazioni.read_text(errors="replace") if impostazioni else ""
+        m = re.search(r"ALLOWED_HOSTS\s*=\s*\[([^\]]*)\]", testo)
+        nomi = re.findall(r"['\"]([^'\"]+)['\"]", m.group(1)) if m else []
+        dominio = next((n for n in nomi if "." in n and not re.fullmatch(r"[\d.]+", n)), "")
+    database = s.get("database", "metodo").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]+", database):
+        raise Errore(f"Nome del database del vecchio Metodo non valido: {database!r}")
+    return Metodo1(
+        cartella=cartella,
+        servizio=servizio,
+        database=database,
+        dominio=dominio,
+        backup=Path(s.get("backup", "/var/backups/metodo-v1")),
+    )
+
+
+def _serve(m: Metodo1, *cosa: str) -> None:
+    mancano = [c for c in cosa if not getattr(m, c)]
+    if mancano:
+        raise Errore(
+            f"Del vecchio Metodo non trovo: {', '.join(mancano)}. Indicalo nella sezione [metodo1] di "
+            f"{CONF_PREDEFINITA} (cartella, servizio, database, dominio)."
+        )
+
+
+def _postgres(*cmd: str, **kw: Any) -> subprocess.CompletedProcess:
+    """Comandi di PostgreSQL come utente postgres (il database del vecchio Metodo è sul server, non in Docker)."""
+    prefisso = [] if os.environ.get("USER") == "postgres" else ["runuser", "-u", "postgres", "--"]
+    return esegui([*prefisso, *cmd], **kw)
+
+
+def _database_locali() -> set[str]:
+    r = _postgres("psql", "-lqtA", controlla=False, timeout=60)
+    return {riga.split("|", 1)[0] for riga in r.stdout.splitlines() if "|" in riga}
+
+
+def _sha256(percorso: Path) -> str:
+    h = hashlib.sha256()
+    with percorso.open("rb") as f:
+        for blocco in iter(lambda: f.read(1 << 20), b""):
+            h.update(blocco)
+    return h.hexdigest()
+
+
+def _siti_del_dominio(dominio: str) -> list[Path]:
+    """Siti attivi di nginx/Apache che rispondono al dominio (server_name / ServerName / ServerAlias)."""
+    trovati = []
+    for cartella in (*SITI_NGINX, *SITI_APACHE):
+        if not cartella.is_dir():
+            continue
+        for f in sorted(cartella.iterdir()):
+            if not f.is_file() or f.name.endswith(DISATTIVATO):
+                continue
+            testo = f.read_text(errors="replace")
+            if re.search(rf"(server_name|ServerName|ServerAlias)\b[^;\n]*\b{re.escape(dominio)}\b", testo):
+                trovati.append(f)
+    return trovati
+
+
+def _server_web() -> str:
+    if shutil.which("nginx") and Path("/etc/nginx").is_dir():
+        return "nginx"
+    if shutil.which("apache2ctl") or shutil.which("apachectl"):
+        return "apache"
+    raise Errore("Non trovo né nginx né Apache su questo server.")
+
+
+def _certificato(dominio: str, siti: list[Path]) -> tuple[str, str]:
+    """Certificato HTTPS già usato dal dominio (dal suo sito) o quello di certbot in /etc/letsencrypt."""
+    for f in siti:
+        testo = f.read_text(errors="replace")
+        cert = re.search(r"^\s*(?:ssl_certificate|SSLCertificateFile)\s+(\S+?);?\s*$", testo, re.M)
+        chiave = re.search(r"^\s*(?:ssl_certificate_key|SSLCertificateKeyFile)\s+(\S+?);?\s*$", testo, re.M)
+        if cert and chiave:
+            return cert.group(1), chiave.group(1)
+    live = Path("/etc/letsencrypt/live") / dominio
+    if (live / "fullchain.pem").exists():
+        return str(live / "fullchain.pem"), str(live / "privkey.pem")
+    return "", ""
+
+
+def sito_v3(web: str, dominio: str, porta: str, cert: str, chiave: str) -> str:
+    """Sito di nginx o Apache che porta il dominio a Metodo v3 (stesse impostazioni di produzione/*.conf)."""
+    if web == "nginx":
+        proxy = (
+            "    client_max_body_size 30m;\n\n    location / {\n"
+            f"        proxy_pass http://127.0.0.1:{porta};\n"
+            "        proxy_set_header Host $host;\n        proxy_set_header X-Forwarded-Proto $scheme;\n"
+            "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+            "        proxy_set_header X-Real-IP $remote_addr;\n        proxy_read_timeout 120s;\n"
+            "        proxy_send_timeout 120s;\n        proxy_buffering off;\n    }\n"
+        )
+        testa = f"# Creato da MetodoConsole (v1 passa-a-v3): {dominio} -> Metodo v3 (porta {porta})\n"
+        if not cert:
+            return testa + f"server {{\n    listen 80;\n    listen [::]:80;\n    server_name {dominio};\n{proxy}}}\n"
+        return (
+            testa
+            + f"server {{\n    listen 80;\n    listen [::]:80;\n    server_name {dominio};\n"
+            + "    return 301 https://$host$request_uri;\n}\n\n"
+            + f"server {{\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    server_name {dominio};\n"
+            + f"    ssl_certificate {cert};\n    ssl_certificate_key {chiave};\n{proxy}}}\n"
+        )
+    proxy = (
+        "    ProxyPreserveHost On\n    ProxyTimeout 120\n"
+        f"    ProxyPass / http://127.0.0.1:{porta}/\n    ProxyPassReverse / http://127.0.0.1:{porta}/\n"
+        '    RequestHeader set X-Forwarded-Proto "https"\n    LimitRequestBody 31457280\n'
+    )
+    testa = f"# Creato da MetodoConsole (v1 passa-a-v3): {dominio} -> Metodo v3 (porta {porta})\n"
+    if not cert:
+        return testa + f"<VirtualHost *:80>\n    ServerName {dominio}\n{proxy}</VirtualHost>\n"
+    return (
+        testa
+        + f"<VirtualHost *:80>\n    ServerName {dominio}\n    Redirect permanent / https://{dominio}/\n</VirtualHost>\n\n"
+        + f"<VirtualHost *:443>\n    ServerName {dominio}\n    SSLEngine on\n    SSLCertificateFile {cert}\n"
+        + f"    SSLCertificateKeyFile {chiave}\n{proxy}</VirtualHost>\n"
+    )
+
+
+def aggiungi_dominio_env(testo: str, dominio: str) -> str:
+    """Il .env di Metodo v3 accetta anche il dominio del vecchio Metodo e lo usa per i link (email, PDF…)."""
+
+    def con(valore: str, nuovo: str) -> str:
+        voci = [v.strip() for v in valore.split(",") if v.strip()]
+        return ",".join(voci if nuovo in voci else [*voci, nuovo])
+
+    righe, visti = [], set()
+    for riga in testo.splitlines():
+        chiave, _, valore = riga.partition("=")
+        k = chiave.strip()
+        if k == "DJANGO_ALLOWED_HOSTS" and not riga.lstrip().startswith("#"):
+            riga, _ = f"{chiave}={con(valore.strip(chr(39) + chr(34)), dominio)}", visti.add(k)
+        elif k == "DJANGO_CSRF_TRUSTED_ORIGINS" and not riga.lstrip().startswith("#"):
+            riga, _ = f"{chiave}={con(valore.strip(chr(39) + chr(34)), 'https://' + dominio)}", visti.add(k)
+        elif k == "SITE_URL" and not riga.lstrip().startswith("#"):
+            riga, _ = f"{chiave}=https://{dominio}", visti.add(k)
+        righe.append(riga)
+    for k, v in (
+        ("DJANGO_ALLOWED_HOSTS", dominio),
+        ("DJANGO_CSRF_TRUSTED_ORIGINS", f"https://{dominio}"),
+        ("SITE_URL", f"https://{dominio}"),
+    ):
+        if k not in visti:
+            righe.append(f"{k}={v}")
+    return "\n".join(righe) + "\n"
+
+
+def _ricarica_web(web: str) -> None:
+    prova = ["nginx", "-t"] if web == "nginx" else [shutil.which("apache2ctl") or "apachectl", "configtest"]
+    r = esegui(prova, controlla=False, timeout=60)
+    if r.returncode != 0:
+        raise Errore(f"La configurazione di {web} non è valida: {(r.stderr or r.stdout).strip()[-600:]}")
+    esegui(["systemctl", "reload", "nginx" if web == "nginx" else "apache2"], timeout=60)
+
+
+def _ip_del_server() -> set[str]:
+    r = esegui(["hostname", "-I"], controlla=False, timeout=10)
+    return set(r.stdout.split()) if r.returncode == 0 else set()
+
+
+def controlla_dns(dominio: str) -> str:
+    try:
+        indirizzi = {i[4][0] for i in socket.getaddrinfo(dominio, 443)}
+    except OSError:
+        return tinta(f"Il nome {dominio} non si risolve: va creato il record DNS (A) verso questo server.", ATTENZIONE)
+    nostri = _ip_del_server()
+    if nostri and not indirizzi & nostri:
+        return tinta(
+            f"Il DNS di {dominio} punta a {', '.join(sorted(indirizzi))}, non a questo server "
+            f"({', '.join(sorted(nostri))}): cambia il record A dal pannello del provider del dominio.",
+            ATTENZIONE,
+        )
+    return tinta(f"DNS: {dominio} punta a questo server ({', '.join(sorted(indirizzi))}).", OK)
+
+
+def _passaggio(conf: Conf) -> dict[str, Any] | None:
+    f = conf.cartella_stato / STATO_PASSAGGIO
+    return json.loads(f.read_text()) if f.exists() else None
+
+
+# ------------------------------------------------------------------------------------------- comandi v1
+def cmd_v1(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
+    m = metodo1(conf)
+    azioni = {
+        "stato": v1_stato,
+        "backup": v1_backup,
+        "elenco": v1_elenco,
+        "ripristina": v1_ripristina,
+        "passa-a-v3": v1_passa_a_v3,
+        "torna-a-v1": v1_torna_a_v1,
+        "elimina": v1_elimina,
+    }
+    if a.azione not in ("stato", "elenco") and not root():
+        raise Errore(f"Serve root: sudo metodoconsole v1 {a.azione}")
+    return azioni[a.azione](conf, dc, a, m)
+
+
+def v1_stato(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    info(tinta("Vecchio Metodo (v1)", "titolo"))
+    info(f"  cartella:  {m.cartella or 'non trovata'}")
+    stato = ""
+    if m.servizio:
+        r = esegui(["systemctl", "is-active", m.servizio], controlla=False, timeout=15)
+        stato = r.stdout.strip()
+    info(f"  servizio:  {m.servizio or 'non trovato'}{f' ({stato})' if stato else ''}")
+    info(f"  database:  {m.database}")
+    info(f"  dominio:   {m.dominio or 'non trovato'}")
+    p = _passaggio(conf)
+    if p:
+        info(tinta(f"  il dominio è passato a Metodo v3 il {p.get('quando', '?')} (torna-a-v1 per annullare)", OK))
+    elif m.dominio:
+        siti = _siti_del_dominio(m.dominio)
+        info(f"  siti web del dominio: {', '.join(map(str, siti)) or 'nessuno'}")
+    if m.dominio:
+        info("  " + controlla_dns(m.dominio))
+    backup = sorted(m.backup.glob("*/manifesto.json")) if m.backup.is_dir() else []
+    info(f"  backup:    {len(backup)} in {m.backup}" + (f" (ultimo {backup[-1].parent.name})" if backup else ""))
+    return 0
+
+
+def esegui_backup_v1(m: Metodo1, nota: str = "") -> Path:
+    _serve(m, "cartella", "database")
+    assert m.cartella is not None
+    nome = dt.datetime.now().strftime(FORMATO_NOME) + (
+        f"-{re.sub(r'[^a-z0-9-]+', '-', nota.lower())[:40]}" if nota else ""
+    )
+    dest = m.backup / nome
+    dest.mkdir(parents=True, exist_ok=False)
+    os.chmod(dest, 0o700)
+    passo(f"Backup del vecchio Metodo in {dest}…")
+    info("  database…")
+    with (dest / "database.dump").open("wb") as f:
+        _postgres("pg_dump", "-Fc", m.database, uscita=f, testo=False, timeout=3600)
+    info("  applicazione (cartella, file caricati, ambiente Python)…")
+    esegui(
+        [
+            "tar",
+            "--exclude=__pycache__",
+            "-czf",
+            str(dest / "applicazione.tar.gz"),
+            "-C",
+            str(m.cartella.parent),
+            m.cartella.name,
+        ],
+        timeout=3600,
+    )
+    file_extra: dict[str, str] = {}
+    if m.servizio:
+        r = esegui(["systemctl", "show", m.servizio, "-pFragmentPath"], controlla=False, timeout=15)
+        unita = Path(r.stdout.strip().partition("=")[2]) if r.returncode == 0 else None
+        if unita and unita.is_file():
+            shutil.copy2(unita, dest / "servizio.service")
+            file_extra["servizio.service"] = str(unita)
+    for i, sito in enumerate(_siti_del_dominio(m.dominio) if m.dominio else []):
+        shutil.copy2(sito, dest / f"sito-{i}.conf")
+        file_extra[f"sito-{i}.conf"] = str(sito.resolve())
+    manifesto = {
+        "tipo": "metodo-v1",
+        "creato_il": dt.datetime.now().isoformat(timespec="seconds"),
+        "host": socket.gethostname(),
+        "cartella": str(m.cartella),
+        "servizio": m.servizio,
+        "database": m.database,
+        "dominio": m.dominio,
+        "nota": nota,
+        "originali": file_extra,
+        "file": {f.name: _sha256(f) for f in sorted(dest.iterdir()) if f.is_file()},
+    }
+    (dest / "manifesto.json").write_text(json.dumps(manifesto, indent=2, ensure_ascii=False))
+    dimensione = sum(f.stat().st_size for f in dest.iterdir())
+    info(tinta(f"Backup del vecchio Metodo completato: {dest.name} ({misura(dimensione)}).", OK))
+    return dest
+
+
+def v1_backup(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    esegui_backup_v1(m, a.nota or "")
+    return 0
+
+
+def v1_elenco(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    elenco = sorted(m.backup.glob("*/manifesto.json"), reverse=True) if m.backup.is_dir() else []
+    if not elenco:
+        info(f"Nessun backup del vecchio Metodo in {m.backup}.")
+    for f in elenco:
+        man = json.loads(f.read_text())
+        dimensione = sum(x.stat().st_size for x in f.parent.iterdir() if x.is_file())
+        info(f"  {f.parent.name:<40} {misura(dimensione):>9}  {man.get('nota', '')}")
+    return 0
+
+
+def _trova_backup_v1(m: Metodo1, nome: str) -> tuple[Path, dict[str, Any]]:
+    elenco = sorted(m.backup.glob("*/manifesto.json"), reverse=True) if m.backup.is_dir() else []
+    scelto = next((f for f in elenco if nome == "ultimo" or f.parent.name == nome), None)
+    if scelto is None:
+        raise Errore(f"Backup del vecchio Metodo non trovato: {nome} (metodoconsole v1 elenco).")
+    man = json.loads(scelto.read_text())
+    for nome_file, impronta in man.get("file", {}).items():
+        f = scelto.parent / nome_file
+        if not f.exists() or _sha256(f) != impronta:
+            raise Errore(f"Il backup {scelto.parent.name} non è integro ({nome_file}): ripristino annullato.")
+    return scelto.parent, man
+
+
+def v1_ripristina(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    cartella_b, man = _trova_backup_v1(m, a.nome or "ultimo")
+    cartella = Path(man["cartella"])
+    database, servizio = man.get("database") or m.database, man.get("servizio") or m.servizio
+    fai_db, fai_app = not a.solo_applicazione, not a.solo_database
+    cosa = " e ".join(x for x, s in (("il database", fai_db), ("l'applicazione", fai_app)) if s)
+    conferma(
+        tinta(
+            f"Ripristino del vecchio Metodo dal backup {cartella_b.name}: {cosa} attuali saranno sostituiti.",
+            ATTENZIONE,
+        ),
+        "RIPRISTINA",
+        a.si,
+    )
+    if servizio:
+        esegui(["systemctl", "stop", servizio], controlla=False, timeout=120)
+    if fai_db:
+        passo(f"Database {database}…")
+        _postgres("dropdb", "--if-exists", database, timeout=600)
+        # --create ricrea il database con il suo proprietario originale, poi lo riempie.
+        _postgres(
+            "pg_restore", "--create", "-d", "postgres", str(cartella_b / "database.dump"), timeout=3600, controlla=False
+        )
+        if database not in _database_locali():
+            raise Errore("Il database non è stato ricreato: guarda i messaggi di pg_restore qui sopra.")
+    if fai_app:
+        passo(f"Applicazione in {cartella}…")
+        if cartella.exists():
+            vecchia = cartella.with_name(f"{cartella.name}.prima-del-ripristino-{dt.datetime.now():%Y%m%d-%H%M%S}")
+            cartella.rename(vecchia)
+            info(f"  la cartella attuale resta in {vecchia}")
+        esegui(["tar", "-xzf", str(cartella_b / "applicazione.tar.gz"), "-C", str(cartella.parent)], timeout=3600)
+    originali = man.get("originali", {})
+    if "servizio.service" in originali and not Path(originali["servizio.service"]).exists():
+        shutil.copy2(cartella_b / "servizio.service", originali["servizio.service"])
+        esegui(["systemctl", "daemon-reload"], timeout=60)
+        info(f"  servizio ripristinato: {originali['servizio.service']}")
+    if servizio:
+        esegui(["systemctl", "enable", "--now", servizio], timeout=120)
+    if _passaggio(conf):
+        info("Il dominio resta su Metodo v3: per riportarlo al vecchio Metodo «metodoconsole v1 torna-a-v1».")
+    else:
+        web, rimessi = None, []
+        for nome_file, origine in originali.items():
+            if nome_file.startswith("sito-") and not Path(origine).exists():
+                shutil.copy2(cartella_b / nome_file, origine)
+                rimessi.append(origine)
+        if rimessi:
+            web = _server_web()
+            _ricarica_web(web)
+            info(f"  siti web ripristinati: {', '.join(rimessi)}")
+    info(tinta("Vecchio Metodo ripristinato.", OK))
+    return 0
+
+
+def v1_passa_a_v3(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    dominio = a.dominio or m.dominio
+    if not dominio:
+        raise Errore("Indica il dominio: metodoconsole v1 passa-a-v3 --dominio metodo.esempio.it")
+    if _passaggio(conf):
+        raise Errore("Il dominio è già passato a Metodo v3 (metodoconsole v1 stato).")
+    env = leggi_env(conf)
+    porta = env.get("METODO_PORTA", "8000")
+    web = _server_web()
+    siti = _siti_del_dominio(dominio)
+    cert, chiave = _certificato(dominio, siti)
+    info(tinta(f"Passaggio di {dominio} a Metodo v3", "titolo"))
+    info(f"  oggi lo servono: {', '.join(map(str, siti)) or 'nessun sito di ' + web}")
+    info(f"  diventerà: {web} -> Metodo v3 (127.0.0.1:{porta}){', HTTPS con ' + cert if cert else ', solo http'}")
+    info(f"  il vecchio Metodo ({m.servizio or 'servizio non trovato'}) viene fermato: resta installato")
+    conferma(tinta("Gli utenti che aprono il dominio vedranno Metodo v3.", ATTENZIONE), "PASSA", a.si)
+    conf.cartella_stato.mkdir(parents=True, exist_ok=True)
+    salvati = conf.cartella_stato / f"metodo1-siti-{dt.datetime.now():%Y%m%d-%H%M%S}"
+    salvati.mkdir()
+    disattivati = []
+    for sito in siti:
+        shutil.copy2(sito, salvati / sito.name, follow_symlinks=True)
+        nuovo = sito.with_name(sito.name + DISATTIVATO)
+        sito.rename(nuovo)
+        disattivati.append({"originale": str(sito), "disattivato": str(nuovo)})
+    cartella_siti = (SITI_NGINX if web == "nginx" else SITI_APACHE)[0].parent / "sites-available"
+    if not cartella_siti.is_dir():
+        cartella_siti = siti[0].parent if siti else SITI_NGINX[1]
+    nome_sito = f"metodo-v3-{dominio}" + (".conf" if web == "apache" or cartella_siti.name == "conf.d" else "")
+    nuovo_sito = cartella_siti / nome_sito
+    nuovo_sito.write_text(sito_v3(web, dominio, porta, cert, chiave))
+    attivo = nuovo_sito
+    if cartella_siti.name == "sites-available":
+        attivo = cartella_siti.parent / "sites-enabled" / nome_sito
+        if not attivo.exists():
+            attivo.symlink_to(nuovo_sito)
+    stato = {
+        "quando": dt.datetime.now().isoformat(timespec="seconds"),
+        "dominio": dominio,
+        "web": web,
+        "disattivati": disattivati,
+        "creati": [str(nuovo_sito), str(attivo)],
+        "copie": str(salvati),
+        "servizio": m.servizio,
+        "env_prima": str(salvati / "env-v3"),
+    }
+    try:
+        _ricarica_web(web)
+    except Errore:
+        for f in {Path(x) for x in stato["creati"]}:
+            f.unlink(missing_ok=True)
+        for d in disattivati:
+            Path(d["disattivato"]).rename(d["originale"])
+        raise
+    file_env = conf.cartella / ".env"
+    if file_env.exists():
+        shutil.copy2(file_env, salvati / "env-v3")
+        file_env.write_text(aggiungi_dominio_env(file_env.read_text(), dominio))
+        passo("Riavvio di Metodo v3 con il nuovo dominio…")
+        dc("up", "-d", uscita=None, timeout=600)
+    if m.servizio:
+        esegui(["systemctl", "disable", "--now", m.servizio], controlla=False, timeout=120)
+    (conf.cartella_stato / STATO_PASSAGGIO).write_text(json.dumps(stato, indent=2))
+    info(tinta(f"{dominio} ora porta a Metodo v3; il vecchio Metodo è fermo (oscurato).", OK))
+    info("  " + controlla_dns(dominio))
+    info(f"  In {CONF_PREDEFINITA} metti url_pubblico = https://{dominio} nella sezione [metodo].")
+    info("  Per tornare indietro: sudo metodoconsole v1 torna-a-v1")
+    return 0
+
+
+def v1_torna_a_v1(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    p = _passaggio(conf)
+    if not p:
+        raise Errore("Il dominio non è mai passato a Metodo v3 con MetodoConsole: niente da annullare.")
+    conferma(tinta(f"{p['dominio']} tornerà al vecchio Metodo.", ATTENZIONE), "TORNA", a.si)
+    for f in {Path(x) for x in p["creati"]}:
+        f.unlink(missing_ok=True)
+    for d in p["disattivati"]:
+        if Path(d["disattivato"]).exists():
+            Path(d["disattivato"]).rename(d["originale"])
+    _ricarica_web(p["web"])
+    if p.get("servizio"):
+        esegui(["systemctl", "enable", "--now", p["servizio"]], controlla=False, timeout=120)
+    env_prima = Path(p.get("env_prima", ""))
+    if env_prima.is_file():
+        shutil.copy2(env_prima, conf.cartella / ".env")
+        dc("up", "-d", uscita=None, timeout=600)
+    (conf.cartella_stato / STATO_PASSAGGIO).unlink()
+    info(tinta(f"{p['dominio']} porta di nuovo al vecchio Metodo.", OK))
+    return 0
+
+
+def v1_elimina(conf: Conf, dc: Compose, a: argparse.Namespace, m: Metodo1) -> int:
+    _serve(m, "cartella", "database")
+    assert m.cartella is not None
+    cartella = m.cartella.resolve()
+    if not _firma_metodo1(cartella) or cartella in (Path("/"), Path.home(), conf.cartella.resolve()):
+        raise Errore(f"{cartella} non sembra la cartella del vecchio Metodo: eliminazione annullata.")
+    p = _passaggio(conf)
+    if p is None and not a.senza_passaggio:
+        raise Errore(
+            "Il dominio del vecchio Metodo non è ancora passato a Metodo v3: prima «metodoconsole v1 passa-a-v3» "
+            "(oppure --senza-passaggio se il dominio non serve più)."
+        )
+    info(tinta("Eliminazione COMPLETA del vecchio Metodo", "titolo"))
+    info(f"  cartella {cartella} · database {m.database} · servizio {m.servizio or '-'}")
+    if p:
+        info(f"  siti web disattivati del dominio {p['dominio']}")
+    conferma(
+        tinta(
+            "Applicazione e database del vecchio Metodo saranno cancellati dal server (prima si fa un backup).", ERRORE
+        ),
+        "ELIMINA",
+        a.si,
+    )
+    backup = esegui_backup_v1(m, "prima-di-eliminare")
+    if m.servizio:
+        esegui(["systemctl", "disable", "--now", m.servizio], controlla=False, timeout=120)
+        r = esegui(["systemctl", "show", m.servizio, "-pFragmentPath"], controlla=False, timeout=15)
+        unita = Path(r.stdout.strip().partition("=")[2]) if r.returncode == 0 else None
+        if unita and unita.is_file() and str(unita).startswith("/etc/systemd/"):
+            unita.unlink()
+            esegui(["systemctl", "daemon-reload"], timeout=60)
+            info(f"  servizio rimosso: {unita}")
+    # Niente più allineamenti né ponte verso il database del vecchio Metodo.
+    for unita in (TIMER_ALLINEA, "metodoconsole-ponte-db.service"):
+        esegui(["systemctl", "disable", "--now", unita], controlla=False, timeout=60)
+    passo(f"Database {m.database}…")
+    _postgres("dropdb", "--if-exists", m.database, timeout=600)
+    passo(f"Cartella {cartella}…")
+    shutil.rmtree(cartella)
+    if p:
+        for d in p["disattivati"]:
+            Path(d["disattivato"]).unlink(missing_ok=True)
+    info(tinta("Vecchio Metodo eliminato: sul server resta solo Metodo v3.", OK))
+    info(f"  Backup per ogni evenienza: {backup} (sudo metodoconsole v1 ripristina {backup.name}).")
+    if leggi_env(conf).get("METODO_DB_URL"):
+        info(f"  Togli METODO_DB_URL da {conf.cartella / '.env'} (non serve più) e riavvia Metodo v3.")
+    return 0
+
+
 def cmd_versione(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
     info(f"MetodoConsole {VERSIONE} — Metodo v2 {versione_codice(conf)} in {conf.cartella}")
     return 0
@@ -1520,6 +2072,20 @@ def parser() -> argparse.ArgumentParser:
         metavar="HH:MM|off|stato",
         help="ogni giorno a quell'ora (es. 03:15; più orari: 06:00,13:30), off per spegnerlo, stato per vederlo",
     )
+    x = sub("v1", cmd_v1, "vecchio Metodo (v1) sullo stesso server: backup, ripristino, passaggio a v3, eliminazione")
+    x.add_argument(
+        "azione",
+        choices=("stato", "backup", "elenco", "ripristina", "passa-a-v3", "torna-a-v1", "elimina"),
+        help="stato · backup · elenco · ripristina [NOME] · passa-a-v3: il dominio porta a v3 e v1 si ferma · "
+        "torna-a-v1: annulla il passaggio · elimina: cancella applicazione e database di v1",
+    )
+    x.add_argument("nome", nargs="?", help="con ripristina: nome del backup (predefinito: l'ultimo)")
+    x.add_argument("--nota", help="con backup: testo nel nome del backup")
+    x.add_argument("--dominio", help="con passa-a-v3: dominio da portare a v3 (predefinito: quello di v1)")
+    x.add_argument("--solo-database", action="store_true", help="con ripristina: solo il database")
+    x.add_argument("--solo-applicazione", action="store_true", help="con ripristina: solo l'applicazione")
+    x.add_argument("--senza-passaggio", action="store_true", help="con elimina: anche se il dominio non è passato")
+    x.add_argument("--si", action="store_true", help="non chiede conferma")
     sub("pannello", cmd_pannello, "interfaccia a schermo intero: Docker, sicurezza, disco, backup (anche via SSH)")
     sub("versione", cmd_versione, "versione di MetodoConsole e di Metodo v2")
     return p

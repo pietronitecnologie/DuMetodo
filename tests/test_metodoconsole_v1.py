@@ -1,0 +1,163 @@
+"""MetodoConsole: il vecchio Metodo (v1) sullo stesso server: backup, ripristino, passaggio del dominio a v3,
+ritorno e eliminazione. I comandi di sistema (systemctl, PostgreSQL, nginx) sono finti; tar e i file sono veri."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from .test_metodoconsole import _ComposeFinto, mc
+
+DOMINIO = "metodo.esempio.it"
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    """Un server finto: vecchio Metodo in /srv/Metodo, sito nginx del suo dominio, Metodo v3 in /opt/metodo."""
+    v1 = tmp_path / "srv" / "Metodo"
+    (v1 / "Prod").mkdir(parents=True)
+    (v1 / "Plan").mkdir()
+    (v1 / "manage.py").write_text("")
+    (v1 / "Prod" / "models.py").write_text("")
+    (v1 / "Metodo").mkdir()
+    (v1 / "Metodo" / "settings.py").write_text(f"ALLOWED_HOSTS = ['127.0.0.1', '{DOMINIO}', '1.2.3.4']\n")
+    nginx = tmp_path / "nginx"
+    (nginx / "sites-available").mkdir(parents=True)
+    (nginx / "sites-enabled").mkdir()
+    vecchio = nginx / "sites-available" / "metodo"
+    vecchio.write_text(
+        f"server {{ listen 443 ssl; server_name {DOMINIO};\n    ssl_certificate /etc/le/{DOMINIO}/fullchain.pem;\n"
+        f"    ssl_certificate_key /etc/le/{DOMINIO}/privkey.pem;\n"
+        "    location / { proxy_pass http://unix:/run/g.sock; } }\n"
+    )
+    (nginx / "sites-enabled" / "metodo").symlink_to(vecchio)
+    (nginx / "sites-enabled" / "altro").write_text("server { server_name altro.esempio.it; }\n")
+    v3 = tmp_path / "opt" / "metodo"
+    v3.mkdir(parents=True)
+    (v3 / ".env").write_text(
+        "DJANGO_ALLOWED_HOSTS=metodo3.esempio.it\nDJANGO_CSRF_TRUSTED_ORIGINS=https://metodo3.esempio.it\n"
+        "SITE_URL=https://metodo3.esempio.it\nMETODO_PORTA=8100\n"
+    )
+    conf = mc.Conf(cartella=v3, cartella_stato=tmp_path / "stato", progetto="metodo")
+    conf.ini.read_string(f"[metodo1]\ncartella = {v1}\nservizio = gunicorn_metodo\nbackup = {tmp_path / 'backup-v1'}\n")
+    comandi = []
+    database = {"metodo"}
+
+    def esegui(cmd, **kw):
+        comandi.append(cmd)
+        if cmd[0] == "tar":
+            return subprocess.run(cmd, check=True, capture_output=True, text=True)
+        uscita = ""
+        if "pg_dump" in cmd:
+            kw["uscita"].write(b"DUMP")
+        elif "dropdb" in cmd:
+            database.discard(cmd[-1])
+        elif "pg_restore" in cmd:
+            database.add("metodo")
+        elif "psql" in cmd:
+            uscita = "".join(f"{d}|postgres|UTF8\n" for d in database)
+        elif cmd[:2] == ["systemctl", "show"]:
+            uscita = "FragmentPath="
+        return subprocess.CompletedProcess(cmd, 0, uscita, "")
+
+    monkeypatch.setattr(mc, "esegui", esegui)
+    monkeypatch.setattr(mc, "root", lambda: True)
+    monkeypatch.setattr(mc, "SITI_NGINX", (nginx / "sites-enabled",))
+    monkeypatch.setattr(mc, "SITI_APACHE", (tmp_path / "apache" / "sites-enabled",))
+    monkeypatch.setattr(mc, "_server_web", lambda: "nginx")
+    monkeypatch.setattr(mc, "controlla_dns", lambda d: "DNS ok")
+    return {"conf": conf, "v1": v1, "nginx": nginx, "comandi": comandi, "database": database, "v3": v3}
+
+
+def _v1(server, *argomenti):
+    a = mc.parser().parse_args(["v1", *argomenti, "--si"])
+    return mc.cmd_v1(server["conf"], _ComposeFinto(), a)
+
+
+def test_rileva_il_vecchio_metodo(server):
+    m = mc.metodo1(server["conf"])
+    assert (m.cartella, m.servizio, m.database, m.dominio) == (server["v1"], "gunicorn_metodo", "metodo", DOMINIO)
+    server["conf"].ini["metodo1"]["database"] = "metodo; drop"
+    with pytest.raises(mc.Errore, match="non valido"):
+        mc.metodo1(server["conf"])
+
+
+def test_sito_e_env_per_v3():
+    s = mc.sito_v3("nginx", DOMINIO, "8100", "/c.pem", "/k.pem")
+    assert f"server_name {DOMINIO}" in s and "proxy_pass http://127.0.0.1:8100" in s and "ssl_certificate /c.pem" in s
+    assert "return 301 https://" in s
+    a = mc.sito_v3("apache", DOMINIO, "8100", "", "")
+    assert "<VirtualHost *:80>" in a and "ProxyPass / http://127.0.0.1:8100/" in a and "443" not in a
+    env = mc.aggiungi_dominio_env("DJANGO_ALLOWED_HOSTS=a.it\nSITE_URL=https://a.it\n# SITE_URL=x\n", DOMINIO)
+    assert f"DJANGO_ALLOWED_HOSTS=a.it,{DOMINIO}" in env and f"SITE_URL=https://{DOMINIO}" in env
+    assert f"DJANGO_CSRF_TRUSTED_ORIGINS=https://{DOMINIO}" in env and "# SITE_URL=x" in env
+    assert mc.aggiungi_dominio_env(env, DOMINIO) == env  # rilanciato non cambia
+
+
+def test_passaggio_del_dominio_a_v3_e_ritorno(server):
+    nginx, comandi = server["nginx"], server["comandi"]
+    assert _v1(server, "passa-a-v3") == 0
+    assert not (nginx / "sites-enabled" / "metodo").exists()  # il vecchio sito è spento (non cancellato)
+    nuovo = (nginx / "sites-enabled" / f"metodo-v3-{DOMINIO}").read_text()
+    assert "proxy_pass http://127.0.0.1:8100" in nuovo and f"ssl_certificate /etc/le/{DOMINIO}/fullchain.pem" in nuovo
+    assert (nginx / "sites-enabled" / "altro").exists()  # gli altri siti non si toccano
+    env = (server["v3"] / ".env").read_text()
+    assert f"metodo3.esempio.it,{DOMINIO}" in env and f"SITE_URL=https://{DOMINIO}" in env
+    assert ["nginx", "-t"] in comandi and ["systemctl", "disable", "--now", "gunicorn_metodo"] in comandi
+    with pytest.raises(mc.Errore, match="già passato"):
+        _v1(server, "passa-a-v3")
+    # Ritorno: tutto come prima.
+    assert _v1(server, "torna-a-v1") == 0
+    assert (nginx / "sites-enabled" / "metodo").is_symlink()
+    assert not (nginx / "sites-enabled" / f"metodo-v3-{DOMINIO}").exists()
+    assert "SITE_URL=https://metodo3.esempio.it" in (server["v3"] / ".env").read_text()
+    assert ["systemctl", "enable", "--now", "gunicorn_metodo"] in comandi
+
+
+def test_configurazione_web_non_valida_annulla_il_passaggio(server, monkeypatch):
+    def rifiuta(web):
+        raise mc.Errore("La configurazione di nginx non è valida")
+
+    monkeypatch.setattr(mc, "_ricarica_web", rifiuta)
+    with pytest.raises(mc.Errore, match="non è valida"):
+        _v1(server, "passa-a-v3")
+    assert (server["nginx"] / "sites-enabled" / "metodo").is_symlink()
+    assert not (server["nginx"] / "sites-enabled" / f"metodo-v3-{DOMINIO}").exists()
+    assert "metodo3.esempio.it\n" in (server["v3"] / ".env").read_text()
+
+
+def test_backup_ripristino_ed_eliminazione(server):
+    v1 = server["v1"]
+    assert _v1(server, "backup", "--nota", "Prima del passaggio") == 0
+    [b] = (server["conf"].ini["metodo1"]["backup"],)
+    [cartella] = list(Path(b).iterdir())
+    man = json.loads((cartella / "manifesto.json").read_text())
+    assert cartella.name.endswith("-prima-del-passaggio") and set(man["file"]) >= {
+        "database.dump",
+        "applicazione.tar.gz",
+        "sito-0.conf",
+    }
+    # Eliminare prima del passaggio del dominio non si può.
+    with pytest.raises(mc.Errore, match="passa-a-v3"):
+        _v1(server, "elimina")
+    _v1(server, "passa-a-v3")
+    assert _v1(server, "elimina") == 0
+    assert not v1.exists() and "metodo" not in server["database"]
+    assert ["systemctl", "disable", "--now", mc.TIMER_ALLINEA] in server["comandi"]
+    # Ripristino dal backup fatto prima di eliminare: applicazione e database tornano.
+    assert _v1(server, "ripristina") == 0
+    assert (v1 / "Prod" / "models.py").exists() and "metodo" in server["database"]
+    # Un backup alterato non si ripristina.
+    ultimo = sorted(Path(b).iterdir())[-1]
+    (ultimo / "database.dump").write_bytes(b"ALTERATO")
+    with pytest.raises(mc.Errore, match="non è integro"):
+        _v1(server, "ripristina", ultimo.name)
+
+
+def test_eliminazione_rifiutata_se_la_cartella_non_e_metodo(server):
+    (server["v1"] / "Prod" / "models.py").unlink()
+    _v1(server, "passa-a-v3")
+    with pytest.raises(mc.Errore, match="non sembra la cartella"):
+        _v1(server, "elimina")
+    assert server["v1"].exists()
