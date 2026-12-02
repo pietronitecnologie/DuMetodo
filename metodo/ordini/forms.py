@@ -34,6 +34,12 @@ class FiltriOrdiniForm(forms.Form):
     scadenza_al = forms.DateField(
         label="al", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
+    consegna_dal = forms.DateField(
+        label="Consegna dal", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+    )
+    consegna_al = forms.DateField(
+        label="al", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+    )
 
     def ha_filtri(self) -> bool:
         """True se l'utente ha indicato almeno un criterio (la pagina parte vuota)."""
@@ -76,6 +82,10 @@ class FiltriOrdiniForm(forms.Form):
             qs = qs.filter(data_scadenza__gte=d["scadenza_dal"])
         if d.get("scadenza_al"):
             qs = qs.filter(data_scadenza__lte=d["scadenza_al"])
+        if d.get("consegna_dal"):
+            qs = qs.filter(data_consegna__gte=d["consegna_dal"])
+        if d.get("consegna_al"):
+            qs = qs.filter(data_consegna__lte=d["consegna_al"])
         return qs
 
 
