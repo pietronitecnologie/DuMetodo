@@ -899,6 +899,10 @@ versione.
 - **Password**: *Genera password temporanea* (consigliato) mostra una password **una sola volta**, da comunicare
   all'utente, che la cambierà al primo accesso. In alternativa puoi impostarne una.
 - **Attivo**: togli la spunta per impedire l'accesso senza cancellare l'utente.
+- **Elimina utenza** (in fondo alla scheda, permesso *Gestire gli utenti*): cancella definitivamente l'utenza, il
+  suo profilo, lo storico delle modifiche e le sue chat; per confermare si scrive il nome utente. Ordini, note e
+  timbrature restano (le note con il nome di chi le ha scritte). Non si possono eliminare la propria utenza,
+  l'ultimo superuser, un utente con più permessi dei propri e chi ha registrato tracciature (va disattivato).
 - **Permessi**: ogni funzione si abilita singolarmente, divisa per sezione. **Applica profilo** sostituisce tutti i
   permessi con quelli di un profilo; *inverti* rovescia le spunte di una sezione.
 - **Storico modifiche**: ogni cambio di dati, password e permessi, con chi l'ha fatto.

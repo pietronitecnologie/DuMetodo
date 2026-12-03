@@ -323,4 +323,42 @@ def imposta_superuser(attore: Any, utente: User, valore: bool) -> None:
     _registra(attore, utente, Azione.SUPERUSER, "sì" if valore else "no")
 
 
+# --------------------------------------------------------------------------------------------- eliminazione
+def elimina_utente(attore: Any, utente: User, conferma: str) -> str:
+    """Cancella l'utenza. Si confermano scrivendo il nome utente.
+
+    Restano i dati che l'utente ha prodotto (ordini, note, timbrature…): dove c'era il suo nome, le note tengono
+    il nome scritto e gli altri riferimenti restano vuoti. Si cancellano con lui il profilo, lo storico delle
+    sue modifiche, le letture delle note e le sue chat. Non si può eliminare chi ha registrato tracciature
+    (vanno conservate con l'operatore): in quel caso si disattiva."""
+    from django.db.models import ProtectedError
+
+    from metodo.tracciatura.da_qualita import UTENTE_SISTEMA
+
+    _richiedi(attore, F.UTENTI_GESTIRE, "Non hai il permesso di eliminare utenti.")
+    _controlla_bersaglio(attore, utente)
+    if utente.pk == attore.pk:
+        raise OperazioneUtenti("Non puoi eliminare la tua utenza.")
+    if utente.username == UTENTE_SISTEMA:
+        raise OperazioneUtenti("L'utente di sistema non si può eliminare.")
+    if (conferma or "").strip() != utente.username:
+        raise OperazioneUtenti(f"Per confermare scrivi esattamente il nome utente: {utente.username}")
+    if utente.is_superuser and not User.objects.filter(is_superuser=True, is_active=True).exclude(pk=utente.pk):
+        raise OperazioneUtenti("È l'ultimo superuser attivo: non si può eliminare.")
+    nome = utente.username
+    try:
+        with transaction.atomic():
+            utente.delete()
+    except ProtectedError as exc:
+        n = len(exc.protected_objects)
+        raise OperazioneUtenti(
+            f"{nome} non si può eliminare: risulta operatore di {n} tracciature, che vanno conservate. "
+            "Disattivalo: non potrà più accedere."
+        ) from exc
+    import logging
+
+    logging.getLogger("metodo.utenti").info("Utente %s eliminato da %s", nome, attore)
+    return nome
+
+
 __all__ = ["OperazioneUtenti", "is_cliente"]

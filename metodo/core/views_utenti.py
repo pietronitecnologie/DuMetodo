@@ -94,6 +94,10 @@ def _contesto(request: HttpRequest, utente: User | None, **extra: object) -> dic
         "puo_password": modificabile and ha_permesso(attore, F.UTENTI_PASSWORD) and utente != attore,
         "puo_permessi": modificabile and ha_permesso(attore, F.UTENTI_PERMESSI),
         "puo_superuser": attore.is_superuser and utente is not None,
+        "puo_eliminare": utente is not None
+        and utente != attore
+        and modificabile
+        and ha_permesso(attore, F.UTENTI_GESTIRE),
         **extra,
     }
 
@@ -167,6 +171,10 @@ def modifica(request: HttpRequest, pk: int) -> HttpResponse:
             elif azione == "password_temporanea":
                 # Mostrata solo in questa risposta (non in un messaggio salvato nella sessione).
                 extra["password_temporanea"] = servizi.genera_password_temporanea(request.user, utente)
+            elif azione == "elimina":
+                nome = servizi.elimina_utente(request.user, utente, request.POST.get("conferma", ""))
+                messages.success(request, f"Utente {nome} eliminato.")
+                return redirect("utenti:lista")
             elif azione == "superuser":
                 servizi.imposta_superuser(request.user, utente, request.POST.get("valore") == "1")
                 messages.success(request, "Impostazione superuser salvata.")

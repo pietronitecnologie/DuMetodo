@@ -104,6 +104,17 @@
     </form>
     {% endif %}
 
+    {% if puo_eliminare %}
+    <form method="post" class="card mb-3 border-danger" onsubmit="const n = prompt('Per eliminare definitivamente {{ utente.username|escapejs }} scrivi il suo nome utente:'); if (n === null) return false; this.conferma.value = n;">{% csrf_token %}
+      <input type="hidden" name="azione" value="elimina"><input type="hidden" name="conferma">
+      <div class="card-header text-danger">Elimina utenza</div>
+      <div class="card-body small">Cancella definitivamente l'utenza, il suo profilo, lo storico delle modifiche e le sue chat.
+        Ordini, note e timbrature restano (le note con il nome di chi le ha scritte). Chi ha registrato tracciature non si
+        può eliminare: si disattiva. Per togliere solo l'accesso basta disattivarlo (Dati → Attivo).
+        <div class="mt-2"><button class="btn btn-sm btn-outline-danger">Elimina {{ utente.username }}…</button></div></div>
+    </form>
+    {% endif %}
+
     {# ---- Storico #}
     <details class="card mb-3 dm-config">
       <summary class="card-header">Storico modifiche ({{ eventi|length }})</summary>
