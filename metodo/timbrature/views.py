@@ -387,7 +387,6 @@ def lavoratori(request: HttpRequest) -> HttpResponse:
             "lavoratori": lista,
             "tutti": request.GET.get("tutti") == "1",
             "puo_gestire": puo_gestire,
-            "puo_costi": ha_permesso(request.user, F.TIMBRATURE_COSTI),
         },
     )
     r["Cache-Control"] = "no-store"  # i codici non restano nella cache del browser

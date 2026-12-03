@@ -301,6 +301,10 @@ def test_pagine_di_gestione_e_permessi(client, impianto, capo, caporeparto, oper
     assert client.get("/timbrature/costi/").status_code == 403
     assert "Costo orario" not in client.get("/timbrature/lavoratori/").content.decode()
     client.force_login(capo)
+    # Il costo orario non compare nell'elenco dei lavoratori nemmeno a chi vede i costi: solo nella scheda.
+    elenco = client.get("/timbrature/lavoratori/").content.decode()
+    assert "Costo orario" not in elenco and "€ 20" not in elenco
+    assert "Costo orario" in client.get(f"/timbrature/lavoratori/{impianto['mario'].pk}/").content.decode()
     for url in (
         "/timbrature/",
         "/timbrature/elenco/",
