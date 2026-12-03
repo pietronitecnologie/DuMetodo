@@ -83,6 +83,18 @@ def scarica(request: HttpRequest, pk: int) -> FileResponse:
     return FileResponse(v.file.open("rb"), as_attachment=True, filename=f"metodo-client-{v.versione}.exe")
 
 
+@require_GET
+def scarica_ultima(request: HttpRequest) -> FileResponse:
+    """Ultima versione del client per Windows, scaricabile dalla pagina di accesso (anche senza login: è il
+    programma per collegarsi a Metodo, senza dati)."""
+    v = aggiornamenti.ultima()
+    if v is None:
+        from django.http import Http404
+
+        raise Http404
+    return FileResponse(v.file.open("rb"), as_attachment=True, filename=f"metodo-client-{v.versione}.exe")
+
+
 @richiede_permesso(F.CONFIGURAZIONE)
 def versioni(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":

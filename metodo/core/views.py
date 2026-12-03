@@ -1,4 +1,7 @@
+from typing import Any
+
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 
@@ -41,3 +44,14 @@ def manuale_md(request: HttpRequest) -> HttpResponse:
     r = HttpResponse(m.testo(), content_type="text/markdown; charset=utf-8")
     r["Content-Disposition"] = 'attachment; filename="manuale-utente-metodo.md"'
     return r
+
+
+class AccessoView(LoginView):
+    """Pagina di accesso: in più propone di scaricare l'ultima versione del client desktop per Windows."""
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        from metodo.client import aggiornamenti
+
+        contesto = super().get_context_data(**kwargs)
+        contesto["client_ultimo"] = aggiornamenti.ultima()
+        return contesto

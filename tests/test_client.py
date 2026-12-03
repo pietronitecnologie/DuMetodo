@@ -217,3 +217,23 @@ def test_aggiornamenti_solo_con_permesso(client, db):
     client.force_login(User.objects.create_user("x"))
     assert client.get("/client/versioni/").status_code == 403
     assert client.get("/client/aggiornamento.json").status_code == 200  # ogni client collegato lo legge
+
+
+def test_scarica_ultima_versione_dalla_pagina_di_accesso(client, db, media):
+    from django.contrib.auth.models import User
+
+    from metodo.client import aggiornamenti
+
+    assert "Metodo Client" not in client.get("/accesso/").content.decode()
+    assert client.get("/client/scarica/ultima/").status_code == 404
+    admin = User.objects.create_superuser("a", password="x")
+    aggiornamenti.carica(admin, "0.4.0", _exe(b"MZ" + b"4" * 600))
+    aggiornamenti.carica(admin, "0.5.0", _exe(b"MZ" + b"5" * 600))
+    html = client.get("/accesso/").content.decode()
+    assert "Metodo Client 0.5.0 per Windows" in html and "/client/scarica/ultima/" in html
+    r = client.get("/client/scarica/ultima/")  # senza login
+    assert r.status_code == 200 and b"".join(r.streaming_content).endswith(b"5" * 10)
+    assert 'filename="metodo-client-0.5.0.exe"' in r["Content-Disposition"]
+    # Nel client desktop non serve proporlo.
+    html = client.get("/accesso/", HTTP_USER_AGENT="Mozilla/5.0 MetodoClient/0.5.0").content.decode()
+    assert "/client/scarica/ultima/" not in html
