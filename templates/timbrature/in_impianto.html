@@ -2,6 +2,7 @@
 {% block titolo %}In impianto ora{% endblock %}
 {% block contenuto %}
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">In impianto ora <span class="badge text-bg-success align-middle">{{ presenti|length }}</span></h1>
+  <a class="btn btn-sm btn-outline-secondary" href="?formato=xlsx">Excel</a>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'timbrature:presenze' %}">Presenze</a></div>
 <p class="text-muted small mb-2">Chi ha un turno aperto adesso e in quale area (reparto) risulta{% if committenti_utente %}, una tavola per cliente con le sue aree{% endif %}.</p>
 <div class="d-flex flex-wrap gap-2 mb-3">

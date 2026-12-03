@@ -65,15 +65,19 @@ def genera(piano: Piano, bloccate: list[dict[str, object]]) -> bytes:
     ws.merge_cells(start_row=4, start_column=col, end_row=4, end_column=col + 2)
     ws.cell(4, col, f"Riepilogo totale ({n} settimane)").font = Font(bold=True)
 
-    intestazioni = [("Area di produzione", None), ("Arretrato (ore)", AMBRA), ("N° ord. arretrati", AMBRA)]
+    intestazioni = [("Area di produzione", None), ("Arretrato (ore:min)", AMBRA), ("N° ord. arretrati", AMBRA)]
     for _ in piano.settimane:
         intestazioni += [
-            ("Ore pianificate (h)", None),
+            ("Ore pianificate (ore:min)", None),
             ("N° ordini", None),
-            ("Capacità disp. (h)", None),
+            ("Capacità disp. (ore:min)", None),
             ("Saturaz. (%)", None),
         ]
-    intestazioni += [(f"Totale {n} sett. (h)", None), ("Capacità tot. (h)", None), ("Stato complessivo", None)]
+    intestazioni += [
+        (f"Totale {n} sett. (ore:min)", None),
+        ("Capacità tot. (ore:min)", None),
+        ("Stato complessivo", None),
+    ]
     spiegazioni = {
         1: "Ore = Σ(quantità × prezzo) / resa oraria, per righe con scadenza passata non ancora in bolla.",
         2: "Ordini distinti con righe in arretrato.",
@@ -114,6 +118,13 @@ def genera(piano: Piano, bloccate: list[dict[str, object]]) -> bytes:
         stato.fill = _fill({"critico": "C00000", "attenzione": "FFC000", "ok": "00B050"}.get(livello, "E9ECEF"))
         stato.font = Font(bold=True, color="FFFFFF" if livello in ("critico", "ok") else "000000")
         ws.cell(riga, ultima - 2).fill = _fill(sfondo)
+        # Ore (arretrato, pianificate, capacità, totali) in ore:minuti: durate di Excel, sommabili.
+        colonne_ore = {2, ultima - 2, ultima - 1} | {c for k in range(n) for c in (4 + k * 4, 6 + k * 4)}
+        for i in colonne_ore:
+            cella = ws.cell(riga, i)
+            if isinstance(cella.value, int | float):
+                cella.value = cella.value / 24
+                cella.number_format = "[h]:mm"
         for i in range(2, ultima):
             if ws.cell(riga, i).number_format == "General" and isinstance(ws.cell(riga, i).value, float):
                 ws.cell(riga, i).number_format = "0.00"

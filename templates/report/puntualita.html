@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metodo %}
 {% block titolo %}Puntualità e arretrato{% endblock %}
 {% block contenuto %}
 <h1 class="h4">Puntualità e arretrato</h1>
@@ -17,7 +18,7 @@ a quella data. Puntualità: verde da 95%, giallo da 85%, rosso sotto.</p>
     <td>{{ r.consegnate }}</td><td>{{ r.puntuali }}</td><td class="{% if r.in_ritardo %}text-danger{% endif %}">{{ r.in_ritardo }}</td>
     <td>{% include "report/_perc.html" with valore=r.puntualita classe=r.classe %}</td>
     <td>{% if r.ritardo_medio is not None %}{{ r.ritardo_medio }} gg{% else %}—{% endif %}</td>
-    <td>{{ r.arretrato_righe }}</td><td>{{ r.arretrato_ore|default_if_none:"—" }}</td></tr>
+    <td>{{ r.arretrato_righe }}</td><td>{{ r.arretrato_ore|ore|default:"—" }}</td></tr>
   {% empty %}<tr><td colspan="99" class="text-muted text-center">Nessun dato nel periodo.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endblock %}

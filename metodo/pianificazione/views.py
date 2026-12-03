@@ -163,27 +163,16 @@ def _tabulato(request: HttpRequest, tipo: str) -> HttpResponse:
         "successiva": lunedi + dt.timedelta(weeks=1),
     }
     if reparto and request.GET.get("formato") == "xlsx":
-        import io
+        from metodo.core.esporta import Ore, xlsx
 
-        from openpyxl import Workbook
-
-        wb = Workbook()
-        ws = wb.active
-        ws.append(["Reparto", "Articolo", "Variante", "Ordine", "Quantità", "Tempo (ore)"])
-        for v in voci:
-            ws.append(
-                [
-                    reparto.nome,
-                    v.articolo,
-                    v.variante,
-                    v.ordine.codice_breve if v.ordine else "",
-                    float(v.qta),
-                    float(v.ore) if v.ore is not None else None,
-                ]
-            )
-        buf = io.BytesIO()
-        wb.save(buf)
-        return _xlsx(f"Tabulato_{tipo}_{reparto.codice}_{lunedi:%Y%m%d}.xlsx", buf.getvalue())
+        return xlsx(
+            f"Tabulato_{tipo}_{reparto.codice}_{lunedi:%Y%m%d}.xlsx",
+            ["Reparto", "Articolo", "Variante", "Ordine", "Quantità", "Tempo (ore:min)"],
+            [
+                [reparto.nome, v.articolo, v.variante, v.ordine.codice_breve if v.ordine else "", v.qta, Ore(v.ore)]
+                for v in voci
+            ],
+        )
     template = (
         "pianificazione/tabulato_stampa.html"
         if request.GET.get("formato") == "stampa"

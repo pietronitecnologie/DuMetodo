@@ -15,16 +15,16 @@
         title="Un'uscita prima dell'entrata vale per il giorno dopo (turno di notte)">
       {% elif not g.in_corso %}{{ tu.momento|time:"H:i"|default:"—" }}{% endif %}</td>
   {% endwith %}
-  <td class="text-end">{% if g.turni %}{{ g.mensa_pausa }}{% endif %}</td>
-  <td class="text-end fw-semibold">{% if g.turni %}{{ g.lavorato }}{% endif %}</td>
-  <td>{% for k, v in g.per_reparto.items %}<span class="badge text-bg-light border">{{ nomi_reparti|get_item:k }} {{ v }}</span> {% endfor %}</td>
+  <td class="text-end">{% if g.turni %}{{ g.mensa_pausa|ore }}{% endif %}</td>
+  <td class="text-end fw-semibold">{% if g.turni %}{{ g.lavorato|ore }}{% endif %}</td>
+  <td>{% for k, v in g.per_reparto.items %}<span class="badge text-bg-light border">{{ nomi_reparti|get_item:k }} {{ v|ore }}</span> {% endfor %}</td>
   <td style="min-width:14rem">
-    {% for gi in g.giustificativi %}<span class="badge dm-giustificativo" title="{{ gi.causale.nome }}{% if gi.nota %}: {{ gi.nota }}{% endif %}{% if gi.creato_da %} — {{ gi.creato_da }}{% endif %}">{{ gi.causale.codice }} {{ gi.ore|floatformat:"-2" }} h
+    {% for gi in g.giustificativi %}<span class="badge dm-giustificativo" title="{{ gi.causale.nome }}{% if gi.nota %}: {{ gi.nota }}{% endif %}{% if gi.creato_da %} — {{ gi.creato_da }}{% endif %}">{{ gi.causale.codice }} {{ gi.ore|ore }}
       {% if puo_gestire %}<button type="button" class="btn-close btn-close-sm ms-1" aria-label="Togli {{ gi.causale.nome }}" hx-post="{% url 'timbrature:cartellino' %}" hx-vals='{"azione": "togli_giustificativo", "giustificativo": "{{ gi.pk }}"}' hx-confirm="Togliere il giustificativo {{ gi.causale.nome }}?"></button>{% endif %}</span> {% endfor %}
     {% if puo_gestire %}<div class="d-flex gap-1 mt-1">
       <select name="causale" class="form-select form-select-sm" aria-label="Causale"><option value="">+ giustificativo…</option>
         {% for c in causali %}<option value="{{ c.pk }}">{{ c.codice }} · {{ c.nome }}</option>{% endfor %}</select>
-      <input name="ore" class="form-control form-control-sm" style="width:4.5rem" inputmode="decimal" placeholder="{{ g.lavoratore.ore_giornaliere|floatformat:'-2' }} h" aria-label="Ore" title="Vuoto = giornata intera (meno le ore lavorate)">
+      <input name="ore" class="form-control form-control-sm" style="width:4.5rem" placeholder="{{ g.lavoratore.ore_giornaliere|ore }}" aria-label="Ore" title="Vuoto = giornata intera (meno le ore lavorate)">
       <button type="button" class="btn btn-sm btn-outline-primary" hx-post="{% url 'timbrature:cartellino' %}" hx-vals='{"azione": "giustifica"}'>Aggiungi</button>
     </div>{% endif %}
   </td>

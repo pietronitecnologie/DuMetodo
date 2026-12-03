@@ -1,5 +1,4 @@
 import datetime as dt
-import io
 from decimal import Decimal
 
 from django.contrib import messages
@@ -11,6 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from metodo.committenti import servizi as committenti
 from metodo.configurazione import servizi as config
+from metodo.core.esporta import Ore
 from metodo.core.permessi import F, ha_permesso, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
 from metodo.pianificazione import calendario
@@ -33,21 +33,10 @@ def _numero_settimane(request: HttpRequest, default: int = 8) -> int:
 
 
 def _xlsx(nome: str, intestazione: list[str], righe: list[list[object]]) -> HttpResponse:
-    from openpyxl import Workbook
-    from openpyxl.styles import Font
+    """Esportazione Excel comune (i tempi avvolti in ``Ore`` escono in ore:minuti)."""
+    from metodo.core.esporta import xlsx
 
-    wb = Workbook()
-    ws = wb.active
-    ws.append(intestazione)
-    for c in ws[1]:
-        c.font = Font(bold=True)
-    for r in righe:
-        ws.append([float(v) if hasattr(v, "is_finite") else v for v in r])
-    buf = io.BytesIO()
-    wb.save(buf)
-    resp = HttpResponse(buf.getvalue(), content_type=XLSX)
-    resp["Content-Disposition"] = f'attachment; filename="{nome}"'
-    return resp
+    return xlsx(nome, intestazione, righe)
 
 
 def _ambito(request: HttpRequest) -> dict[str, object]:
@@ -90,10 +79,10 @@ def produttivita(request: HttpRequest) -> HttpResponse:
                 *[s.pezzi.get(c, 0) for c in servizi.CATEGORIE],
                 s.pezzi_totali,
                 s.valore,
-                s.ore_teoriche,
-                s.ore_timbrate,
-                s.ore_manuali,
-                s.ore_lavorate,
+                Ore(s.ore_teoriche),
+                Ore(s.ore_timbrate),
+                Ore(s.ore_manuali),
+                Ore(s.ore_lavorate),
                 s.pezzi_ora,
                 s.resa_oraria,
                 s.efficienza,
@@ -183,7 +172,7 @@ def materiale(request: HttpRequest) -> HttpResponse:
         out = []
         for r in righe:
             for s, c in zip(settimane, r["celle"], strict=True):
-                out.append([r["reparto"], s, c["scadenza"], c["consegnato"], c["timbrate"]])
+                out.append([r["reparto"], s, Ore(c["scadenza"]), Ore(c["consegnato"]), Ore(c["timbrate"])])
         return _xlsx(
             "MaterialePerReparto.xlsx",
             ["Reparto", "Settimana", "Ore a scadenza", "Ore consegnate", "Ore timbrate"],
@@ -271,14 +260,14 @@ def settimane(request: HttpRequest) -> HttpResponse:
     if request.GET.get("formato") == "xlsx":
         intestazione = ["Settimana dal", "Al"]
         for rep in dati["reparti"]:
-            intestazione += [f"{rep} – in scadenza (h)", f"{rep} – consegnate (h)", f"{rep} – timbrate (h)"]
-        intestazione += ["Totale in scadenza (h)", "Totale consegnate (h)", "Totale timbrate (h)"]
+            intestazione += [f"{rep} – in scadenza", f"{rep} – consegnate", f"{rep} – timbrate"]
+        intestazione += ["Totale in scadenza", "Totale consegnate", "Totale timbrate"]
         out = []
         for r in dati["righe"]:
             riga = [r["lunedi"], r["domenica"]]
             for c in r["celle"]:
-                riga += [c["scadenza"], c["consegnato"], c["timbrate"]]
-            out.append([*riga, r["tot_scadenza"], r["tot_consegnato"], r["tot_timbrate"]])
+                riga += [Ore(c["scadenza"]), Ore(c["consegnato"]), Ore(c["timbrate"])]
+            out.append([*riga, Ore(r["tot_scadenza"]), Ore(r["tot_consegnato"]), Ore(r["tot_timbrate"])])
         return _xlsx("EvasoConsegnatoPerSettimana.xlsx", intestazione, out)
     return render(request, "report/settimane.html", {**dati, "fino_a": fino_a, "n": n, **_ambito(request)})
 
@@ -300,16 +289,16 @@ def efficienza_reparti(request: HttpRequest) -> HttpResponse:
     if request.GET.get("formato") == "xlsx":
         intestazione = ["Settimana dal", "Al"]
         for rep in dati["reparti"]:
-            intestazione += [f"{rep} – timbrate (h)", f"{rep} – prodotte (h)", f"{rep} – efficienza %"]
-        intestazione += ["Totale timbrate (h)", "di cui fuori reparto (h)", "Totale prodotte (h)", "Efficienza %"]
+            intestazione += [f"{rep} – timbrate", f"{rep} – prodotte", f"{rep} – efficienza %"]
+        intestazione += ["Totale timbrate", "di cui fuori reparto", "Totale prodotte", "Efficienza %"]
         if dati["con_costi"]:
             intestazione += ["Costo manodopera (€)", "Costo per ora prodotta (€)"]
         out = []
         for r in dati["righe"]:
             riga = [r["lunedi"], r["domenica"]]
             for c in r["celle"]:
-                riga += [c["timbrate"], c["prodotte"], c["efficienza"]]
-            riga += [r["timbrate"], r["non_assegnate"], r["prodotte"], r["efficienza"]]
+                riga += [Ore(c["timbrate"]), Ore(c["prodotte"]), c["efficienza"]]
+            riga += [Ore(r["timbrate"]), Ore(r["non_assegnate"]), Ore(r["prodotte"]), r["efficienza"]]
             if dati["con_costi"]:
                 riga += [r["costo"], r["costo_ora_prodotta"]]
             out.append(riga)
@@ -340,7 +329,7 @@ def puntualita(request: HttpRequest) -> HttpResponse:
                 "Puntualità %",
                 "Ritardo medio (giorni)",
                 "Arretrato a fine settimana (righe)",
-                "Arretrato (h)",
+                "Arretrato (ore)",
             ],
             [
                 [
@@ -352,7 +341,7 @@ def puntualita(request: HttpRequest) -> HttpResponse:
                     r["puntualita"],
                     r["ritardo_medio"],
                     r["arretrato_righe"],
-                    r["arretrato_ore"],
+                    Ore(r["arretrato_ore"]),
                 ]
                 for r in righe
             ],
@@ -385,7 +374,7 @@ def ore_lavoratori(request: HttpRequest) -> HttpResponse:
         for r in dati["righe"]:
             riga = [r["lavoratore"].matricola, f"{r['lavoratore'].cognome} {r['lavoratore'].nome}"]
             for c in r["celle"]:
-                riga += [c["ore"], c["in_reparto"]]
-            out.append([*riga, r["totale"], r["media"], r["in_reparto"], r["anomalie"]])
+                riga += [Ore(c["ore"]), c["in_reparto"]]
+            out.append([*riga, Ore(r["totale"]), Ore(r["media"]), r["in_reparto"], r["anomalie"]])
         return _xlsx("OrePerLavoratore.xlsx", intestazione, out)
     return render(request, "report/ore_lavoratori.html", {**dati, "fino_a": fino_a, "n": len(settimane)})

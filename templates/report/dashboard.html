@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metodo %}
 {% block titolo %}Dashboard{% endblock %}
 {% block contenuto %}
 <h1 class="h4 mb-3">Dashboard</h1>
@@ -9,7 +10,7 @@
 </div>
 <div class="row g-2 mb-3">
   <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Carico settimana corrente</div>
-    <div class="fs-5 fw-semibold">{{ carico|floatformat:1 }} h{% if capacita %} <span class="small text-muted">/ {{ capacita|floatformat:1 }} h</span>{% endif %}</div>
+    <div class="fs-5 fw-semibold">{{ carico|ore }}{% if capacita %} <span class="small text-muted">/ {{ capacita|ore }}</span>{% endif %}</div>
     {% if saturazione is not None %}<div class="progress" style="height:6px"><div class="progress-bar {% if saturazione > 100 %}bg-danger{% elif saturazione > 80 %}bg-warning{% else %}bg-success{% endif %}" style="width: {% if saturazione > 100 %}100{% else %}{{ saturazione }}{% endif %}%"></div></div>{% endif %}</div></div>
   <div class="col-6 col-md-3"><a class="card card-body py-2 text-decoration-none text-body" href="{% url 'consegne:pagina' %}"><div class="small text-muted">Ordini da consegnare</div><div class="fs-5 fw-semibold">{{ da_consegnare }}</div></a></div>
   <div class="col-6 col-md-3"><a class="card card-body py-2 text-decoration-none text-body" href="{% url 'consegne:ddt' %}"><div class="small text-muted">Righe consegnate senza DDT</div><div class="fs-5 fw-semibold">{{ senza_ddt }}</div></a></div>
@@ -21,7 +22,7 @@
       <td class="small text-nowrap" style="width:6rem">{{ s.lunedi|date:"d/m/y" }}</td>
       <td><div class="bg-primary rounded" style="height:12px;width:{{ s.percentuale }}%" title="{{ s.pezzi|floatformat:'-3' }} pezzi, {{ s.valore }} €"></div></td>
       <td class="small text-end text-nowrap" style="width:5rem">{{ s.pezzi|floatformat:0 }}</td>
-      <td class="small text-end text-nowrap text-muted" style="width:5rem" title="Ore lavorate (timbrature)">{% if s.ore %}{{ s.ore|floatformat:0 }} h{% endif %}</td>
+      <td class="small text-end text-nowrap text-muted" style="width:5rem" title="Ore lavorate (timbrature)">{% if s.ore %}{{ s.ore|ore }}{% endif %}</td>
       <td class="small text-end text-nowrap" style="width:4rem" title="Efficienza: ore prodotte / ore lavorate">{% if s.efficienza is not None %}{{ s.efficienza }}%{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
   <div class="col-lg-3"><div class="card h-100"><div class="card-header"><strong>In ritardo</strong></div><ul class="list-group list-group-flush small">
     {% for o in ritardi %}<li class="list-group-item d-flex"><a class="me-auto" href="{{ o.get_absolute_url }}">{{ o.codice_breve }}</a><span class="text-danger">{{ o.data_scadenza|date:"d/m" }}</span></li>{% empty %}<li class="list-group-item text-muted">Nessuno.</li>{% endfor %}</ul></div></div>

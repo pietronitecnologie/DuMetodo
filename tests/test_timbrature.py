@@ -564,7 +564,9 @@ def test_ore_scritte_nelle_colonne_entrata_e_uscita(client, impianto, capo):
     # Giorno vuoto: si scrivono entrata e uscita (HTMX: torna solo la riga)
     r = client.post("/timbrature/cartellino/", {**riga, "entrata": "08:00", "uscita": "17:00"}, HTTP_HX_REQUEST="true")
     html = r.content.decode()
-    assert r.status_code == 200 and html.lstrip().startswith("<tr") and 'value="08:00"' in html and "9,00" in html
+    assert (
+        r.status_code == 200 and html.lstrip().startswith("<tr") and 'value="08:00"' in html and ">9:00<" in html
+    )  # ore in ore:minuti
     g = servizi.giornata(mario.pk, giorno)
     assert [t.nota for t in g.valide] == ["inserita dal cartellino", "inserita dal cartellino"]
     # Si sposta l'uscita: la vecchia resta annullata nello storico
@@ -612,7 +614,7 @@ def test_giustificativi_e_causali(client, impianto, capo):
         },
         HTTP_HX_REQUEST="true",
     ).content.decode()
-    assert "FER 8 h" in html
+    assert "FER 8:00" in html
     # Martedì lavora 6 ore e prende 2 ore di ROL
     servizi.salva_orari(capo, mario.pk, martedi, dt.time(8), dt.time(14))
     servizi.aggiungi_giustificativo(capo, mario.pk, martedi, rol.pk, "2")
@@ -630,7 +632,7 @@ def test_giustificativi_e_causali(client, impianto, capo):
     pagina = client.get(
         f"/timbrature/cartellino/?dal={lunedi}&al={lunedi + dt.timedelta(days=4)}&lavoratore={mario.pk}"
     ).content.decode()
-    assert "giustificate <strong>10,00</strong>" in pagina and "FER · Ferie 8" in pagina
+    assert "giustificate <strong>10:00</strong>" in pagina and "FER · Ferie 8" in pagina
     # Part-time: la giornata intera è il suo orario
     servizi.salva_lavoratore(
         capo, mario.pk, {"nome": "Mario", "cognome": "Rossi", "matricola": "M1", "ore_giornaliere": "4"}
@@ -924,3 +926,57 @@ def test_sincronizzazione_delle_timbrature_senza_rete(client, impianto, capo):
     r = client.post(url, json.dumps({"eventi": eventi[:2]}), content_type="application/json").json()
     assert {e["esito"] for e in r["esiti"]} == {"gia"} and Timbratura.objects.filter(lavoratore=mario).count() == 3
     assert client.post(url, "non json", content_type="application/json").status_code == 400
+
+
+def test_ore_in_formato_sessagesimale():
+    from decimal import Decimal
+
+    from metodo.core.esporta import hhmm, leggi_ore
+
+    assert (hhmm(Decimal("7.5")), hhmm(Decimal("0.25")), hhmm(8), hhmm(None), hhmm(Decimal("165.25"))) == (
+        "7:30",
+        "0:15",
+        "8:00",
+        "",
+        "165:15",
+    )
+    assert (leggi_ore("7:30"), leggi_ore("7,5"), leggi_ore("4"), leggi_ore("0:05")) == (
+        Decimal("7.50"),
+        Decimal("7.5"),
+        Decimal("4"),
+        Decimal("0.08"),
+    )
+    for sbagliato in ("7:75", "7:3", "a:b", "x"):
+        with pytest.raises(ValueError):
+            leggi_ore(sbagliato)
+
+
+def test_esportazioni_delle_timbrature(client, impianto, capo):
+    import io
+
+    from openpyxl import load_workbook
+
+    mario = impianto["mario"]
+    t0 = timezone.now().replace(hour=8, minute=0, second=0, microsecond=0) - dt.timedelta(days=1)
+    servizi.timbra(impianto["ingresso"], "1234", "ENT", t0)
+    servizi.timbra(impianto["ingresso"], "1234", "USC", t0 + dt.timedelta(hours=7, minutes=30))
+    giorno = timezone.localtime(t0).date().isoformat()
+    client.force_login(capo)
+    for url in (
+        f"/timbrature/cartellino/?dal={giorno}&al={giorno}&formato=xlsx",
+        f"/timbrature/?dal={giorno}&al={giorno}&formato=xlsx",
+    ):
+        ws = load_workbook(io.BytesIO(client.get(url).content)).active
+        intestazione = [c.value for c in ws[1]]
+        col = intestazione.index("Ore lavorate") + 1
+        cella = ws.cell(2, col)
+        assert cella.number_format == "[h]:mm" and cella.value.total_seconds() == 7.5 * 3600, url
+    ws = load_workbook(
+        io.BytesIO(client.get(f"/timbrature/elenco/?dal={giorno}&al={giorno}&formato=xlsx").content)
+    ).active
+    assert ws.max_row == 3 and ws["C2"].value == "Rossi Mario"
+    assert (
+        load_workbook(io.BytesIO(client.get("/timbrature/lavoratori/?formato=xlsx").content)).active["A2"].value == "M1"
+    )
+    assert client.get("/timbrature/in-impianto/?formato=xlsx")["Content-Type"].startswith("application/vnd.openxml")
+    assert mario.pk

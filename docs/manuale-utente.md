@@ -64,6 +64,11 @@ Metodo funziona anche da telefono: il menu si apre con il pulsante ☰, e le tab
 una sotto l'altra. Dal telefono si possono anche scattare foto e allegarle a un ordine, con una tracciatura che
 ha un campo *Fotografia* (vedi [Tracciatura](#tracciatura)).
 
+> **Ore in ore:minuti.** In tutto il programma le ore si mostrano in formato sessagesimale: 7:30 vuol dire sette ore e
+> mezza (non 7,30). Nelle esportazioni Excel (cartellino, presenze, timbrature, report, pianificazione, tabulati) le ore
+> sono durate di Excel in formato `[h]:mm`: si leggono 7:30, si sommano e superano le 24 ore (165:15). Dove si scrivono
+> ore (ore giornaliere, giustificativi, correzioni delle ore lavorate) si può usare sia 7:30 sia 7,5.
+
 ## Il client desktop
 
 Il client desktop (`metodo-client.exe`) è il programma consigliato per lavorare con Metodo sui PC: apre
@@ -1060,3 +1065,4 @@ schede.
 casella; un amministratore può verificare i dati con *Prova connessione* in Configurazione.
 
 **Come scarico il manuale?** Dalla pagina del manuale, con **Scarica (.md)**.
+

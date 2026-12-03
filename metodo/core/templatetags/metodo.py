@@ -18,3 +18,14 @@ def html_pulito(valore: Any) -> Any:
     from metodo.configurazione.registro import pulisci_html
 
     return mark_safe(pulisci_html(str(valore or "")))  # noqa: S308 - ripulito da nh3
+
+
+@register.filter
+def ore(valore: Any) -> str:
+    """Ore decimali in formato sessagesimale: 7.5 → «7:30» (vuoto se manca)."""
+    from metodo.core.esporta import hhmm
+
+    try:
+        return hhmm(valore)
+    except (ArithmeticError, ValueError, TypeError):
+        return str(valore)

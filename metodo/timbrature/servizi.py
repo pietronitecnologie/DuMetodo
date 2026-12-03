@@ -244,10 +244,12 @@ def salva_lavoratore(utente: Any, lavoratore_id: int | None, dati: dict[str, Any
     lav.note = (dati.get("note") or "").strip()[:200]
     lav.attivo = bool(dati.get("attivo", True))
     if str(dati.get("ore_giornaliere") or "").strip():
+        from metodo.core.esporta import leggi_ore
+
         try:
-            lav.ore_giornaliere = Decimal(str(dati["ore_giornaliere"]).strip().replace(",", "."))
-        except ArithmeticError as exc:
-            raise OperazioneNonConsentita("Ore giornaliere non valide.") from exc
+            lav.ore_giornaliere = leggi_ore(dati["ore_giornaliere"])
+        except ValueError as exc:
+            raise OperazioneNonConsentita("Ore giornaliere non valide (es. 8:00 o 7:30).") from exc
         if not Decimal(0) < lav.ore_giornaliere <= 24:
             raise OperazioneNonConsentita("Le ore giornaliere devono essere tra 0 e 24.")
     if "costo_orario" in dati and ha_permesso(utente, F.TIMBRATURE_COSTI):
@@ -1288,10 +1290,12 @@ def aggiungi_giustificativo(
         lavorate = giornata(lavoratore_id, giorno).lavorato
         valore = max(lav.ore_giornaliere - lavorate, Decimal(0)) or lav.ore_giornaliere
     else:
+        from metodo.core.esporta import leggi_ore
+
         try:
-            valore = Decimal(str(ore_assenza).replace(",", "."))
-        except Exception as exc:
-            raise OperazioneNonConsentita("Ore non valide.") from exc
+            valore = leggi_ore(ore_assenza)
+        except ValueError as exc:
+            raise OperazioneNonConsentita("Ore non valide (es. 4:00 o 2:30).") from exc
     if not Decimal("0") < valore <= 24:
         raise OperazioneNonConsentita("Le ore devono essere tra 0 e 24.")
     return Giustificativo.objects.create(

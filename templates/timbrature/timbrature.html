@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block titolo %}Timbrature{% endblock %}
 {% block contenuto %}
-<h1 class="h4 mb-2">Timbrature</h1>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Timbrature</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&amp;formato=xlsx">Excel</a></div>
 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-2">
   <div><label class="form-label small mb-0">Dal</label><input type="date" name="dal" class="form-control form-control-sm" value="{{ dal|date:'Y-m-d' }}"></div>
   <div><label class="form-label small mb-0">Al</label><input type="date" name="al" class="form-control form-control-sm" value="{{ al|date:'Y-m-d' }}"></div>

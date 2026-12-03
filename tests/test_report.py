@@ -123,7 +123,9 @@ def test_evaso_consegnato_per_settimana(dati, client, analista, operatore):
     from openpyxl import load_workbook
 
     ws = load_workbook(io.BytesIO(x.content)).active
-    assert ws["C1"].value == "Pulsanti – in scadenza (h)" and ws["C2"].value == 5.15 and ws.max_row == 10
+    # Le ore escono in ore:minuti (durata di Excel): 5,15 ore = 5:09.
+    assert ws["C1"].value == "Pulsanti – in scadenza" and ws.max_row == 10
+    assert ws["C2"].number_format == "[h]:mm" and round(ws["C2"].value.total_seconds() / 3600, 4) == 5.15
 
 
 def test_controllo_prezzi(dati):

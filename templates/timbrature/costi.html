@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metodo %}
 {% block titolo %}Costi per reparto{% endblock %}
 {% block contenuto %}
 <h1 class="h4 mb-1">Costi per reparto</h1>
@@ -14,10 +15,10 @@ consegnate dal reparto nello stesso periodo (valore delle righe in bolla / resa 
 {% if not resa_configurata %}<div class="alert alert-info py-2 small">La resa oraria non è configurata nelle impostazioni del cliente (<a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Produzione): ore teoriche ed efficienza non sono calcolabili.</div>{% endif %}
 <div class="table-responsive"><table class="table table-sm bg-white align-middle text-end">
   <thead><tr><th class="text-start">Reparto</th><th>Ore lavorate</th><th>Costo</th><th>Ore teoriche consegnate</th><th>Efficienza</th><th>Costo per ora teorica</th></tr></thead>
-  <tbody>{% for r in righe %}<tr><td class="text-start">{{ r.reparto }}</td><td>{{ r.ore }}</td><td>€ {{ r.costo }}</td><td>{{ r.teoriche|default_if_none:"—" }}</td>
+  <tbody>{% for r in righe %}<tr><td class="text-start">{{ r.reparto }}</td><td>{{ r.ore|ore }}</td><td>€ {{ r.costo }}</td><td>{{ r.teoriche|ore|default:"—" }}</td>
     <td class="{% if r.efficienza is not None and r.efficienza < 80 %}text-danger{% endif %}">{% if r.efficienza is not None %}{{ r.efficienza }}%{% else %}—{% endif %}</td>
     <td>{% if r.costo_ora_teorica is not None %}€ {{ r.costo_ora_teorica }}{% else %}—{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Nessuna ora nel periodo.</td></tr>{% endfor %}</tbody>
-  {% if righe %}<tfoot><tr class="fw-semibold"><td class="text-start">Totale</td><td>{{ totale_ore }}</td><td>€ {{ totale_costo }}</td><td>{{ totale_teoriche }}</td><td></td><td></td></tr></tfoot>{% endif %}
+  {% if righe %}<tfoot><tr class="fw-semibold"><td class="text-start">Totale</td><td>{{ totale_ore|ore }}</td><td>€ {{ totale_costo }}</td><td>{{ totale_teoriche|ore }}</td><td></td><td></td></tr></tfoot>{% endif %}
 </table></div>
 {% endblock %}

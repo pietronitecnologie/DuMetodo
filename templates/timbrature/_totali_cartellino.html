@@ -1,3 +1,3 @@
-<span class="small">Lavorate <strong>{{ totali.lavorato }}</strong> h in {{ totali.giorni_lavorati }} giorni</span>
-{% if totali.giustificato %}<span class="small">· giustificate <strong>{{ totali.giustificato }}</strong> h ({% for c, o in totali.per_causale.items %}{{ c }} {{ o|floatformat:"-2" }}{% if not forloop.last %}, {% endif %}{% endfor %})</span>{% endif %}
+{% load metodo %}<span class="small">Lavorate <strong>{{ totali.lavorato|ore }}</strong> h in {{ totali.giorni_lavorati }} giorni</span>
+{% if totali.giustificato %}<span class="small">· giustificate <strong>{{ totali.giustificato|ore }}</strong> h ({% for c, o in totali.per_causale.items %}{{ c }} {{ o|floatformat:"-2" }}{% if not forloop.last %}, {% endif %}{% endfor %})</span>{% endif %}
 {% if totali.anomalie %}<span class="badge text-bg-warning">{{ totali.anomalie }} anomalie</span>{% endif %}

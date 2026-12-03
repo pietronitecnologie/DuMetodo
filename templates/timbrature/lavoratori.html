@@ -3,6 +3,7 @@
 {% block contenuto %}
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Lavoratori</h1>
   <a class="btn btn-sm btn-outline-secondary" href="?{% if not tutti %}tutti=1{% endif %}">{% if tutti %}Solo attivi{% else %}Anche non attivi{% endif %}</a>
+  <a class="btn btn-sm btn-outline-secondary" href="?{% if tutti %}tutti=1&amp;{% endif %}formato=xlsx">Excel</a>
   {% if puo_gestire %}<button class="btn btn-sm btn-outline-primary" form="form-badge" name="formato" value="a4">Badge selezionati (A4)</button>
   <button class="btn btn-sm btn-outline-primary" form="form-badge" name="formato" value="tessera">Badge selezionati (tessere)</button>
   <a class="btn btn-sm btn-primary" href="{% url 'timbrature:lavoratore_nuovo' %}">Nuovo lavoratore</a>{% endif %}</div>

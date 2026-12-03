@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from metodo.committenti import servizi as committenti
+from metodo.core.esporta import Ore, hhmm, xlsx
 from metodo.core.models import Reparto
 from metodo.core.permessi import F, ha_permesso, richiede_permesso
 from metodo.ordini.servizi import OperazioneNonConsentita
@@ -199,10 +200,10 @@ def presenze(request: HttpRequest) -> HttpResponse:
             [
                 r.lavoratore.matricola,
                 str(r.lavoratore),
-                r.lavorato,
-                r.mensa_pausa,
-                r.non_assegnato,
-                *[r.per_reparto.get(rep.pk) for rep in reparti],
+                Ore(r.lavorato),
+                Ore(r.mensa_pausa),
+                Ore(r.non_assegnato),
+                *[Ore(r.per_reparto.get(rep.pk)) for rep in reparti],
                 "; ".join(r.anomalie),
             ]
             for r in righe
@@ -272,6 +273,22 @@ def in_impianto(request: HttpRequest) -> HttpResponse:
                 messages.info(request, "Nessuna modifica: i lavoratori scelti erano già lì o non sono più in impianto.")
         return redirect("timbrature:in_impianto")
     presenti = servizi.presenti_ora(committenti=_ids(request))
+    if request.GET.get("formato") == "xlsx":
+        return xlsx(
+            f"InImpianto_{timezone.localtime():%Y%m%d_%H%M}.xlsx",
+            ["Matricola", "Lavoratore", "Cliente", "Area adesso", "In turno dalle", "Reparto abituale"],
+            [
+                [
+                    x.lavoratore.matricola,
+                    f"{x.lavoratore.cognome} {x.lavoratore.nome}",
+                    x.lavoratore.committente.nome,
+                    x.descrizione or "senza area",
+                    x.stato.dal,
+                    x.lavoratore.reparto.nome if x.lavoratore.reparto else "",
+                ]
+                for x in presenti
+            ],
+        )
     reparti = list(_aree(request))
     conteggio = {r.pk: 0 for r in reparti}
     senza = 0
@@ -352,6 +369,41 @@ def timbrature(request: HttpRequest) -> HttpResponse:
     lav = request.GET.get("lavoratore", "")
     if lav.isdigit():
         qs = qs.filter(lavoratore_id=int(lav))
+    if request.GET.get("formato") == "xlsx":
+        return xlsx(
+            f"Timbrature_{dal}_{al}.xlsx",
+            [
+                "Data e ora",
+                "Matricola",
+                "Lavoratore",
+                "Cliente",
+                "Timbratura",
+                "Reparto",
+                "Postazione",
+                "Origine",
+                "Inserita da",
+                "Nota",
+                "Annullata il",
+                "Motivo annullamento",
+            ],
+            [
+                [
+                    t.momento,
+                    t.lavoratore.matricola,
+                    f"{t.lavoratore.cognome} {t.lavoratore.nome}",
+                    t.lavoratore.committente.nome,
+                    servizi.etichetta_timbratura(t),
+                    t.reparto.nome if t.reparto else "",
+                    t.postazione.nome if t.postazione else "",
+                    t.get_origine_display(),
+                    str(t.creata_da or ""),
+                    t.nota,
+                    t.annullata_il,
+                    t.motivo_annullamento,
+                ]
+                for t in qs.order_by("momento", "id")
+            ],
+        )
     return render(
         request,
         "timbrature/timbrature.html",
@@ -377,6 +429,24 @@ def lavoratori(request: HttpRequest) -> HttpResponse:
     if request.GET.get("tutti") != "1":
         qs = qs.filter(attivo=True)
     puo_gestire = ha_permesso(request.user, F.TIMBRATURE_GESTIRE)
+    if request.GET.get("formato") == "xlsx":
+        return xlsx(
+            "Lavoratori.xlsx",
+            ["Matricola", "Cognome", "Nome", "Cliente", "Reparto abituale", "Ore giornaliere", "Stato", "Note"],
+            [
+                [
+                    x.matricola,
+                    x.cognome,
+                    x.nome,
+                    x.committente.nome,
+                    x.reparto.nome if x.reparto else "",
+                    Ore(x.ore_giornaliere),
+                    "attivo" if x.attivo else "non attivo",
+                    x.note,
+                ]
+                for x in qs
+            ],
+        )
     lista = list(qs)
     for lav in lista:  # il codice in chiaro lo vede solo chi gestisce i lavoratori
         lav.codice_chiaro = servizi.codice_in_chiaro(lav) if puo_gestire else None
@@ -542,7 +612,7 @@ def costi(request: HttpRequest) -> HttpResponse:
                 "Costo per ora teorica (€)",
             ],
             [
-                [r["reparto"], r["ore"], r["costo"], r["teoriche"], r["efficienza"], r["costo_ora_teorica"]]
+                [r["reparto"], Ore(r["ore"]), r["costo"], Ore(r["teoriche"]), r["efficienza"], r["costo_ora_teorica"]]
                 for r in dati["righe"]
             ],
         )
@@ -683,6 +753,8 @@ def cartellino(request: HttpRequest) -> HttpResponse:
                 "Ore lavorate",
                 "Mensa e pause",
                 "Reparti",
+                "Giustificativi",
+                "Ore giustificate",
                 "Anomalie",
             ],
             [
@@ -692,11 +764,11 @@ def cartellino(request: HttpRequest) -> HttpResponse:
                     str(g.lavoratore),
                     ora(g.entrata),
                     ora(g.uscita),
-                    g.lavorato,
-                    g.mensa_pausa,
-                    ", ".join(f"{reparti[k].nome if k in reparti else k} {v}" for k, v in g.per_reparto.items()),
-                    ", ".join(f"{x.causale.codice} {x.ore}" for x in g.giustificativi),
-                    g.giustificato or None,
+                    Ore(g.lavorato),
+                    Ore(g.mensa_pausa),
+                    ", ".join(f"{reparti[k].nome if k in reparti else k} {hhmm(v)}" for k, v in g.per_reparto.items()),
+                    ", ".join(f"{x.causale.codice} {hhmm(x.ore)}" for x in g.giustificativi),
+                    Ore(g.giustificato or None),
                     "; ".join(g.anomalie),
                 ]
                 for g in giornate

@@ -246,14 +246,16 @@ def salva_ore_lavorate(
     if not ha_permesso(utente, Fn.REPORT_PRODUTTIVITA):
         raise OperazioneNonConsentita("Non hai i permessi per inserire le ore lavorate.")
     lunedi = calendario.lunedi(lunedi)
-    testo = (ore or "").strip().replace(",", ".")
+    testo = (ore or "").strip()
     if not testo:
         OreLavorate.objects.filter(settimana=lunedi, committente_id=cid).delete()
         return None
+    from metodo.core.esporta import leggi_ore
+
     try:
-        valore = Decimal(testo)
-    except ArithmeticError:
-        raise OperazioneNonConsentita(f"Ore non valide: {ore!r}.") from None
+        valore = leggi_ore(testo)
+    except ValueError:
+        raise OperazioneNonConsentita(f"Ore non valide: {ore!r} (es. 160:30).") from None
     if not valore.is_finite() or valore < 0 or valore > 100000:
         raise OperazioneNonConsentita("Le ore devono essere un numero tra 0 e 100000.")
     obj, _ = OreLavorate.objects.update_or_create(

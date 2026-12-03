@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metodo %}
 {% block titolo %}Ore per lavoratore{% endblock %}
 {% block contenuto %}
 <h1 class="h4">Ore per lavoratore</h1>
@@ -13,8 +14,8 @@ Verde da 90%, giallo da 75%, rosso sotto. <strong>Anomalie</strong>: timbrature 
       <th class="fw-normal">totale</th><th class="fw-normal">media/sett.</th><th class="fw-normal">in rep.</th><th class="fw-normal">anomalie</th></tr></thead>
   <tbody>{% for r in righe %}<tr>
     <td class="text-start text-nowrap">{{ r.lavoratore }}{% if not r.lavoratore.attivo %} <span class="badge text-bg-secondary">non attivo</span>{% endif %}</td>
-    {% for c in r.celle %}<td>{{ c.ore|default_if_none:"—" }}</td><td>{% include "report/_perc.html" with valore=c.in_reparto classe=c.classe %}</td>{% endfor %}
-    <td><strong>{{ r.totale|default_if_none:"—" }}</strong></td><td>{{ r.media|default_if_none:"—" }}</td>
+    {% for c in r.celle %}<td>{{ c.ore|ore|default:"—" }}</td><td>{% include "report/_perc.html" with valore=c.in_reparto classe=c.classe %}</td>{% endfor %}
+    <td><strong>{{ r.totale|ore|default:"—" }}</strong></td><td>{{ r.media|ore|default:"—" }}</td>
     <td>{% include "report/_perc.html" with valore=r.in_reparto classe=r.classe %}</td>
     <td class="{% if r.anomalie %}text-danger fw-semibold{% endif %}">{{ r.anomalie }}</td></tr>
   {% empty %}<tr><td colspan="99" class="text-muted text-center">Nessun lavoratore: si aggiungono in Timbrature → Lavoratori.</td></tr>{% endfor %}</tbody>

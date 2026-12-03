@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load metodo %}
 {% block titolo %}Pianificazione{% endblock %}
 {% block contenuto %}
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h1 class="h4 me-auto mb-0">Pianificazione produzione</h1>
@@ -7,7 +8,7 @@
   {% if perms.core.pianificazione_capacita %}<button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modale-soglie">Capacità reparti</button>{% endif %}
 </div>
 <p class="small text-muted">Ore = Σ(quantità × prezzo) / resa oraria delle righe non ancora in bolla, ordini "Inserito" o "Evasione parziale".
-Arretrato dal {{ piano.inizio_arretrato|date:"d/m/Y" }}. Capacità della settimana corrente ridotta alle {{ piano.ore_rimanenti }} ore lavorative rimaste.</p>
+Arretrato dal {{ piano.inizio_arretrato|date:"d/m/Y" }}. Capacità della settimana corrente ridotta alle {{ piano.ore_rimanenti|ore }} ore lavorative rimaste.</p>
 {% if committente_filtrato %}<div class="alert alert-info py-2 small">Carico dei soli ordini di <b>{{ committente_filtrato.nome }}</b>; la capacità dei reparti è quella dell'intera azienda. Scegli «Tutti i clienti» in alto per il carico complessivo.</div>{% endif %}
 {% if piano.resa_mancante %}<div class="alert alert-warning">La resa oraria non è configurata: impostala nelle impostazioni del cliente (<a href="{% url 'committenti:lista' %}">Clienti committenti</a> → Impostazioni → Produzione) per calcolare le ore.</div>{% endif %}
 {% if piano.righe_senza_prezzo %}<div class="alert alert-info py-1 small">{{ piano.righe_senza_prezzo }} righe senza prezzo non sono conteggiate.</div>{% endif %}
@@ -16,10 +17,10 @@ Arretrato dal {{ piano.inizio_arretrato|date:"d/m/Y" }}. Capacità della settima
   <tbody>
   {% for r in piano.righe %}{% with t=r.totale %}<tr>
     <td class="text-start">{{ r.nome }}</td>
-    <td>{% if r.arretrato.ore %}<span class="badge text-bg-warning" title="{{ r.arretrato.n_ordini }} ordini arretrati">{{ r.arretrato.ore }} h</span>{% else %}—{% endif %}</td>
+    <td>{% if r.arretrato.ore %}<span class="badge text-bg-warning" title="{{ r.arretrato.n_ordini }} ordini arretrati">{{ r.arretrato.ore|ore }}</span>{% else %}—{% endif %}</td>
     {% for c in r.settimane %}<td>{% include "pianificazione/_cella.html" with cella=c %}</td>{% endfor %}
-    <td><strong>{{ r.ore_settimane }} h</strong></td>
-    <td>{{ t.capacita|default:"N/D" }}</td>
+    <td><strong>{{ r.ore_settimane|ore }}</strong></td>
+    <td>{{ t.capacita|ore|default:"N/D" }}</td>
     <td>{% include "pianificazione/_cella.html" with cella=t solo_stato=True %}</td>
   </tr>{% endwith %}
   {% empty %}<tr><td colspan="{{ piano.etichette|length|add:5 }}" class="text-muted py-4">Nessun carico pianificato.</td></tr>{% endfor %}

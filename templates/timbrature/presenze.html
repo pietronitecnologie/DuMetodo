@@ -18,9 +18,9 @@
     <td><a href="{% url 'timbrature:timbrature' %}?lavoratore={{ r.lavoratore.pk }}&dal={{ dal|date:'Y-m-d' }}&al={{ al|date:'Y-m-d' }}">{{ r.lavoratore }}</a> <span class="text-muted">{{ r.lavoratore.matricola }}</span></td>
     {% if oggi %}<td>{% if r.in_corso %}<span class="text-success fw-semibold">{{ r.stato }}</span>{% else %}<span class="text-muted">{{ r.stato }}</span>{% endif %}</td>{% endif %}
     {% if un_giorno %}<td>{{ r.entrata|time:"H:i"|default:"—" }}</td><td>{{ r.uscita|time:"H:i"|default:"—" }}</td>{% endif %}
-    <td class="text-end fw-semibold">{% if r.turni %}{{ r.lavorato }}{% else %}—{% endif %}</td>
-    {% for rep in reparti %}<td class="text-end">{{ r.per_reparto|get_item:rep.pk|default:"" }}</td>{% endfor %}
-    <td class="text-end">{% if r.non_assegnato %}{{ r.non_assegnato }}{% endif %}</td><td class="text-end">{% if r.mensa_pausa %}{{ r.mensa_pausa }}{% endif %}</td>
+    <td class="text-end fw-semibold">{% if r.turni %}{{ r.lavorato|ore }}{% else %}—{% endif %}</td>
+    {% for rep in reparti %}<td class="text-end">{{ r.per_reparto|get_item:rep.pk|ore|default:"" }}</td>{% endfor %}
+    <td class="text-end">{% if r.non_assegnato %}{{ r.non_assegnato|ore }}{% endif %}</td><td class="text-end">{% if r.mensa_pausa %}{{ r.mensa_pausa|ore }}{% endif %}</td>
     <td class="text-danger">{{ r.anomalie|join:"; " }}</td></tr>
   {% empty %}<tr><td colspan="99" class="text-center text-muted py-4">Nessun lavoratore: aggiungili in Timbrature → Lavoratori.</td></tr>{% endfor %}</tbody>
 </table></div>
