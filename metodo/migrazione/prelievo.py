@@ -389,10 +389,15 @@ class Prelievo:
         ogni_secondi: float = 30,
         giorni_allinea: int = GIORNI_ALLINEA,
         anno_minimo_allinea: int | None = None,
+        crea_anagrafiche: bool = True,
     ) -> None:
         self.m, self.r = sorgente, report
         self.imp = Importatore(sorgente)
         self.imp.r = report  # type: ignore[assignment]
+        # Allineamento (MetodoConsole «allinea v3»): utenti e lavoratori NON si importano, si gestiscono in v3;
+        # si collegano solo quelli che ci sono già.
+        self.crea_anagrafiche = crea_anagrafiche
+        self.imp.crea_utenti = crea_anagrafiche
         self.solo = set(solo) or set(PASSI)
         self.ricomincia = set(ricomincia)
         self.scrivi, self.ogni_secondi = avanzamento, ogni_secondi
@@ -1093,6 +1098,13 @@ class Prelievo:
         mappa: dict[int, Lavoratore] = {}
         for r in self.m.righe("Plan_resource"):
             matricola = (_testo(r.get("code")) or f"METODO-{r['id']}")[:30]
+            if not self.crea_anagrafiche:
+                esistente = Lavoratore.objects.filter(matricola=matricola, committente_id=predefinito_id()).first()
+                if esistente is not None:
+                    mappa[r["id"]] = esistente
+                else:
+                    self.r.conteggi["lavoratori di Metodo non presenti (non creati)"] += 1
+                continue
             lav, creato = Lavoratore.objects.get_or_create(
                 matricola=matricola,
                 defaults={
@@ -1125,6 +1137,9 @@ class Prelievo:
         nuove: list[Timbratura] = []
         for r, quando in righe:
             lav = self._lavoratori.get(r["resource_id"])
+            if lav is None and not self.crea_anagrafiche and quando is not None:
+                self.r.conteggi["timbrature di lavoratori non presenti (saltate)"] += 1
+                continue
             if lav is None or quando is None:
                 self.r.avviso("timbrature", f"timbratura {r['id']}: lavoratore o ora mancanti, saltata")
                 continue

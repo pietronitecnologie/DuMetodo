@@ -98,6 +98,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Allinea da Metodo anche se v3 è già il riferimento (dopo «allinea v1»): sovrascrive v3 con Metodo",
         )
+        parser.add_argument(
+            "--senza-anagrafiche",
+            action="store_true",
+            help="Allineamento: non importa utenti e lavoratori (si collegano solo quelli già presenti)",
+        )
         parser.add_argument("--log", help="File in cui scrivere tutti gli avvisi")
         parser.add_argument("--max-avvisi", type=int, default=20, help="Avvisi mostrati per categoria")
         parser.add_argument("--verifica", action="store_true", help="Controlla schema e volumi, non importa")
@@ -148,6 +153,7 @@ class Command(BaseCommand):
             avanzamento=lambda m: self.stdout.write(f"[{timezone.localtime():%H:%M:%S}] {m}"),
             giorni_allinea=max(opts["giorni"], 0),
             anno_minimo_allinea=opts["dal_anno"],
+            crea_anagrafiche=not opts["senza_anagrafiche"],
         )
         if opts["ripara_divisioni"]:
             try:

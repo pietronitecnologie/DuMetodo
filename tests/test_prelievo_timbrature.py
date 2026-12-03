@@ -130,3 +130,25 @@ def test_reparto_rinominato_non_blocca_l_allineamento(con_timbrature):
     assert list(Reparto.objects.all()) == [ingresso]
     mario = Lavoratore.objects.get(matricola="R001")
     assert _eventi(mario)[0] == ("08:00", "ENT", "")  # l'ingresso non diventa un reparto
+
+
+@pytest.mark.django_db
+def test_allineamento_non_importa_utenti_e_lavoratori(con_timbrature):
+    from django.contrib.auth.models import User
+
+    from metodo.comunicazioni.models import Nota
+    from metodo.ordini.models import Ordine
+
+    # Già in Metodo v3: l'utente «mario» e il lavoratore R001. Il resto (utente «dmg», lavoratore R002) no.
+    mario = User.objects.create_user("mario")
+    lav = Lavoratore.objects.create(nome="Mario", cognome="Rossi", matricola="R001")
+    out = _preleva(con_timbrature, "--senza-anagrafiche")
+    assert set(User.objects.values_list("username", flat=True)) <= {"mario", "metodo-sistema"}
+    assert list(Lavoratore.objects.values_list("matricola", flat=True)) == ["R001"]
+    assert "utenti di Metodo non presenti (non creati)" in out and "lavoratori di Metodo non presenti" in out
+    # Gli ordini e le note arrivano lo stesso; le note di mario sono sue.
+    assert Ordine.objects.exists()
+    assert Nota.objects.filter(autore=mario).exists()
+    # Le timbrature del lavoratore che c'è arrivano; quelle dell'altro si saltano.
+    assert Timbratura.objects.filter(lavoratore=lav).count() > 0
+    assert "timbrature di lavoratori non presenti (saltate)" in out

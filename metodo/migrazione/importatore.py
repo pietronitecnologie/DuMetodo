@@ -228,6 +228,8 @@ class Importatore:
         self.utenti: dict[int, User] = {}
         self.clienti: set[int] = set()
         self.reparti: dict[int, Reparto] = {}
+        # False negli allineamenti: gli utenti non si creano (si collegano solo quelli già in Metodo v3).
+        self.crea_utenti = True
         self.luoghi_metodo: dict[int, tuple[str, str]] = {}  # luogo di Metodo -> (codice, nome) originali
         self.ordini_per_id: dict[int, Ordine] = {}
         self.ordini_per_chiave: dict[Chiave, Ordine] = {}
@@ -262,6 +264,18 @@ class Importatore:
         for ug in self.m.righe("auth_user_groups", ordine="user_id"):
             gruppi_utente[ug["user_id"]].add(gruppi.get(ug["group_id"], ""))
         for u in self.m.righe("auth_user"):
+            if not self.crea_utenti:
+                # Allineamento: gli utenti si gestiscono in Metodo v3; si collegano solo quelli che ci sono già
+                # (servono come autori di note e scadenze).
+                esistente = User.objects.filter(username=u["username"]).first()
+                if esistente is None:
+                    self.r.conteggi["utenti di Metodo non presenti (non creati)"] += 1
+                    continue
+                self.utenti[u["id"]] = esistente
+                gruppi_u = gruppi_utente.get(u["id"], set())
+                if gruppi_u and all(GRUPPI_METODO.get(g) == "Cliente" for g in gruppi_u if g):
+                    self.clienti.add(u["id"])
+                continue
             utente, creato = User.objects.get_or_create(
                 username=u["username"],
                 defaults={

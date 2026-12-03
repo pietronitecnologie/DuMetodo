@@ -1765,7 +1765,8 @@ def cmd_allinea(conf: Conf, dc: Compose, a: argparse.Namespace) -> int:
         else:
             passo(f"Allineo v3 con Metodo v1 (dati nuovi; ordini {anni} aperti o degli ultimi {a.giorni} giorni)…")
             comando = "preleva_da_metodo"
-            opzioni += ["--log", LOG_PRELIEVO]
+            # Utenti e lavoratori si gestiscono in Metodo v3: l'allineamento non li importa.
+            opzioni += ["--log", LOG_PRELIEVO, "--senza-anagrafiche"]
             for nome in ("max_kb", "pausa", "tentativi"):
                 if getattr(a, nome, None) is not None:
                     opzioni += [f"--{nome.replace('_', '-')}", str(getattr(a, nome))]

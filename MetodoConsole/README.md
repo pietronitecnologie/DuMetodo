@@ -134,6 +134,9 @@ Finché si lavora ancora sul Metodo in produzione, un comando porta in Metodo v2
 metodoconsole allinea
 ```
 
+- **non importa utenti e lavoratori**: si gestiscono in Metodo v3. Si collegano solo quelli che ci sono già (stesso
+  nome utente; stessa matricola per i lavoratori del committente predefinito); le timbrature di lavoratori che in
+  v3 non ci sono vengono saltate e contate nel riepilogo. Il primo prelievo (`prelievo avvia`) invece li importa;
 - prende i record **nuovi** (ordini, righe, note, storico scadenze, consegne e DDT, tracce, timbrature) e i **ticket** con le risposte (i ticket già presenti avanzano di stato se in Metodo sono andati avanti, mai indietro);
 - **rilegge gli ordini vivi dell'anno in corso** con tutte le loro righe e ne aggiorna stato, urgenza, scadenze,
   consegne, evasioni, blocchi, bolle, quantità e righe annullate o sostituite. Vivi = aperti in Metodo, aperti in
